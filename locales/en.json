@@ -123,7 +123,8 @@
     "yutnori": { "name": "Yutnori", "desc": "Traditional Korean stick-tossing board game" },
     "yacht": { "name": "Yacht Dice", "desc": "3D dice combination score battle" },
     "seotda": { "name": "Seotda", "desc": "2-card Korean poker & betting battle" },
-    "minesweeper": { "name": "Minesweeper", "desc": "Live multiplayer minesweeper battle" }
+    "minesweeper": { "name": "Minesweeper", "desc": "Live multiplayer minesweeper battle" },
+    "blackjack": { "name": "Blackjack", "desc": "Hit & Stand casino card duel" }
   },
   "settings": {
     "title": "Settings",

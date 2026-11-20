@@ -4108,3 +4108,604 @@
   }
 }
 
+
+/* ═══════════════════════════════════════════════════════════════════
+   블랙잭 (Blackjack) 캐주얼 테이블 & 카드 스타일
+   ═══════════════════════════════════════════════════════════════════ */
+.bj-container {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+  max-width: 960px;
+  margin: 0 auto;
+  gap: 8px;
+  user-select: none;
+  box-sizing: border-box;
+}
+
+.bj-top-bar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 4px 8px;
+}
+
+.bj-top-info {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.bj-round-pill {
+  background: rgba(0, 0, 0, 0.55);
+  color: #e2e8f0;
+  border: 1px solid rgba(100, 116, 139, 0.4);
+  padding: 2px 14px;
+  border-radius: 999px;
+  font-size: 0.76rem;
+  font-weight: 900;
+  letter-spacing: 1px;
+}
+
+/* ── 테이블 ── */
+.bj-table-mat {
+  flex: 1;
+  min-height: 420px;
+  background: #166534;
+  border: 2.5px solid #4a7c59;
+  border-radius: 14px;
+  box-shadow: inset 0 0 25px rgba(0, 0, 0, 0.3), 0 4px 12px rgba(0, 0, 0, 0.2);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  align-items: stretch;
+  padding: 16px 18px;
+  position: relative;
+  overflow-y: auto;
+  gap: 14px;
+}
+
+/* ── 딜러 영역 ── */
+.bj-dealer-area {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 10px 0;
+}
+
+.bj-dealer-area.hidden {
+  display: none;
+}
+
+.bj-dealer-label {
+  font-size: 0.82rem;
+  font-weight: 900;
+  color: rgba(255, 255, 255, 0.5);
+  letter-spacing: 2px;
+  text-transform: uppercase;
+}
+
+.bj-dealer-cards {
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.bj-dealer-score {
+  font-size: 0.9rem;
+  font-weight: 800;
+  color: #f1f5f9;
+  background: rgba(0, 0, 0, 0.4);
+  padding: 2px 14px;
+  border-radius: 8px;
+}
+
+.bj-dealer-score.bust {
+  color: #fca5a5;
+}
+
+/* ── 카드 ── */
+.bj-card {
+  width: 56px;
+  height: 80px;
+  flex-shrink: 0;
+  border-radius: 6px;
+  overflow: visible;
+  transition: transform 0.25s ease;
+}
+
+.bj-card svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.bj-card-front {
+  animation: bjCardDeal 0.3s ease-out;
+}
+
+@keyframes bjCardDeal {
+  0% { transform: scale(0.5) translateY(-20px); opacity: 0; }
+  100% { transform: scale(1) translateY(0); opacity: 1; }
+}
+
+/* ── 베팅 영역 ── */
+.bj-betting-area {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  flex: 1;
+}
+
+.bj-betting-area.hidden {
+  display: none;
+}
+
+.bj-bet-setup {
+  background: rgba(0, 0, 0, 0.4);
+  border: 1.5px solid rgba(255, 255, 255, 0.12);
+  border-radius: 14px;
+  padding: 24px 32px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  min-width: 300px;
+  max-width: 420px;
+}
+
+.bj-bet-title {
+  font-size: 1.1rem;
+  font-weight: 900;
+  color: #f1f5f9;
+}
+
+.bj-bet-my-coins {
+  font-size: 0.84rem;
+  color: #94a3b8;
+  font-weight: 600;
+}
+
+.bj-bet-my-coins strong {
+  color: #fde047;
+}
+
+.bj-bet-control-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.bj-bet-step-btn {
+  width: 56px;
+  height: 40px;
+  border: 1.5px solid rgba(255, 255, 255, 0.2);
+  background: rgba(255, 255, 255, 0.08);
+  color: #f1f5f9;
+  border-radius: 8px;
+  font-size: 0.84rem;
+  font-weight: 800;
+  cursor: pointer;
+  transition: background 0.15s, transform 0.1s;
+}
+
+.bj-bet-step-btn:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.16);
+  transform: translateY(-1px);
+}
+
+.bj-bet-step-btn:disabled {
+  opacity: 0.3;
+  cursor: not-allowed;
+}
+
+.bj-bet-amount-display {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-width: 100px;
+}
+
+.bj-bet-amount-value {
+  font-size: 1.5rem;
+  font-weight: 900;
+  color: #f8fafc;
+}
+
+.bj-bet-amount-label {
+  font-size: 0.72rem;
+  color: #94a3b8;
+  font-weight: 600;
+}
+
+.bj-bet-warning {
+  color: #fca5a5;
+  font-size: 0.82rem;
+  font-weight: 700;
+}
+
+.bj-bet-players-preview {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  justify-content: center;
+  width: 100%;
+}
+
+.bj-bet-player-pill {
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 8px;
+  padding: 4px 10px;
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  font-size: 0.76rem;
+  color: #cbd5e1;
+}
+
+.bj-bet-player-pill.is-me {
+  border-color: rgba(96, 165, 250, 0.4);
+  background: rgba(96, 165, 250, 0.08);
+}
+
+.bj-bet-player-pill.ready {
+  border-color: rgba(34, 197, 94, 0.4);
+  background: rgba(34, 197, 94, 0.08);
+}
+
+.bj-bpp-name {
+  font-weight: 700;
+  color: #e2e8f0;
+  max-width: 80px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.bj-bpp-bet {
+  font-weight: 800;
+  color: #fde047;
+}
+
+.bj-bpp-status {
+  font-size: 0.68rem;
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.1);
+  color: #94a3b8;
+}
+
+.bj-bet-player-pill.ready .bj-bpp-status {
+  background: #166534;
+  color: #86efac;
+  font-weight: 700;
+}
+
+.bj-bet-actions-row {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 100%;
+  align-items: center;
+}
+
+.bj-bet-confirm-btn {
+  width: 100%;
+  padding: 10px 0;
+  background: #2563eb;
+  color: #fff;
+  border: none;
+  border-radius: 10px;
+  font-size: 0.95rem;
+  font-weight: 800;
+  cursor: pointer;
+  transition: background 0.15s, transform 0.1s;
+}
+
+.bj-bet-confirm-btn:hover:not(:disabled) {
+  background: #1d4ed8;
+  transform: translateY(-1px);
+}
+
+.bj-bet-confirm-btn.is-ready {
+  background: #059669;
+}
+
+.bj-bet-confirm-btn.is-ready:hover:not(:disabled) {
+  background: #047857;
+}
+
+.bj-bet-confirm-btn:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
+.bj-bet-start-btn {
+  width: 100%;
+  padding: 11px 0;
+  background: #15803d;
+  color: #fff;
+  border: none;
+  border-radius: 10px;
+  font-size: 0.98rem;
+  font-weight: 900;
+  cursor: pointer;
+  transition: background 0.15s, transform 0.1s;
+}
+
+.bj-bet-start-btn:hover:not(:disabled) {
+  background: #166534;
+  transform: translateY(-1px);
+}
+
+.bj-bet-start-btn:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
+.bj-bet-guest-wait {
+  font-size: 0.8rem;
+  color: #94a3b8;
+  text-align: center;
+  padding: 6px 0;
+}
+
+.bj-no-cards {
+  font-size: 0.78rem;
+  color: #64748b;
+  padding: 12px 0;
+}
+
+/* ── 플레이어 좌석 행 ── */
+.bj-players-row {
+  display: flex;
+  justify-content: space-evenly;
+  align-items: flex-start;
+  gap: 10px;
+  width: 100%;
+  flex-wrap: wrap;
+  margin-top: auto;
+}
+
+.bj-players-row.hidden {
+  display: none;
+}
+
+.bj-player-seat {
+  background: rgba(15, 23, 42, 0.6);
+  border: 1.5px solid rgba(255, 255, 255, 0.12);
+  border-radius: 10px;
+  padding: 8px 10px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  flex: 1 1 0;
+  min-width: 130px;
+  max-width: 200px;
+  gap: 4px;
+  transition: all 0.2s ease;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.3);
+}
+
+.bj-player-seat.is-me {
+  border-color: rgba(96, 165, 250, 0.35);
+  background: rgba(30, 58, 138, 0.25);
+}
+
+.bj-player-seat.active-turn {
+  border-color: #60a5fa;
+  box-shadow: 0 0 10px rgba(96, 165, 250, 0.5);
+}
+
+.bj-player-seat.is-bust {
+  opacity: 0.55;
+}
+
+.bj-player-seat.is-bj {
+  border-color: #fbbf24;
+}
+
+.bj-ps-header {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+}
+
+.bj-ps-avatar {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.8rem;
+  color: #f8fafc;
+  flex-shrink: 0;
+}
+
+.bj-ps-name {
+  font-size: 0.78rem;
+  font-weight: 800;
+  color: #f1f5f9;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.bj-ps-cards {
+  display: flex;
+  gap: 4px;
+  flex-wrap: wrap;
+  justify-content: center;
+  margin: 4px 0;
+}
+
+.bj-ps-cards .bj-card {
+  width: 42px;
+  height: 60px;
+}
+
+.bj-ps-score {
+  font-size: 0.82rem;
+  font-weight: 800;
+  color: #e2e8f0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.bj-status-tag {
+  font-size: 0.68rem;
+  font-weight: 800;
+  padding: 1px 8px;
+  border-radius: 6px;
+  white-space: nowrap;
+}
+
+.bj-status-tag.bust {
+  background: #991b1b;
+  color: #fecaca;
+}
+
+.bj-status-tag.blackjack {
+  background: #92400e;
+  color: #fef3c7;
+}
+
+.bj-status-tag.stand {
+  background: #1e3a5f;
+  color: #bfdbfe;
+}
+
+.bj-status-tag.active {
+  background: #1e40af;
+  color: #dbeafe;
+}
+
+.bj-ps-info {
+  display: flex;
+  justify-content: space-between;
+  width: 100%;
+  font-size: 0.72rem;
+  color: #94a3b8;
+  font-weight: 600;
+  padding: 0 2px;
+}
+
+.bj-ps-coins {
+  color: #fde047;
+  font-weight: 700;
+}
+
+.bj-ps-result {
+  font-size: 0.82rem;
+  font-weight: 900;
+  padding: 3px 12px;
+  border-radius: 8px;
+  margin-top: 2px;
+}
+
+.bj-ps-result.win, .bj-ps-result.blackjack_win {
+  background: rgba(22, 163, 74, 0.2);
+  color: #86efac;
+  border: 1px solid rgba(34, 197, 94, 0.3);
+}
+
+.bj-ps-result.lose {
+  background: rgba(185, 28, 28, 0.2);
+  color: #fca5a5;
+  border: 1px solid rgba(239, 68, 68, 0.3);
+}
+
+.bj-ps-result.push {
+  background: rgba(100, 116, 139, 0.2);
+  color: #cbd5e1;
+  border: 1px solid rgba(100, 116, 139, 0.3);
+}
+
+/* ── 하단 액션 버튼 ── */
+.bj-action-controls {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  padding: 4px 0;
+  width: 100%;
+  transition: opacity 0.2s, pointer-events 0.2s;
+}
+
+.bj-action-controls.controls-disabled {
+  opacity: 0.35;
+  pointer-events: none;
+}
+
+.bj-act-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  height: 52px;
+  padding: 4px;
+  border-radius: 10px;
+  border: none;
+  cursor: pointer;
+  transition: transform 0.1s ease, filter 0.12s ease;
+  color: #fff;
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.25);
+}
+
+.bj-act-btn:hover:not(:disabled) {
+  transform: translateY(-2px);
+  filter: brightness(1.1);
+}
+
+.bj-act-btn:active:not(:disabled) {
+  transform: translateY(0);
+}
+
+.bj-btn-hit {
+  background: #2563eb;
+}
+
+.bj-btn-stand {
+  background: #64748b;
+}
+
+.bj-act-main {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 0.9rem;
+  font-weight: 800;
+}
+
+.bj-act-sub {
+  font-size: 0.68rem;
+  font-weight: 600;
+  opacity: 0.8;
+}
+
+/* ── 모바일 반응형 ── */
+@media (max-width: 640px) {
+  .bj-player-seat {
+    min-width: 110px;
+    padding: 6px 8px;
+  }
+  .bj-ps-cards .bj-card {
+    width: 36px;
+    height: 52px;
+  }
+  .bj-card {
+    width: 48px;
+    height: 70px;
+  }
+  .bj-bet-setup {
+    min-width: 260px;
+    padding: 18px 20px;
+  }
+}

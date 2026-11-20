@@ -21,6 +21,7 @@
     yacht:     { module: YachtGame,     title: '야추 다이스',      maxPlayers: 4, isTurnBased: true },
     seotda:    { module: SeotdaGame,    title: '섯다',            maxPlayers: 5, isTurnBased: true },
     minesweeper: { module: MinesweeperGame, title: '지뢰찾기',      maxPlayers: 8, isTurnBased: false },
+    blackjack:   { module: BlackjackGame,   title: '블랙잭',        maxPlayers: 5, isTurnBased: true },
   };
 
   // 끝말잇기 첫 단어 랜덤 풀
@@ -5764,7 +5765,8 @@
     yutnori: { title: '윷놀이', icon: 'fa-solid fa-dice' },
     yacht: { title: '요트 다이스', icon: 'fa-solid fa-dice-five' },
     seotda: { title: '섯다', icon: 'fa-solid fa-clone' },
-    minesweeper: { title: '지뢰찾기', icon: 'fa-solid fa-bomb' }
+    minesweeper: { title: '지뢰찾기', icon: 'fa-solid fa-bomb' },
+    blackjack: { title: '블랙잭', icon: 'fa-solid fa-diamond' }
   };
 
   function _createEmptyStats() {
@@ -8144,7 +8146,13 @@
       startWord: startWord,
       targetRounds: rounds,
       sideMode: side,
-      isSpectator: amISpectator // 🌟 관전자 여부 플래그
+      isSpectator: amISpectator, // 🌟 관전자 여부 플래그
+      myCoins: myCoins,
+      updateCoins: (coins) => {
+        myCoins = Number(coins) || 0;
+        localStorage.setItem('arcade_user_coins', String(myCoins));
+        _updateCoinsUI();
+      }
     };
 
     // 상단 인게임 헤더 관전 모드 뱃지 표시
@@ -8843,6 +8851,13 @@
       tag: '2~8인 • 실시간 경쟁',
       tagClass: 'tag-multi',
       desc: '동일한 지뢰 맵에서 펼쳐지는 실시간 동시 지뢰찾기 배틀! 안전한 칸을 먼저 모두 찾아내거나 제한 시간 동안 더 많은 칸을 열어 승리하세요.'
+    },
+    blackjack: {
+      title: '블랙잭',
+      icon: 'fa-solid fa-diamond',
+      tag: '2~5인 • 카드 심리전',
+      tagClass: 'tag-multi',
+      desc: '딜러와의 카드 대결! 21에 가깝게 카드를 모으되 넘지 마세요. Hit으로 카드를 뽑고, Stand로 멈추세요. 보유 코인으로 판돈을 걸고 승부!'
     }
   };
 

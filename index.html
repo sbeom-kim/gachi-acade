@@ -9,7 +9,7 @@
   <title>가치아케이드</title>
   
   <!-- 🔍 검색엔진 최적화 (SEO) 메타 태그 -->
-  <meta name="description" content="가치아케이드(GachiArcade)는 설치 없이 브라우저에서 친구와 함께 즐기는 실시간 멀티플레이 웹 아케이드 플랫폼입니다. 윷놀이, 캐치마인드, 섯다, 오목, 오델로 등 14종의 다양한 대전 게임을 무료로 플레이해보세요!" />
+  <meta name="description" content="가치아케이드(GachiArcade)는 설치 없이 브라우저에서 친구와 함께 즐기는 실시간 멀티플레이 웹 아케이드 플랫폼입니다. 윷놀이, 캐치마인드, 섯다, 블랙잭, 오목 등 15종의 다양한 대전 게임을 무료로 플레이해보세요!" />
   <meta name="keywords" content="가치아케이드, gachiarcade, 가치 아케이드, 웹게임, 멀티게임, 실시간 멀티플레이, 브라우저 게임, 윷놀이, 캐치마인드, 섯다, 오목, 오델로, 무료 웹게임, 친구랑 할만한 게임" />
   <meta name="author" content="GachiArcade Team" />
   <meta name="robots" content="index, follow" />
@@ -37,7 +37,7 @@
   <meta property="og:site_name" content="가치아케이드" />
   <meta property="og:url" content="https://gachiarcade.kro.kr/" />
   <meta property="og:title" content="가치아케이드" />
-  <meta property="og:description" content="설치 없이 브라우저에서 링크 하나로 친구와 함께 즐기는 실시간 멀티플레이 웹 아케이드! 윷놀이, 캐치마인드, 섯다 등 14종 게임 지원." />
+  <meta property="og:description" content="설치 없이 브라우저에서 링크 하나로 친구와 함께 즐기는 실시간 멀티플레이 웹 아케이드! 윷놀이, 캐치마인드, 섯다, 블랙잭 등 15종 게임 지원." />
   <meta property="og:image" content="https://gachiarcade.kro.kr/og-image-v2.png?v=20260919_v6" />
   <meta property="og:image:secure_url" content="https://gachiarcade.kro.kr/og-image-v2.png?v=20260919_v6" />
   <meta property="og:image:type" content="image/png" />
@@ -77,7 +77,7 @@
     "operatingSystem": "All",
     "browserRequirements": "Requires JavaScript. Requires HTML5.",
     "genre": "Arcade, Multiplayer, Board Game",
-    "description": "설치 없이 웹 브라우저에서 친구와 바로 즐기는 실시간 멀티플레이 웹 아케이드 플랫폼. 윷놀이, 캐치마인드, 섯다, 오목, 오델로 등 14종의 게임 제공.",
+    "description": "설치 없이 웹 브라우저에서 친구와 바로 즐기는 실시간 멀티플레이 웹 아케이드 플랫폼. 윷놀이, 캐치마인드, 섯다, 블랙잭, 오목 등 15종의 게임 제공.",
     "offers": {
       "@type": "Offer",
       "price": "0",
@@ -91,8 +91,8 @@
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
   <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
   <script src="js/i18n.js"></script>
-  <link rel="stylesheet" href="css/style.css?v=1.19.14" />
-  <link rel="stylesheet" href="css/games.css?v=1.19.14" />
+  <link rel="stylesheet" href="css/style.css?v=1.19.0" />
+  <link rel="stylesheet" href="css/games.css?v=1.19.0" />
 </head>
 <body>
 
@@ -291,6 +291,14 @@
           <div class="sg-info">
             <strong>섯다</strong>
             <span>2장 섯다 & 베팅 배틀</span>
+          </div>
+          <div class="sg-tag tag-multi">2~5인</div>
+        </li>
+        <li class="sidebar-game-item" data-game="blackjack">
+          <div class="sg-icon"><i class="fa-solid fa-diamond"></i></div>
+          <div class="sg-info">
+            <strong>블랙잭</strong>
+            <span>Hit & Stand 카드 배틀</span>
           </div>
           <div class="sg-tag tag-multi">2~5인</div>
         </li>
@@ -914,6 +922,14 @@
             </div>
             <span class="rgb-tag tag-multi">2~5인</span>
           </div>
+          <div class="room-game-btn" data-game="blackjack">
+            <div class="rgb-icon"><i class="fa-solid fa-diamond"></i></div>
+            <div class="rgb-info">
+              <strong>블랙잭</strong>
+              <span>Hit & Stand 카드 배틀</span>
+            </div>
+            <span class="rgb-tag tag-multi">2~5인</span>
+          </div>
           <div class="room-game-btn" data-game="minesweeper">
             <div class="rgb-icon"><i class="fa-solid fa-bomb"></i></div>
             <div class="rgb-info">
@@ -1363,7 +1379,7 @@
           <div class="about-brand-info">
             <div class="about-title-row">
               <h4 class="about-app-name">GachiArcade</h4>
-              <span class="about-version-tag">v1.18.9</span>
+              <span class="about-version-tag">v1.19.0</span>
             </div>
           </div>
         </div>
@@ -1376,6 +1392,10 @@
           </div>
           <div class="settings-changelog-box" id="settings-changelog-box" style="height: 140px; overflow-y: auto;">
             <div class="changelog-entry current">
+              <span class="changelog-ver">[v1.19.0]</span>
+              <span class="changelog-text">신규 블랙잭(Blackjack) 게임 추가 (2~5인 멀티 & AI 봇, Hit/Stand, 보유 코인 판돈 베팅, 캐주얼 SVG 카드, 100단위 판돈 조절)</span>
+            </div>
+            <div class="changelog-entry">
               <span class="changelog-ver">[v1.18.9]</span>
               <span class="changelog-text">방 만들기 및 프로필 편집 모달 상단 16px 라운딩 및 1.5px 온전한 윤곽선 테두리 마감 적용으로 상단 잘림/끊김 현상 완전 해결</span>
             </div>
@@ -2084,11 +2104,12 @@
 <script src="js/games/yacht.js"></script>
 <script src="js/games/seotda.js"></script>
 <script src="js/games/minesweeper.js"></script>
+<script src="js/games/blackjack.js?v=1.19.0"></script>
 <script type="module" src="js/firebase.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="js/supabase-config.js"></script>
 <script src="js/supabase.js"></script>
-<script src="js/app.js?v=1.19.13"></script>
+<script src="js/app.js?v=1.19.0"></script>
 
 </body>
 </html>
