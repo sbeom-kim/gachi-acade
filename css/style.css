@@ -174,17 +174,17 @@ body {
 .topbar-logo .logo-icon-wrap {
   width: 38px;
   height: 38px;
-  border-radius: 10px;
-  background: var(--green);
+  border-radius: 22.37%;
+  clip-path: url(#apple-squircle-clip);
+  background: transparent;
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 1.22rem;
-  color: #ffffff;
-  box-shadow: 0 2px 6px rgba(72, 187, 120, 0.25);
   flex-shrink: 0;
+  box-shadow: 0 2px 8px rgba(16, 185, 129, 0.25);
   transform: none !important;
   transition: none !important;
+  overflow: hidden;
 }
 .topbar-logo:hover .logo-icon-wrap,
 .topbar-logo:active .logo-icon-wrap {
@@ -195,7 +195,9 @@ body {
   width: 100%;
   height: 100%;
   display: block;
-  border-radius: inherit;
+  border-radius: 22.37%;
+  clip-path: url(#apple-squircle-clip);
+  object-fit: cover;
 }
 .topbar-logo .logo-title {
   font-size: 1.52rem;

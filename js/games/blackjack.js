@@ -257,14 +257,14 @@ const BlackjackGame = (() => {
     betArea.innerHTML = `
       <div class="bj-bet-setup">
         <div class="bj-bet-title">판돈 설정</div>
-        <div class="bj-bet-my-coins">내 보유 코인: <strong>${me.coins.toLocaleString()}</strong> 코인</div>
+        <div class="bj-bet-my-coins">보유 코인: <strong>${me.coins.toLocaleString()}</strong></div>
 
         ${!hasEnoughCoins ? `
           <div class="bj-bet-warning">
-            <i class="fa-solid fa-circle-exclamation"></i> 보유 코인이 부족합니다 (최소 100 코인 필요)
+            <i class="fa-solid fa-circle-exclamation"></i> 코인 부족 (최소 100)
           </div>
-          <button type="button" class="btn btn-secondary btn-sm" id="btn-bj-free-coins" style="margin-top:4px;">
-            <i class="fa-solid fa-coins"></i> 연습용 500 코인 충전
+          <button type="button" class="btn btn-secondary btn-sm" id="btn-bj-free-coins">
+            <i class="fa-solid fa-coins"></i> 500 충전
           </button>
         ` : ''}
 
@@ -272,7 +272,6 @@ const BlackjackGame = (() => {
           <button type="button" class="bj-bet-step-btn" id="bj-bet-minus" ${canDecrease ? '' : 'disabled'}>-${BET_STEP}</button>
           <div class="bj-bet-amount-display">
             <span class="bj-bet-amount-value">${me.bet.toLocaleString()}</span>
-            <span class="bj-bet-amount-label">판돈</span>
           </div>
           <button type="button" class="bj-bet-step-btn" id="bj-bet-plus" ${canIncrease ? '' : 'disabled'}>+${BET_STEP}</button>
         </div>
@@ -284,8 +283,8 @@ const BlackjackGame = (() => {
             return `
               <div class="bj-bet-player-pill ${isPMe ? 'is-me' : ''} ${pReady ? 'ready' : ''}">
                 <span class="bj-bpp-name">${_escapeHtml(p.name)}</span>
-                <span class="bj-bpp-bet">${p.bet.toLocaleString()} 코인</span>
-                <span class="bj-bpp-status">${pReady ? '준비완료' : '설정중'}</span>
+                <span class="bj-bpp-bet">${p.bet.toLocaleString()}</span>
+                <span class="bj-bpp-status">${pReady ? '준비' : '대기'}</span>
               </div>
             `;
           }).join('')}
@@ -293,16 +292,16 @@ const BlackjackGame = (() => {
 
         <div class="bj-bet-actions-row">
           <button type="button" class="bj-bet-confirm-btn ${isReady ? 'is-ready' : ''}" id="bj-bet-confirm" ${!hasEnoughCoins ? 'disabled' : ''}>
-            ${isReady ? '판돈 변경하기' : '판돈 결정 (준비)'}
+            ${isReady ? '준비 취소' : '준비'}
           </button>
 
           ${_isHost ? `
             <button type="button" class="bj-bet-start-btn" id="bj-bet-start" ${canStartGame ? '' : 'disabled'}>
-              게임 시작
+              시작
             </button>
           ` : `
             <div class="bj-bet-guest-wait">
-              ${isReady ? '방장이 게임을 시작할 때까지 대기 중입니다...' : '판돈을 결정하고 준비를 완료해 주세요.'}
+              ${isReady ? '방장 시작 대기 중' : '판돈을 정하고 준비를 눌러주세요'}
             </div>
           `}
         </div>
@@ -734,26 +733,23 @@ const BlackjackGame = (() => {
 
     _container.innerHTML = `
       <div class="bj-container">
-        <!-- 상단 정보 바 -->
+        <!-- 상단 정보 바 (단순하고 직관적인 턴 인디케이터) -->
         <div class="bj-top-bar">
           <div class="turn-indicator" id="bj-turn-indicator" style="margin:0;">
             <span class="turn-label" id="bj-turn-label">
               <i class="fa-solid fa-diamond"></i>
-              <span id="bj-turn-text">블랙잭 준비 중</span>
+              <span id="bj-turn-text">블랙잭</span>
             </span>
-          </div>
-          <div class="bj-top-info">
-            <span class="bj-round-pill" id="bj-round-pill">ROUND 1</span>
           </div>
         </div>
 
-        <!-- 중앙 테이블 (단순하고 차분한 그린 테이블 매트) -->
+        <!-- 중앙 테이블 (차분하고 매트한 카지노 그린) -->
         <div class="bj-table-mat custom-scroll">
           <!-- 딜러 영역 -->
           <div class="bj-dealer-area" id="bj-dealer-area">
             <div class="bj-dealer-label">DEALER</div>
             <div class="bj-dealer-cards" id="bj-dealer-cards"></div>
-            <div class="bj-dealer-score" id="bj-dealer-score">0</div>
+            <div class="bj-dealer-score" id="bj-dealer-score"></div>
           </div>
 
           <!-- 베팅 화면 (게임 진입 전 판돈 설정) -->
@@ -763,15 +759,13 @@ const BlackjackGame = (() => {
           <div class="bj-players-row" id="bj-players-row"></div>
         </div>
 
-        <!-- 하단 액션 버튼 (내 차례에만 활성화) -->
+        <!-- 하단 액션 버튼 (내 차례에만 활성화, 단순하고 명료한 Hit / Stand) -->
         <div class="bj-action-controls controls-disabled" id="bj-action-controls">
           <button type="button" class="bj-act-btn bj-btn-hit" data-act="hit">
-            <span class="bj-act-main"><i class="fa-solid fa-plus"></i> Hit</span>
-            <span class="bj-act-sub">카드 받기</span>
+            <i class="fa-solid fa-plus"></i> Hit
           </button>
           <button type="button" class="bj-act-btn bj-btn-stand" data-act="stand">
-            <span class="bj-act-main"><i class="fa-solid fa-hand"></i> Stand</span>
-            <span class="bj-act-sub">차례 마치기</span>
+            <i class="fa-solid fa-hand"></i> Stand
           </button>
         </div>
       </div>
@@ -800,10 +794,6 @@ const BlackjackGame = (() => {
   function _syncAndRender() {
     if (!_container) return;
 
-    // 라운드 표시
-    const roundPill = document.getElementById('bj-round-pill');
-    if (roundPill) roundPill.textContent = `ROUND ${_state.round}`;
-
     // 딜러 영역 표시
     const dealerArea = document.getElementById('bj-dealer-area');
     const dealerCardsEl = document.getElementById('bj-dealer-cards');
@@ -829,10 +819,11 @@ const BlackjackGame = (() => {
             else if (val > 21) scoreStr += ' (Bust)';
             dealerScoreEl.textContent = scoreStr;
             dealerScoreEl.className = 'bj-dealer-score' + (val > 21 ? ' bust' : '');
+            dealerScoreEl.style.display = 'block';
           } else {
-            const openVal = _state.dealerCards[0] ? _calcHandValue([_state.dealerCards[0]]) : 0;
-            dealerScoreEl.textContent = `${openVal} + ?`;
-            dealerScoreEl.className = 'bj-dealer-score';
+            // 진행 중에는 딜러 점수 숫자를 띄우지 않고 카드만 깔끔하게 보여줌
+            dealerScoreEl.textContent = '';
+            dealerScoreEl.style.display = 'none';
           }
         }
       }
@@ -860,6 +851,7 @@ const BlackjackGame = (() => {
           const isCurTurn = idx === _state.currentTurnIdx && _state.phase === 'playing';
           const val = _calcHandValue(p.cards);
 
+          // 상태 태그 (Bust, Stand 등)
           let statusTagHtml = '';
           if (p.status === 'bust') {
             statusTagHtml = '<span class="bj-status-tag bust">Bust</span>';
@@ -867,28 +859,49 @@ const BlackjackGame = (() => {
             statusTagHtml = '<span class="bj-status-tag blackjack">Blackjack</span>';
           } else if (p.status === 'stand') {
             statusTagHtml = '<span class="bj-status-tag stand">Stand</span>';
-          } else if (_state.phase === 'playing' && isCurTurn) {
-            statusTagHtml = '<span class="bj-status-tag active">차례</span>';
           }
 
+          // 점수 노출 로직: 내 점수는 항상 보이고, 상대방 점수는 결과 발표 때만 공개!
+          const isResultPhase = _state.phase === 'result';
+          const shouldShowScore = isMe || isResultPhase;
+
+          let scoreDisplayHtml = '';
+          if (shouldShowScore && p.cards.length > 0) {
+            scoreDisplayHtml = `
+              <div class="bj-ps-score">
+                <span class="bj-score-val">${val}</span>
+                ${statusTagHtml}
+              </div>
+            `;
+          } else if (statusTagHtml) {
+            scoreDisplayHtml = `
+              <div class="bj-ps-score">
+                ${statusTagHtml}
+              </div>
+            `;
+          } else {
+            scoreDisplayHtml = '<div class="bj-ps-score bj-score-placeholder"></div>';
+          }
+
+          // 결과 텍스트 (단순화: +1,000 / -100 / 무승부)
           let resultText = '';
           let resultClass = '';
-          if (_state.phase === 'result' && p.result) {
+          if (isResultPhase && p.result) {
             switch (p.result) {
               case 'win':
-                resultText = `+${p.payout.toLocaleString()} 코인 승리`;
+                resultText = `+${p.payout.toLocaleString()}`;
                 resultClass = 'win';
                 break;
               case 'blackjack_win':
-                resultText = `+${p.payout.toLocaleString()} 코인 (BJ 1.5배)`;
+                resultText = `+${p.payout.toLocaleString()} (BJ)`;
                 resultClass = 'win';
                 break;
               case 'push':
-                resultText = `${p.bet.toLocaleString()} 코인 반환 (무승부)`;
+                resultText = '무승부';
                 resultClass = 'push';
                 break;
               case 'lose':
-                resultText = `-${p.bet.toLocaleString()} 코인 패배`;
+                resultText = `-${p.bet.toLocaleString()}`;
                 resultClass = 'lose';
                 break;
             }
@@ -902,19 +915,15 @@ const BlackjackGame = (() => {
                 <div class="bj-ps-avatar" style="background:${p.avatarColor || '#38a169'};">
                   <i class="${p.avatarIcon || 'fa-solid fa-user'}"></i>
                 </div>
-                <div class="bj-ps-name">${_escapeHtml(p.name)}${isMe ? ' (나)' : ''}</div>
+                <div class="bj-ps-name">${_escapeHtml(p.name)}</div>
               </div>
 
-              <div class="bj-ps-cards">${cardsHtml || '<div class="bj-no-cards">대기</div>'}</div>
+              <div class="bj-ps-cards">${cardsHtml || '<div class="bj-no-cards">-</div>'}</div>
 
-              <div class="bj-ps-score">
-                <span>합계: <strong>${val}</strong></span>
-                ${statusTagHtml}
-              </div>
+              ${scoreDisplayHtml}
 
               <div class="bj-ps-info">
-                <span class="bj-ps-bet">판돈: ${p.bet.toLocaleString()}</span>
-                <span class="bj-ps-coins"><i class="fa-solid fa-coins"></i> ${p.coins.toLocaleString()}</span>
+                <span class="bj-ps-bet"><i class="fa-solid fa-coins"></i> ${p.bet.toLocaleString()}</span>
               </div>
 
               ${resultText ? `<div class="bj-ps-result ${resultClass}">${resultText}</div>` : ''}
@@ -957,19 +966,19 @@ const BlackjackGame = (() => {
 
     if (_state.phase === 'betting') {
       if (turnLabelEl) turnLabelEl.className = 'turn-label';
-      turnTextEl.textContent = '판돈을 설정하세요 (인당 100단위)';
+      turnTextEl.textContent = '판돈 설정 중';
       return;
     }
 
     if (_state.phase === 'dealer') {
       if (turnLabelEl) turnLabelEl.className = 'turn-label opp-turn';
-      turnTextEl.textContent = '딜러 카드 확인 중...';
+      turnTextEl.textContent = '딜러 차례';
       return;
     }
 
     if (_state.phase === 'result') {
       if (turnLabelEl) turnLabelEl.className = 'turn-label';
-      turnTextEl.textContent = '라운드 결과 발표';
+      turnTextEl.textContent = '결과';
       return;
     }
 
@@ -980,7 +989,7 @@ const BlackjackGame = (() => {
     if (turnLabelEl) {
       turnLabelEl.className = 'turn-label ' + (isMyTurn ? 'my-turn' : 'opp-turn');
     }
-    turnTextEl.textContent = isMyTurn ? `내 차례 (${_turnTimeLeft}초)` : `${curPlayer.name} 님의 차례 (${_turnTimeLeft}초)`;
+    turnTextEl.textContent = isMyTurn ? `내 차례 (${_turnTimeLeft}s)` : `${curPlayer.name} (${_turnTimeLeft}s)`;
   }
 
   /* ═══════════════════════════════════════════════════════════════════

@@ -91,10 +91,19 @@
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
   <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
   <script src="js/i18n.js"></script>
-  <link rel="stylesheet" href="css/style.css?v=1.19.0" />
-  <link rel="stylesheet" href="css/games.css?v=1.19.0" />
+  <link rel="stylesheet" href="css/style.css?v=1.19.1" />
+  <link rel="stylesheet" href="css/games.css?v=1.19.1" />
 </head>
 <body>
+
+<!-- 🍎 애플 공식 앱 아이콘 스쿼클(Squircle / Superellipse) 클립패스 🍎 -->
+<svg width="0" height="0" style="position:absolute;width:0;height:0;overflow:hidden;pointer-events:none;" aria-hidden="true">
+  <defs>
+    <clipPath id="apple-squircle-clip" clipPathUnits="objectBoundingBox">
+      <path d="M 1,0.6877 C 1,0.69844 1,0.70918 0.99992,0.71969 C 0.99988,0.72873 0.99977,0.73777 0.99953,0.7468 C 0.99826,0.80047 0.99277,0.84229 0.96941,0.87762 C 0.94605,0.91295 0.91295,0.94605 0.87762,0.96941 C 0.84229,0.99277 0.80047,0.99826 0.7468,0.99953 C 0.73777,0.99977 0.72873,0.99988 0.71969,0.99992 C 0.70918,1 0.69844,1 0.6877,1 L 0.3123,1 C 0.30156,1 0.29082,1 0.28031,0.99992 C 0.27127,0.99988 0.26223,0.99977 0.2532,0.99953 C 0.19953,0.99826 0.15771,0.99277 0.12238,0.96941 C 0.08705,0.94605 0.05395,0.91295 0.03059,0.87762 C 0.00723,0.84229 0.00174,0.80047 0.00047,0.7468 C 0.00023,0.73777 0.00012,0.72873 0.00008,0.71969 C 0,0.70918 0,0.69844 0,0.6877 L 0,0.3123 C 0,0.30156 0,0.29082 0.00008,0.28031 C 0.00012,0.27127 0.00023,0.26223 0.00047,0.2532 C 0.00174,0.19953 0.00723,0.15771 0.03059,0.12238 C 0.05395,0.08705 0.08705,0.05395 0.12238,0.03059 C 0.15771,0.00723 0.19953,0.00174 0.2532,0.00047 C 0.26223,0.00023 0.27127,0.00012 0.28031,0.00008 C 0.29082,0 0.30156,0 0.3123,0 L 0.6877,0 C 0.69844,0 0.70918,0 0.71969,0.00008 C 0.72873,0.00012 0.73777,0.00023 0.7468,0.00047 C 0.80047,0.00174 0.84229,0.00723 0.87762,0.03059 C 0.91295,0.05395 0.94605,0.08705 0.96941,0.12238 C 0.99277,0.15771 0.99826,0.19953 0.99953,0.2532 C 0.99977,0.26223 0.99988,0.27127 0.99992,0.28031 C 1,0.29082 1,0.30156 1,0.3123 Z" />
+    </clipPath>
+  </defs>
+</svg>
 
 <!-- ═══════════════════════════════════════════════════════════════
      SCREEN: HOME
@@ -110,7 +119,7 @@
     <div class="room-title">
       <div class="topbar-logo">
         <div class="logo-icon-wrap">
-          <img src="favicon.png" alt="가치아케이드 로고" class="topbar-logo-svg" />
+          <img src="favicon.svg" alt="가치아케이드 로고" class="topbar-logo-svg" />
         </div>
         <span class="logo-title">가치아케이드</span>
       </div>
@@ -1374,12 +1383,12 @@
         <!-- 브랜드 & 버전 카드 -->
         <div class="about-brand-card">
           <div class="about-logo-badge">
-            <img src="favicon.png" alt="가치아케이드 로고" class="about-logo-svg" />
+            <img src="favicon.svg" alt="가치아케이드 로고" class="about-logo-svg" />
           </div>
           <div class="about-brand-info">
             <div class="about-title-row">
               <h4 class="about-app-name">GachiArcade</h4>
-              <span class="about-version-tag">v1.19.0</span>
+              <span class="about-version-tag">v1.19.1</span>
             </div>
           </div>
         </div>
@@ -1392,6 +1401,10 @@
           </div>
           <div class="settings-changelog-box" id="settings-changelog-box" style="height: 140px; overflow-y: auto;">
             <div class="changelog-entry current">
+              <span class="changelog-ver">[v1.19.1]</span>
+              <span class="changelog-text">블랙잭 인게임 UI 미니멀 정돈 (상대방 및 딜러 점수 비공개 처리 후 쇼다운 시 공개, 불필요한 라벨 및 AI스러운 장황한 문구 대폭 제거, 버튼 및 테이블 매트 플랫 디자인 마감)</span>
+            </div>
+            <div class="changelog-entry">
               <span class="changelog-ver">[v1.19.0]</span>
               <span class="changelog-text">신규 블랙잭(Blackjack) 게임 추가 (2~5인 멀티 & AI 봇, Hit/Stand, 보유 코인 판돈 베팅, 캐주얼 SVG 카드, 100단위 판돈 조절)</span>
             </div>
@@ -2104,12 +2117,12 @@
 <script src="js/games/yacht.js"></script>
 <script src="js/games/seotda.js"></script>
 <script src="js/games/minesweeper.js"></script>
-<script src="js/games/blackjack.js?v=1.19.0"></script>
+<script src="js/games/blackjack.js?v=1.19.1"></script>
 <script type="module" src="js/firebase.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="js/supabase-config.js"></script>
 <script src="js/supabase.js"></script>
-<script src="js/app.js?v=1.19.0"></script>
+<script src="js/app.js?v=1.19.1"></script>
 
 </body>
 </html>
