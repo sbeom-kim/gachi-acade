@@ -7,6 +7,17 @@
  */
 const YutnoriGame = (() => {
   'use strict';
+  let _yutReleaseHandler = null;
+
+  function _cleanupGlobalListeners() {
+    if (_yutReleaseHandler) {
+      window.removeEventListener('pointerup', _yutReleaseHandler);
+      window.removeEventListener('pointercancel', _yutReleaseHandler);
+      window.removeEventListener('mouseup', _yutReleaseHandler);
+      window.removeEventListener('touchend', _yutReleaseHandler);
+      _yutReleaseHandler = null;
+    }
+  }
 
   /* =====================================================================
      0. 윷놀이 29개 노드 & 윷패 정의
@@ -178,6 +189,7 @@ const YutnoriGame = (() => {
 
   function destroy() {
     _stopGaugeCharge();
+    _cleanupGlobalListeners();
     if (typeof P2P !== 'undefined') {
       P2P.offMessage(onMessage);
     }
@@ -825,12 +837,15 @@ const YutnoriGame = (() => {
     if (!_container) return;
 
     _container.innerHTML = [
-      '<div class="yut-header-bar">',
-      '  <div class="turn-indicator" id="yut-turn-indicator" style="margin: 0;">',
+      '<div class="yut-header-bar game-hud-bar">',
+      '  <div class="turn-indicator" id="yut-turn-indicator">',
       '    <span class="turn-label" id="yut-turn-label">',
       '      <i class="fa-solid fa-dice"></i>',
       '      <span id="yut-turn-text">턴 준비 중...</span>',
       '    </span>',
+      '  </div>',
+      '  <div class="game-hud-group">',
+      '    <span class="game-hud-pill is-accent"><i class="fa-solid fa-flag-checkered"></i> 말 4개 선착 완주</span>',
       '  </div>',
       '</div>',
       '',
@@ -930,6 +945,9 @@ const YutnoriGame = (() => {
       _trigger3DRollAnimation(finalPower);
       _sendAction('ROLL_YUT', { power: finalPower });
     };
+
+    _cleanupGlobalListeners();
+    _yutReleaseHandler = releaseCharge;
 
     btn.addEventListener('pointerdown', startCharge);
     window.addEventListener('pointerup', releaseCharge);
@@ -1047,7 +1065,7 @@ const YutnoriGame = (() => {
       turnTextEl.textContent = isMyTurn ? '내 턴' : (curPlayer.name + ' 턴');
     }
 
-    // 🌟 [모바일 UI] 인게임 프로필 카드에 완주 말 개수 (0/4) 실시간 표시
+    // 🌟 인게임 프로필 카드의 단일 완주 말 개수 (0/4) 실시간 동기화 (중복 생성 방지)
     if (state && Array.isArray(state.players)) {
       state.players.forEach((p, idx) => {
         const itemEl = document.getElementById('gsp-item-' + idx) ||
@@ -1058,8 +1076,8 @@ const YutnoriGame = (() => {
           if (!scoreBadge) {
             scoreBadge = document.createElement('span');
             scoreBadge.className = 'yut-gsp-finished-badge';
-            const metaEl = itemEl.querySelector('.gsp-info') || itemEl.querySelector('.gsp-meta') || itemEl;
-            metaEl.appendChild(scoreBadge);
+            const tagEl = itemEl.querySelector('.gsp-tag') || itemEl.querySelector('.gsp-info') || itemEl.querySelector('.gsp-meta') || itemEl;
+            tagEl.appendChild(scoreBadge);
           }
           const finCount = p.finishedCount || 0;
           scoreBadge.innerHTML = `<i class="fa-solid fa-flag-checkered"></i> ${finCount}/${NUM_PIECES}`;

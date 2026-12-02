@@ -225,8 +225,8 @@ const AlkkagiGame = (() => {
     _container.innerHTML = `
       <div class="alkkagi-wrap">
         
-        <!-- 상단 헤더: 턴 알림 + 우측 기권 버튼 -->
-        <div class="alkkagi-header-area">
+        <!-- 상단 HUD 바: 턴 알림 + 안내 + 우측 기권 버튼 (통일 규격) -->
+        <div class="alkkagi-header-area game-hud-bar">
           <div class="turn-indicator">
             <span class="turn-label my-turn" id="ak-turn-label">
               <i class="fa-solid fa-chess-board"></i>
@@ -234,7 +234,8 @@ const AlkkagiGame = (() => {
             </span>
           </div>
 
-          <div class="alkkagi-header-actions">
+          <div class="alkkagi-header-actions game-hud-group">
+            <span class="game-hud-pill is-neutral"><i class="fa-solid fa-hand-pointer"></i> 드래그 발사</span>
             <button type="button" class="btn-game-resign" id="btn-ak-resign" title="대국 기권">
               <i class="fa-regular fa-flag"></i>
               <span>기권</span>

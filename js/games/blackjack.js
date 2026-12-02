@@ -733,12 +733,17 @@ const BlackjackGame = (() => {
 
     _container.innerHTML = `
       <div class="bj-container">
-        <!-- 상단 정보 바 (단순하고 직관적인 턴 인디케이터) -->
-        <div class="bj-top-bar">
-          <div class="turn-indicator" id="bj-turn-indicator" style="margin:0;">
+        <!-- 상단 HUD 바 (턴 인디케이터 & 목표 안내 · 통일 규격) -->
+        <div class="bj-top-bar game-hud-bar">
+          <div class="turn-indicator" id="bj-turn-indicator">
             <span class="turn-label" id="bj-turn-label">
               <i class="fa-solid fa-diamond"></i>
               <span id="bj-turn-text">블랙잭</span>
+            </span>
+          </div>
+          <div class="game-hud-group">
+            <span class="game-hud-pill is-accent">
+              <i class="fa-solid fa-crown"></i> 목표 21
             </span>
           </div>
         </div>

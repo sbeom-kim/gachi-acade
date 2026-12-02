@@ -977,23 +977,24 @@ const CatchmindGame = (() => {
           ">다음 라운드 준비 중...</div>
         </div>
 
-        <div class="cm-header-card card">
-          <div class="cm-meta-row">
-
-            <span class="cm-round-badge" id="cm-round-badge">Round ${round}/${totalRounds}</span>
-            <div class="cm-score-badge-header" id="cm-score-badge-header" style="
-              display: inline-flex; align-items: center; gap: 5px; font-size: 0.82rem; font-weight: 800; color: #d97706;
-            ">
-              <i class="fa-solid fa-star" style="color:#f59e0b;"></i>
-              <span id="cm-my-score-display">내 점수: 0점</span>
+        <div class="cm-header-card card game-hud-bar is-stacked">
+          <div class="cm-meta-row game-hud-row">
+            <div class="game-hud-group">
+              <span class="cm-round-badge game-hud-pill is-purple" id="cm-round-badge">Round ${round}/${totalRounds}</span>
+              <div class="cm-score-badge-header game-hud-pill is-warn" id="cm-score-badge-header">
+                <i class="fa-solid fa-star"></i>
+                <span id="cm-my-score-display">내 점수: 0점</span>
+              </div>
             </div>
-            <div class="cm-drawer-badge">
-              <i class="fa-solid fa-palette"></i>
-              <span id="cm-drawer-name">출제자 준비 중...</span>
-            </div>
-            <div class="cm-timer-badge" id="cm-timer-badge">
-              <i class="fa-solid fa-stopwatch"></i>
-              <span id="cm-timer-text">180</span>초
+            <div class="game-hud-group">
+              <div class="cm-drawer-badge game-hud-pill is-info">
+                <i class="fa-solid fa-palette"></i>
+                <span id="cm-drawer-name">출제자 준비 중...</span>
+              </div>
+              <div class="cm-timer-badge" id="cm-timer-badge">
+                <i class="fa-solid fa-stopwatch"></i>
+                <span id="cm-timer-text">180</span>초
+              </div>
             </div>
           </div>
 
@@ -1132,6 +1133,8 @@ const CatchmindGame = (() => {
   /* ═══════════════════════════════════════════════════════════════
      고성능 Stroke 벡터 캔버스 렌더링 & Undo/Redo 엔진
      ═══════════════════════════════════════════════════════════════ */
+  let _cmOutsideClickHandler = null;
+
   function _initCanvas() {
     canvas = document.getElementById('cm-canvas');
     if (!canvas) return;
@@ -1669,13 +1672,17 @@ const CatchmindGame = (() => {
         colorPopup.style.display = isVisible ? 'none' : 'flex';
         if (!isVisible) _initColorWheel();
       });
-      document.addEventListener('click', (e) => {
+      if (_cmOutsideClickHandler) {
+        document.removeEventListener('click', _cmOutsideClickHandler);
+      }
+      _cmOutsideClickHandler = (e) => {
         if (colorPopup && colorPopup.style.display === 'flex') {
           if (!colorPopup.contains(e.target) && e.target !== rainbowBtn) {
             colorPopup.style.display = 'none';
           }
         }
-      });
+      };
+      document.addEventListener('click', _cmOutsideClickHandler);
       const confirmBtn = document.getElementById('cm-color-confirm');
       if (confirmBtn) {
         confirmBtn.addEventListener('click', () => {
@@ -2837,6 +2844,12 @@ const CatchmindGame = (() => {
   function destroy() {
     P2P.offMessage(_onMessage);
     window.removeEventListener('keydown', _handleGlobalKeyDown);
+    window.removeEventListener('mousemove', _onPointerMove);
+    window.removeEventListener('mouseup', _onPointerUp);
+    if (_cmOutsideClickHandler) {
+      document.removeEventListener('click', _cmOutsideClickHandler);
+      _cmOutsideClickHandler = null;
+    }
     if (canvas) {
       canvas.removeEventListener('mousemove', _onCanvasHoverMove);
       canvas.removeEventListener('mouseenter', _onCanvasMouseEnter);

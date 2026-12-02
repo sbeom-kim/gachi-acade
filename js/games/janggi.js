@@ -133,8 +133,8 @@ const JanggiGame = (() => {
     _container.innerHTML = `
       <div class="janggi-wrap">
         
-        <!-- 상단 헤더: 턴 알림 + 담백한 '장군' 알림 + 우측 기권 버튼 -->
-        <div class="janggi-header-area">
+        <!-- 상단 HUD 바: 턴 알림 + '장군' 배지 + 우측 기권 버튼 (통일 규격) -->
+        <div class="janggi-header-area game-hud-bar">
           <div class="turn-indicator">
             <span class="turn-label my-turn" id="jg-turn-label">
               <i class="fa-solid fa-chess-board"></i>
@@ -142,7 +142,7 @@ const JanggiGame = (() => {
             </span>
           </div>
 
-          <div class="janggi-header-actions" style="display:flex; align-items:center; gap:8px;">
+          <div class="janggi-header-actions game-hud-group">
             <!-- 🌟 담백한 '장군' 배지 -->
             <div class="janggi-status-badge hidden" id="jg-status-badge">
               <i class="fa-solid fa-triangle-exclamation"></i>

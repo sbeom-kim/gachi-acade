@@ -114,15 +114,15 @@ const ChessGame = (() => {
 
     _container.innerHTML = `
       <div class="chess-wrap">
-        <!-- 상단 헤더: 턴 인디케이터 & 우측 기권 버튼 (통일 규격) -->
-        <div class="chess-header-area">
+        <!-- 상단 HUD 바: 턴 인디케이터 & 상태/기권 (통일 규격) -->
+        <div class="chess-header-area game-hud-bar">
           <div class="turn-indicator">
             <span class="turn-label" id="chess-turn-label">
               <i class="fa-solid fa-chess"></i>
               <span id="chess-turn-text">내 턴</span>
             </span>
           </div>
-          <div class="chess-header-actions" style="display:flex; align-items:center; gap:8px;">
+          <div class="chess-header-actions game-hud-group">
             <div class="chess-status-badge hidden" id="chess-status-badge">
               <i class="fa-solid fa-triangle-exclamation"></i>
               <span id="chess-status-text">체크!</span>

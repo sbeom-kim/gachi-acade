@@ -84,19 +84,16 @@ const WordchainGame = (() => {
 
     container.innerHTML = `
       <div class="wordchain-wrap">
-        <!-- 턴 알림 & 상단 전체/턴 게이지 -->
-        <div class="wc-header-area">
-          <div style="display:flex;align-items:center;justify-content:space-between;width:100%;">
-            <div class="turn-indicator" style="margin-bottom:0;">
+        <!-- 상단 HUD 바: 턴 알림 & 라운드 & 턴 게이지 (통일 규격) -->
+        <div class="wc-header-area game-hud-bar is-stacked">
+          <div class="game-hud-row">
+            <div class="turn-indicator">
               <span class="turn-label" id="wc-turn-label">
                 <i class="fa-solid fa-comments"></i>
                 <span id="wc-turn-text">턴 준비 중...</span>
               </span>
             </div>
-            <span id="wc-round-badge" style="
-              font-size:0.82rem;font-weight:900;
-              background:transparent;border:none;color:var(--green-deep);
-            "><i class="fa-solid fa-flag"></i> Round ${currentRound} / ${MAX_ROUNDS}</span>
+            <span id="wc-round-badge" class="game-hud-pill is-accent"><i class="fa-solid fa-flag"></i> Round ${currentRound} / ${MAX_ROUNDS}</span>
           </div>
           <div class="wc-timer-bars">
             <div class="timer-bar-wrap" title="현재 턴 남은 시간">

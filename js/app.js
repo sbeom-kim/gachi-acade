@@ -4609,6 +4609,39 @@
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') {
       _closeHostActionMenu();
+      if ($('overlay-confirm-modal') && !$('overlay-confirm-modal').classList.contains('hidden')) return;
+      if ($('overlay-room-password') && !$('overlay-room-password').classList.contains('hidden')) {
+        $('overlay-room-password').classList.add('hidden');
+        return;
+      }
+      if ($('overlay-mobile-code-join') && !$('overlay-mobile-code-join').classList.contains('hidden')) {
+        _closeMobileCodeJoinModal();
+        return;
+      }
+      if ($('overlay-mc-guide') && !$('overlay-mc-guide').classList.contains('hidden')) {
+        _closeMinecraftGuide();
+        return;
+      }
+      if ($('auth-modal') && !$('auth-modal').classList.contains('hidden')) {
+        _closeAuthModal();
+        return;
+      }
+      if ($('modal-friends') && !$('modal-friends').classList.contains('hidden')) {
+        _closeFriendsModal();
+        return;
+      }
+      if ($('stats-modal') && !$('stats-modal').classList.contains('hidden')) {
+        _closeStatsModal();
+        return;
+      }
+      if ($('lobby-profile-card') && !$('lobby-profile-card').classList.contains('hidden')) {
+        _closeProfileModal();
+        return;
+      }
+      if ($('overlay-settings') && !$('overlay-settings').classList.contains('hidden')) {
+        _closeSettingsModal();
+        return;
+      }
     }
   });
 
@@ -8410,10 +8443,10 @@
         finCount = window.Yutnori.getPlayerFinishedCount(idx);
       }
       const badge = `<span style="display:inline-block;width:9px;height:9px;border-radius:50%;background:${clr};vertical-align:middle;margin-right:3px;"></span>`;
-      const fin = `<span style="color:var(--t3);font-size:0.72rem;"><i class="fa-solid fa-flag-checkered"></i> ${finCount}/4</span>`;
-      return fin + (isTurn
-        ? ` <span style="color:${clr};font-weight:900;">${turnIcon} ${badge}${lbl} (턴)</span>`
-        : ` <span style="${idleStyle}">${badge}${lbl}</span>`);
+      const fin = `<span class="yut-gsp-finished-badge"><i class="fa-solid fa-flag-checkered"></i> ${finCount}/4</span>`;
+      return (isTurn
+        ? `<span style="color:${clr};font-weight:900;">${turnIcon} ${badge}${lbl} (턴)</span>`
+        : `<span style="${idleStyle}">${badge}${lbl}</span>`) + fin;
 
     } else {
       // 야추, 베스킨31, 끝말잇기, 룰렛 등

@@ -711,16 +711,16 @@ const SeotdaGame = (() => {
 
     _container.innerHTML = `
       <div class="seotda-container">
-        <!-- 1. 상단 정보 바 (단일 턴 인디케이터 & 족보 가이드 버튼) -->
-        <div class="seotda-top-bar">
-          <div class="turn-indicator" id="seotda-turn-indicator" style="margin:0;">
+        <!-- 1. 상단 HUD 바 (단일 턴 인디케이터 & 족보 가이드 버튼 · 통일 규격) -->
+        <div class="seotda-top-bar game-hud-bar">
+          <div class="turn-indicator" id="seotda-turn-indicator">
             <span class="turn-label" id="seotda-turn-label">
               <i class="fa-solid fa-scroll"></i>
               <span id="seotda-turn-text">섯다 시작 준비 중...</span>
             </span>
           </div>
-          <div class="seotda-top-actions">
-            <button type="button" class="btn btn-secondary btn-sm" id="btn-seotda-rules">
+          <div class="seotda-top-actions game-hud-group">
+            <button type="button" class="btn-hud-action" id="btn-seotda-rules">
               <i class="fa-solid fa-book-open"></i> <span>족보표</span>
             </button>
           </div>

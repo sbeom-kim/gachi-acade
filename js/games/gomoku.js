@@ -38,15 +38,15 @@ const GomokuGame = (() => {
 
     container.innerHTML = `
       <div class="gomoku-wrap">
-        <!-- 상단 헤더: 턴 인디케이터 & 우측 기권 버튼 (통일 규격) -->
-        <div class="gomoku-header-area">
+        <!-- 상단 HUD 바: 턴 인디케이터 & 우측 기권 버튼 (통일 규격) -->
+        <div class="gomoku-header-area game-hud-bar">
           <div class="turn-indicator" id="gm-turn-indicator">
             <span class="turn-label" id="gm-turn-label">
               <i class="fa-solid fa-circle"></i>
               <span id="gm-turn-text">내 턴</span>
             </span>
           </div>
-          <div class="gomoku-header-actions">
+          <div class="gomoku-header-actions game-hud-group">
             <button type="button" class="btn-game-resign" id="btn-gm-resign" title="대국 기권">
               <i class="fa-regular fa-flag"></i>
               <span>기권</span>
@@ -57,9 +57,9 @@ const GomokuGame = (() => {
           <canvas id="gomoku-canvas" width="${CANVAS_SIZE}" height="${CANVAS_SIZE}"></canvas>
         </div>
         <div class="gomoku-info-card">
-          <span><b>[흑 선공]</b> ${p0Name}</span>
-          <span>VS</span>
-          <span><b>[백 후공]</b> ${p1Name}</span>
+          <span class="gm-match-side"><span class="gm-stone-dot is-black"></span><b>흑 선공</b> ${p0Name}</span>
+          <span class="gm-vs-pill">VS</span>
+          <span class="gm-match-side"><span class="gm-stone-dot is-white"></span><b>백 후공</b> ${p1Name}</span>
         </div>
       </div>
     `;

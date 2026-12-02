@@ -92,14 +92,17 @@ const TypingGame = (() => {
   function _renderLayout(container) {
     container.innerHTML = `
       <div class="typing-wrap">
-        <div class="typing-card card">
-          <!-- 라운드 배지 + 승리 현황 -->
-          <div class="typing-round-header" id="typing-round-header">
-            <span class="typing-round-badge" id="typing-round-badge">
-              <i class="fa-solid fa-flag"></i> Round ${currentRound} / ${MAX_ROUNDS}
-            </span>
-          </div>
+        <!-- 상단 HUD 바: 모드 안내 & 라운드 (통일 규격) -->
+        <div class="typing-hud-bar typing-round-header game-hud-bar" id="typing-round-header">
+          <span class="game-hud-pill is-info">
+            <i class="fa-solid fa-keyboard"></i> 실시간 속타 대결
+          </span>
+          <span class="typing-round-badge game-hud-pill is-accent" id="typing-round-badge">
+            <i class="fa-solid fa-flag"></i> Round ${currentRound} / ${MAX_ROUNDS}
+          </span>
+        </div>
 
+        <div class="typing-card card">
           <div class="typing-prompt-box" id="typing-prompt">
             <span style="color:var(--t4)"><i class="fa-solid fa-spinner fa-spin"></i> 문장을 준비하고 있습니다...</span>
           </div>

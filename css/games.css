@@ -49,10 +49,51 @@
 }
 
 /* ═══════════════════════════════════════════════════════════════════
-   인게임 상단 공통 턴 표시 & 기권 버튼 (미니멀 심플 디자인)
-   - 불필요한 배경색 박스를 완전히 제거하여 깔끔하고 세련된 텍스트 중심 UI
-   - 모든 게임에서 동일한 위치(좌측: 턴, 우측: 기권)와 통일된 색상 규칙 적용
+   인게임 상단 공통 HUD 바 (Casual Ink-Pop 통일 규격)
+   - 15종 모든 게임의 상단 정보성 UI를 단색 카드 + 굵은 검정 테두리로 통일
+   - 좌측: 턴/상태/안내, 우측: 라운드/목표/타이머/액션 버튼
    ═══════════════════════════════════════════════════════════════════ */
+.game-hud-bar {
+  width: 100%;
+  background: var(--bg-card);
+  border: 2.5px solid var(--border-ink);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-ink);
+  padding: 9px 14px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  flex-wrap: wrap;
+  box-sizing: border-box;
+  position: relative;
+  margin: 0 auto;
+}
+
+.game-hud-bar.is-stacked {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+}
+
+.game-hud-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 10px;
+  flex-wrap: wrap;
+  width: 100%;
+}
+
+.game-hud-group {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+
+/* 개별 게임 상단 바 너비 정렬 (게임판/카드 폭과 정밀 일치) */
 .in-game-top-bar,
 .gomoku-header-area,
 .chess-header-area,
@@ -63,11 +104,19 @@
   align-items: center;
   justify-content: space-between;
   width: 100%;
-  max-width: 580px;
-  margin: 0 auto 12px auto;
-  padding: 0 4px;
-  min-height: 36px;
+  margin: 0 auto;
+  min-height: 44px;
   position: relative;
+}
+
+.gomoku-header-area {
+  max-width: min(62vh, 580px, 100%);
+}
+.apple-hud-bar {
+  max-width: 652px;
+}
+.ms-hud-bar {
+  max-width: 520px;
 }
 
 .turn-indicator {
@@ -75,84 +124,201 @@
   align-items: center;
   margin-bottom: 0;
   text-align: left;
+  min-width: 0;
 }
 
-.turn-indicator .turn-label {
+/* 통일 턴 캡슐 필 */
+.turn-indicator .turn-label,
+.game-hud-bar .turn-label {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
-  padding: 2px 0;
-  background: transparent !important;
-  border: none !important;
-  box-shadow: none !important;
-  font-size: 0.95rem;
-  font-weight: 800;
-  color: var(--t2);
-  letter-spacing: -0.3px;
-  transition: all 0.2s ease;
+  gap: 7px;
+  padding: 5px 12px;
+  border-radius: 999px;
+  background: var(--bg-subtle) !important;
+  border: 2px solid var(--border-ink) !important;
+  box-shadow: var(--shadow-ink-xs) !important;
+  font-size: 0.84rem;
+  font-weight: 900;
+  color: var(--t1) !important;
+  letter-spacing: -0.2px;
+  line-height: 1.2;
+  white-space: nowrap;
+  transition: transform 0.15s ease, background 0.15s ease, color 0.15s ease;
 }
 
 .turn-indicator .turn-label i,
-.turn-indicator .turn-label .turn-dot {
-  font-size: 0.65rem;
+.turn-indicator .turn-label .turn-dot,
+.game-hud-bar .turn-label i {
+  font-size: 0.78rem;
   transition: all 0.2s ease;
 }
 
-/* 내 턴: 배경색 없이 상쾌한 그린 텍스트 + 생동감 있는 펄스 닷 */
+/* 내 턴: 단색 민트 그린 캡슐 + 잉크 테두리 */
 .turn-indicator .turn-label.my-turn,
+.game-hud-bar .turn-label.my-turn,
 .turn-label.my-turn {
-  color: var(--green, #83c774) !important;
-  background: transparent !important;
-  border: none !important;
-  box-shadow: none !important;
+  color: var(--green-deep) !important;
+  background: var(--green-tint) !important;
+  border: 2px solid var(--border-ink) !important;
+  box-shadow: var(--shadow-ink-sm) !important;
 }
-.turn-indicator .turn-label.my-turn i {
-  color: var(--green, #83c774) !important;
+.turn-indicator .turn-label.my-turn i,
+.game-hud-bar .turn-label.my-turn i {
+  color: var(--green) !important;
   animation: turnPulseDot 1.5s infinite;
 }
 
-/* 상대 턴: 배경색 없이 차분하고 안정적인 뮤트 그레이 텍스트 */
+/* 상대 턴: 차분한 단색 스톤 캡슐 */
 .turn-indicator .turn-label.opp-turn,
+.game-hud-bar .turn-label.opp-turn,
 .turn-label.opp-turn {
-  color: var(--t3, #94a3b8) !important;
-  background: transparent !important;
-  border: none !important;
+  color: var(--t2) !important;
+  background: var(--bg-subtle) !important;
+  border: 2px solid var(--border-ink) !important;
   box-shadow: none !important;
 }
-.turn-indicator .turn-label.opp-turn i {
-  color: var(--t3, #94a3b8) !important;
-  opacity: 0.7;
+.turn-indicator .turn-label.opp-turn i,
+.game-hud-bar .turn-label.opp-turn i {
+  color: var(--t3) !important;
+  opacity: 0.85;
 }
 
 @keyframes turnPulseDot {
   0%, 100% { transform: scale(1); opacity: 1; }
-  50% { transform: scale(1.3); opacity: 0.6; }
+  50% { transform: scale(1.25); opacity: 0.7; }
 }
 
-/* 인게임 공통 기권 버튼 */
+/* 공통 HUD 정보 알약 (라운드 / 점수 / 목표 / 타이머 / 상태) */
+.game-hud-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 11px;
+  border-radius: 999px;
+  border: 2px solid var(--border-ink);
+  background: var(--bg-subtle);
+  color: var(--t1);
+  font-size: 0.8rem;
+  font-weight: 850;
+  line-height: 1.2;
+  white-space: nowrap;
+  box-shadow: var(--shadow-ink-xs);
+  box-sizing: border-box;
+}
+.game-hud-pill i {
+  font-size: 0.76rem;
+}
+.game-hud-pill.is-accent {
+  background: var(--green-tint);
+  color: var(--green-deep);
+}
+.game-hud-pill.is-info {
+  background: var(--sky-tint);
+  color: #1d4ed8;
+}
+.game-hud-pill.is-warn {
+  background: var(--yellow-tint);
+  color: #854d0e;
+}
+.game-hud-pill.is-danger {
+  background: var(--coral-tint);
+  color: #b91c1c;
+}
+.game-hud-pill.is-purple {
+  background: var(--purple-tint);
+  color: #6d28d9;
+}
+.game-hud-pill.is-neutral {
+  background: var(--bg-subtle);
+  color: var(--t2);
+  box-shadow: none;
+}
+
+/* 타이머 통합 캡슐 (내부 .timer-text 상태 연동) */
+.game-hud-pill.is-timer {
+  background: var(--green-tint);
+  color: var(--green-deep);
+  font-variant-numeric: tabular-nums;
+  font-weight: 900;
+  padding: 4px 12px;
+  gap: 5px;
+}
+.game-hud-pill.is-timer .timer-text {
+  display: inline;
+  font-size: 0.94rem;
+  font-weight: 900;
+  color: inherit;
+  margin: 0;
+  line-height: 1;
+}
+.game-hud-pill.is-timer .hud-timer-unit {
+  font-size: 0.76rem;
+  font-weight: 800;
+  opacity: 0.85;
+}
+.game-hud-pill.is-timer:has(.warning) {
+  background: var(--yellow-tint);
+  color: #854d0e;
+}
+.game-hud-pill.is-timer:has(.critical) {
+  background: var(--coral-tint);
+  color: #b91c1c;
+  animation: cmBadgeBounce 0.85s infinite ease-in-out;
+}
+
+/* 상단 바 내부 인라인 힌트 텍스트 */
+.game-hud-hint {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.8rem;
+  font-weight: 750;
+  color: var(--t2);
+  min-width: 0;
+  line-height: 1.3;
+}
+.game-hud-hint i {
+  color: var(--sky);
+  flex-shrink: 0;
+}
+.game-hud-hint strong {
+  color: var(--t1);
+  font-weight: 900;
+}
+
+/* 인게임 공통 기권 / 상단 액션 버튼 */
 .btn-game-resign,
-.btn-jg-header-resign {
+.btn-jg-header-resign,
+.game-hud-bar .btn-hud-action {
   display: inline-flex;
   align-items: center;
   gap: 5px;
   padding: 5px 12px;
-  border-radius: 8px;
-  font-size: 0.82rem;
-  font-weight: 800;
+  border-radius: 999px;
+  font-size: 0.8rem;
+  font-weight: 850;
   background: var(--bg-card) !important;
-  color: var(--t2);
-  border: 2px solid var(--border-ink);
+  color: var(--t1) !important;
+  border: 2px solid var(--border-ink) !important;
   cursor: pointer;
   transition: transform 0.12s ease, box-shadow 0.12s ease, background 0.12s ease, color 0.12s ease;
-  margin-left: auto;
   box-shadow: var(--shadow-ink-sm) !important;
+  line-height: 1.2;
+  white-space: nowrap;
 }
 
 .btn-game-resign:hover,
 .btn-jg-header-resign:hover {
   background: var(--coral-tint) !important;
-  color: var(--coral) !important;
+  color: #b91c1c !important;
   border-color: var(--border-ink) !important;
+  transform: translate(-1px, -1px);
+}
+
+.game-hud-bar .btn-hud-action:hover {
+  background: var(--green-tint) !important;
+  color: var(--green-deep) !important;
   transform: translate(-1px, -1px);
 }
 
@@ -165,6 +331,11 @@
   overflow: hidden;
   margin-bottom: 14px;
   border: 2px solid var(--border-ink);
+}
+.game-hud-bar .timer-bar-wrap {
+  margin-bottom: 0 !important;
+  height: 9px;
+  max-width: none !important;
 }
 .timer-bar {
   height: 100%;
@@ -183,8 +354,8 @@
   margin-bottom: 6px;
   font-variant-numeric: tabular-nums;
 }
-.timer-text.warning  { color: var(--yellow); }
-.timer-text.critical { color: var(--coral); }
+.timer-text.warning  { color: #b45309; }
+.timer-text.critical { color: #dc2626; }
 
 /* =====================================================================
    오목 (반응형 유동적 바둑판)
@@ -226,17 +397,46 @@
 }
 
 .gomoku-info-card {
+  width: 100%;
+  max-width: min(62vh, 580px, 100%);
   background: var(--bg-card);
-  border: 2px solid var(--border-ink);
-  border-radius: var(--radius);
-  padding: 10px 24px;
+  border: 2.5px solid var(--border-ink);
+  border-radius: var(--radius-lg);
+  padding: 9px 16px;
   display: flex;
   align-items: center;
-  gap: 16px;
-  font-size: 0.95rem;
+  justify-content: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  font-size: 0.88rem;
   font-weight: 800;
+  color: var(--t1);
+  box-shadow: var(--shadow-ink);
+  box-sizing: border-box;
+}
+.gm-match-side {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.gm-stone-dot {
+  width: 13px;
+  height: 13px;
+  border-radius: 50%;
+  border: 2px solid var(--border-ink);
+  display: inline-block;
+  flex-shrink: 0;
+}
+.gm-stone-dot.is-black { background: #18181b; }
+.gm-stone-dot.is-white { background: #ffffff; }
+.gm-vs-pill {
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--bg-subtle);
+  border: 1.5px solid var(--border-ink);
+  font-size: 0.72rem;
+  font-weight: 900;
   color: var(--t2);
-  box-shadow: var(--shadow-ink-sm);
 }
 
 /* =====================================================================
@@ -246,7 +446,7 @@
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 20px;
+  gap: 14px;
   max-width: 680px;
   width: 100%;
   margin: 0 auto;
@@ -407,9 +607,6 @@
 }
 
 .wc-header-area {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
   width: 100%;
 }
 
@@ -970,13 +1167,14 @@
   align-items: center;
   justify-content: space-between;
   gap: 10px;
+  flex-wrap: wrap;
   width: 100%;
   max-width: 520px;
   background: var(--bg-card);
-  border: 2px solid var(--border-ink);
-  border-radius: var(--radius);
-  padding: 8px 14px;
-  box-shadow: var(--shadow-ink-sm);
+  border: 2.5px solid var(--border-ink);
+  border-radius: var(--radius-lg);
+  padding: 9px 14px;
+  box-shadow: var(--shadow-ink);
   box-sizing: border-box;
 }
 
@@ -1183,7 +1381,7 @@
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 20px;
+  gap: 14px;
   max-width: 820px;
   width: 100%;
   margin: 0 auto;
@@ -1330,25 +1528,21 @@
 }
 
 .chess-header-area {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
   width: 100%;
-  gap: 12px;
 }
 
 .chess-status-badge {
-  display: flex;
+  display: inline-flex;
   align-items: center;
-  gap: 6px;
-  padding: 6px 14px;
+  gap: 5px;
+  padding: 4px 11px;
   background: var(--coral-tint);
   border: 2px solid var(--border-ink);
-  color: var(--coral);
-  font-size: 0.85rem;
+  color: #b91c1c;
+  font-size: 0.8rem;
   font-weight: 900;
-  border-radius: var(--radius-sm);
-  box-shadow: var(--shadow-ink-sm);
+  border-radius: 999px;
+  box-shadow: var(--shadow-ink-xs);
   animation: checkPulse 1s infinite alternate ease-in-out;
 }
 
@@ -1363,10 +1557,10 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 8px 16px;
-  background: var(--bg-subtle);
-  border: 2px solid var(--border-ink);
-  border-radius: var(--radius);
+  padding: 8px 14px;
+  background: var(--bg-card);
+  border: 2.5px solid var(--border-ink);
+  border-radius: var(--radius-lg);
   box-shadow: var(--shadow-ink-sm);
   transition: all 0.2s ease;
   box-sizing: border-box;
@@ -1656,22 +1850,19 @@
 }
 
 .quoridor-header-area {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
   width: 100%;
-  gap: 12px;
 }
 
 .qd-goal-hint {
-  font-size: 0.8rem;
-  font-weight: 800;
+  font-size: 0.78rem;
+  font-weight: 850;
   color: var(--green-deep);
   background: var(--green-tint);
   border: 2px solid var(--border-ink);
-  padding: 5px 12px;
-  border-radius: var(--radius-sm);
+  padding: 4px 11px;
+  border-radius: 999px;
   white-space: nowrap;
+  box-shadow: var(--shadow-ink-xs);
 }
 
 /* 조작 모드 툴바 */
@@ -1680,12 +1871,12 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 10px;
+  gap: 8px;
   padding: 8px 12px;
   background: var(--bg-card);
-  border: 2px solid var(--border-ink);
-  border-radius: var(--radius);
-  box-shadow: var(--shadow-ink-sm);
+  border: 2.5px solid var(--border-ink);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-ink);
   box-sizing: border-box;
 }
 
@@ -2049,13 +2240,34 @@
     width: 100% !important;
     max-width: 100% !important;
     box-sizing: border-box !important;
-    padding: 0 4px !important;
   }
   .chess-clock-bar {
     width: 100% !important;
     max-width: 100% !important;
     box-sizing: border-box !important;
-    padding: 4px 10px !important;
+    padding: 5px 10px !important;
+  }
+  .game-hud-bar {
+    padding: 7px 10px;
+    gap: 6px 8px;
+    border-radius: var(--radius);
+  }
+  .game-hud-bar .turn-label {
+    padding: 4px 10px;
+    font-size: 0.78rem;
+  }
+  .game-hud-pill {
+    padding: 4px 9px;
+    font-size: 0.74rem;
+  }
+  .game-hud-hint {
+    font-size: 0.74rem;
+  }
+  .btn-game-resign,
+  .btn-jg-header-resign,
+  .game-hud-bar .btn-hud-action {
+    padding: 4px 10px;
+    font-size: 0.74rem;
   }
   .chess-card {
     width: 100% !important;
@@ -2090,8 +2302,10 @@
 }
 
 @media (max-width: 560px) {
-  .turn-indicator .turn-label { padding: 6px 16px; font-size: 0.85rem; }
-  .timer-text { font-size: 1.2rem; }
+  .turn-indicator .turn-label,
+  .game-hud-bar .turn-label { padding: 4px 10px; font-size: 0.76rem; }
+  .timer-text { font-size: 1.15rem; }
+  .game-hud-pill.is-timer .timer-text { font-size: 0.84rem; }
   .chess-board-container {
     width: 100% !important;
     max-width: min(100%, 320px, calc(100dvh - 360px)) !important;
@@ -2121,14 +2335,14 @@
 /* 상단 헤더 카드 */
 .cm-header-card {
   width: 100%;
-  padding: 12px 18px;
+  padding: 10px 14px;
   background: var(--bg-card);
   border: 2.5px solid var(--border-ink);
   border-radius: var(--radius-lg);
   box-shadow: var(--shadow-ink);
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 8px;
   box-sizing: border-box;
 }
 
@@ -2136,57 +2350,53 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 6px 8px;
+  flex-wrap: wrap;
   width: 100%;
 }
 
 .cm-round-badge {
-  font-size: 0.82rem;
-  font-weight: 800;
-  color: var(--purple);
-  background: transparent;
-  border: none;
-  padding: 0;
+  font-size: 0.8rem;
+  font-weight: 900;
 }
 
 .cm-drawer-badge {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 0.88rem;
-  font-weight: 800;
-  color: #dd6b20;
+  font-size: 0.8rem;
+  font-weight: 850;
 }
 
 .cm-timer-badge {
-  display: flex;
+  display: inline-flex;
   align-items: center;
-  gap: 6px;
-  font-size: 0.88rem;
+  gap: 5px;
+  font-size: 0.82rem;
   font-weight: 900;
+  font-variant-numeric: tabular-nums;
   color: var(--green-deep);
   background: var(--green-tint);
   border: 2px solid var(--border-ink);
-  padding: 4px 12px;
-  border-radius: var(--radius-sm);
-  transition: all 0.3s ease;
-  box-shadow: var(--shadow-ink-sm);
+  padding: 4px 11px;
+  border-radius: 999px;
+  transition: all 0.25s ease;
+  box-shadow: var(--shadow-ink-xs);
+  white-space: nowrap;
 }
 
 .cm-timer-badge.gauge-warning-badge {
-  color: #b45309;
-  background: #fef3c7;
+  color: #854d0e;
+  background: var(--yellow-tint);
   border-color: var(--border-ink);
 }
 
 .cm-timer-badge.gauge-urgent-badge {
-  color: #c2410c;
+  color: #9a3412;
   background: #ffedd5;
   border-color: var(--border-ink);
 }
 
 .cm-timer-badge.gauge-critical-badge {
   color: #b91c1c;
-  background: #fee2e2;
+  background: var(--coral-tint);
   border-color: var(--border-ink);
   animation: cmBadgeBounce 0.8s infinite ease-in-out;
 }
@@ -3023,25 +3233,15 @@
    타자 대결 / 끝말잇기 - 라운드 시스템 공통 스타일
    ===================================================================== */
 
-/* 타자 대결 라운드 헤더 */
-.typing-round-header {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  margin-bottom: 4px;
+/* 타자 대결 상단 HUD 바 */
+.typing-round-header,
+.typing-hud-bar {
+  width: 100%;
 }
 
 .typing-round-badge {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 0;
-  border-radius: 0;
-  font-size: 0.82rem;
+  font-size: 0.8rem;
   font-weight: 900;
-  background: transparent;
-  border: none;
-  color: var(--green-deep);
 }
 
 /* 타자/끝말잇기 참가자 승리 횟수 뱃지 (사이드바 gsp-item 내) */
@@ -3618,10 +3818,7 @@
 }
 
 .seotda-top-bar {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  padding: 4px 8px;
+  width: 100%;
 }
 
 .seotda-top-actions button {
@@ -4149,10 +4346,7 @@
 }
 
 .bj-top-bar {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  padding: 4px 8px;
+  width: 100%;
 }
 
 .bj-top-info {

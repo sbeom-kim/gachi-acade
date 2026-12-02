@@ -49,73 +49,108 @@ const Sound = (() => {
   window.addEventListener('touchstart', _unlock, { once: true, passive: true });
 
   /* ═══════════════════════════════════════════════════════════════════
-     BGM 신디사이저 엔진 (로비 리믹스 확장 트랙 / 끝말잇기 전용 긴박 가속 트랙)
+     BGM 신디사이저 엔진 (Lookahead 스케줄러 + 워밍 필터 + 스윙 8마디 그루브)
      ═══════════════════════════════════════════════════════════════════ */
   let _currentTrack = 'lobby';
-  let _baseInterval = 200; // 살짝 더 경쾌하고 리드미컬한 템포
-  let _currentInterval = 200;
+  let _baseInterval = 136; // 16분음표 약 110 BPM
+  let _currentInterval = 136;
+  let _bgmFilter = null;
+  let _nextNoteTime = 0;
 
-  // 1. 로비 감성 16박자 루프 트랙 (C -> G -> Am -> F, 각 코드 4박자 = 정확히 16박자 순환 반복!)
-  const LOBBY_NOTES = [
-    // 1~4박: C 코드 아르페지오 (C4, E4, G4, C5)
-    261.63, 329.63, 392.00, 523.25,
-    // 5~8박: G 코드 아르페지오 (B3, D4, G4, D5)
-    246.94, 293.66, 392.00, 587.33,
-    // 9~12박: Am 코드 아르페지오 (A3, C4, E4, A4)
-    220.00, 261.63, 329.63, 440.00,
-    // 13~16박: F 코드 아르페지오 & 루프 턴어라운드 (F3, A3, C4, G4)
-    174.61, 220.00, 261.63, 392.00
+  function _midiToFreq(midi) {
+    return 440 * Math.pow(2, (midi - 69) / 12);
+  }
+
+  // 1. 로비 8마디(128스텝) 코지 아케이드 시티팝 루프 (Fmaj7 -> G6 -> Em7 -> Am7 -> Dm9 -> G13 -> Cmaj7 -> Gm7/C9)
+  // '.'(0)은 쉼표, 양수는 MIDI 음정 (중독성 있는 A/B 콜앤리스폰스 멜로디)
+  const LOBBY_LEAD_MIDI = [
+    // Bar 1: Fmaj7 (E5 . G5 A5 . . G5 . E5 . D5 C5 . D5 E5 .)
+    76, 0, 79, 81, 0, 0, 79, 0, 76, 0, 74, 72, 0, 74, 76, 0,
+    // Bar 2: G6 (D5 . E5 G5 . . E5 . D5 . B4 . G4 A4 B4 .)
+    74, 0, 76, 79, 0, 0, 76, 0, 74, 0, 71, 0, 67, 69, 71, 0,
+    // Bar 3: Em7 (G5 . E5 D5 . C5 . B4 . D5 E5 . G5 . A5 .)
+    79, 0, 76, 74, 0, 72, 0, 71, 0, 74, 76, 0, 79, 0, 81, 0,
+    // Bar 4: Am7 (E5 . C5 A4 . . . G4 A4 . C5 . E5 . G5 .)
+    76, 0, 72, 69, 0, 0, 0, 67, 69, 0, 72, 0, 76, 0, 79, 0,
+    // Bar 5: Dm9 (F5 . E5 D5 . . C5 D5 . E5 . F5 . A5 G5 .)
+    77, 0, 76, 74, 0, 0, 72, 74, 0, 76, 0, 77, 0, 81, 79, 0,
+    // Bar 6: G13 (E5 . D5 B4 . . A4 B4 . D5 . G5 . E5 D5 .)
+    76, 0, 74, 71, 0, 0, 69, 71, 0, 74, 0, 79, 0, 76, 74, 0,
+    // Bar 7: Cmaj7 (C5 . D5 E5 . . G5 . E5 . D5 C5 . . G4 A4)
+    72, 0, 74, 76, 0, 0, 79, 0, 76, 0, 74, 72, 0, 0, 67, 69,
+    // Bar 8: Gm7 -> C9 turnaround (Bb4 . C5 D5 . . C5 Bb4 . A4 . G4 . E4 . G4)
+    70, 0, 72, 74, 0, 0, 72, 70, 0, 69, 0, 67, 0, 64, 0, 67
   ];
 
-  // 로비 16박자 옥타브 바운스 베이스
-  const LOBBY_BASS = [
-    // C (1~4박)
-    130.81, 261.63, 130.81, 261.63,
-    // G (5~8박)
-    98.00, 196.00, 98.00, 196.00,
-    // Am (9~12박)
-    110.00, 220.00, 110.00, 220.00,
-    // F (13~16박)
-    87.31, 174.61, 87.31, 174.61
+  // 8마디 바운스 베이스 (싱코페이션 + 마디 전환 패싱 노트)
+  const LOBBY_BASS_MIDI = [
+    41, 0, 0, 41, 0, 0, 53, 0, 41, 0, 45, 0, 48, 0, 52, 0, // F2 -> C3
+    43, 0, 0, 43, 0, 0, 55, 0, 43, 0, 47, 0, 50, 0, 43, 0, // G2
+    40, 0, 0, 40, 0, 0, 52, 0, 40, 0, 43, 0, 47, 0, 50, 0, // E2
+    45, 0, 0, 45, 0, 0, 57, 0, 45, 0, 52, 0, 48, 0, 45, 43, // A2 -> G2 pickup
+    38, 0, 0, 38, 0, 0, 50, 0, 38, 0, 41, 0, 45, 0, 48, 0, // D2
+    43, 0, 0, 43, 0, 0, 55, 0, 43, 0, 47, 0, 50, 0, 41, 0, // G2
+    48, 0, 0, 48, 0, 0, 60, 0, 48, 0, 47, 0, 45, 0, 43, 0, // C3 walkdown
+    43, 0, 0, 43, 0, 0, 48, 0, 48, 0, 0, 48, 0, 43, 45, 47 // Gm7 -> C9 turnaround
   ];
 
-  // 서브 하모니 코드 패드 (C, G, Am, F 각 4박자씩 총 16박자)
-  const LOBBY_CHORDS = [
-    329.63, // C (E4)
-    293.66, // G (D4)
-    261.63, // Am (C4)
-    261.63  // F (C4)
+  // 따뜻한 로즈 일렉트릭 피아노 3화음/7화음 패드 (매 마디 1박 & &of2 스트로크)
+  const LOBBY_CHORD_VOICINGS = [
+    [60, 64, 69], // Fmaj7 (C4, E4, A4)
+    [62, 64, 71], // G6    (D4, E4, B4)
+    [59, 62, 67], // Em7   (B3, D4, G4)
+    [60, 64, 67], // Am7   (C4, E4, G4)
+    [60, 64, 69], // Dm9   (C4, E4, A4)
+    [59, 64, 65], // G13   (B3, E4, F4)
+    [59, 64, 67], // Cmaj7 (B3, E4, G4)
+    [58, 62, 67]  // Gm7/C9 (Bb3, D4, G4)
   ];
 
-  // 2. 끝말잇기 전용 스피디 긴박 트랙 (Am -> F -> Dm -> E7 댄스 배틀 스타일)
-  const WORDCHAIN_NOTES = [
-    // Am
-    440.00, 523.25, 659.25, 523.25, 440.00, 523.25, 659.25, 880.00,
-    // F
-    349.23, 440.00, 523.25, 440.00, 349.23, 440.00, 523.25, 698.46,
-    // Dm
-    293.66, 349.23, 440.00, 349.23, 293.66, 349.23, 440.00, 587.33,
-    // E7
-    329.63, 415.30, 493.88, 415.30, 329.63, 415.30, 493.88, 659.25
+  // 2. 끝말잇기 전용 스피디 4마디(64스텝) 아케이드 배틀 트랙 (Am -> F -> Dm -> E7)
+  const WORDCHAIN_LEAD_MIDI = [
+    69, 0, 72, 76, 0, 72, 76, 81, 79, 0, 76, 72, 69, 72, 76, 0,
+    65, 0, 69, 72, 0, 69, 72, 77, 76, 0, 72, 69, 65, 69, 72, 0,
+    62, 0, 65, 69, 0, 65, 69, 74, 72, 0, 69, 65, 62, 65, 69, 0,
+    64, 0, 68, 71, 0, 74, 71, 76, 79, 0, 76, 74, 71, 68, 64, 0
   ];
-  const WORDCHAIN_BASS = [
-    110.00, 110.00, 110.00, 110.00, // A2
-    87.31, 87.31, 87.31, 87.31,     // F2
-    73.42, 73.42, 73.42, 73.42,     // D2
-    82.41, 82.41, 82.41, 82.41      // E2
+  const WORDCHAIN_BASS_MIDI = [
+    45, 57, 45, 57, 45, 57, 45, 57, 45, 57, 45, 57, 45, 55, 57, 52,
+    41, 53, 41, 53, 41, 53, 41, 53, 41, 53, 41, 53, 41, 48, 53, 45,
+    38, 50, 38, 50, 38, 50, 38, 50, 38, 50, 38, 50, 38, 45, 50, 41,
+    40, 52, 40, 52, 40, 52, 40, 52, 40, 52, 40, 52, 40, 47, 52, 43
+  ];
+  const WORDCHAIN_CHORD_VOICINGS = [
+    [60, 64, 69], // Am
+    [57, 60, 65], // F
+    [57, 62, 65], // Dm
+    [56, 62, 64]  // E7
   ];
 
-  // 노이즈 버퍼 캐시 (가벼운 아케이드 칩튠 리듬용)
+  // 노이즈 버퍼 캐시 (부드러운 셰이커/스네어 브러시 리듬용)
   let _noiseBuffer = null;
   function _getNoiseBuffer(ctx) {
     if (_noiseBuffer) return _noiseBuffer;
-    const bufferSize = ctx.sampleRate * 0.05; // 50ms 노이즈
+    const bufferSize = Math.floor(ctx.sampleRate * 0.08);
     _noiseBuffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
     const output = _noiseBuffer.getChannelData(0);
     for (let i = 0; i < bufferSize; i++) {
       output[i] = Math.random() * 2 - 1;
     }
     return _noiseBuffer;
+  }
+
+  function _ensureBgmBus(ctx) {
+    if (!_bgmFilter) {
+      _bgmFilter = ctx.createBiquadFilter();
+      _bgmFilter.type = 'lowpass';
+      _bgmFilter.frequency.setValueAtTime(2900, ctx.currentTime);
+      _bgmFilter.Q.setValueAtTime(0.6, ctx.currentTime);
+    }
+    if (!_bgmMasterGain) {
+      _bgmMasterGain = ctx.createGain();
+      _bgmFilter.connect(_bgmMasterGain);
+      _bgmMasterGain.connect(ctx.destination);
+    }
   }
 
   function startBgm(track = 'lobby') {
@@ -133,125 +168,222 @@ const Sound = (() => {
     _bgmPlaying = true;
     _bgmStep = 0;
 
-    _baseInterval = (track === 'wordchain') ? 165 : 210;
+    _baseInterval = (track === 'wordchain') ? 120 : 136;
     _currentInterval = _baseInterval;
 
-    if (!_bgmMasterGain) {
-      _bgmMasterGain = ctx.createGain();
-      _bgmMasterGain.connect(ctx.destination);
-    }
-    _bgmMasterGain.gain.setValueAtTime(_bgmVolume * 0.22, ctx.currentTime);
+    _ensureBgmBus(ctx);
+    const cutoff = (track === 'wordchain') ? 4000 : 2850;
+    _bgmFilter.frequency.setValueAtTime(cutoff, ctx.currentTime);
+    _bgmMasterGain.gain.setTargetAtTime(_bgmVolume * 0.28, ctx.currentTime, 0.04);
 
-    _playBgmNote();
+    _nextNoteTime = ctx.currentTime + 0.04;
+    _scheduleBgmAhead();
     _startBgmLoop();
   }
 
   function _startBgmLoop() {
     if (_bgmTimer) clearInterval(_bgmTimer);
-    _bgmTimer = setInterval(_playBgmNote, _currentInterval);
+    _bgmTimer = setInterval(_scheduleBgmAhead, 25);
   }
 
-  // ── 시간에 비례한 실시간 BGM 가속 (배속) ──
+  // ── 시간에 비례한 실시간 BGM 가속 (끊김 없는 스텝 주기 변경) ──
   function setBgmSpeed(ratio = 1.0) {
     if (!_bgmPlaying || _currentTrack !== 'wordchain') return;
     const clamped = Math.max(0, Math.min(1, ratio));
-    const targetInterval = Math.round(75 + clamped * (165 - 75));
-
-    if (Math.abs(_currentInterval - targetInterval) >= 6) {
+    const targetInterval = Math.round(74 + clamped * (120 - 74));
+    if (Math.abs(_currentInterval - targetInterval) >= 3) {
       _currentInterval = targetInterval;
-      _startBgmLoop();
     }
   }
 
-  function _playBgmNote() {
+  function _scheduleBgmAhead() {
     if (!_bgmPlaying || _bgmMuted) return;
+    if (typeof document !== 'undefined' && document.hidden) return;
     const ctx = _getCtx();
     if (!ctx) return;
 
+    // 탭 백그라운드 전환 등으로 시간이 크게 밀렸을 때 폭주 방지
+    if (_nextNoteTime < ctx.currentTime - 0.2) {
+      _nextNoteTime = ctx.currentTime + 0.03;
+    }
+
+    const lookaheadSec = 0.12;
+    while (_nextNoteTime < ctx.currentTime + lookaheadSec) {
+      const stepDur = _currentInterval / 1000;
+      const isOdd = (_bgmStep % 2 === 1);
+      const swingOffset = (_currentTrack === 'lobby' && isOdd) ? (stepDur * 0.08) : 0;
+      _scheduleBgmStep(_bgmStep, _nextNoteTime + swingOffset, stepDur);
+      _nextNoteTime += stepDur;
+      _bgmStep++;
+    }
+  }
+
+  function _scheduleBgmStep(step, t, stepDur) {
+    const ctx = _ctx;
+    if (!ctx || !_bgmFilter) return;
+
     try {
-      const now = ctx.currentTime;
       const isWordchain = (_currentTrack === 'wordchain');
-      const notes = isWordchain ? WORDCHAIN_NOTES : LOBBY_NOTES;
-      const bassNotes = isWordchain ? WORDCHAIN_BASS : LOBBY_BASS;
+      const leadArr = isWordchain ? WORDCHAIN_LEAD_MIDI : LOBBY_LEAD_MIDI;
+      const bassArr = isWordchain ? WORDCHAIN_BASS_MIDI : LOBBY_BASS_MIDI;
+      const chordArr = isWordchain ? WORDCHAIN_CHORD_VOICINGS : LOBBY_CHORD_VOICINGS;
 
-      const noteDuration = (_currentInterval / 1000) * 0.95;
+      const idx = step % leadArr.length;
+      const barStep = step % 16;
+      const barIdx = Math.floor(idx / 16) % chordArr.length;
 
-      // ── 1. 메인 아르페지오 & 리드 멜로디 (16박자 순환 반복) ──
-      const noteFreq = notes[_bgmStep % notes.length];
-      const osc = ctx.createOscillator();
-      const gain = ctx.createGain();
+      // ── 1. 리드 멜로디 (클릭리스 ADSR 벨 마림바 / 신스 플럭) ──
+      const leadMidi = leadArr[idx];
+      if (leadMidi > 0) {
+        const freq = _midiToFreq(leadMidi);
+        const isHeld = (idx + 1 < leadArr.length && leadArr[idx + 1] === 0);
+        const dur = isHeld ? (stepDur * 1.95) : (stepDur * 1.15);
 
-      osc.type = isWordchain ? 'sawtooth' : 'triangle';
-      osc.frequency.setValueAtTime(noteFreq, now);
+        const osc1 = ctx.createOscillator();
+        const osc2 = ctx.createOscillator();
+        const g1 = ctx.createGain();
+        const g2 = ctx.createGain();
 
-      gain.gain.setValueAtTime(_bgmVolume * (isWordchain ? 0.12 : 0.17), now);
-      gain.gain.exponentialRampToValueAtTime(0.0001, now + noteDuration);
+        osc1.type = isWordchain ? 'sawtooth' : 'triangle';
+        osc1.frequency.setValueAtTime(freq, t);
 
-      osc.connect(gain);
-      gain.connect(_bgmMasterGain);
+        // 은은한 배음(옥타브 위 사인)으로 맑은 마림바/벨 질감 부여
+        osc2.type = 'sine';
+        osc2.frequency.setValueAtTime(freq * 2, t);
 
-      osc.start(now);
-      osc.stop(now + noteDuration + 0.01);
+        const peak1 = isWordchain ? 0.14 : 0.24;
+        const peak2 = isWordchain ? 0.04 : 0.07;
 
-      // ── 2. 서브 하모니 코드 패드 레이어 (로비 16박자 기준 매 4박자마다 화음 전환) ──
-      if (!isWordchain && _bgmStep % 4 === 0) {
-        const chordIdx = Math.floor((_bgmStep % 16) / 4);
-        const chordFreq = LOBBY_CHORDS[chordIdx];
-        const chordOsc = ctx.createOscillator();
-        const chordGain = ctx.createGain();
+        g1.gain.setValueAtTime(0.0001, t);
+        g1.gain.linearRampToValueAtTime(peak1, t + 0.01);
+        g1.gain.exponentialRampToValueAtTime(0.0001, t + dur);
 
-        chordOsc.type = 'sine';
-        chordOsc.frequency.setValueAtTime(chordFreq, now);
+        g2.gain.setValueAtTime(0.0001, t);
+        g2.gain.linearRampToValueAtTime(peak2, t + 0.006);
+        g2.gain.exponentialRampToValueAtTime(0.0001, t + Math.min(dur, 0.14));
 
-        const chordDuration = noteDuration * 3.8;
-        chordGain.gain.setValueAtTime(_bgmVolume * 0.08, now);
-        chordGain.gain.exponentialRampToValueAtTime(0.0001, now + chordDuration);
+        osc1.connect(g1);
+        osc2.connect(g2);
+        g1.connect(_bgmFilter);
+        g2.connect(_bgmFilter);
 
-        chordOsc.connect(chordGain);
-        chordGain.connect(_bgmMasterGain);
-
-        chordOsc.start(now);
-        chordOsc.stop(now + chordDuration + 0.01);
+        osc1.start(t);
+        osc2.start(t);
+        osc1.stop(t + dur + 0.02);
+        osc2.stop(t + Math.min(dur, 0.14) + 0.02);
       }
 
-      // ── 3. 묵직하고 신나는 옥타브 바운스 베이스 (16박자 동기화) ──
-      const bassFreq = bassNotes[_bgmStep % bassNotes.length];
-      const bassOsc = ctx.createOscillator();
-      const bassGain = ctx.createGain();
+      // ── 2. 따뜻한 로즈 화음 패드 (1박 & &of2 그루브 스트로크) ──
+      const triggerChord = isWordchain ? (barStep === 0 || barStep === 8) : (barStep === 0 || barStep === 6);
+      if (triggerChord) {
+        const voicing = chordArr[barIdx];
+        const chordDur = (barStep === 0) ? (stepDur * 5.6) : (stepDur * 7.5);
+        voicing.forEach((m, vIdx) => {
+          const cOsc = ctx.createOscillator();
+          const cGain = ctx.createGain();
+          cOsc.type = 'sine';
+          cOsc.frequency.setValueAtTime(_midiToFreq(m), t);
 
-      bassOsc.type = 'triangle';
-      bassOsc.frequency.setValueAtTime(bassFreq, now);
+          const peak = isWordchain ? 0.055 : 0.065;
+          const onset = t + vIdx * 0.006; // 미세 스트럼 효과로 자연스러운 건반 터치
+          cGain.gain.setValueAtTime(0.0001, onset);
+          cGain.gain.linearRampToValueAtTime(peak, onset + 0.018);
+          cGain.gain.exponentialRampToValueAtTime(0.0001, onset + chordDur);
 
-      bassGain.gain.setValueAtTime(_bgmVolume * (isWordchain ? 0.28 : 0.2), now);
-      bassGain.gain.exponentialRampToValueAtTime(0.0001, now + noteDuration);
+          cOsc.connect(cGain);
+          cGain.connect(_bgmFilter);
+          cOsc.start(onset);
+          cOsc.stop(onset + chordDur + 0.02);
+        });
+      }
 
-      bassOsc.connect(bassGain);
-      bassGain.connect(_bgmMasterGain);
+      // ── 3. 그루비한 바운스 베이스 (클릭 없는 묵직한 저음) ──
+      const bassMidi = bassArr[step % bassArr.length];
+      if (bassMidi > 0) {
+        const bFreq = _midiToFreq(bassMidi);
+        const bOsc = ctx.createOscillator();
+        const bGain = ctx.createGain();
+        const bDur = isWordchain ? (stepDur * 0.92) : (stepDur * 1.45);
 
-      bassOsc.start(now);
-      bassOsc.stop(now + noteDuration + 0.01);
+        bOsc.type = 'triangle';
+        bOsc.frequency.setValueAtTime(bFreq, t);
 
-      // ── 4. 가벼운 아케이드 리듬 스냅 (16박자 비트 완벽 동기화) ──
-      if (!isWordchain && (_bgmStep % 2 === 1 || _bgmStep % 4 === 2)) {
+        bGain.gain.setValueAtTime(0.0001, t);
+        bGain.gain.linearRampToValueAtTime(isWordchain ? 0.28 : 0.25, t + 0.008);
+        bGain.gain.exponentialRampToValueAtTime(0.0001, t + bDur);
+
+        bOsc.connect(bGain);
+        bGain.connect(_bgmFilter);
+        bOsc.start(t);
+        bOsc.stop(t + bDur + 0.02);
+      }
+
+      // ── 4. 소프트 포켓 퍼커션 (킥 + 림샷 스네어 + 브러시 하이햇) ──
+      const isKick = isWordchain ? (barStep % 4 === 0) : (barStep === 0 || barStep === 6 || barStep === 8);
+      if (isKick) {
+        const kOsc = ctx.createOscillator();
+        const kGain = ctx.createGain();
+        kOsc.type = 'sine';
+        kOsc.frequency.setValueAtTime(108, t);
+        kOsc.frequency.exponentialRampToValueAtTime(42, t + 0.075);
+
+        kGain.gain.setValueAtTime(0.0001, t);
+        kGain.gain.linearRampToValueAtTime(isWordchain ? 0.24 : 0.20, t + 0.004);
+        kGain.gain.exponentialRampToValueAtTime(0.0001, t + 0.09);
+
+        kOsc.connect(kGain);
+        kGain.connect(_bgmMasterGain);
+        kOsc.start(t);
+        kOsc.stop(t + 0.1);
+      }
+
+      const isSnare = (barStep === 4 || barStep === 12);
+      if (isSnare) {
         const noise = _getNoiseBuffer(ctx);
         if (noise) {
-          const noiseSrc = ctx.createBufferSource();
-          noiseSrc.buffer = noise;
-          const noiseGain = ctx.createGain();
+          const nSrc = ctx.createBufferSource();
+          nSrc.buffer = noise;
+          const bp = ctx.createBiquadFilter();
+          bp.type = 'bandpass';
+          bp.frequency.setValueAtTime(1900, t);
+          bp.Q.setValueAtTime(1.1, t);
 
-          const isSnare = (_bgmStep % 4 === 2);
-          noiseGain.gain.setValueAtTime(_bgmVolume * (isSnare ? 0.05 : 0.025), now);
-          noiseGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.04);
+          const nGain = ctx.createGain();
+          nGain.gain.setValueAtTime(0.0001, t);
+          nGain.gain.linearRampToValueAtTime(isWordchain ? 0.09 : 0.055, t + 0.003);
+          nGain.gain.exponentialRampToValueAtTime(0.0001, t + 0.065);
 
-          noiseSrc.connect(noiseGain);
-          noiseGain.connect(_bgmMasterGain);
-
-          noiseSrc.start(now);
-          noiseSrc.stop(now + 0.045);
+          nSrc.connect(bp);
+          bp.connect(nGain);
+          nGain.connect(_bgmMasterGain);
+          nSrc.start(t);
+          nSrc.stop(t + 0.07);
         }
       }
 
-      _bgmStep++;
+      const isHat = (barStep % 2 === 0 && !isKick) || (barStep % 4 === 2) || (!isWordchain && barStep === 15);
+      if (isHat) {
+        const noise = _getNoiseBuffer(ctx);
+        if (noise) {
+          const hSrc = ctx.createBufferSource();
+          hSrc.buffer = noise;
+          const hp = ctx.createBiquadFilter();
+          hp.type = 'highpass';
+          hp.frequency.setValueAtTime(7500, t);
+
+          const hGain = ctx.createGain();
+          const hatVol = (barStep === 15) ? 0.015 : (isWordchain ? 0.04 : 0.025);
+          hGain.gain.setValueAtTime(0.0001, t);
+          hGain.gain.linearRampToValueAtTime(hatVol, t + 0.002);
+          hGain.gain.exponentialRampToValueAtTime(0.0001, t + 0.028);
+
+          hSrc.connect(hp);
+          hp.connect(hGain);
+          hGain.connect(_bgmMasterGain);
+          hSrc.start(t);
+          hSrc.stop(t + 0.032);
+        }
+      }
     } catch (_) {}
   }
 
@@ -267,10 +399,10 @@ const Sound = (() => {
     _bgmVolume = Math.max(0, Math.min(1, parseFloat(val)));
     localStorage.setItem('arcade_bgm_vol', _bgmVolume);
     if (_bgmMasterGain && _ctx) {
-      _bgmMasterGain.gain.setValueAtTime(_bgmMuted ? 0 : _bgmVolume * 0.22, _ctx.currentTime);
+      _bgmMasterGain.gain.setTargetAtTime(_bgmMuted ? 0 : _bgmVolume * 0.28, _ctx.currentTime, 0.03);
     }
     if (_bgmVolume > 0 && !_bgmMuted && !_bgmPlaying) {
-      startBgm();
+      startBgm(_currentTrack);
     }
   }
 
@@ -285,7 +417,7 @@ const Sound = (() => {
     if (_bgmMuted) {
       stopBgm();
     } else {
-      startBgm();
+      startBgm(_currentTrack);
     }
     return _bgmMuted;
   }

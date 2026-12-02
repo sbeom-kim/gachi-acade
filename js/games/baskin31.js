@@ -34,11 +34,19 @@ const Baskin31Game = (() => {
 
     container.innerHTML = `
       <div class="baskin-wrap">
-        <div class="turn-indicator">
-          <span class="turn-label" id="br-turn-label">
-            <i class="fa-solid fa-crown"></i>
-            <span id="br-turn-text">턴 로딩 중...</span>
-          </span>
+        <!-- 상단 HUD 바 (통일 규격) -->
+        <div class="baskin-header-bar game-hud-bar">
+          <div class="turn-indicator">
+            <span class="turn-label" id="br-turn-label">
+              <i class="fa-solid fa-crown"></i>
+              <span id="br-turn-text">턴 로딩 중...</span>
+            </span>
+          </div>
+          <div class="game-hud-group">
+            <span class="game-hud-pill is-warn">
+              <i class="fa-solid fa-triangle-exclamation"></i> 31을 부르면 패배
+            </span>
+          </div>
         </div>
         <div class="baskin-card card">
           <div class="baskin-counter">

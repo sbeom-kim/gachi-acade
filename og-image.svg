@@ -1,37 +1,52 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 630" width="1200" height="630">
-  <!-- 1. 배경: 깔끔한 플랫 다크 슬레이트 (#0f172a) -->
-  <rect width="1200" height="630" fill="#0f172a"/>
+  <!-- 1. 배경: 캐주얼 스케치북 크림 (#f6f4ec) -->
+  <rect width="1200" height="630" fill="#f6f4ec"/>
 
-  <!-- 2. 중앙 메인 컨텐츠 (서브텍스트 제거, 뱃지와 둥글둥글한 타이틀 중심) -->
-  <g transform="translate(600, 0)" text-anchor="middle">
-    <!-- 아이콘 뱃지 (180x180, rx=40, 플랫 단색 #10b981) -->
-    <g transform="translate(-90, 145)">
-      <rect width="180" height="180" rx="40" fill="#10b981"/>
-      
-      <!-- 세모, 동그라미, 네모 (각 약 50px 비중, 간격 7px로 오밀조밀 모인 배치) -->
-      <!-- 1. 상단 세모 -->
-      <polygon points="90,41 115,84 65,84"
-               fill="#ffffff" stroke="#ffffff" stroke-width="7" stroke-linejoin="round" stroke-linecap="round"/>
+  <!-- 2. 메인 카드 프레임 (두꺼운 검정 잉크 테두리 + 하드 오프셋 그림자) -->
+  <rect x="80" y="68" width="1060" height="510" rx="36" fill="#111111"/>
+  <rect x="64" y="52" width="1060" height="510" rx="36" fill="#ffffff" stroke="#111111" stroke-width="10"/>
 
-      <!-- 2. 하단 좌측 동그라미 (지름 50px, r=25) -->
-      <circle cx="62" cy="119" r="25" fill="#ffffff"/>
+  <!-- 3. 중앙 메인 컨텐츠 -->
+  <g transform="translate(594, 0)" text-anchor="middle">
+    <!-- 캐주얼 잉크 팝 아이콘 뱃지 (200x200) -->
+    <g transform="translate(-100, 102)">
+      <rect x="12" y="12" width="188" height="188" rx="46" fill="#111111" stroke="#111111" stroke-width="10"/>
+      <rect x="0" y="0" width="188" height="188" rx="46" fill="#10b981" stroke="#111111" stroke-width="10"/>
 
-      <!-- 3. 하단 우측 네모 (50px x 50px, rx=10) -->
-      <rect x="94" y="94" width="50" height="50" rx="10" fill="#ffffff"/>
+      <g transform="translate(4, 4)" fill="#111111" stroke="#111111" stroke-width="7.5" stroke-linejoin="round" stroke-linecap="round">
+        <polygon points="94,35 123,83 65,83"/>
+        <circle cx="60" cy="126" r="26.5"/>
+        <rect x="101" y="99" width="53" height="53" rx="11"/>
+      </g>
+      <g fill="#ffffff" stroke="#111111" stroke-width="7.5" stroke-linejoin="round" stroke-linecap="round">
+        <polygon points="94,35 123,83 65,83"/>
+        <circle cx="60" cy="126" r="26.5"/>
+        <rect x="101" y="99" width="53" height="53" rx="11"/>
+      </g>
     </g>
 
-    <!-- 메인 타이틀: 가치아케이드 (둥글둥글하고 도톰한 두께감) -->
-    <text x="0" y="415"
-          fill="#ffffff"
-          stroke="#ffffff"
-          stroke-width="3.5"
-          stroke-linejoin="round"
-          stroke-linecap="round"
-          font-family="'Jua', 'NanumSquareRound', 'Pretendard Round', -apple-system, BlinkMacSystemFont, sans-serif"
-          font-size="76"
+    <!-- 메인 타이틀: 가치아케이드 -->
+    <text x="0" y="395"
+          fill="#111111"
+          font-family="'Pretendard', 'Malgun Gothic', 'Apple SD Gothic Neo', sans-serif"
+          font-size="80"
           font-weight="900"
-          letter-spacing="-1px">
+          letter-spacing="-2px">
       가치아케이드
     </text>
+
+    <!-- 캐주얼 잉크 팝 태그 필 -->
+    <g transform="translate(-195, 434)">
+      <rect x="4" y="4" width="390" height="54" rx="27" fill="#111111"/>
+      <rect x="0" y="0" width="390" height="54" rx="27" fill="#dcfce7" stroke="#111111" stroke-width="5"/>
+      <text x="195" y="36"
+            fill="#166534"
+            font-family="'Pretendard', 'Malgun Gothic', 'Apple SD Gothic Neo', sans-serif"
+            font-size="25"
+            font-weight="800"
+            letter-spacing="-0.5px">
+        15종 실시간 멀티플레이 웹게임
+      </text>
+    </g>
   </g>
 </svg>

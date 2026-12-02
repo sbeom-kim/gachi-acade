@@ -220,16 +220,21 @@ const MinesweeperGame = (() => {
   function _renderGameShell() {
     containerEl.innerHTML = `
       <div class="minesweeper-wrap">
-        <!-- 타이머 & 진행 바 -->
-        <div class="timer-text" id="ms-timer-text">${timeLeft}</div>
-        <div class="timer-bar-wrap" style="width:100%;max-width:540px;">
-          <div class="timer-bar" id="ms-timer-bar" style="width:100%"></div>
-        </div>
-
-        <!-- 상대방 관전 안내 힌트 -->
-        <div class="apple-live-hint">
-          <i class="fa-solid fa-eye" style="color:var(--primary);"></i>
-          <span>상대방 카드를 클릭하면 <strong>실시간 지뢰찾기 화면</strong>을 볼 수 있습니다.</span>
+        <!-- 상단 HUD 바: 관전 안내 & 타이머 게이지 (통일 규격) -->
+        <div class="ms-hud-bar game-hud-bar is-stacked">
+          <div class="game-hud-row">
+            <div class="game-hud-hint">
+              <i class="fa-solid fa-eye"></i>
+              <span>상대방 카드를 클릭하면 <strong>실시간 관전</strong></span>
+            </div>
+            <div class="game-hud-pill is-timer" id="ms-timer-pill">
+              <i class="fa-solid fa-stopwatch"></i>
+              <span class="timer-text" id="ms-timer-text">${timeLeft}</span><span class="hud-timer-unit">초</span>
+            </div>
+          </div>
+          <div class="timer-bar-wrap">
+            <div class="timer-bar" id="ms-timer-bar" style="width:100%"></div>
+          </div>
         </div>
 
         <!-- 플레이어 상태 카드 목록 -->

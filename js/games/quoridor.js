@@ -92,17 +92,17 @@ const QuoridorGame = (() => {
   function _renderGameLayout() {
     _container.innerHTML = `
       <div class="quoridor-wrap">
-        <!-- 상단 헤더: 턴 인디케이터 & 우측 기권 버튼 (통일 규격) -->
-        <div class="quoridor-header-area">
+        <!-- 상단 HUD 바: 턴 인디케이터 + 목표 + 우측 기권 버튼 (통일 규격) -->
+        <div class="quoridor-header-area game-hud-bar">
           <div class="turn-indicator">
             <span class="turn-label" id="qd-turn-label">
               <i class="fa-solid fa-shapes"></i>
               <span id="qd-turn-text">내 턴</span>
             </span>
           </div>
-          <div class="quoridor-header-actions" style="display:flex; align-items:center; gap:8px;">
-            <div class="qd-goal-hint" id="qd-goal-hint">
-              ${myPlayerIdx === 0 ? '목표: 상단 끝 줄 도달' : '목표: 하단 끝 줄 도달'}
+          <div class="quoridor-header-actions game-hud-group">
+            <div class="qd-goal-hint game-hud-pill is-accent" id="qd-goal-hint">
+              ${myPlayerIdx === 0 ? '목표: 상단 끝 줄' : '목표: 하단 끝 줄'}
             </div>
             <button type="button" class="btn-game-resign" id="btn-qd-resign" title="대국 기권">
               <i class="fa-regular fa-flag"></i>

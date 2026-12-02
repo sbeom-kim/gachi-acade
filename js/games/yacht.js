@@ -126,7 +126,7 @@ const YachtGame = (() => {
     }
   }
 
-  // 1~6 주사위 눈별 기본 3D CSS 회전 각도 (X, Y)
+  // 1~6 주사위 눈별 자연스러운 3D CSS 회전 각도 (X, Y)
   const FACE_ROTATIONS = {
     1: { x: 0,    y: 0 },
     2: { x: 0,    y: -90 },
@@ -139,6 +139,7 @@ const YachtGame = (() => {
   let _container = null;
   let _onResult  = null;
   let _context   = null;
+  let _rollEndHandler = null;
 
   let isHost     = false;
   let myId       = '';
@@ -216,8 +217,28 @@ const YachtGame = (() => {
     _renderScoreSheet();
     _updateDiceDisplay();
 
-    // 외부 클릭 시 말풍선 닫기
+    // 외부 클릭 시 말풍선 닫기 & 단축키 바인딩
     document.addEventListener('click', _onDocumentClick);
+    document.addEventListener('keydown', _onKeyDown);
+  }
+
+  function _onKeyDown(e) {
+    if (isGameOver || !_isMyTurn()) return;
+    const active = document.activeElement;
+    if (active && (active.tagName === 'INPUT' || active.tagName === 'TEXTAREA')) return;
+    if (e.code === 'Space') {
+      if (rollsLeft > 0 && !isRolling && !isShaking) {
+        e.preventDefault();
+        _startShaking(true);
+        setTimeout(() => {
+          if (isShaking && _isMyTurn()) _finishRoll(true);
+        }, 180);
+      }
+    } else if (/^[1-5]$/.test(e.key)) {
+      if (rollsLeft < 3 && !isRolling && !isShaking) {
+        _toggleKeep(parseInt(e.key, 10) - 1, true);
+      }
+    }
   }
 
   function _onDocumentClick(e) {
@@ -259,16 +280,18 @@ const YachtGame = (() => {
   function _buildLayout() {
     _container.innerHTML = `
       <div class="yacht-wrap">
-        <!-- 1. 상단 정보 바 (현재 턴 & 라운드 & 잔여 굴림) -->
-        <div class="yacht-header card">
-          <div class="yh-meta">
-            <span class="yh-round-badge" id="yh-round-badge"><i class="fa-solid fa-trophy"></i> 라운드 ${currentRound} / ${TOTAL_ROUNDS}</span>
-            <div class="turn-label" id="yh-turn-label">
-              <i class="fa-solid fa-dice"></i>
-              <span id="yh-turn-text">내 턴</span>
+        <!-- 1. 상단 HUD 바 (현재 턴 & 라운드 & 잔여 굴림 · 통일 규격) -->
+        <div class="yacht-header game-hud-bar">
+          <div class="yh-meta game-hud-row">
+            <span class="yh-round-badge game-hud-pill is-accent" id="yh-round-badge"><i class="fa-solid fa-trophy"></i> 라운드 ${currentRound} / ${TOTAL_ROUNDS}</span>
+            <div class="turn-indicator">
+              <span class="turn-label" id="yh-turn-label">
+                <i class="fa-solid fa-dice"></i>
+                <span id="yh-turn-text">내 턴</span>
+              </span>
             </div>
-            <div class="yh-rolls-badge" id="yh-rolls-badge">
-              <span>남은 굴림: </span>
+            <div class="yh-rolls-badge game-hud-pill is-neutral" id="yh-rolls-badge">
+              <span>남은 굴림</span>
               <strong id="yh-rolls-count" class="rolls-3">3회</strong>
             </div>
           </div>
@@ -294,6 +317,10 @@ const YachtGame = (() => {
                     <div class="dice-slot in-tray" id="dice-slot-${i}" data-index="${i}">
                       <div class="dice-3d-wrap" id="dice-wrap-${i}">
                         <div class="dice-cube" id="dice-cube-${i}">
+                          <!-- 3D 솔리드 코어 (회전 시 모서리 빈틈 차단) -->
+                          <span class="dice-core dice-core-x"></span>
+                          <span class="dice-core dice-core-y"></span>
+                          <span class="dice-core dice-core-z"></span>
                           <!-- 면 1 (앞) -->
                           <div class="face face-1"><span class="pip pip-c pip-red"></span></div>
                           <!-- 면 2 (우) -->
@@ -390,6 +417,15 @@ const YachtGame = (() => {
 
     const canClick = _isMyTurn() && rollsLeft < 3 && !isRolling && !isGameOver;
 
+    // FLIP 애니메이션용 이동 전 위치 기록
+    const prevRects = {};
+    if (toggledIdx !== undefined && toggledIdx !== null) {
+      for (let i = 0; i < 5; i++) {
+        const el = document.getElementById(`dice-slot-${i}`);
+        if (el) prevRects[i] = el.getBoundingClientRect();
+      }
+    }
+
     // 1. 클릭 가능 여부 및 각도 적용
     for (let i = 0; i < 5; i++) {
       const slotEl = document.getElementById(`dice-slot-${i}`);
@@ -419,12 +455,10 @@ const YachtGame = (() => {
     }
 
     // 3. 🌟 수납함 주사위 배치: 각 주사위의 고유 지정 슬롯(keeperSlotOfDie[i])에 배치!
-    // (다른 주사위가 빠져도 남은 주사위들은 왼쪽으로 당겨지지 않고 제자리를 지킴)
     for (let slotIdx = 0; slotIdx < 5; slotIdx++) {
       const woodSlot = document.getElementById(`wood-slot-${slotIdx}`);
       if (!woodSlot) continue;
 
-      // 이 슬롯을 차지하고 있는 주사위 찾기
       const dieIdx = keeperSlotOfDie.indexOf(slotIdx);
       if (dieIdx !== -1 && keptDice[dieIdx]) {
         const slotEl = document.getElementById(`dice-slot-${dieIdx}`);
@@ -438,15 +472,25 @@ const YachtGame = (() => {
       }
     }
 
-    // 4. 방금 클릭하여 이동한 단 1개의 주사위에만 슉 이동하는 스우프 애니메이션 적용 (다른 주사위 들썩임 0)
+    // 4. FLIP 실측 위치 보간: 주사위가 실제 트레이<->수납함 좌표로 부드럽게 비행
     if (toggledIdx !== undefined && toggledIdx !== null) {
-      const targetSlot = document.getElementById(`dice-slot-${toggledIdx}`);
-      if (targetSlot) {
-        const animClass = isToKeeper ? 'anim-to-keeper' : 'anim-to-tray';
-        targetSlot.classList.add(animClass);
-        setTimeout(() => {
-          if (targetSlot) targetSlot.classList.remove(animClass);
-        }, 260);
+      for (let i = 0; i < 5; i++) {
+        const slotEl = document.getElementById(`dice-slot-${i}`);
+        const prev = prevRects[i];
+        if (!slotEl || !prev || typeof slotEl.animate !== 'function') continue;
+        const next = slotEl.getBoundingClientRect();
+        const dx = prev.left - next.left;
+        const dy = prev.top - next.top;
+        if (Math.abs(dx) > 0.5 || Math.abs(dy) > 0.5) {
+          const isTarget = (i === toggledIdx);
+          slotEl.animate(
+            [
+              { transform: `translate(${dx}px, ${dy}px) scale(${isTarget ? 1.08 : 1})` },
+              { transform: 'translate(0px, 0px) scale(1)' }
+            ],
+            { duration: isTarget ? 240 : 190, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' }
+          );
+        }
       }
     }
   }
@@ -500,9 +544,10 @@ const YachtGame = (() => {
 
     const onEnd = (e) => {
       if (!isShaking || !_isMyTurn()) return;
-      e.preventDefault();
+      if (e && e.cancelable) e.preventDefault();
       _finishRoll(true);
     };
+    _rollEndHandler = onEnd;
 
     btn.addEventListener('mousedown', onStart);
     window.addEventListener('mouseup', onEnd);
@@ -578,12 +623,22 @@ const YachtGame = (() => {
       rollsLeft = Math.max(0, rollsLeft - 1);
     }
 
-    // 트레이에 있는 주사위만 새로운 눈 생성 (수납함 주사위는 눈 불변)
-    const rawValues = [...diceValues];
+    // 트레이에 있는 주사위만 새로운 눈 생성 후 자연스러운 오름차순 착지를 위해 사전 정렬 (수납함 주사위는 눈 불변)
+    const unheldIndices = [];
     for (let i = 0; i < 5; i++) {
-      if (!keptDice[i]) {
-        rawValues[i] = (forcedValues && forcedValues[i]) ? forcedValues[i] : Math.floor(1 + Math.random() * 6);
-      }
+      if (!keptDice[i]) unheldIndices.push(i);
+    }
+
+    const rawValues = [...diceValues];
+    if (forcedValues) {
+      unheldIndices.forEach((dieIdx) => {
+        if (forcedValues[dieIdx]) rawValues[dieIdx] = forcedValues[dieIdx];
+      });
+    } else {
+      const rolled = unheldIndices.map(() => Math.floor(1 + Math.random() * 6)).sort((a, b) => a - b);
+      unheldIndices.forEach((dieIdx, step) => {
+        rawValues[dieIdx] = rolled[step];
+      });
     }
     diceValues = rawValues;
 
@@ -600,98 +655,52 @@ const YachtGame = (() => {
 
     if (typeof Sound !== 'undefined' && Sound.playStart) Sound.playStart();
 
-    // 🌟 1. 트레이 위의 주사위만 현재 각도에서 목표 면으로 최단거리로 부드럽게 감속 착지!
-    for (let i = 0; i < 5; i++) {
-      if (keptDice[i]) continue;
-      const cube = document.getElementById(`dice-cube-${i}`);
-      const val = diceValues[i] || 1;
-      const rot = FACE_ROTATIONS[val] || { x: 0, y: 0 };
-      const d = diceRotAngles[i];
+    // 🌟 트레이 주사위가 좌측부터 55ms 간격으로 자연스럽게 감속 착지 (중간 눈 바뀜 없이 실제 면으로 착지)
+    _clearAlignTimeouts();
+    unheldIndices.forEach((dieIdx, step) => {
+      const landStepTimer = setTimeout(() => {
+        const cube = document.getElementById(`dice-cube-${dieIdx}`);
+        const slot = document.getElementById(`dice-slot-${dieIdx}`);
+        const val = diceValues[dieIdx] || 1;
+        const rot = FACE_ROTATIONS[val] || { x: 0, y: 0 };
+        const d = diceRotAngles[dieIdx];
 
-      if (cube) {
-        cube.style.transition = 'transform 0.35s cubic-bezier(0.2, 0.8, 0.2, 1)';
-        const targetX = _getNearestTargetAngle(d.x, rot.x);
-        const targetY = _getNearestTargetAngle(d.y, rot.y);
-        const targetZ = _getNearestTargetAngle(d.z, 0);
+        if (cube) {
+          cube.style.transition = 'transform 0.36s cubic-bezier(0.22, 1, 0.36, 1)';
+          const targetX = _getNearestTargetAngle(d.x, rot.x);
+          const targetY = _getNearestTargetAngle(d.y, rot.y);
+          const targetZ = _getNearestTargetAngle(d.z, 0);
 
-        cube.style.transform = `rotateX(${targetX}deg) rotateY(${targetY}deg) rotateZ(${targetZ}deg)`;
-        d.x = targetX;
-        d.y = targetY;
-        d.z = targetZ;
-      }
-    }
-
-    // 🌟 2. 수납함의 주사위는 정렬에서 완벽히 배제! 오직 트레이(unheld) 주사위들만 오름차순 정렬 계산
-    const unheldIndices = [];
-    for (let i = 0; i < 5; i++) {
-      if (!keptDice[i]) unheldIndices.push(i);
-    }
-
-    const unheldVals = unheldIndices.map(i => rawValues[i]);
-    const sortedUnheldVals = [...unheldVals].sort((a, b) => a - b);
-
-    // 🌟 3. 착지 후 450ms 정지 텀을 둔 후, 트레이 주사위들만 3D 회전하며 순차 정렬!
-    const landTimer = setTimeout(() => {
-      _clearAlignTimeouts();
-
-      unheldIndices.forEach((dieIdx, step) => {
-        const stepTimer = setTimeout(() => {
-          const targetVal = sortedUnheldVals[step];
-          const isChanged = (diceValues[dieIdx] !== targetVal);
-
-          diceValues[dieIdx] = targetVal;
-
-          const cube = document.getElementById(`dice-cube-${dieIdx}`);
-          const targetRot = FACE_ROTATIONS[targetVal] || { x: 0, y: 0 };
-          const d = diceRotAngles[dieIdx];
-
-          if (cube) {
-            cube.style.transition = 'transform 0.32s cubic-bezier(0.175, 0.885, 0.32, 1.275)';
-            const targetX = _getNearestTargetAngle(d.x, targetRot.x);
-            const targetY = _getNearestTargetAngle(d.y, targetRot.y);
-            cube.style.transform = `rotateX(${targetX}deg) rotateY(${targetY}deg) rotateZ(0deg)`;
-            d.x = targetX;
-            d.y = targetY;
-            d.z = 0;
-          }
-
-          _updateDiceDisplay();
-
-          if (isChanged) {
-            const slot = document.getElementById(`dice-slot-${dieIdx}`);
-            if (slot) {
-              slot.classList.add('align-pop');
-              setTimeout(() => slot.classList.remove('align-pop'), 250);
-            }
-            if (typeof Sound !== 'undefined' && Sound.playDiceAlign) {
-              Sound.playDiceAlign(step);
-            }
-          }
-        }, step * 125);
-        alignTimeoutIds.push(stepTimer);
-      });
-
-      // 4. 모든 트레이 주사위 정렬 완료 시점
-      const finishTimer = setTimeout(() => {
-        isRolling = false;
-        unheldIndices.forEach((dieIdx, step) => {
-          diceValues[dieIdx] = sortedUnheldVals[step];
-        });
-
-        _updateDiceDisplay();
-        _updateRollsUI();
-        _renderScoreSheet();
-
-        // 🌟 족보 알림: 1초간 팝업 후 부드러운 페이드아웃
-        const combo = _detectSpecialCombo(diceValues);
-        if (combo) {
-          _showComboOverlay(combo);
+          cube.style.transform = `rotateX(${targetX}deg) rotateY(${targetY}deg) rotateZ(${targetZ}deg)`;
+          d.x = targetX;
+          d.y = targetY;
+          d.z = 0;
         }
-      }, unheldIndices.length * 125 + 50);
-      alignTimeoutIds.push(finishTimer);
+        if (slot) {
+          slot.classList.add('align-pop');
+          setTimeout(() => slot && slot.classList.remove('align-pop'), 240);
+        }
+        if (typeof Sound !== 'undefined' && Sound.playDiceAlign) {
+          Sound.playDiceAlign(step);
+        }
+      }, step * 55);
+      alignTimeoutIds.push(landStepTimer);
+    });
 
-    }, 450);
-    alignTimeoutIds.push(landTimer);
+    const totalLandMs = unheldIndices.length * 55 + 370;
+    const finishTimer = setTimeout(() => {
+      isRolling = false;
+      _updateDiceDisplay();
+      _updateRollsUI();
+      _renderScoreSheet();
+
+      // 🌟 족보 알림: 1초간 팝업 후 부드러운 페이드아웃
+      const combo = _detectSpecialCombo(diceValues);
+      if (combo) {
+        _showComboOverlay(combo);
+      }
+    }, totalLandMs);
+    alignTimeoutIds.push(finishTimer);
   }
 
   /* ═══════════════════════════════════════════════════════════════
@@ -1246,6 +1255,12 @@ const YachtGame = (() => {
     _clearAlignTimeouts();
     _hideComboOverlay();
     document.removeEventListener('click', _onDocumentClick);
+    document.removeEventListener('keydown', _onKeyDown);
+    if (_rollEndHandler) {
+      window.removeEventListener('mouseup', _rollEndHandler);
+      window.removeEventListener('touchend', _rollEndHandler);
+      _rollEndHandler = null;
+    }
     P2P.offMessage(_onMessage);
     if (animFrameId) {
       cancelAnimationFrame(animFrameId);
