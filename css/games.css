@@ -5106,6 +5106,7 @@
   justify-content: flex-start;
   flex-wrap: wrap;
   gap: 7px;
+  perspective: 720px;
 }
 
 .cb-my-tiles-row {
@@ -5128,9 +5129,11 @@
   font-size: 1.25rem;
   font-weight: 900;
   box-shadow: 0 3px 0 #09090b;
-  transition: transform 0.12s ease, box-shadow 0.12s ease, border-color 0.12s ease;
+  transition: transform 0.16s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.16s ease, border-color 0.16s ease;
   padding: 0;
   flex-shrink: 0;
+  transform-style: preserve-3d;
+  overflow: visible;
 }
 
 .cb-tile.is-mine {
@@ -5166,8 +5169,103 @@
 }
 
 .cb-tile.is-targetable:hover {
-  transform: translateY(-4px);
-  box-shadow: 0 6px 0 var(--green);
+  transform: translateY(-6px) rotate(-2deg) scale(1.05);
+  box-shadow: 0 7px 0 var(--green);
+  z-index: 3;
+}
+
+/* 지목된(집은) 상태 */
+.cb-tile.is-picked {
+  animation: cbTilePick 0.28s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  border-color: var(--yellow);
+  box-shadow: 0 8px 0 var(--green), 0 0 0 3px var(--green-tint);
+  z-index: 5;
+}
+
+.cb-pick-hand {
+  position: absolute;
+  top: -15px;
+  left: 50%;
+  transform: translate(-50%, 6px) scale(0.75);
+  background: var(--green);
+  color: #ffffff;
+  border: 1.5px solid var(--border-ink);
+  border-radius: 999px;
+  width: 22px;
+  height: 22px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.65rem;
+  box-shadow: var(--shadow-ink-xs);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.14s ease, transform 0.16s cubic-bezier(0.22, 1, 0.36, 1);
+  z-index: 6;
+}
+
+.cb-tile.is-targetable:hover .cb-pick-hand {
+  opacity: 1;
+  transform: translate(-50%, -2px) scale(1);
+}
+
+.cb-tile.is-picked .cb-pick-hand {
+  opacity: 1;
+  background: var(--yellow);
+  color: #111111;
+  transform: translate(-50%, -4px) scale(1.08);
+}
+
+/* 타일 추가 · 배분 · 판정 애니메이션 */
+.cb-tile.is-dealt {
+  animation: cbTileDealIn 0.36s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+  animation-delay: calc(var(--cb-idx, 0) * 42ms);
+}
+
+.cb-tile.is-sliding-in {
+  animation: cbTileSlideIn 0.44s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.cb-tile.is-just-picked-hit {
+  animation: cbTileFlipHit 0.56s cubic-bezier(0.22, 1, 0.36, 1) both;
+  z-index: 4;
+}
+
+.cb-tile.is-just-picked-miss {
+  animation: cbTilePickMiss 0.46s ease both;
+  z-index: 4;
+}
+
+.cb-tile.is-just-revealed-penalty {
+  animation: cbTileFlipPenalty 0.52s cubic-bezier(0.22, 1, 0.36, 1) both;
+  z-index: 4;
+}
+
+.cb-fx-badge {
+  position: absolute;
+  top: -18px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 2px 7px;
+  border-radius: 999px;
+  border: 1.5px solid var(--border-ink);
+  font-size: 0.62rem;
+  font-weight: 900;
+  white-space: nowrap;
+  pointer-events: none;
+  box-shadow: var(--shadow-ink-xs);
+  z-index: 8;
+  animation: cbFxFloatUp 0.9s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.cb-fx-badge.is-hit {
+  background: var(--green);
+  color: #ffffff;
+}
+
+.cb-fx-badge.is-miss {
+  background: var(--coral);
+  color: #ffffff;
 }
 
 .cb-tile.is-mine.is-revealed {
@@ -5266,8 +5364,8 @@
   font-size: 0.8rem;
   font-weight: 850;
 }
-.cb-prompt-pill.is-hit  { background: var(--green-tint); color: var(--green-deep); }
-.cb-prompt-pill.is-warn { background: var(--coral-tint); color: #b91c1c; }
+.cb-prompt-pill.is-hit  { background: var(--green-tint); color: var(--green-deep); animation: cbPopBounce 0.34s cubic-bezier(0.34, 1.56, 0.64, 1); }
+.cb-prompt-pill.is-warn { background: var(--coral-tint); color: #b91c1c; animation: cbPopBounce 0.34s cubic-bezier(0.34, 1.56, 0.64, 1); }
 
 /* ── 내 타일 랙 ── */
 .cb-my-rack-card {
@@ -5316,7 +5414,8 @@
   align-items: center;
   justify-content: center;
   font-size: 0.85rem;
-  transition: transform 0.1s ease, background 0.12s ease;
+  transition: transform 0.12s ease, background 0.12s ease;
+  animation: cbSlotPulse 1.3s ease-in-out infinite;
 }
 .cb-joker-slot-btn:hover {
   transform: translateY(-2px);
@@ -5352,6 +5451,7 @@
   display: flex;
   flex-direction: column;
   gap: 12px;
+  animation: cbModalPop 0.22s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .cb-rules-content {
@@ -5437,6 +5537,122 @@
 [data-theme="dark"] .cb-prompt-pill.is-warn,
 [data-theme="dark"] .cb-state-chip.is-out {
   color: var(--coral);
+}
+
+@keyframes cbTileDealIn {
+  0% {
+    opacity: 0;
+    transform: translateY(-22px) scale(0.76) rotate(-4deg);
+  }
+  70% {
+    opacity: 1;
+    transform: translateY(3px) scale(1.03) rotate(1deg);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1) rotate(0deg);
+  }
+}
+
+@keyframes cbTileSlideIn {
+  0% {
+    max-width: 0;
+    margin-inline: -4px;
+    opacity: 0;
+    transform: translateY(-30px) translateX(16px) scale(0.8) rotate(5deg);
+  }
+  58% {
+    max-width: 56px;
+    margin-inline: 0;
+    opacity: 1;
+    transform: translateY(4px) translateX(0) scale(1.04) rotate(-1deg);
+  }
+  100% {
+    max-width: 56px;
+    margin-inline: 0;
+    opacity: 1;
+    transform: translateY(0) translateX(0) scale(1) rotate(0deg);
+  }
+}
+
+@keyframes cbTilePick {
+  0%   { transform: translateY(-2px) scale(0.95) rotate(0deg); }
+  55%  { transform: translateY(-12px) scale(1.1) rotate(-5deg); }
+  100% { transform: translateY(-9px) scale(1.07) rotate(-3.5deg); }
+}
+
+@keyframes cbTileFlipHit {
+  0% {
+    transform: translateY(-10px) scale(1.08) rotate(-4deg) rotateY(0deg);
+    box-shadow: 0 8px 0 var(--green);
+  }
+  42% {
+    transform: translateY(-12px) scale(1.12) rotate(0deg) rotateY(90deg);
+    box-shadow: 0 10px 0 var(--yellow);
+  }
+  78% {
+    transform: translateY(2px) scale(1.05) rotateY(0deg);
+    box-shadow: 0 0 0 5px var(--green-tint), 0 4px 0 var(--green);
+  }
+  100% {
+    transform: translateY(0) scale(1) rotateY(0deg);
+    box-shadow: 0 3px 0 #09090b;
+  }
+}
+
+@keyframes cbTilePickMiss {
+  0%   { transform: translateY(-7px) scale(1.06) rotate(-3deg); }
+  24%  { transform: translateY(-4px) translateX(-6px) rotate(-7deg); box-shadow: 0 4px 0 var(--coral); }
+  48%  { transform: translateY(-3px) translateX(6px) rotate(7deg); box-shadow: 0 4px 0 var(--coral); }
+  72%  { transform: translateY(-1px) translateX(-4px) rotate(-4deg); }
+  100% { transform: translateY(0) translateX(0) rotate(0deg); }
+}
+
+@keyframes cbTileFlipPenalty {
+  0%   { transform: translateY(-6px) scale(1.05) rotateY(0deg); }
+  45%  { transform: translateY(-8px) scale(1.08) rotateY(90deg); box-shadow: 0 0 0 5px var(--coral-tint); }
+  80%  { transform: translateY(2px) scale(1.03) rotateY(0deg); box-shadow: 0 0 0 4px var(--coral-tint); }
+  100% { transform: translateY(0) scale(1) rotateY(0deg); }
+}
+
+@keyframes cbFxFloatUp {
+  0%   { opacity: 0; transform: translate(-50%, 6px) scale(0.7); }
+  22%  { opacity: 1; transform: translate(-50%, -6px) scale(1.08); }
+  75%  { opacity: 1; transform: translate(-50%, -14px) scale(1); }
+  100% { opacity: 0; transform: translate(-50%, -22px) scale(0.92); }
+}
+
+@keyframes cbSlotPulse {
+  0%, 100% { transform: translateY(0); }
+  50%      { transform: translateY(-3px); }
+}
+
+@keyframes cbModalPop {
+  0%   { opacity: 0; transform: translateY(8px) scale(0.94); }
+  100% { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+@keyframes cbPopBounce {
+  0%   { transform: scale(0.82); }
+  65%  { transform: scale(1.07); }
+  100% { transform: scale(1); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cb-tile.is-dealt,
+  .cb-tile.is-sliding-in,
+  .cb-tile.is-picked,
+  .cb-tile.is-just-picked-hit,
+  .cb-tile.is-just-picked-miss,
+  .cb-tile.is-just-revealed-penalty,
+  .cb-joker-slot-btn,
+  .cb-fx-badge,
+  .cb-guess-card,
+  .cb-rules-content,
+  .cb-prompt-pill.is-hit,
+  .cb-prompt-pill.is-warn {
+    animation: none !important;
+  }
 }
 
 @media (max-width: 640px) {

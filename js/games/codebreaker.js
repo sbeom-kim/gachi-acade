@@ -32,7 +32,9 @@ const CodeBreakerGame = (() => {
     drawnPendingColor: null, // place_joker 중 상대 화면 비공개 임시 표기용 색('black'|'white')
     lastActionMsg: '',
     winnerId: null,
-    roundCount: 1
+    roundCount: 1,
+    eventSeq: 0,         // UI 애니메이션 중복 재생 방지용 증가 시퀀스
+    lastEvent: null      // { seq, type: 'deal'|'draw'|'place_joker'|'guess'|'reveal_self'|'stop', ... }
   };
 
   let _pendingGuessTarget = null; // { playerId, tileId }
@@ -41,6 +43,7 @@ const CodeBreakerGame = (() => {
   let _endTimer = null;
   let _turnTimeLeft = TURN_SECONDS;
   let _pendingActionLock = false;
+  let _playedEventSeq = 0;
 
   /* ═══════════════════════════════════════════════════════════════════
      1. 덱 생성 & 정렬 유틸
@@ -150,6 +153,7 @@ const CodeBreakerGame = (() => {
 
     _pendingGuessTarget = null;
     _pendingActionLock = false;
+    _playedEventSeq = 0;
 
     const rawPlayers = (_context.players && _context.players.length > 0)
       ? _context.players.slice(0, 4)
@@ -185,6 +189,8 @@ const CodeBreakerGame = (() => {
     clearInterval(_turnTimer);
     clearTimeout(_botTimer);
     clearTimeout(_endTimer);
+    _pendingGuessTarget = null;
+    _playedEventSeq = 0;
     if (typeof P2P !== 'undefined' && typeof P2P.offMessage === 'function') {
       P2P.offMessage(_onP2PMessage);
     }
@@ -218,6 +224,8 @@ const CodeBreakerGame = (() => {
     _state.drawnPendingColor = null;
     _state.phase = (_getTotalDeckCount() > 0) ? 'draw' : 'guess';
     _state.lastActionMsg = `${_state.players[_state.currentTurnIdx].name} 님부터 시작합니다.`;
+    _state.eventSeq = (_state.eventSeq || 0) + 1;
+    _state.lastEvent = { seq: _state.eventSeq, type: 'deal' };
 
     if (window.Sound && typeof Sound.playHwatuDeal === 'function') {
       Sound.playHwatuDeal();
@@ -282,15 +290,21 @@ const CodeBreakerGame = (() => {
           _insertTileIntoHand(curPlayer, tid, randPos);
           _state.drawnPendingColor = null;
           _state.phase = 'guess';
+          _state.eventSeq = (_state.eventSeq || 0) + 1;
+          _state.lastEvent = { seq: _state.eventSeq, type: 'draw', playerId: curPlayer.id, tileId: tid };
         } else {
           // 본인은 위치를 고르고, 타인 화면에서는 일반 타일처럼 이미 1장이 들어온 것으로 표시
           _state.drawnPendingColor = meta.color;
           _state.phase = 'place_joker';
+          _state.eventSeq = (_state.eventSeq || 0) + 1;
+          _state.lastEvent = { seq: _state.eventSeq, type: 'draw', playerId: curPlayer.id, tileId: '__pending_hidden__' };
         }
       } else {
         _state.drawnPendingColor = null;
         _insertTileIntoHand(curPlayer, tid);
         _state.phase = 'guess';
+        _state.eventSeq = (_state.eventSeq || 0) + 1;
+        _state.lastEvent = { seq: _state.eventSeq, type: 'draw', playerId: curPlayer.id, tileId: tid };
       }
 
       _syncAndRender();
@@ -306,6 +320,8 @@ const CodeBreakerGame = (() => {
       _insertTileIntoHand(curPlayer, _state.drawnTileId, idx);
       _state.drawnPendingColor = null;
       _state.phase = 'guess';
+      _state.eventSeq = (_state.eventSeq || 0) + 1;
+      _state.lastEvent = { seq: _state.eventSeq, type: 'place_joker', playerId: curPlayer.id, tileId: _state.drawnTileId };
       if (window.Sound && typeof Sound.playStone === 'function') Sound.playStone();
       _syncAndRender();
       _startTurnTimer();
@@ -341,6 +357,17 @@ const CodeBreakerGame = (() => {
           _state.lastActionMsg = `${curPlayer.name} 님이 ${targetPlayer.name} 님의 ${colorKr} [${label}] 타일을 맞혔습니다!`;
         }
 
+        _state.eventSeq = (_state.eventSeq || 0) + 1;
+        _state.lastEvent = {
+          seq: _state.eventSeq,
+          type: 'guess',
+          actorId: curPlayer.id,
+          targetPlayerId: targetPlayer.id,
+          tileId: targetTile.id,
+          correct: true,
+          revealedSelfTileId: null
+        };
+
         if (window.Sound && typeof Sound.playDing === 'function') {
           Sound.playDing();
         } else if (window.Sound && typeof Sound.playReady === 'function') {
@@ -359,11 +386,13 @@ const CodeBreakerGame = (() => {
       } else {
         const guessLabel = (guessVal === 'joker' || guessVal === '-') ? '-' : String(guessVal);
         let revealedNow = null;
+        let revealedTileObj = null;
 
         if (_state.drawnTileId) {
           const myDrawn = curPlayer.tiles.find(t => t.id === _state.drawnTileId);
           if (myDrawn && !myDrawn.revealed) {
             myDrawn.revealed = true;
+            revealedTileObj = myDrawn;
             revealedNow = _state.allTilesMap[myDrawn.id];
           }
         }
@@ -371,15 +400,27 @@ const CodeBreakerGame = (() => {
           const hiddenMine = curPlayer.tiles.filter(t => !t.revealed);
           if (hiddenMine.length === 1) {
             hiddenMine[0].revealed = true;
+            revealedTileObj = hiddenMine[0];
             revealedNow = _state.allTilesMap[hiddenMine[0].id];
           } else if (hiddenMine.length > 1) {
             if (curPlayer.isBot) {
               const pick = hiddenMine[Math.floor(Math.random() * hiddenMine.length)];
               pick.revealed = true;
+              revealedTileObj = pick;
               revealedNow = _state.allTilesMap[pick.id];
             } else {
               _state.phase = 'pick_own_reveal';
               _state.lastActionMsg = `${curPlayer.name} 님의 추리([${guessLabel}]) 빗나감! 공개할 내 타일을 선택하세요.`;
+              _state.eventSeq = (_state.eventSeq || 0) + 1;
+              _state.lastEvent = {
+                seq: _state.eventSeq,
+                type: 'guess',
+                actorId: curPlayer.id,
+                targetPlayerId: targetPlayer.id,
+                tileId: targetTile.id,
+                correct: false,
+                revealedSelfTileId: null
+              };
               if (window.Sound && typeof Sound.playError === 'function') Sound.playError();
               _syncAndRender();
               _startTurnTimer();
@@ -394,6 +435,16 @@ const CodeBreakerGame = (() => {
           ? `${revealedNow.color === 'black' ? '검정' : '흰색'} [${revealedNow.isJoker ? '-' : revealedNow.num}] 공개`
           : '공개할 타일 없음';
         _state.lastActionMsg = `${curPlayer.name} 님의 추리([${guessLabel}]) 빗나감 · ${revStr}`;
+        _state.eventSeq = (_state.eventSeq || 0) + 1;
+        _state.lastEvent = {
+          seq: _state.eventSeq,
+          type: 'guess',
+          actorId: curPlayer.id,
+          targetPlayerId: targetPlayer.id,
+          tileId: targetTile.id,
+          correct: false,
+          revealedSelfTileId: revealedTileObj ? revealedTileObj.id : null
+        };
 
         if (curPlayer.tiles.every(t => t.revealed)) {
           curPlayer.eliminated = true;
@@ -418,6 +469,8 @@ const CodeBreakerGame = (() => {
       tile.revealed = true;
       const meta = _state.allTilesMap[tile.id];
       _state.lastActionMsg = `${curPlayer.name} 님이 ${meta.color === 'black' ? '검정' : '흰색'} [${meta.isJoker ? '-' : meta.num}] 타일을 공개했습니다.`;
+      _state.eventSeq = (_state.eventSeq || 0) + 1;
+      _state.lastEvent = { seq: _state.eventSeq, type: 'reveal_self', playerId: curPlayer.id, tileId: tile.id };
       if (curPlayer.tiles.every(t => t.revealed)) {
         curPlayer.eliminated = true;
       }
@@ -794,12 +847,28 @@ const CodeBreakerGame = (() => {
     const meta = _state.allTilesMap[tile.id];
     const colorText = meta.color === 'black' ? '검정' : '흰색';
     _pendingGuessTarget = { playerId: targetPlayer.id, tileId: tile.id };
+
+    const oppsGrid = document.getElementById('cb-opponents-grid');
+    if (oppsGrid) {
+      oppsGrid.querySelectorAll('.cb-tile.is-picked').forEach(el => el.classList.remove('is-picked'));
+      oppsGrid.querySelectorAll('.cb-tile.is-targetable').forEach(el => {
+        if (String(el.dataset.pid) === String(targetPlayer.id) && el.dataset.tid === tile.id) {
+          el.classList.add('is-picked');
+        }
+      });
+    }
+    if (window.Sound && typeof Sound.playClick === 'function') Sound.playClick();
+
     title.textContent = `${targetPlayer.name} · ${colorText} 타일 추리`;
     modal.classList.remove('hidden');
   }
 
   function _closeGuessModal() {
     _pendingGuessTarget = null;
+    const oppsGrid = document.getElementById('cb-opponents-grid');
+    if (oppsGrid) {
+      oppsGrid.querySelectorAll('.cb-tile.is-picked').forEach(el => el.classList.remove('is-picked'));
+    }
     const modal = document.getElementById('cb-guess-modal');
     if (modal) modal.classList.add('hidden');
   }
@@ -823,6 +892,8 @@ const CodeBreakerGame = (() => {
 
     const curPlayer = _state.players[_state.currentTurnIdx];
     const isMyTurn = !_pendingActionLock && _state.phase !== 'gameover' && curPlayer && String(curPlayer.id) === _myId;
+    const ev = _state.lastEvent;
+    const isNewEv = !!(ev && typeof ev.seq === 'number' && ev.seq > _playedEventSeq);
 
     // 1. 상대방 랙
     const oppsGrid = document.getElementById('cb-opponents-grid');
@@ -830,7 +901,7 @@ const CodeBreakerGame = (() => {
       const opps = _state.players.filter(p => String(p.id) !== _myId);
       const canClickTarget = isMyTurn && (_state.phase === 'guess' || _state.phase === 'continue_or_stop');
 
-      oppsGrid.innerHTML = opps.map(opp => {
+      oppsGrid.innerHTML = opps.map((opp, oppIdx) => {
         const isTurn = curPlayer && String(curPlayer.id) === String(opp.id) && _state.phase !== 'gameover';
         const isWin = _state.winnerId && String(_state.winnerId) === String(opp.id);
 
@@ -840,7 +911,7 @@ const CodeBreakerGame = (() => {
           displayTiles.push({ id: '__pending_hidden__', revealed: false, pendingColor: _state.drawnPendingColor });
         }
 
-        const tilesHtml = displayTiles.map(t => {
+        const tilesHtml = displayTiles.map((t, tIdx) => {
           const isPendingFake = t.id === '__pending_hidden__';
           const meta = isPendingFake
             ? { color: t.pendingColor, num: -1, isJoker: true }
@@ -849,14 +920,39 @@ const CodeBreakerGame = (() => {
           const numStr = isOpen ? (meta.isJoker ? '-' : String(meta.num)) : '';
           const clickable = !isPendingFake && !t.revealed && canClickTarget && !opp.eliminated;
           const isNew = isPendingFake || (_state.drawnTileId === t.id && !t.revealed);
+          const isPickedNow = clickable && _pendingGuessTarget &&
+            String(_pendingGuessTarget.playerId) === String(opp.id) &&
+            _pendingGuessTarget.tileId === t.id;
+
+          let animCls = '';
+          let fxBadgeHtml = '';
+          if (isNewEv) {
+            if (ev.type === 'deal') {
+              animCls = ' is-dealt';
+            } else if (ev.type === 'draw' && String(ev.playerId) === String(opp.id) && ev.tileId === t.id) {
+              animCls = ' is-sliding-in';
+            } else if (ev.type === 'guess' && String(ev.targetPlayerId) === String(opp.id) && ev.tileId === t.id) {
+              animCls = ev.correct ? ' is-just-picked-hit' : ' is-just-picked-miss';
+              fxBadgeHtml = ev.correct
+                ? '<span class="cb-fx-badge is-hit"><i class="fa-solid fa-hand-sparkles"></i> 적중!</span>'
+                : '<span class="cb-fx-badge is-miss"><i class="fa-solid fa-xmark"></i> 빗나감</span>';
+            } else if ((ev.type === 'guess' && !ev.correct && ev.revealedSelfTileId === t.id && String(ev.actorId) === String(opp.id))
+              || (ev.type === 'reveal_self' && String(ev.playerId) === String(opp.id) && ev.tileId === t.id)) {
+              animCls = ' is-just-revealed-penalty';
+            }
+          }
+
           return `
             <button type="button"
-              class="cb-tile is-${meta.color} ${isOpen ? 'is-revealed' : 'is-hidden'} ${clickable ? 'is-targetable' : ''}"
+              class="cb-tile is-${meta.color} ${isOpen ? 'is-revealed' : 'is-hidden'} ${clickable ? 'is-targetable' : ''} ${isPickedNow ? 'is-picked' : ''}${animCls}"
+              style="--cb-idx:${oppIdx * 4 + tIdx};"
               data-pid="${_escapeHtml(opp.id)}"
               data-tid="${_escapeHtml(t.id)}"
               ${clickable ? '' : 'disabled'}>
               <span class="cb-tile-num">${numStr || '?'}</span>
+              ${clickable ? '<span class="cb-pick-hand" aria-hidden="true"><i class="fa-solid fa-hand-pointer"></i></span>' : ''}
               ${isNew ? '<span class="cb-tile-tag">NEW</span>' : ''}
+              ${fxBadgeHtml}
             </button>
           `;
         }).join('');
@@ -931,12 +1027,24 @@ const CodeBreakerGame = (() => {
           });
         });
       } else {
-        myRow.innerHTML = me.tiles.map(t => {
+        myRow.innerHTML = me.tiles.map((t, idx) => {
           const m = _state.allTilesMap[t.id];
           const isNew = _state.drawnTileId === t.id;
           const clickable = canPickOwn && !t.revealed;
+          let myAnimCls = '';
+          if (isNewEv) {
+            if (ev.type === 'deal') {
+              myAnimCls = ' is-dealt';
+            } else if ((ev.type === 'draw' || ev.type === 'place_joker')
+              && String(ev.playerId) === String(me.id) && ev.tileId === t.id) {
+              myAnimCls = ' is-sliding-in';
+            } else if ((ev.type === 'guess' && !ev.correct && ev.revealedSelfTileId === t.id && String(ev.actorId) === String(me.id))
+              || (ev.type === 'reveal_self' && String(ev.playerId) === String(me.id) && ev.tileId === t.id)) {
+              myAnimCls = ' is-just-revealed-penalty';
+            }
+          }
           return `
-            <div class="cb-tile is-mine is-${m.color} ${t.revealed ? 'is-revealed' : ''} ${clickable ? 'is-targetable' : ''}" data-tid="${_escapeHtml(t.id)}">
+            <div class="cb-tile is-mine is-${m.color} ${t.revealed ? 'is-revealed' : ''} ${clickable ? 'is-targetable' : ''}${myAnimCls}" style="--cb-idx:${idx};" data-tid="${_escapeHtml(t.id)}">
               <span class="cb-tile-num">${m.isJoker ? '-' : m.num}</span>
               ${t.revealed ? '<span class="cb-tile-tag is-open">공개</span>' : (isNew ? '<span class="cb-tile-tag">NEW</span>' : '')}
             </div>
@@ -951,6 +1059,10 @@ const CodeBreakerGame = (() => {
           });
         }
       }
+    }
+
+    if (isNewEv) {
+      _playedEventSeq = ev.seq;
     }
 
     _updateTurnHud();
