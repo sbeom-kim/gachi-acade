@@ -1652,21 +1652,22 @@ const Sound = (() => {
     } catch (_) {}
   }
 
-  function playTileGroupPickup() {
+  function playTileGroupPickup(isRemote = false) {
     if (_sfxMuted) return;
     const ctx = _getCtx();
     if (!ctx) return;
     try {
       const now = ctx.currentTime;
-      _playCeramicKnock(ctx, now, 1.05, 0.72);
-      _playCeramicKnock(ctx, now + 0.042, 1.36, 0.85);
+      const scale = isRemote ? 0.55 : 1.0;
+      _playCeramicKnock(ctx, now, 1.05, 0.72 * scale);
+      _playCeramicKnock(ctx, now + 0.042, 1.36, 0.85 * scale);
       const osc = ctx.createOscillator();
       const g = ctx.createGain();
       osc.type = 'sine';
       osc.frequency.setValueAtTime(660, now + 0.03);
       osc.frequency.exponentialRampToValueAtTime(990, now + 0.11);
       g.gain.setValueAtTime(0.0001, now + 0.03);
-      g.gain.linearRampToValueAtTime(0.075 * _sfxVolume, now + 0.045);
+      g.gain.linearRampToValueAtTime(0.075 * scale * _sfxVolume, now + 0.045);
       g.gain.exponentialRampToValueAtTime(0.0001, now + 0.13);
       osc.connect(g);
       g.connect(ctx.destination);
@@ -1675,15 +1676,15 @@ const Sound = (() => {
     } catch (_) {}
   }
 
-  function playTileSlide() {
+  function playTileSlide(isRemote = false) {
     if (_sfxMuted) return;
     const ts = Date.now();
-    if (ts - _lastTileSlideTs < 58) return;
+    if (ts - _lastTileSlideTs < 60) return;
     _lastTileSlideTs = ts;
     const ctx = _getCtx();
     if (!ctx) return;
     try {
-      _playCeramicKnock(ctx, ctx.currentTime, 1.52, 0.24);
+      _playCeramicKnock(ctx, ctx.currentTime, 1.52, isRemote ? 0.14 : 0.28);
     } catch (_) {}
   }
 
@@ -1782,6 +1783,29 @@ const Sound = (() => {
     } catch (_) {}
   }
 
+  function playTurnNotify() {
+    if (_sfxMuted) return;
+    const ctx = _getCtx();
+    if (!ctx) return;
+    try {
+      const now = ctx.currentTime;
+      [783.99, 987.77].forEach((f, idx) => { // G5 -> B5 산뜻한 내 턴 알림 차임
+        const t = now + idx * 0.07;
+        const osc = ctx.createOscillator();
+        const g = ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(f, t);
+        g.gain.setValueAtTime(0.0001, t);
+        g.gain.linearRampToValueAtTime(0.11 * _sfxVolume, t + 0.01);
+        g.gain.exponentialRampToValueAtTime(0.0001, t + 0.22);
+        osc.connect(g);
+        g.connect(ctx.destination);
+        osc.start(t);
+        osc.stop(t + 0.24);
+      });
+    } catch (_) {}
+  }
+
   return {
     startBgm,
     stopBgm,
@@ -1838,6 +1862,7 @@ const Sound = (() => {
     playTileDraw,
     playTileReset,
     playTileInvalid,
-    playTileCommit
+    playTileCommit,
+    playTurnNotify
   };
 })();

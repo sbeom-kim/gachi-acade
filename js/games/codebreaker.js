@@ -45,6 +45,8 @@ const CodeBreakerGame = (() => {
   let _pendingActionLock = false;
   let _playedEventSeq = 0;
   let _lastReportedTurnId = null;
+  let _lastNotifiedTurnKey = '';
+  let _turnChimeTimer = null;
 
   /* ═══════════════════════════════════════════════════════════════════
      1. 덱 생성 & 정렬 유틸
@@ -156,6 +158,8 @@ const CodeBreakerGame = (() => {
     _pendingActionLock = false;
     _playedEventSeq = 0;
     _lastReportedTurnId = null;
+    _lastNotifiedTurnKey = '';
+    clearTimeout(_turnChimeTimer);
 
     const rawPlayers = (_context.players && _context.players.length > 0)
       ? _context.players.slice(0, 4)
@@ -191,9 +195,11 @@ const CodeBreakerGame = (() => {
     clearInterval(_turnTimer);
     clearTimeout(_botTimer);
     clearTimeout(_endTimer);
+    clearTimeout(_turnChimeTimer);
     _pendingGuessTarget = null;
     _playedEventSeq = 0;
     _lastReportedTurnId = null;
+    _lastNotifiedTurnKey = '';
     if (typeof P2P !== 'undefined' && typeof P2P.offMessage === 'function') {
       P2P.offMessage(_onP2PMessage);
     }
@@ -229,10 +235,6 @@ const CodeBreakerGame = (() => {
     _state.lastActionMsg = `${_state.players[_state.currentTurnIdx].name} 님부터 시작합니다.`;
     _state.eventSeq = (_state.eventSeq || 0) + 1;
     _state.lastEvent = { seq: _state.eventSeq, type: 'deal' };
-
-    if (window.Sound && typeof Sound.playHwatuDeal === 'function') {
-      Sound.playHwatuDeal();
-    }
 
     _syncAndRender();
     _startTurnTimer();
@@ -501,7 +503,8 @@ const CodeBreakerGame = (() => {
       clearInterval(_turnTimer);
       clearTimeout(_botTimer);
       _state.lastActionMsg = `${curPlayer.name} 님이 추리를 마치고 턴을 넘겼습니다.`;
-      if (window.Sound && typeof Sound.playPieceMove === 'function') Sound.playPieceMove();
+      _state.eventSeq = (_state.eventSeq || 0) + 1;
+      _state.lastEvent = { seq: _state.eventSeq, type: 'stop', actorId: curPlayer.id };
       _advanceTurn();
     }
   }
@@ -533,13 +536,10 @@ const CodeBreakerGame = (() => {
     if (winner) {
       _state.lastActionMsg = `${winner.name} 님이 최후의 승자가 되었습니다!`;
     }
+    _state.eventSeq = (_state.eventSeq || 0) + 1;
+    _state.lastEvent = { seq: _state.eventSeq, type: 'gameover', winnerId: _state.winnerId };
 
     const iWon = winner && String(winner.id) === _myId;
-    if (window.Sound) {
-      if (iWon && typeof Sound.playWin === 'function') Sound.playWin();
-      else if (!iWon && typeof Sound.playLose === 'function') Sound.playLose();
-    }
-
     _syncAndRender();
 
     if (_onResult) {
@@ -1092,10 +1092,28 @@ const CodeBreakerGame = (() => {
     }
 
     if (isNewEv) {
+      _playCbEventSfx(ev);
       _playedEventSeq = ev.seq;
     }
 
     _updateTurnHud();
+
+    // 내 차례 시작 시 알림음 (호스트·게스트 공통)
+    if (_state.phase !== 'gameover' && curPlayer) {
+      const turnKey = `${_state.roundCount}:${curPlayer.id}`;
+      if (turnKey !== _lastNotifiedTurnKey) {
+        _lastNotifiedTurnKey = turnKey;
+        if (String(curPlayer.id) === _myId && window.Sound && typeof Sound.playTurnNotify === 'function') {
+          const delayMs = (isNewEv && ev && ev.type !== 'deal') ? 190 : 60;
+          clearTimeout(_turnChimeTimer);
+          _turnChimeTimer = setTimeout(() => {
+            if (_state.phase !== 'gameover' && window.Sound && typeof Sound.playTurnNotify === 'function') {
+              Sound.playTurnNotify();
+            }
+          }, delayMs);
+        }
+      }
+    }
 
     // 인게임 참가자 사이드바 턴 테두리 동기화
     if (_state.phase !== 'gameover' && curPlayer && String(curPlayer.id) !== _lastReportedTurnId) {
@@ -1121,6 +1139,34 @@ const CodeBreakerGame = (() => {
 
     if (_isHost && typeof P2P !== 'undefined' && typeof P2P.send === 'function') {
       P2P.send({ type: 'codebreaker_sync', state: _state });
+    }
+  }
+
+  function _playCbEventSfx(ev) {
+    if (!ev || !window.Sound) return;
+    if (ev.type === 'deal') {
+      if (typeof Sound.playHwatuDeal === 'function') Sound.playHwatuDeal();
+    } else if (ev.type === 'draw') {
+      if (typeof Sound.playTileDraw === 'function') Sound.playTileDraw();
+      else if (typeof Sound.playClick === 'function') Sound.playClick();
+    } else if (ev.type === 'place_joker') {
+      if (String(ev.playerId) === _myId && typeof Sound.playTileDrop === 'function') {
+        Sound.playTileDrop(1, false);
+      }
+    } else if (ev.type === 'guess') {
+      if (ev.correct) {
+        if (typeof Sound.playDing === 'function') Sound.playDing();
+      } else {
+        if (typeof Sound.playError === 'function') Sound.playError();
+      }
+    } else if (ev.type === 'reveal_self') {
+      if (typeof Sound.playTileDrop === 'function') Sound.playTileDrop(1, String(ev.playerId) !== _myId);
+    } else if (ev.type === 'stop') {
+      if (typeof Sound.playPieceMove === 'function') Sound.playPieceMove();
+    } else if (ev.type === 'gameover') {
+      const iWon = ev.winnerId && String(ev.winnerId) === _myId;
+      if (iWon && typeof Sound.playWin === 'function') Sound.playWin();
+      else if (!iWon && typeof Sound.playLose === 'function') Sound.playLose();
     }
   }
 

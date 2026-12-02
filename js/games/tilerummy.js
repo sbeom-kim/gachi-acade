@@ -46,6 +46,7 @@ const TileRummyGame = (() => {
     consecutivePasses: 0,
     lastPlayedTileIds: [],
     eventSeq: 0,
+    lastEvent: null,     // { seq, type, actorId, count, winnerId }
     roundCount: 1,
     finalScores: null
   };
@@ -80,6 +81,9 @@ const TileRummyGame = (() => {
   let _pendingActionLock = false;
   let _playedEventSeq = 0;
   let _lastReportedTurnId = null;
+  let _lastNotifiedTurnKey = '';
+  let _lastHoverSoundTs = 0;
+  let _turnChimeTimer = null;
 
   /* ═══════════════════════════════════════════════════════════════════
      1. 덱 생성 & 2D 그리드 / 정통 세트 검증 엔진
@@ -754,6 +758,8 @@ const TileRummyGame = (() => {
     _pendingActionLock = false;
     _playedEventSeq = 0;
     _lastReportedTurnId = null;
+    _lastNotifiedTurnKey = '';
+    clearTimeout(_turnChimeTimer);
     _draftBaseSeq = -1;
     _undoStack = [];
     _rackGrid = {};
@@ -800,10 +806,12 @@ const TileRummyGame = (() => {
     clearTimeout(_botTimer);
     clearTimeout(_endTimer);
     clearTimeout(_recentMovedTimer);
+    clearTimeout(_turnChimeTimer);
     _unbindGlobalPointerEvents();
     _cleanupPointerDrag();
     _playedEventSeq = 0;
     _lastReportedTurnId = null;
+    _lastNotifiedTurnKey = '';
     _remoteHover = null;
     _tapSelected = null;
     if (typeof P2P !== 'undefined' && typeof P2P.offMessage === 'function') {
@@ -836,10 +844,12 @@ const TileRummyGame = (() => {
 
     _state.currentTurnIdx = Math.floor(Math.random() * _state.players.length);
     _state.eventSeq = (_state.eventSeq || 0) + 1;
-
-    if (window.Sound && typeof Sound.playTileSort === 'function') {
-      Sound.playTileSort();
-    }
+    _state.lastEvent = {
+      seq: _state.eventSeq,
+      type: 'deal',
+      actorId: _state.players[_state.currentTurnIdx] ? _state.players[_state.currentTurnIdx].id : null,
+      count: INITIAL_HAND_SIZE
+    };
 
     _syncAndRender(true);
     _startTurnTimer();
@@ -891,16 +901,16 @@ const TileRummyGame = (() => {
       _state.lastPlayedTileIds = check.playedIds;
       _remoteHover = null;
 
-      if (window.Sound && typeof Sound.playTileCommit === 'function') {
-        Sound.playTileCommit(wasFirstMeld);
-      }
-
       if (curPlayer.tiles.length === 0) {
-        _finishGame(curPlayer);
+        _finishGame(curPlayer, wasFirstMeld ? 'first_meld' : 'commit', check.playedIds.length);
         return;
       }
 
-      _advanceTurn();
+      _advanceTurn({
+        type: wasFirstMeld ? 'first_meld' : 'commit',
+        actorId: curPlayer.id,
+        count: check.playedIds.length
+      });
       return;
     }
 
@@ -924,25 +934,27 @@ const TileRummyGame = (() => {
 
       if (drawnCount > 0) {
         _state.consecutivePasses = 0;
-        if (window.Sound && typeof Sound.playTileDraw === 'function') Sound.playTileDraw();
       } else {
         _state.consecutivePasses = (_state.consecutivePasses || 0) + 1;
-        if (window.Sound && typeof Sound.playTileReset === 'function') Sound.playTileReset();
-
         const aliveCount = _state.players.filter(p => !p.eliminated).length;
         if (_state.consecutivePasses >= aliveCount) {
-          _finishGame(null);
+          _finishGame(null, 'pass', 0);
           return;
         }
       }
 
-      _advanceTurn();
+      _advanceTurn({
+        type: act === 'timeout_penalty' ? 'timeout' : (drawnCount > 0 ? 'draw' : 'pass'),
+        actorId: curPlayer.id,
+        count: drawnCount
+      });
     }
   }
 
-  function _advanceTurn() {
+  function _advanceTurn(evMeta = null) {
     _state.roundCount++;
     _state.eventSeq = (_state.eventSeq || 0) + 1;
+    _state.lastEvent = evMeta ? { seq: _state.eventSeq, ...evMeta } : { seq: _state.eventSeq, type: 'turn' };
     _state.turnStartGrid = _cloneGrid(_state.tableGrid);
     const len = _state.players.length;
     for (let i = 1; i <= len; i++) {
@@ -956,7 +968,7 @@ const TileRummyGame = (() => {
     _startTurnTimer();
   }
 
-  function _finishGame(directWinner) {
+  function _finishGame(directWinner, finalActionType = 'gameover', finalCount = 0) {
     clearInterval(_turnTimer);
     clearTimeout(_botTimer);
     _state.phase = 'gameover';
@@ -991,12 +1003,15 @@ const TileRummyGame = (() => {
     scoreRows.sort((a, b) => (a.isWinner ? -1 : b.isWinner ? 1 : a.score - b.score));
     _state.finalScores = scoreRows;
 
-    const iWon = winner && String(winner.id) === _myId;
-    if (window.Sound) {
-      if (iWon && typeof Sound.playWin === 'function') Sound.playWin();
-      else if (!iWon && typeof Sound.playLose === 'function') Sound.playLose();
-    }
+    _state.lastEvent = {
+      seq: _state.eventSeq,
+      type: 'gameover',
+      finalActionType,
+      count: finalCount,
+      winnerId: _state.winnerId
+    };
 
+    const iWon = winner && String(winner.id) === _myId;
     _syncAndRender(false);
 
     if (_onResult) {
@@ -1395,6 +1410,11 @@ const TileRummyGame = (() => {
     e.preventDefault();
     e.stopPropagation();
 
+    // 손/마우스로 타일을 집는 순간 즉시 0ms 세라믹 터치 효과음 재생!
+    if (window.Sound && typeof Sound.playTilePickup === 'function') {
+      Sound.playTilePickup(false);
+    }
+
     const isTouch = e.pointerType === 'touch';
     const ps = {
       pointerId: e.pointerId,
@@ -1409,6 +1429,7 @@ const TileRummyGame = (() => {
       curY: e.clientY,
       dragging: false,
       isGroup: false,
+      pickupSfxPlayed: true,
       liftedCells: [],    // [{ r, c, id }]
       liftedIds: [],      // [id]
       anchorOffset: 0,    // 잡은 타일이 묶음 내 몇 번째인지
@@ -1469,14 +1490,14 @@ const TileRummyGame = (() => {
     });
 
     if (ps.isGroup) {
-      if (window.Sound && typeof Sound.playTileGroupPickup === 'function') Sound.playTileGroupPickup();
-    } else {
+      if (window.Sound && typeof Sound.playTileGroupPickup === 'function') Sound.playTileGroupPickup(false);
+    } else if (!ps.pickupSfxPlayed) {
       if (window.Sound && typeof Sound.playTilePickup === 'function') Sound.playTilePickup(false);
     }
 
     // 테이블에서 집은 경우 즉시 실시간 중계!
     if (ps.source === 'table' && _isMyTurn()) {
-      _broadcastLiveTable('pickup', []);
+      _broadcastLiveTable(ps.isGroup ? 'group_pickup' : 'pickup', []);
       _broadcastLiveHover(ps.liftedIds, ps.r, ps.c - anchorOffset);
     }
 
@@ -1701,17 +1722,14 @@ const TileRummyGame = (() => {
       const seg = _getConnectedSegment(grid, r, c, maxCols, lockedSet);
       if (seg && seg.cells.length > 1) {
         _tapSelected = { source, tileIds: seg.tileIds, originCells: seg.cells };
-        if (window.Sound && typeof Sound.playTileGroupPickup === 'function') Sound.playTileGroupPickup();
+        if (window.Sound && typeof Sound.playTileGroupPickup === 'function') Sound.playTileGroupPickup(false);
       } else {
         _tapSelected = null;
-        if (window.Sound && typeof Sound.playTilePickup === 'function') Sound.playTilePickup(false);
       }
     } else if (_tapSelected && _tapSelected.tileIds.includes(tileId)) {
       _tapSelected = null;
-      if (window.Sound && typeof Sound.playTilePickup === 'function') Sound.playTilePickup(false);
     } else {
       _tapSelected = { source, tileIds: [tileId], originCells: [{ r, c, id: tileId }] };
-      if (window.Sound && typeof Sound.playTilePickup === 'function') Sound.playTilePickup(false);
     }
     _renderAllBoards();
   }
@@ -1916,6 +1934,29 @@ const TileRummyGame = (() => {
     _renderAllBoards();
 
     const curPlayer = _state.players[_state.currentTurnIdx];
+    const isNewEv = _state.eventSeq > _playedEventSeq;
+    if (isNewEv) {
+      _playSyncedEventSfx(_state.lastEvent);
+    }
+
+    // 내 차례 시작 시 산뜻한 턴 알림음 재생 (호스트·게스트 공통)
+    if (_state.phase === 'playing' && curPlayer) {
+      const turnKey = `${_state.eventSeq}:${curPlayer.id}`;
+      if (turnKey !== _lastNotifiedTurnKey) {
+        _lastNotifiedTurnKey = turnKey;
+        if (String(curPlayer.id) === _myId && window.Sound && typeof Sound.playTurnNotify === 'function') {
+          const evType = _state.lastEvent && _state.lastEvent.type;
+          const delayMs = (isNewEv && evType && evType !== 'deal') ? 190 : 60;
+          clearTimeout(_turnChimeTimer);
+          _turnChimeTimer = setTimeout(() => {
+            if (_state.phase === 'playing' && window.Sound && typeof Sound.playTurnNotify === 'function') {
+              Sound.playTurnNotify();
+            }
+          }, delayMs);
+        }
+      }
+    }
+
     if (_state.phase === 'playing' && curPlayer && String(curPlayer.id) !== _lastReportedTurnId) {
       _lastReportedTurnId = String(curPlayer.id);
       if (typeof window !== 'undefined' && window.App && typeof window.App.updateInGameTurn === 'function') {
@@ -1933,6 +1974,28 @@ const TileRummyGame = (() => {
 
     if (_isHost && typeof P2P !== 'undefined' && typeof P2P.send === 'function') {
       P2P.send({ type: 'tilerummy_sync', state: _state });
+    }
+  }
+
+  function _playSyncedEventSfx(ev) {
+    if (!ev || !window.Sound) return;
+    const isRemote = ev.actorId && String(ev.actorId) !== _myId;
+    if (ev.type === 'deal') {
+      if (typeof Sound.playTileSort === 'function') Sound.playTileSort();
+    } else if (ev.type === 'first_meld' || ev.type === 'commit') {
+      if (typeof Sound.playTileDrop === 'function') Sound.playTileDrop(ev.count || 1, isRemote);
+      if (typeof Sound.playTileCommit === 'function') Sound.playTileCommit(ev.type === 'first_meld');
+    } else if (ev.type === 'draw') {
+      if (typeof Sound.playTileDraw === 'function') Sound.playTileDraw();
+    } else if (ev.type === 'pass' || ev.type === 'timeout') {
+      if (typeof Sound.playTileReset === 'function') Sound.playTileReset();
+    } else if (ev.type === 'gameover') {
+      if (ev.finalActionType && (ev.finalActionType === 'first_meld' || ev.finalActionType === 'commit')) {
+        if (typeof Sound.playTileDrop === 'function') Sound.playTileDrop(ev.count || 1, isRemote);
+      }
+      const iWon = ev.winnerId && String(ev.winnerId) === _myId;
+      if (iWon && typeof Sound.playWin === 'function') Sound.playWin();
+      else if (!iWon && typeof Sound.playLose === 'function') Sound.playLose();
     }
   }
 
@@ -2276,7 +2339,8 @@ const TileRummyGame = (() => {
           _markRecentMoved(data.movedTileIds);
         }
         if (window.Sound) {
-          if (data.sfx === 'pickup' && typeof Sound.playTilePickup === 'function') Sound.playTilePickup(true);
+          if (data.sfx === 'group_pickup' && typeof Sound.playTileGroupPickup === 'function') Sound.playTileGroupPickup(true);
+          else if (data.sfx === 'pickup' && typeof Sound.playTilePickup === 'function') Sound.playTilePickup(true);
           else if (data.sfx === 'reset' && typeof Sound.playTileReset === 'function') Sound.playTileReset();
           else if (typeof Sound.playTileDrop === 'function') Sound.playTileDrop((data.movedTileIds || []).length || 1, true);
         }
@@ -2303,9 +2367,18 @@ const TileRummyGame = (() => {
       if (!curPlayer || String(curPlayer.id) !== actor) return;
 
       if (actor !== _myId) {
-        _remoteHover = (data.tiles && data.tiles.length > 0)
+        const hadHover = !!_remoteHover;
+        const nextHover = (data.tiles && data.tiles.length > 0)
           ? { actorId: actor, tiles: [...data.tiles], r: data.r, c: data.c }
           : null;
+        if (nextHover && hadHover && (_remoteHover.r !== nextHover.r || _remoteHover.c !== nextHover.c)) {
+          const now = Date.now();
+          if (now - _lastHoverSoundTs >= 75 && window.Sound && typeof Sound.playTileSlide === 'function') {
+            _lastHoverSoundTs = now;
+            Sound.playTileSlide(true);
+          }
+        }
+        _remoteHover = nextHover;
         _renderTableGrid();
       }
       if (_isHost && actor !== _myId && typeof P2P !== 'undefined' && typeof P2P.send === 'function') {
