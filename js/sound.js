@@ -47,6 +47,7 @@ const Sound = (() => {
   window.addEventListener('click', _unlock, { once: true, passive: true });
   window.addEventListener('keydown', _unlock, { once: true, passive: true });
   window.addEventListener('touchstart', _unlock, { once: true, passive: true });
+  window.addEventListener('pointerdown', _unlock, { once: true, passive: true });
 
   /* ═══════════════════════════════════════════════════════════════════
      BGM 신디사이저 엔진 (브라이트 시티팝 아케이드 라운지 그루브)
@@ -1806,6 +1807,103 @@ const Sound = (() => {
     } catch (_) {}
   }
 
+  function playPop() {
+    if (_sfxMuted || _sfxVolume <= 0) return;
+    const ctx = _getCtx();
+    if (!ctx) return;
+    try {
+      const now = ctx.currentTime;
+      const osc = ctx.createOscillator();
+      const g = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(420, now);
+      osc.frequency.exponentialRampToValueAtTime(860, now + 0.048);
+      g.gain.setValueAtTime(0.0001, now);
+      g.gain.linearRampToValueAtTime(0.14 * _sfxVolume, now + 0.006);
+      g.gain.exponentialRampToValueAtTime(0.0001, now + 0.062);
+      osc.connect(g);
+      g.connect(ctx.destination);
+      osc.start(now);
+      osc.stop(now + 0.07);
+    } catch (_) {}
+  }
+
+  function playWater() {
+    if (_sfxMuted || _sfxVolume <= 0) return;
+    const ctx = _getCtx();
+    if (!ctx) return;
+    try {
+      const now = ctx.currentTime;
+      const osc = ctx.createOscillator();
+      const g = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(340, now);
+      osc.frequency.exponentialRampToValueAtTime(940, now + 0.055);
+      osc.frequency.exponentialRampToValueAtTime(620, now + 0.12);
+      g.gain.setValueAtTime(0.0001, now);
+      g.gain.linearRampToValueAtTime(0.15 * _sfxVolume, now + 0.01);
+      g.gain.exponentialRampToValueAtTime(0.0001, now + 0.13);
+      osc.connect(g);
+      g.connect(ctx.destination);
+      osc.start(now);
+      osc.stop(now + 0.14);
+    } catch (_) {}
+  }
+
+  function playTrash() {
+    if (_sfxMuted || _sfxVolume <= 0) return;
+    const ctx = _getCtx();
+    if (!ctx) return;
+    try {
+      const now = ctx.currentTime;
+      const noise = _getNoiseBuffer(ctx);
+      if (noise) {
+        const nSrc = ctx.createBufferSource();
+        nSrc.buffer = noise;
+        const bp = ctx.createBiquadFilter();
+        bp.type = 'bandpass';
+        bp.frequency.setValueAtTime(1600, now);
+        bp.frequency.exponentialRampToValueAtTime(520, now + 0.09);
+        const g = ctx.createGain();
+        g.gain.setValueAtTime(0.16 * _sfxVolume, now);
+        g.gain.exponentialRampToValueAtTime(0.0001, now + 0.1);
+        nSrc.connect(bp);
+        bp.connect(g);
+        g.connect(ctx.destination);
+        nSrc.start(now);
+        nSrc.stop(now + 0.11);
+      }
+    } catch (_) {}
+  }
+
+  function playBomb() {
+    if (_sfxMuted || _sfxVolume <= 0) return;
+    const ctx = _getCtx();
+    if (!ctx) return;
+    try {
+      const now = ctx.currentTime;
+      const osc = ctx.createOscillator();
+      const g = ctx.createGain();
+      osc.type = 'sawtooth';
+      osc.frequency.setValueAtTime(135, now);
+      osc.frequency.exponentialRampToValueAtTime(36, now + 0.28);
+      const lp = ctx.createBiquadFilter();
+      lp.type = 'lowpass';
+      lp.frequency.setValueAtTime(520, now);
+      g.gain.setValueAtTime(0.28 * _sfxVolume, now);
+      g.gain.exponentialRampToValueAtTime(0.0001, now + 0.30);
+      osc.connect(lp);
+      lp.connect(g);
+      g.connect(ctx.destination);
+      osc.start(now);
+      osc.stop(now + 0.32);
+    } catch (_) {}
+  }
+
+  function playWinSound() {
+    playWin();
+  }
+
   return {
     startBgm,
     stopBgm,
@@ -1824,6 +1922,11 @@ const Sound = (() => {
     playCountdown,
     playChat,
     playStone,
+    playPop,
+    playWater,
+    playTrash,
+    playBomb,
+    playWinSound,
     playApplePop,
     playTypeKey,
     playWordSubmit,
@@ -1866,3 +1969,7 @@ const Sound = (() => {
     playTurnNotify
   };
 })();
+
+if (typeof window !== 'undefined') {
+  window.Sound = Sound;
+}

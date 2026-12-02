@@ -671,7 +671,7 @@ const TileRummyGame = (() => {
 
   function _arrangeRackSorted(tileIds, mode) {
     const map = _state.allTilesMap;
-    const sorted = [...(tileIds || [])].sort((a, b) => {
+    const compareTiles = (a, b) => {
       const ma = map[a];
       const mb = map[b];
       if (!ma || !mb) return 0;
@@ -684,55 +684,136 @@ const TileRummyGame = (() => {
       if (ma.color !== mb.color) return COLOR_ORDER[ma.color] - COLOR_ORDER[mb.color];
       if (ma.num !== mb.num) return ma.num - mb.num;
       return ma.copy - mb.copy;
-    });
+    };
 
-    // 2열에 보기 좋게 분배 (같은 묶음끼리 붙이고, 여유가 있으면 묶음 사이 1칸 여백)
-    const groups = [];
-    let curGroup = [];
-    sorted.forEach(tid => {
-      const m = map[tid];
-      if (curGroup.length === 0) {
-        curGroup.push(tid);
-        return;
-      }
-      const prev = map[curGroup[curGroup.length - 1]];
-      const sameBucket = mode === 'num'
-        ? (!m.isJoker && !prev.isJoker && m.num === prev.num)
-        : (!m.isJoker && !prev.isJoker && m.color === prev.color && (m.num === prev.num + 1 || m.num === prev.num));
-      if (sameBucket) {
-        curGroup.push(tid);
-      } else {
-        groups.push(curGroup);
-        curGroup = [tid];
-      }
-    });
-    if (curGroup.length > 0) groups.push(curGroup);
+    const normals = (tileIds || []).filter(id => map[id] && !map[id].isJoker).sort(compareTiles);
+    const jokers = (tileIds || []).filter(id => map[id] && map[id].isJoker);
 
-    const totalNeedWithGaps = sorted.length + Math.max(0, groups.length - 2);
-    _rackCols = Math.max(MIN_RACK_COLS, Math.ceil((totalNeedWithGaps + 2) / RACK_ROWS));
-    const useGaps = totalNeedWithGaps <= _rackCols * RACK_ROWS;
+    // 1. 3장 이상 바로 낼 수 있는 유효 세트만 별도 묶음으로 추출, 나머지는 빈칸 없이 일괄 부착
+    const playableGroups = [];
+    const remainder = [];
+
+    if (mode === 'num') {
+      // 777 모드: 숫자별 서로 다른 색 3~4장 그룹 추출
+      const byNum = {};
+      for (let n = 1; n <= 13; n++) byNum[n] = [];
+      normals.forEach(id => byNum[map[id].num].push(id));
+
+      for (let n = 1; n <= 13; n++) {
+        let pool = byNum[n];
+        while (pool.length >= 3) {
+          const picked = [];
+          const usedColors = new Set();
+          const left = [];
+          pool.forEach(id => {
+            const c = map[id].color;
+            if (!usedColors.has(c) && picked.length < 4) {
+              usedColors.add(c);
+              picked.push(id);
+            } else {
+              left.push(id);
+            }
+          });
+          if (picked.length >= 3) {
+            picked.sort(compareTiles);
+            playableGroups.push(picked);
+            pool = left;
+          } else {
+            break;
+          }
+        }
+        pool.forEach(id => remainder.push(id));
+      }
+    } else {
+      // 123 모드: 색상별 3장 이상 연속 런 추출
+      const byColor = {};
+      COLORS.forEach(c => { byColor[c] = []; });
+      normals.forEach(id => {
+        if (byColor[map[id].color]) byColor[map[id].color].push(id);
+      });
+
+      COLORS.forEach(c => {
+        let pool = byColor[c];
+        while (pool.length >= 3) {
+          // 각 숫자 1개씩만 사용해 가장 긴 연속 런 찾기
+          const byN = {};
+          pool.forEach(id => {
+            const num = map[id].num;
+            if (!byN[num]) byN[num] = [];
+            byN[num].push(id);
+          });
+
+          let bestRun = [];
+          let curNums = [];
+          for (let n = 1; n <= 13; n++) {
+            if (byN[n] && byN[n].length > 0) {
+              curNums.push(n);
+            } else {
+              if (curNums.length >= 3 && curNums.length > bestRun.length) bestRun = [...curNums];
+              curNums = [];
+            }
+          }
+          if (curNums.length >= 3 && curNums.length > bestRun.length) bestRun = [...curNums];
+
+          if (bestRun.length < 3) break;
+
+          const pickedIds = [];
+          const takenSet = new Set();
+          bestRun.forEach(n => {
+            const tid = byN[n][0];
+            pickedIds.push(tid);
+            takenSet.add(tid);
+          });
+          playableGroups.push(pickedIds);
+          pool = pool.filter(id => !takenSet.has(id));
+        }
+        pool.forEach(id => remainder.push(id));
+      });
+    }
+
+    remainder.sort(compareTiles);
+    jokers.forEach(id => remainder.push(id));
+
+    // 2. 2열 랙 배치: 3장 이상 세트는 1칸 여백으로 띄우고, 나머지는 빈칸 없이 다 붙여 배치
+    const totalTiles = (tileIds || []).length;
+    const gapCount = playableGroups.length > 0 ? (remainder.length > 0 ? playableGroups.length : playableGroups.length - 1) : 0;
+    _rackCols = Math.max(MIN_RACK_COLS, Math.ceil((totalTiles + gapCount + 2) / RACK_ROWS));
 
     const nextGrid = {};
     let r = 0;
     let c = 0;
-    groups.forEach(grp => {
-      if (c > 0 && c + grp.length > _rackCols && r < RACK_ROWS - 1) {
-        r++;
-        c = 0;
+
+    playableGroups.forEach((grp, idx) => {
+      if (c > 0 && c + grp.length > _rackCols) {
+        if (r < RACK_ROWS - 1) {
+          r++;
+          c = 0;
+        } else {
+          _rackCols = Math.max(_rackCols, c + grp.length + (remainder.length > 0 ? 1 : 0));
+        }
       }
       grp.forEach(tid => {
-        if (c >= _rackCols) {
-          if (r < RACK_ROWS - 1) {
-            r++;
-            c = 0;
-          } else {
-            _rackCols++;
-          }
-        }
+        if (c >= _rackCols) _rackCols = c + 1;
         nextGrid[_cellKey(r, c)] = tid;
         c++;
       });
-      if (useGaps && c < _rackCols) c++;
+      // 다음 낼 수 있는 세트 또는 나머지 묶음 전 1칸만 띄움
+      const hasMoreAfter = (idx < playableGroups.length - 1) || (remainder.length > 0);
+      if (hasMoreAfter && c < _rackCols) c++;
+    });
+
+    // 나머지 타일은 빈칸 없이 연속으로 촘촘히 붙여서 배치
+    remainder.forEach(tid => {
+      if (c >= _rackCols) {
+        if (r < RACK_ROWS - 1) {
+          r++;
+          c = 0;
+        } else {
+          _rackCols++;
+        }
+      }
+      nextGrid[_cellKey(r, c)] = tid;
+      c++;
     });
 
     _rackGrid = nextGrid;
@@ -1518,9 +1599,16 @@ const TileRummyGame = (() => {
   function _updateDragGhostPosition(ps) {
     if (!_dragGhostEl) return;
     const liftY = ps.isTouch ? -38 : -10;
-    const tileW = (typeof window !== 'undefined' && window.innerWidth <= 640) ? 35 : 44;
-    const offsetX = -((ps.anchorOffset + 0.5) * tileW);
-    _dragGhostEl.style.transform = `translate3d(${Math.round(ps.curX + offsetX)}px, ${Math.round(ps.curY + liftY - 26)}px, 0)`;
+    const winW = (typeof window !== 'undefined' && window.innerWidth) ? window.innerWidth : 1200;
+    const winH = (typeof window !== 'undefined' && window.innerHeight) ? window.innerHeight : 800;
+    const tileW = winW <= 640 ? 35 : 44;
+    const tileH = winW <= 640 ? 48 : 60;
+    const ghostW = ps.liftedIds.length * tileW;
+    const rawX = Math.round(ps.curX - ((ps.anchorOffset + 0.5) * tileW));
+    const rawY = Math.round(ps.curY + liftY - 26);
+    const clampedX = Math.max(4, Math.min(Math.max(4, winW - ghostW - 4), rawX));
+    const clampedY = Math.max(4, Math.min(Math.max(4, winH - tileH - 4), rawY));
+    _dragGhostEl.style.transform = `translate3d(${clampedX}px, ${clampedY}px, 0)`;
   }
 
   function _hitTestGridUnderPoint(clientX, clientY, anchorOffset, blockLen) {
@@ -1892,13 +1980,22 @@ const TileRummyGame = (() => {
     const rulesModal = document.getElementById('tr-rules-modal');
     const closeRules = document.getElementById('btn-close-tr-rules');
     if (rulesBtn && rulesModal) {
-      rulesBtn.addEventListener('click', () => rulesModal.classList.remove('hidden'));
+      rulesBtn.addEventListener('click', () => {
+        if (window.Sound && typeof Sound.playPop === 'function') Sound.playPop();
+        rulesModal.classList.remove('hidden');
+      });
       rulesModal.addEventListener('click', (e) => {
-        if (e.target === rulesModal) rulesModal.classList.add('hidden');
+        if (e.target === rulesModal) {
+          if (window.Sound && typeof Sound.playClick === 'function') Sound.playClick();
+          rulesModal.classList.add('hidden');
+        }
       });
     }
     if (closeRules && rulesModal) {
-      closeRules.addEventListener('click', () => rulesModal.classList.add('hidden'));
+      closeRules.addEventListener('click', () => {
+        if (window.Sound && typeof Sound.playClick === 'function') Sound.playClick();
+        rulesModal.classList.add('hidden');
+      });
     }
   }
 
@@ -2211,26 +2308,24 @@ const TileRummyGame = (() => {
     const myTurn = _isMyTurn();
     const me = _getMyPlayer();
 
-    if (!myTurn) {
-      row.innerHTML = '';
-      return;
-    }
+    const commitCheck = myTurn
+      ? _validateTurnCommit(
+          _state.turnStartGrid,
+          [..._turnStartHandSet],
+          _state.tableGrid,
+          me ? me.hasMelded : false,
+          _state.allTilesMap
+        )
+      : { ok: false };
 
-    const commitCheck = _validateTurnCommit(
-      _state.turnStartGrid,
-      [..._turnStartHandSet],
-      _state.tableGrid,
-      me ? me.hasMelded : false,
-      _state.allTilesMap
-    );
-
-    const hasUndo = _undoStack.length > 0;
+    const hasUndo = myTurn && _undoStack.length > 0;
     let meterHtml = '';
     if (me && !me.hasMelded) {
-      const pts = _calcLiveInitialPoints();
-      meterHtml = `<span class="tr-score-meter ${pts >= INITIAL_MELD_MIN_POINTS ? 'is-ok' : ''}" id="tr-score-meter">${pts}/${INITIAL_MELD_MIN_POINTS}</span>`;
+      const pts = myTurn ? _calcLiveInitialPoints() : 0;
+      meterHtml = `<span class="tr-score-meter ${pts >= INITIAL_MELD_MIN_POINTS ? 'is-ok' : ''} ${myTurn ? '' : 'is-dim'}" id="tr-score-meter">${pts}/${INITIAL_MELD_MIN_POINTS}</span>`;
     }
 
+    // 상대 턴에도 동일한 버튼 높이를 유지해 화면 길이가 출렁이지 않도록 고정
     row.innerHTML = `
       ${meterHtml}
       <button type="button" class="tr-act-btn is-util" id="btn-tr-undo" ${hasUndo ? '' : 'disabled'} title="되돌리기">
@@ -2239,13 +2334,15 @@ const TileRummyGame = (() => {
       <button type="button" class="tr-act-btn is-util" id="btn-tr-reset" ${hasUndo ? '' : 'disabled'} title="원복">
         <i class="fa-solid fa-arrows-rotate"></i>
       </button>
-      <button type="button" class="tr-act-btn is-draw" id="btn-tr-draw-pass">
+      <button type="button" class="tr-act-btn is-draw" id="btn-tr-draw-pass" ${myTurn ? '' : 'disabled'}>
         <i class="fa-solid fa-plus"></i> ${_state.deck.length > 0 ? '뽑기' : '패스'}
       </button>
-      <button type="button" class="tr-act-btn is-commit" id="btn-tr-commit" ${commitCheck.ok ? '' : 'disabled'}>
+      <button type="button" class="tr-act-btn is-commit" id="btn-tr-commit" ${(myTurn && commitCheck.ok) ? '' : 'disabled'}>
         <i class="fa-solid fa-check"></i> 완료
       </button>
     `;
+
+    if (!myTurn) return;
 
     const bind = (id, fn) => {
       const el = document.getElementById(id);

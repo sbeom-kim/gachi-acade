@@ -5803,8 +5803,9 @@
 
 .tr-table-scroll {
   width: 100%;
+  height: 418px;
   overflow-x: auto;
-  overflow-y: auto;
+  overflow-y: hidden;
   -webkit-overflow-scrolling: touch;
   touch-action: pan-x pan-y;
   scrollbar-width: thin;
@@ -5813,13 +5814,14 @@
 
 .tr-table-grid {
   display: grid;
-  grid-template-columns: repeat(var(--tr-cols, 16), minmax(42px, 1fr));
+  grid-template-columns: repeat(var(--tr-cols, 16), minmax(0, 1fr));
   grid-template-rows: repeat(var(--tr-rows, 7), 56px);
   gap: 3px 2px;
   width: 100%;
-  min-width: 710px;
+  min-width: 0;
   box-sizing: border-box;
   padding: 2px;
+  contain: layout style;
 }
 
 .tr-grid-cell {
@@ -5940,16 +5942,26 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
-  flex-wrap: wrap;
+  gap: 6px;
+  flex-wrap: nowrap;
+  height: 36px;
+  min-height: 36px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none;
+  white-space: nowrap;
+}
+.tr-rack-toolbar::-webkit-scrollbar {
+  display: none;
 }
 
 .tr-rack-tools-left,
 .tr-rack-tools-right {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  flex-wrap: wrap;
+  gap: 5px;
+  flex-wrap: nowrap;
+  flex-shrink: 0;
 }
 
 .tr-sort-btn {
@@ -5999,6 +6011,9 @@
   border-color: #dc2626;
   color: #dc2626;
 }
+.tr-score-meter.is-dim {
+  opacity: 0.52;
+}
 
 .tr-act-btn {
   padding: 5px 11px;
@@ -6038,7 +6053,9 @@
 
 .tr-rack-scroll {
   width: 100%;
+  height: 146px;
   overflow-x: auto;
+  overflow-y: hidden;
   -webkit-overflow-scrolling: touch;
   touch-action: pan-x;
   scrollbar-width: thin;
@@ -6046,16 +6063,17 @@
 
 .tr-rack-grid {
   display: grid;
-  grid-template-columns: repeat(var(--tr-rack-cols, 14), minmax(44px, 1fr));
+  grid-template-columns: repeat(var(--tr-rack-cols, 14), minmax(40px, 1fr));
   grid-template-rows: repeat(2, 60px);
   gap: 6px 4px;
   width: 100%;
-  min-width: 640px;
+  min-width: 600px;
   padding: 6px 4px;
   border-radius: 10px;
   background: rgba(120, 82, 38, 0.15);
   box-shadow: inset 0 2px 6px rgba(84, 54, 20, 0.22);
   box-sizing: border-box;
+  contain: layout style;
 }
 
 .tr-rack-cell {
@@ -6330,7 +6348,9 @@
     padding: 5px;
   }
   .tr-table-scroll {
-    max-height: 48vh;
+    height: min(44vh, 336px);
+    overflow-x: auto;
+    overflow-y: auto;
   }
   .tr-table-grid {
     grid-template-columns: repeat(var(--tr-cols, 16), 34px);
@@ -6341,6 +6361,13 @@
   .tr-my-rack-card {
     padding: 7px 7px 8px;
     gap: 6px;
+  }
+  .tr-rack-toolbar {
+    height: 34px;
+    min-height: 34px;
+  }
+  .tr-rack-scroll {
+    height: 118px;
   }
   .tr-rack-grid {
     grid-template-columns: repeat(var(--tr-rack-cols, 14), 36px);
