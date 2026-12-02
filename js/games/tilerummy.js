@@ -176,18 +176,21 @@ const TileRummyGame = (() => {
   }
 
   /**
-   * 특정 좌표 (r, c)에 가로로 붙어 있는 연결 묶음 추출 (꾹 누르기 묶음 들기용)
+   * 특정 좌표 (r, c)부터 오른쪽으로 붙어 있는 연결 묶음 추출
+   * - fromHereOnly=true(꾹 누르기/재탭): 선택한 타일부터 그 오른쪽 끝까지만 분리해 들기
    */
-  function _getConnectedSegment(grid, r, c, maxCols, lockedSet = null) {
+  function _getConnectedSegment(grid, r, c, maxCols, lockedSet = null, fromHereOnly = true) {
     const centerId = grid[_cellKey(r, c)];
     if (!centerId) return null;
     if (lockedSet && lockedSet.has(centerId)) return null;
 
     let left = c;
-    while (left > 0) {
-      const prev = grid[_cellKey(r, left - 1)];
-      if (!prev || (lockedSet && lockedSet.has(prev))) break;
-      left--;
+    if (!fromHereOnly) {
+      while (left > 0) {
+        const prev = grid[_cellKey(r, left - 1)];
+        if (!prev || (lockedSet && lockedSet.has(prev))) break;
+        left--;
+      }
     }
     let right = c;
     while (right < maxCols - 1) {
@@ -204,6 +207,54 @@ const TileRummyGame = (() => {
       tileIds.push(id);
     }
     return { row: r, startCol: left, cells, tileIds };
+  }
+
+  /**
+   * 테이블 세트 중간에서 타일을 뺐을 때 남은 조각들이 유효한 세트를 이루면 빈칸을 자동으로 닫아 합침
+   */
+  function _autoCollapseTableGapAfterRemoval(gridBefore, gridAfter, removedCells) {
+    if (!removedCells || removedCells.length === 0) return false;
+    const row = removedCells[0].r;
+    if (!removedCells.every(cell => cell.r === row)) return false;
+
+    const minC = Math.min(...removedCells.map(cell => cell.c));
+    const maxC = Math.max(...removedCells.map(cell => cell.c));
+
+    // 제거 전 같은 행의 원래 연속 구간 [segLeft .. segRight] 확인
+    let segLeft = minC;
+    while (segLeft > 0 && gridBefore[_cellKey(row, segLeft - 1)]) segLeft--;
+    let segRight = maxC;
+    while (segRight < GRID_COLS - 1 && gridBefore[_cellKey(row, segRight + 1)]) segRight++;
+
+    // 제거 후 남은 타일 수집 & 중간 빈칸(갭) 존재 여부 검사
+    const remainingIds = [];
+    let firstCol = -1;
+    let lastCol = -1;
+    for (let c = segLeft; c <= segRight; c++) {
+      const tid = gridAfter[_cellKey(row, c)];
+      if (tid) {
+        remainingIds.push(tid);
+        if (firstCol === -1) firstCol = c;
+        lastCol = c;
+      }
+    }
+
+    // 3장 미만이면 유효한 세트가 될 수 없고, 이미 빈칸 없이 붙어 있으면 합칠 필요 없음
+    if (remainingIds.length < 3 || firstCol === -1) return false;
+    const isAlreadyContiguous = (lastCol - firstCol + 1 === remainingIds.length);
+    if (isAlreadyContiguous) return false;
+
+    const check = _validateMeld(remainingIds, _state.allTilesMap, true);
+    if (!check.valid) return false;
+
+    // 유효한 나머지 세트 -> 왼쪽 기준점(firstCol)부터 빈칸 없이 하나로 합침
+    for (let c = segLeft; c <= segRight; c++) {
+      delete gridAfter[_cellKey(row, c)];
+    }
+    remainingIds.forEach((tid, idx) => {
+      gridAfter[_cellKey(row, firstCol + idx)] = tid;
+    });
+    return true;
   }
 
   /**
@@ -1545,10 +1596,10 @@ const TileRummyGame = (() => {
     let anchorOffset = 0;
 
     if (pickGroup) {
-      const seg = _getConnectedSegment(grid, ps.r, ps.c, maxCols, lockedSet);
+      const seg = _getConnectedSegment(grid, ps.r, ps.c, maxCols, lockedSet, true);
       if (seg && seg.cells.length > 1) {
         cells = seg.cells;
-        anchorOffset = Math.max(0, cells.findIndex(x => x.id === ps.tileId));
+        anchorOffset = 0; // 잡은 타일이 묶음의 맨 왼쪽 시작점이 되어 오른쪽이 뒤따름
         ps.isGroup = true;
       }
     } else if (_tapSelected && _tapSelected.source === ps.source && _tapSelected.tileIds.includes(ps.tileId) && _tapSelected.tileIds.length > 1) {
@@ -1565,10 +1616,13 @@ const TileRummyGame = (() => {
     ps.savedRack = _cloneGrid(_rackGrid);
     _tapSelected = null;
 
-    // 원래 그리드에서 들어 올리기
+    // 원래 그리드에서 들어 올리기 (+ 테이블 중간 타일을 뺐을 때 나머지가 유효하면 자동 합치기)
     cells.forEach(cell => {
       delete grid[_cellKey(cell.r, cell.c)];
     });
+    if (ps.source === 'table') {
+      _autoCollapseTableGapAfterRemoval(ps.savedTable, _state.tableGrid, cells);
+    }
 
     if (ps.isGroup) {
       if (window.Sound && typeof Sound.playTileGroupPickup === 'function') Sound.playTileGroupPickup(false);
@@ -1806,8 +1860,8 @@ const TileRummyGame = (() => {
     const maxCols = source === 'table' ? GRID_COLS : _rackCols;
 
     if (_tapSelected && _tapSelected.source === source && _tapSelected.tileIds.length === 1 && _tapSelected.tileIds[0] === tileId) {
-      // 같은 타일 한 번 더 탭 -> 연결된 묶음 전체 선택 (또는 이미 단독이면 해제)
-      const seg = _getConnectedSegment(grid, r, c, maxCols, lockedSet);
+      // 같은 타일 한 번 더 탭 -> 선택한 타일부터 그 오른쪽 끝 묶음 선택
+      const seg = _getConnectedSegment(grid, r, c, maxCols, lockedSet, true);
       if (seg && seg.cells.length > 1) {
         _tapSelected = { source, tileIds: seg.tileIds, originCells: seg.cells };
         if (window.Sound && typeof Sound.playTileGroupPickup === 'function') Sound.playTileGroupPickup(false);
@@ -1838,6 +1892,9 @@ const TileRummyGame = (() => {
     const savedRack = _cloneGrid(_rackGrid);
     const srcGrid = sel.source === 'table' ? _state.tableGrid : _rackGrid;
     sel.originCells.forEach(cell => delete srcGrid[_cellKey(cell.r, cell.c)]);
+    if (sel.source === 'table') {
+      _autoCollapseTableGapAfterRemoval(savedTable, _state.tableGrid, sel.originCells);
+    }
 
     let placed = null;
     if (zone === 'table') {
