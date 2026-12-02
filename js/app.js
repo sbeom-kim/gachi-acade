@@ -3504,7 +3504,6 @@
           <div class="online-user-info">
             <span class="online-user-name ${unameColor === 'rainbow' ? 'nickname-rainbow' : ''}" style="${unameColor && unameColor !== 'rainbow' ? `color:${unameColor} !important; font-weight:800;` : ''}">
               ${_escapeHtml(uname)}
-              ${isMe ? '<span class="online-me-badge">나</span>' : ''}
             </span>
             <span class="online-user-sub">${winRateStr}</span>
           </div>

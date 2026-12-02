@@ -11691,21 +11691,20 @@ html, body {
   color: #ffffff !important;
   box-shadow: none !important;
 }
-.tier-rainbow { /* 🌟 300 만렙 전용 단색 팝 컬러 순환 */
-  background: #9333ea !important;
-  animation: rainbowTierSolid 4s steps(1) infinite !important;
+.tier-rainbow { /* 🌟 300 만렙 전용 무지개 스펙트럼 배지 */
+  background: linear-gradient(115deg, #dc2626 0%, #d97706 25%, #059669 50%, #2563eb 75%, #7c3aed 100%) !important;
+  background-size: 200% 100% !important;
+  animation: rainbowTierFlow 4s linear infinite !important;
   color: #ffffff !important;
   border-color: #111111 !important;
-  text-shadow: none !important;
+  text-shadow: 0 1px 0 rgba(17, 17, 17, 0.7) !important;
   box-shadow: none !important;
 }
 
-@keyframes rainbowTierSolid {
-  0%   { background-color: #ef4444; }
-  20%  { background-color: #f59e0b; }
-  40%  { background-color: #10b981; }
-  60%  { background-color: #3b82f6; }
-  80%  { background-color: #9333ea; }
+@keyframes rainbowTierFlow {
+  0%   { background-position: 0% 50%; }
+  50%  { background-position: 100% 50%; }
+  100% { background-position: 0% 50%; }
 }
 
 /* 로비 미니 경험치 게이지 */
@@ -11871,11 +11870,12 @@ html, body {
   color: #ffffff !important;
 }
 [data-theme="dark"] .tier-rainbow {
-  background: #9333ea !important;
-  animation: rainbowTierSolid 4s steps(1) infinite !important;
+  background: linear-gradient(115deg, #dc2626 0%, #d97706 25%, #059669 50%, #2563eb 75%, #7c3aed 100%) !important;
+  background-size: 200% 100% !important;
+  animation: rainbowTierFlow 4s linear infinite !important;
   color: #ffffff !important;
   border-color: #09090b !important;
-  text-shadow: none !important;
+  text-shadow: 0 1px 0 rgba(9, 9, 11, 0.75) !important;
 }
 [data-theme="dark"] .user-exp-track,
 [data-theme="dark"] .profile-exp-track,
