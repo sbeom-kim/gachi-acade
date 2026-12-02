@@ -3881,6 +3881,16 @@
   transform: translateY(-2px);
 }
 
+.seotda-opp-seat.is-winner {
+  background: #14532d;
+  box-shadow: 0 0 0 2.5px #4ade80, 3px 3px 0 #09090b;
+}
+.opp-hand-badge.is-winner {
+  background: #16a34a;
+  color: #ffffff;
+  border: 1.5px solid #09090b;
+}
+
 .seotda-opp-seat.folded {
   opacity: 0.45;
   filter: grayscale(0.85);
@@ -4308,6 +4318,17 @@
 .tier-blue { background: #dbeafe; border: 2px solid var(--border-ink); color: #1e3a8a; }
 .tier-green { background: #dcfce7; border: 2px solid var(--border-ink); color: #14532d; }
 .tier-red { background: #fee2e2; border: 2px solid var(--border-ink); color: #7f1d1d; }
+
+[data-theme="dark"] .seotda-rules-content {
+  background: var(--bg-card);
+  border-color: var(--border-ink);
+  color: var(--t1);
+}
+[data-theme="dark"] .tier-gold { background: var(--yellow-tint); color: var(--yellow); }
+[data-theme="dark"] .tier-purple { background: var(--purple-tint); color: var(--purple); }
+[data-theme="dark"] .tier-blue { background: var(--sky-tint); color: var(--sky); }
+[data-theme="dark"] .tier-green { background: var(--green-tint); color: var(--green-deep); }
+[data-theme="dark"] .tier-red { background: var(--coral-tint); color: var(--coral); }
 
 /* ── 모바일 반응형 ── */
 @media (max-width: 640px) {
@@ -4868,10 +4889,39 @@
   border: 1.5px solid #09090b;
 }
 
-/* ── 하단 액션 버튼 ── */
+.bj-bet-presets {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  width: 100%;
+}
+.bj-preset-chip {
+  padding: 4px 12px;
+  border-radius: 999px;
+  border: 2px solid #09090b;
+  background: #334155;
+  color: #f8fafc;
+  font-size: 0.74rem;
+  font-weight: 850;
+  cursor: pointer;
+  box-shadow: 1.5px 1.5px 0 #09090b;
+  transition: background 0.12s, transform 0.1s;
+}
+.bj-preset-chip:hover:not(:disabled) {
+  background: #475569;
+  transform: translate(-1px, -1px);
+}
+.bj-preset-chip:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+  box-shadow: none;
+}
+
+/* ── 하단 액션 버튼 (Hit / Stand / Double) ── */
 .bj-action-controls {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(3, 1fr);
   gap: 8px;
   padding: 4px 0;
   width: 100%;
@@ -4879,7 +4929,7 @@
 }
 
 .bj-action-controls.controls-disabled {
-  opacity: 0.3;
+  opacity: 0.35;
   pointer-events: none;
 }
 
@@ -4887,17 +4937,30 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 8px;
+  gap: 6px;
   height: 44px;
-  padding: 0 16px;
+  padding: 0 12px;
   border-radius: 10px;
   border: 2px solid var(--border-ink);
   box-shadow: var(--shadow-ink-sm);
   cursor: pointer;
-  transition: transform 0.1s ease, box-shadow 0.1s ease;
+  transition: transform 0.1s ease, box-shadow 0.1s ease, opacity 0.15s ease;
   color: #fff;
-  font-size: 0.95rem;
-  font-weight: 800;
+  font-size: 0.9rem;
+  font-weight: 850;
+}
+
+.bj-act-sub {
+  font-size: 0.72rem;
+  font-weight: 700;
+  opacity: 0.88;
+}
+
+.bj-act-btn:disabled {
+  opacity: 0.38;
+  cursor: not-allowed;
+  box-shadow: none;
+  transform: none !important;
 }
 
 .bj-act-btn:hover:not(:disabled) {
@@ -4916,6 +4979,10 @@
 
 .bj-btn-stand {
   background: #475569;
+}
+
+.bj-btn-double {
+  background: #d97706;
 }
 
 /* ── 모바일 반응형 ── */

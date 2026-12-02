@@ -114,6 +114,7 @@ body {
   border-radius: var(--radius-lg);
   border: 2.5px solid var(--border-ink);
   box-shadow: var(--shadow-ink);
+  background-clip: padding-box;
   transition: transform 0.15s ease, box-shadow 0.15s ease, border-color 0.15s ease;
 }
 
@@ -838,20 +839,20 @@ body {
 
 .online-user-item.is-me {
   position: relative;
-  overflow: hidden;
+  overflow: visible;
+  padding-left: 16px;
 }
 .online-user-item.is-me::before {
   content: '';
   position: absolute;
-  top: 0;
-  left: 0;
-  bottom: 0;
+  top: 7px;
+  left: 6px;
+  bottom: 7px;
   width: 4px;
-  background: var(--green, #83c774);
+  background: var(--green, #16a34a);
   pointer-events: none;
   z-index: 2;
-  border-top-left-radius: inherit;
-  border-bottom-left-radius: inherit;
+  border-radius: 999px;
 }
 
 .online-user-item .user-avatar.sm {
@@ -2171,7 +2172,7 @@ body {
     background: var(--bg-card) !important;
   }
 
-  /* 🌟 상점 카드 (모바일): 상단 탭과 일체화 🌟 */
+  /* 🌟 상점 카드 (모바일): 독립 4면 라운딩 16px 통일 🌟 */
   .lobby-shop-card {
     order: 1 !important;
     flex: 1 1 auto !important;
@@ -2180,14 +2181,15 @@ body {
     max-height: 100% !important;
     min-height: 0 !important;
     padding: 12px 14px !important;
-    border-radius: 0 0 16px 16px !important;
+    border-radius: 16px !important;
     border: 2px solid var(--border-ink) !important;
-    border-top: none !important;
+    border-top: 2px solid var(--border-ink) !important;
     box-shadow: var(--shadow-ink) !important;
     margin: 0 !important;
     overflow: hidden !important;
     box-sizing: border-box !important;
     background: var(--bg-card) !important;
+    background-clip: padding-box !important;
     display: flex !important;
     flex-direction: column !important;
   }
@@ -9414,82 +9416,111 @@ html, body {
    🌙 다크 모드 (캐주얼 차콜 단색 + 굵은 검정 잉크 테두리)
    ═══════════════════════════════════════════════════════════════ */
 [data-theme="dark"] {
-  /* ── 기본 배경 팔레트 (검정 테두리가 선명히 돋보이는 딥 차콜) ── */
-  --bg:           #222632;    /* 메인 배경: 차콜 슬레이트 */
-  --bg-card:      #2e3443;    /* 카드/패널: 단색 리프티드 차콜 */
-  --bg-subtle:    #252a36;    /* 서브 영역/리스트/인풋 배경 */
-  --bg-hover:     #384052;    /* 호버/인터랙션 */
-  --bg-active:    #444e63;    /* 활성 아이템 */
+  /* ── 기본 배경 팔레트 (바탕 ↔ 서브 ↔ 카드 4단 명도 계층으로 또렷한 구분감) ── */
+  --bg:           #151821;    /* 메인 캔버스: 깊은 슬레이트 */
+  --bg-subtle:    #1d2230;    /* 서브 영역/리스트/인풋 배경 (카드 안쪽으로 들어간 깊이감) */
+  --bg-card:      #272d3f;    /* 카드/패널: 바탕과 선명히 구분되는 리프티드 차콜 */
+  --bg-hover:     #323a50;    /* 호버/인터랙션 */
+  --bg-active:    #3d4762;    /* 활성 아이템 */
 
   /* ── 진한 검정 잉크 테두리 & 하드 그림자 ── */
-  --border-ink:   #09090b;
-  --border:       #09090b;
-  --border-sub:   #40495e;
-  --border-hi:    #09090b;
+  --border-ink:   #07080d;
+  --border:       #07080d;
+  --border-sub:   #3b445e;
+  --border-hi:    #07080d;
 
-  --shadow-ink-lg: 4px 4px 0 #09090b;
-  --shadow-ink:    3px 3px 0 #09090b;
-  --shadow-ink-sm: 2px 2px 0 #09090b;
-  --shadow-ink-xs: 1.5px 1.5px 0 #09090b;
+  --shadow-ink-lg: 4px 4px 0 #07080d;
+  --shadow-ink:    3px 3px 0 #07080d;
+  --shadow-ink-sm: 2px 2px 0 #07080d;
+  --shadow-ink-xs: 1.5px 1.5px 0 #07080d;
 
   /* ── 포인트 컬러 (단색 틴트) ── */
   --green:        #10b981;    /* 메인 에메랄드 그린 */
   --green-hover:  #34d399;
   --green-deep:   #6ee7b7;    /* 밝은 민트 그린 텍스트 */
-  --green-tint:   #1b382d;
-  --green-tint-hi:#214939;
-  --green-border: #09090b;
+  --green-tint:   #19362c;
+  --green-tint-hi:#1f4739;
+  --green-border: #07080d;
 
   /* ── 보조 포인트 컬러 (단색) ── */
   --yellow:       #fde047;
   --yellow-tint:  #423310;
-  --yellow-border:#09090b;
+  --yellow-border:#07080d;
 
   --coral:        #fca5a5;
   --coral-tint:   #471d24;
-  --coral-border: #09090b;
+  --coral-border: #07080d;
 
   --sky:          #7dd3fc;
   --sky-tint:     #1b334e;
-  --sky-border:   #09090b;
+  --sky-border:   #07080d;
 
   --purple:       #d8b4fe;
   --purple-tint:  #33214d;
-  --purple-border:#09090b;
+  --purple-border:#07080d;
 
   /* ── 텍스트 ── */
   --t1:           #f8fafc;    /* 주요 헤드라인 */
-  --t2:           #d0d7e5;    /* 본문 텍스트 */
-  --t3:           #9ca7bd;    /* 설명/보조 텍스트 */
-  --t4:           #6f7b93;    /* 연한 텍스트/플레이스홀더 */
+  --t2:           #d3dae8;    /* 본문 텍스트 */
+  --t3:           #9da8bf;    /* 설명/보조 텍스트 */
+  --t4:           #6f7b94;    /* 연한 텍스트/플레이스홀더 */
 
   /* ── 캐주얼 하드 오프셋 다크 그림자 ── */
-  --shadow-sm:    2px 2px 0 #09090b;
-  --shadow:       3px 3px 0 #09090b;
-  --shadow-lg:    4px 4px 0 #09090b;
-  --shadow-green: 2px 2px 0 #09090b;
+  --shadow-sm:    2px 2px 0 #07080d;
+  --shadow:       3px 3px 0 #07080d;
+  --shadow-lg:    4px 4px 0 #07080d;
+  --shadow-green: 2px 2px 0 #07080d;
 }
 
-/* ── 다크모드 컴포넌트 세부 스타일링 ── */
+/* ── 다크모드 모서리 색 번짐 방지 & 컴포넌트 세부 구분감 ── */
+[data-theme="dark"] .card,
+[data-theme="dark"] .lobby-card,
+[data-theme="dark"] .online-users-card,
+[data-theme="dark"] .lobby-chat-card,
+[data-theme="dark"] .connect-card,
+[data-theme="dark"] .home-user-bar,
+[data-theme="dark"] .lobby-room-card,
+[data-theme="dark"] .online-user-item,
+[data-theme="dark"] .player-item,
+[data-theme="dark"] .gsp-item,
+[data-theme="dark"] .room-players-panel,
+[data-theme="dark"] .room-center-panel,
+[data-theme="dark"] .room-chat-panel,
+[data-theme="dark"] .room-emoji-panel,
+[data-theme="dark"] .game-sidebar-players,
+[data-theme="dark"] .game-chat-panel,
+[data-theme="dark"] .game-emoji-panel,
+[data-theme="dark"] .room-game-btn,
+[data-theme="dark"] .modal,
+[data-theme="dark"] .settings-modal,
+[data-theme="dark"] .dialog-box,
+[data-theme="dark"] .profile-bubble-popup,
+[data-theme="dark"] .shop-item-card,
+[data-theme="dark"] .game-hud-bar {
+  background-clip: padding-box !important;
+}
+
 [data-theme="dark"] .card,
 [data-theme="dark"] .lobby-card,
 [data-theme="dark"] .online-users-card,
 [data-theme="dark"] .lobby-chat-card,
 [data-theme="dark"] .connect-card,
 [data-theme="dark"] .home-user-bar:not([class*="pcard-theme-"]) {
-  border: 2.5px solid #09090b !important;
-  box-shadow: 3px 3px 0 #09090b !important;
+  background: var(--bg-card);
+  border: 2.5px solid #07080d !important;
+  box-shadow: 3px 3px 0 #07080d !important;
 }
 
 [data-theme="dark"] .lobby-header,
 [data-theme="dark"] .online-card-header {
-  border-bottom: 2px solid #09090b !important;
+  border-bottom: 2px solid #07080d !important;
 }
 [data-theme="dark"] .lobby-chat-header {
-  border-bottom: 1.5px solid #09090b !important;
+  border-bottom: 2px solid #07080d !important;
 }
 [data-theme="dark"] .connect-tabs {
-  border: 2px solid #09090b !important;
+  background: var(--bg-subtle) !important;
+  border: 2px solid #07080d !important;
 }
 
 [data-theme="dark"] .lobby-chat-form {
@@ -9497,14 +9528,14 @@ html, body {
 }
 
 [data-theme="dark"] .online-user-item:not([class*="pcard-theme-"]) {
-  background: var(--bg-subtle);
-  border: 2px solid #09090b;
-  box-shadow: 2px 2px 0 #09090b;
+  background: #2c3347;
+  border: 2px solid #07080d;
+  box-shadow: 2px 2px 0 #07080d;
 }
 
 [data-theme="dark"] .online-user-item:not([class*="pcard-theme-"]):hover {
   background: var(--bg-hover);
-  border-color: #09090b;
+  border-color: #07080d;
 }
 
 [data-theme="dark"] .sidebar-header,
@@ -9514,7 +9545,7 @@ html, body {
 [data-theme="dark"] .game-title-bar,
 [data-theme="dark"] .room-controls {
   background: var(--bg-card) !important;
-  border-color: #09090b !important;
+  border-color: #07080d !important;
 }
 
 [data-theme="dark"] input[type="text"],
@@ -9523,7 +9554,7 @@ html, body {
 [data-theme="dark"] textarea {
   background: var(--bg-subtle) !important;
   color: var(--t1) !important;
-  border-color: #09090b !important;
+  border-color: #07080d !important;
 }
 [data-theme="dark"] input::placeholder {
   color: var(--t4) !important;
@@ -9531,20 +9562,23 @@ html, body {
 
 [data-theme="dark"] .lobby-list {
   background: var(--bg-subtle) !important;
-  border-color: #09090b !important;
+  border: 2px solid #07080d !important;
+  border-radius: 12px !important;
+  padding: 10px !important;
 }
 
 /* ── 로비 방 카드 (Lobby Room Card) 다크모드 적용 ── */
 [data-theme="dark"] .lobby-room-card {
-  background: var(--bg-card) !important;
-  border: 2px solid #09090b !important;
-  box-shadow: 2px 2px 0 #09090b !important;
+  background: #2c3347 !important;
+  border: 2px solid #07080d !important;
+  box-shadow: 2px 2px 0 #07080d !important;
   color: var(--t1) !important;
 }
 
 [data-theme="dark"] .lobby-room-card:hover {
-  border-color: #09090b !important;
-  box-shadow: 3px 3px 0 #09090b !important;
+  background: var(--bg-hover) !important;
+  border-color: #07080d !important;
+  box-shadow: 3px 3px 0 #07080d !important;
 }
 
 /* 방 카드 내부 배지 및 서브 요소 텍스트 색상 대응 */
@@ -9553,23 +9587,24 @@ html, body {
 [data-theme="dark"] .lrc-status-badge {
   background: var(--bg-subtle) !important;
   color: var(--t2) !important;
-  border-color: #09090b !important;
+  border-color: #07080d !important;
 }
 
 [data-theme="dark"] .lrc-host-name:not([style*="color"]) {
   color: var(--t1) !important;
 }
 [data-theme="dark"] .room-card:hover {
-  border-color: #09090b !important;
-  box-shadow: 3px 3px 0 #09090b !important;
+  border-color: #07080d !important;
+  box-shadow: 3px 3px 0 #07080d !important;
 }
 [data-theme="dark"] .room-card-header {
-  border-bottom-color: #09090b !important;
+  background: transparent !important;
+  border-bottom-color: #07080d !important;
 }
 
 [data-theme="dark"] .lobby-filter-btn {
   background: var(--bg-subtle) !important;
-  border: 2px solid #09090b !important;
+  border: 2px solid #07080d !important;
   color: var(--t2) !important;
 }
 [data-theme="dark"] .lobby-filter-btn:hover {
@@ -9579,39 +9614,39 @@ html, body {
   background: var(--green) !important;
   color: #ffffff !important;
   font-weight: 800 !important;
-  border-color: #09090b !important;
+  border-color: #07080d !important;
 }
 
 [data-theme="dark"] .player-item:not([class*="pcard-theme-"]) {
-  background: var(--bg-subtle);
-  border-color: #09090b;
+  background: #2c3347;
+  border-color: #07080d;
 }
 [data-theme="dark"] .player-item.ready:not([class*="pcard-theme-"]) {
   background: var(--green-tint);
-  border-color: #09090b;
+  border-color: #07080d;
 }
 
 [data-theme="dark"] .gsp-item:not([class*="pcard-theme-"]) {
-  background: var(--bg-subtle);
-  border-color: #09090b;
+  background: #2c3347;
+  border-color: #07080d;
 }
 
 [data-theme="dark"] .gsp-item.is-current-turn:not([class*="pcard-theme-"]) {
   background: var(--green-tint) !important;
-  border-color: #09090b !important;
+  border-color: #07080d !important;
   box-shadow: 2.5px 2.5px 0 var(--green) !important;
   animation: none !important;
 }
 
 [data-theme="dark"] .gsp-item.is-current-turn[class*="pcard-theme-"] {
-  border: 2px solid #09090b !important;
+  border: 2px solid #07080d !important;
   box-shadow: 2.5px 2.5px 0 var(--green) !important;
   animation: none !important;
 }
 
 [data-theme="dark"] .chat-messages,
 [data-theme="dark"] .chat-messages-wrap {
-  background: var(--bg-card) !important;
+  background: transparent !important;
 }
 [data-theme="dark"] .chat-msg,
 [data-theme="dark"] .chat-msg.other,
@@ -9701,7 +9736,7 @@ html, body {
 
 /* 방 카드 헤더 등 특정 영역이 개별 배경을 써야 한다면 지정 */
 [data-theme="dark"] .room-card-header {
-  background: var(--bg-card) !important;
+  background: transparent !important;
   border-bottom-color: var(--border-sub) !important;
 }
 
@@ -14166,10 +14201,10 @@ html, body {
     background: transparent !important;
     box-shadow: none !important;
   }
-  [data-theme="dark"] .player-item,
-  [data-theme="dark"] .gsp-item {
-    border: 2px solid #09090b !important;
-    background: var(--bg-subtle) !important;
+  [data-theme="dark"] .player-item:not([class*="pcard-theme-"]),
+  [data-theme="dark"] .gsp-item:not([class*="pcard-theme-"]) {
+    border: 2px solid #07080d !important;
+    background: #2c3347 !important;
     box-shadow: var(--shadow-ink-xs) !important;
   }
   [data-theme="dark"] .player-slot-empty {
@@ -15363,8 +15398,8 @@ html, body {
   }
 
   [data-theme="dark"] .lobby-room-card {
-    background: var(--bg-card) !important;
-    border-color: #09090b !important;
+    background: #2c3347 !important;
+    border-color: #07080d !important;
     box-shadow: var(--shadow-ink-sm) !important;
   }
 
@@ -15373,7 +15408,7 @@ html, body {
   [data-theme="dark"] .connect-tabs,
   [data-theme="dark"] #shop-filter-tabs {
     background: var(--bg-subtle) !important;
-    border-color: #09090b !important;
+    border-color: #07080d !important;
   }
 
   [data-theme="dark"] .lobby-tab-btn,
@@ -15381,12 +15416,22 @@ html, body {
     color: var(--t3) !important;
   }
 
-  [data-theme="dark"] .player-item,
-  [data-theme="dark"] .gsp-item,
-  [data-theme="dark"] .online-user-item {
-    background: var(--bg-subtle) !important;
-    border-color: #09090b !important;
+  [data-theme="dark"] .player-item:not([class*="pcard-theme-"]),
+  [data-theme="dark"] .gsp-item:not([class*="pcard-theme-"]),
+  [data-theme="dark"] .online-user-item:not([class*="pcard-theme-"]) {
+    background: #2c3347 !important;
+    border-color: #07080d !important;
     box-shadow: var(--shadow-ink-xs) !important;
+  }
+
+  [data-theme="dark"] .shop-item-card {
+    background: #2c3347 !important;
+    border-color: #07080d !important;
+    box-shadow: var(--shadow-ink-sm) !important;
+  }
+  [data-theme="dark"] .shop-item-card.is-equipped {
+    background: var(--green-tint) !important;
+    box-shadow: 2.5px 2.5px 0 var(--green) !important;
   }
 
   [data-theme="dark"] .room-selected-game-banner,

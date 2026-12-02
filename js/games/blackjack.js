@@ -31,15 +31,15 @@ const BlackjackGame = (() => {
     return arr;
   }
 
-  /* ── 캐주얼 SVG 카드 렌더러 (심플하고 모던한 플랫 벡터) ── */
+  /* ── 캐주얼 SVG 카드 렌더러 (심플 모던 벡터) ── */
   function _renderCardSVG(card, faceDown = false) {
     if (faceDown || !card) {
       return `<div class="bj-card bj-card-back">
         <svg viewBox="0 0 70 100" xmlns="http://www.w3.org/2000/svg">
-          <rect x="2" y="2" width="66" height="96" rx="8" fill="#334155" stroke="#111111" stroke-width="2.5"/>
-          <rect x="7" y="7" width="56" height="86" rx="5" fill="none" stroke="#64748b" stroke-width="1.5" stroke-dasharray="4 3"/>
-          <circle cx="35" cy="50" r="14" fill="#1e293b" stroke="#111111" stroke-width="2"/>
-          <text x="35" y="55" text-anchor="middle" font-size="16" font-weight="900" fill="#f8fafc" font-family="Pretendard,sans-serif">?</text>
+          <rect x="2" y="2" width="66" height="96" rx="8" fill="#1e293b" stroke="#111111" stroke-width="2.5"/>
+          <rect x="8" y="8" width="54" height="84" rx="5" fill="#273549" stroke="#475569" stroke-width="1.5"/>
+          <polygon points="35,28 50,50 35,72 20,50" fill="#1e293b" stroke="#94a3b8" stroke-width="1.8"/>
+          <polygon points="35,38 43,50 35,62 27,50" fill="#475569"/>
         </svg>
       </div>`;
     }
@@ -62,9 +62,9 @@ const BlackjackGame = (() => {
     </div>`;
   }
 
-  /* ── 블랙잭 핸드 계산 ── */
-  function _calcHandValue(cards) {
-    if (!cards || !Array.isArray(cards)) return 0;
+  /* ── 블랙잭 핸드 계산 (Soft 여부 포함) ── */
+  function _evaluateHand(cards) {
+    if (!cards || !Array.isArray(cards)) return { total: 0, isSoft: false };
     let total = 0;
     let aces = 0;
     for (const c of cards) {
@@ -74,17 +74,28 @@ const BlackjackGame = (() => {
       else { total += parseInt(c.value, 10); }
     }
     while (total > 21 && aces > 0) { total -= 10; aces--; }
-    return total;
+    return { total, isSoft: aces > 0 };
+  }
+
+  function _calcHandValue(cards) {
+    return _evaluateHand(cards).total;
+  }
+
+  function _getCardPoint(card) {
+    if (!card) return 0;
+    if (card.value === 'A') return 11;
+    if (['J', 'Q', 'K'].includes(card.value)) return 10;
+    return parseInt(card.value, 10) || 0;
   }
 
   function _isBlackjack(cards) {
     return Array.isArray(cards) && cards.length === 2 && _calcHandValue(cards) === 21;
   }
 
-  /* ── 사람 같은 봇 닉네임 풀 ── */
+  /* ── 자연스러운 플레이어 닉네임 풀 ── */
   const BOT_NICKNAMES = [
-    '카드마스터', '럭키세븐', '도박사', '에이스헌터', '잭팟왕',
-    '딜러킬러', '블랙잭장인', '하이롤러', '포커페이스', '올인맨'
+    '민준', '서연', '지훈', '하은', '도윤',
+    '수빈', '현우', '예진', '주원', '유진'
   ];
 
   /* ── 게임 상태 변수 ── */
@@ -114,6 +125,8 @@ const BlackjackGame = (() => {
   let _turnTimeLeft = 20;
   let _dealerRevealTimer = null;
   let _nextRoundTimer = null;
+  let _pendingActionLock = false;
+  let _lastSettledRound = 0;
 
   /* ═══════════════════════════════════════════════════════════════════
      1. 초기화 & 생명주기
@@ -134,6 +147,8 @@ const BlackjackGame = (() => {
     _state.isGameOver = false;
     _state.phase = 'betting';
     _state.pot = 0;
+    _pendingActionLock = false;
+    _lastSettledRound = 0;
 
     // 참가자 목록 초기화 (최대 5인)
     const rawPlayers = (_context.players && _context.players.length > 0)
@@ -151,7 +166,7 @@ const BlackjackGame = (() => {
 
     _state.players = rawPlayers.map(p => {
       let assignedName = p.name || '플레이어';
-      if (p.isBot && (!p.name || p.name.startsWith('봇') || p.name.startsWith('Bot'))) {
+      if (p.isBot && (!p.name || p.name.startsWith('테스트봇') || p.name.startsWith('봇') || p.name.startsWith('Bot'))) {
         assignedName = shuffledNicknames[botNickIdx++ % shuffledNicknames.length];
       }
 
@@ -172,6 +187,7 @@ const BlackjackGame = (() => {
         bet: initialBet,
         cards: [],
         status: 'betting', // 'betting' | 'ready' | 'playing' | 'stand' | 'bust' | 'blackjack'
+        doubled: false,
         result: null, // 'win' | 'lose' | 'push' | 'blackjack_win'
         payout: 0,
         avatarIcon: p.avatarIcon || 'fa-solid fa-user',
@@ -217,12 +233,15 @@ const BlackjackGame = (() => {
     clearInterval(_turnCountdownTimer);
     clearTimeout(_botTimer);
 
-    // 봇은 자동으로 판돈 결정 및 준비 완료 처리
+    // 봇은 보유 코인 비율에 맞게 자연스럽게 베팅 결정 & 파산 시 리바이
     if (_isHost) {
       _state.players.forEach(p => {
         if (p.isBot) {
+          if (p.coins < MIN_BET) {
+            p.coins = 3000 + Math.floor(Math.random() * 3000);
+          }
           const maxAffordable = Math.floor(p.coins / BET_STEP) * BET_STEP;
-          const randomMultiplier = 1 + Math.floor(Math.random() * 4);
+          const randomMultiplier = 1 + Math.floor(Math.random() * 5);
           p.bet = Math.min(maxAffordable, DEFAULT_BET * randomMultiplier);
           if (p.bet < MIN_BET && p.coins >= MIN_BET) p.bet = MIN_BET;
           p.status = 'ready';
@@ -248,6 +267,7 @@ const BlackjackGame = (() => {
     const canDecrease = !isReady && me.bet > MIN_BET;
     const canIncrease = !isReady && (me.bet + BET_STEP <= me.coins);
     const hasEnoughCoins = me.coins >= MIN_BET;
+    const maxAffordable = Math.floor(me.coins / BET_STEP) * BET_STEP;
 
     // 모든 참가자가 준비되었는지 확인 (호스트 게임 시작 버튼 활성화용)
     const humanPlayers = _state.players.filter(p => !p.isBot);
@@ -256,7 +276,7 @@ const BlackjackGame = (() => {
 
     betArea.innerHTML = `
       <div class="bj-bet-setup">
-        <div class="bj-bet-title">판돈 설정</div>
+        <div class="bj-bet-title">판돈 설정 · Round ${_state.round}</div>
         <div class="bj-bet-my-coins">보유 코인: <strong>${me.coins.toLocaleString()}</strong></div>
 
         ${!hasEnoughCoins ? `
@@ -276,6 +296,14 @@ const BlackjackGame = (() => {
           <button type="button" class="bj-bet-step-btn" id="bj-bet-plus" ${canIncrease ? '' : 'disabled'}>+${BET_STEP}</button>
         </div>
 
+        ${hasEnoughCoins ? `
+          <div class="bj-bet-presets">
+            <button type="button" class="bj-preset-chip" data-preset="min" ${isReady || me.bet === MIN_BET ? 'disabled' : ''}>최소</button>
+            <button type="button" class="bj-preset-chip" data-preset="add500" ${isReady || me.bet + 500 > me.coins ? 'disabled' : ''}>+500</button>
+            <button type="button" class="bj-preset-chip" data-preset="max" ${isReady || me.bet >= maxAffordable ? 'disabled' : ''}>최대</button>
+          </div>
+        ` : ''}
+
         <div class="bj-bet-players-preview">
           ${_state.players.map(p => {
             const isPMe = String(p.id) === _myId;
@@ -292,16 +320,16 @@ const BlackjackGame = (() => {
 
         <div class="bj-bet-actions-row">
           <button type="button" class="bj-bet-confirm-btn ${isReady ? 'is-ready' : ''}" id="bj-bet-confirm" ${!hasEnoughCoins ? 'disabled' : ''}>
-            ${isReady ? '준비 취소' : '준비'}
+            ${isReady ? '준비 취소' : '준비 완료'}
           </button>
 
           ${_isHost ? `
             <button type="button" class="bj-bet-start-btn" id="bj-bet-start" ${canStartGame ? '' : 'disabled'}>
-              시작
+              딜 시작
             </button>
           ` : `
             <div class="bj-bet-guest-wait">
-              ${isReady ? '방장 시작 대기 중' : '판돈을 정하고 준비를 눌러주세요'}
+              ${isReady ? '방장이 딜 시작을 누를 때까지 대기 중' : '판돈을 정하고 준비 완료를 누르세요'}
             </div>
           `}
         </div>
@@ -328,7 +356,7 @@ const BlackjackGame = (() => {
     if (minusBtn) {
       minusBtn.addEventListener('click', () => {
         if (me.bet > MIN_BET) {
-          me.bet -= BET_STEP;
+          me.bet = Math.max(MIN_BET, me.bet - BET_STEP);
           me.status = 'betting';
           _notifyBetChange(me);
           _updateBettingUI();
@@ -346,6 +374,19 @@ const BlackjackGame = (() => {
         }
       });
     }
+
+    betArea.querySelectorAll('.bj-preset-chip').forEach(btn => {
+      btn.addEventListener('click', () => {
+        if (isReady || !hasEnoughCoins) return;
+        const kind = btn.dataset.preset;
+        if (kind === 'min') me.bet = MIN_BET;
+        else if (kind === 'add500') me.bet = Math.min(maxAffordable, me.bet + 500);
+        else if (kind === 'max') me.bet = Math.min(maxAffordable, 5000);
+        me.status = 'betting';
+        _notifyBetChange(me);
+        _updateBettingUI();
+      });
+    });
 
     if (confirmBtn) {
       confirmBtn.addEventListener('click', () => {
@@ -391,25 +432,27 @@ const BlackjackGame = (() => {
   }
 
   /* ═══════════════════════════════════════════════════════════════════
-     3. 라운드 시작 (판돈 차감 및 카드 배분)
+     3. 라운드 시작 (판돈 차감, 카드 배분, 딜러 블랙잭 즉시 체크)
      ═══════════════════════════════════════════════════════════════════ */
   function _startRound() {
     _state.phase = 'playing';
     _state.deck = _shuffleDeck(_buildDeck());
     _state.dealerCards = [];
     _state.pot = 0;
+    _pendingActionLock = false;
 
     // 참가자 판돈 차감
     _state.players.forEach(p => {
+      p.doubled = false;
+      p.result = null;
+      p.payout = 0;
       if (p.bet > 0 && p.coins >= p.bet) {
         p.coins -= p.bet;
         _state.pot += p.bet;
         p.cards = [];
         p.status = 'playing';
-        p.result = null;
-        p.payout = 0;
       } else {
-        p.status = 'stand'; // 코인 부족 시 이번 판 관전/휴식
+        p.status = 'stand'; // 코인 부족 시 이번 판 휴식
         p.cards = [];
       }
     });
@@ -430,22 +473,32 @@ const BlackjackGame = (() => {
       _state.dealerCards.push(_state.deck.pop());
     }
 
-    // 블랙잭(처음 2장 21점) 즉시 확인
+    // 플레이어 내추럴 블랙잭 즉시 확인
     _state.players.forEach(p => {
       if (p.status === 'playing' && _isBlackjack(p.cards)) {
         p.status = 'blackjack';
       }
     });
 
-    if (window.Sound && typeof Sound.playClick === 'function') {
+    if (window.Sound && typeof Sound.playHwatuDeal === 'function') {
+      Sound.playHwatuDeal();
+    } else if (window.Sound && typeof Sound.playClick === 'function') {
       Sound.playClick();
+    }
+
+    // 정통 블랙잭 룰: 딜러 업카드(첫 장)가 A 또는 10/J/Q/K일 때 홀카드 포함 21(블랙잭)이면 즉시 공개 & 정산
+    if (_isBlackjack(_state.dealerCards)) {
+      _state.currentTurnIdx = -1;
+      _syncAndRender();
+      _dealerRevealTimer = setTimeout(() => _resolveRound(), 900);
+      return;
     }
 
     // 첫 번째 플레이어 턴 찾기
     _state.currentTurnIdx = _findNextPlayableIdx(-1);
 
     if (_state.currentTurnIdx === -1) {
-      // 모든 플레이어가 블랙잭이거나 진행 불가면 곧바로 딜러 턴
+      // 모든 플레이어가 블랙잭이거나 진행 불가면 곧바로 딜러 공개
       _dealerTurn();
     } else {
       _syncAndRender();
@@ -464,7 +517,7 @@ const BlackjackGame = (() => {
   }
 
   /* ═══════════════════════════════════════════════════════════════════
-     4. Hit & Stand 액션 처리
+     4. Hit / Stand / Double Down 액션 처리
      ═══════════════════════════════════════════════════════════════════ */
   function handleAction(action, playerId) {
     if (_state.phase !== 'playing') return;
@@ -473,6 +526,33 @@ const BlackjackGame = (() => {
     if (curPlayer.status !== 'playing') return;
 
     clearInterval(_turnCountdownTimer);
+
+    if (action === 'double') {
+      // 더블 다운: 첫 2장이고 추가 베팅액 여유 있을 때만 허용
+      if (curPlayer.cards.length !== 2 || curPlayer.coins < curPlayer.bet) {
+        return;
+      }
+      const extraBet = curPlayer.bet;
+      curPlayer.coins -= extraBet;
+      curPlayer.bet += extraBet;
+      curPlayer.doubled = true;
+      _state.pot += extraBet;
+
+      if (String(curPlayer.id) === _myId && !curPlayer.isBot) {
+        _saveLocalCoins(curPlayer.coins);
+      }
+
+      if (_state.deck.length === 0) _state.deck = _shuffleDeck(_buildDeck());
+      curPlayer.cards.push(_state.deck.pop());
+      const val = _calcHandValue(curPlayer.cards);
+      curPlayer.status = (val > 21) ? 'bust' : 'stand';
+
+      if (window.Sound && typeof Sound.playChipBet === 'function') {
+        Sound.playChipBet();
+      }
+      _advanceTurn();
+      return;
+    }
 
     if (action === 'hit') {
       if (_state.deck.length === 0) {
@@ -526,7 +606,7 @@ const BlackjackGame = (() => {
   }
 
   /* ═══════════════════════════════════════════════════════════════════
-     5. 딜러 턴 (17 이상이 될 때까지 자동 드로우)
+     5. 딜러 턴 (17 이상이 될 때까지 자동 드로우, 생존 일반 핸드 없으면 즉시 정산)
      ═══════════════════════════════════════════════════════════════════ */
   function _dealerTurn() {
     _state.phase = 'dealer';
@@ -537,19 +617,18 @@ const BlackjackGame = (() => {
     _syncAndRender();
 
     if (_isHost) {
-      setTimeout(() => _dealerStep(), 800);
+      _dealerRevealTimer = setTimeout(() => _dealerStep(), 750);
     }
   }
 
   function _dealerStep() {
     const dealerVal = _calcHandValue(_state.dealerCards);
 
-    // 모든 플레이어가 버스트면 딜러는 카드를 더 뽑지 않고 바로 정산
-    const allPlayersBust = _state.players.filter(p => p.cards.length > 0).every(p => p.status === 'bust');
+    // 정통 룰: 일반 'stand' 상태 플레이어가 1명도 없으면(모두 bust 또는 blackjack) 딜러가 추가 드로우 불필요
+    const hasStandingPlayer = _state.players.some(p => p.cards.length > 0 && p.status === 'stand');
 
-    if (allPlayersBust || dealerVal >= 17) {
-      // 딜러 턴 완료 -> 정산 단계
-      setTimeout(() => _resolveRound(), 600);
+    if (!hasStandingPlayer || dealerVal >= 17) {
+      _dealerRevealTimer = setTimeout(() => _resolveRound(), 550);
       return;
     }
 
@@ -565,7 +644,32 @@ const BlackjackGame = (() => {
 
     _syncAndRender();
 
-    _dealerRevealTimer = setTimeout(() => _dealerStep(), 900);
+    _dealerRevealTimer = setTimeout(() => _dealerStep(), 850);
+  }
+
+  function _applyLocalSettlementEffects() {
+    if (_state.phase !== 'result' || _lastSettledRound === _state.round) return;
+    _lastSettledRound = _state.round;
+
+    const me = _state.players.find(p => String(p.id) === _myId);
+    if (!me || me.isBot) return;
+
+    _saveLocalCoins(me.coins);
+
+    if (typeof AppSupabase !== 'undefined') {
+      const user = AppSupabase.getCurrentUser && AppSupabase.getCurrentUser();
+      if (user && typeof AppSupabase.setCoins === 'function') {
+        AppSupabase.setCoins(user.id, me.coins).catch(() => {});
+      }
+    }
+
+    if (window.Sound) {
+      if (me.result === 'win' || me.result === 'blackjack_win') {
+        if (typeof Sound.playWin === 'function') Sound.playWin();
+      } else if (me.result === 'lose') {
+        if (typeof Sound.playLose === 'function') Sound.playLose();
+      }
+    }
   }
 
   /* ═══════════════════════════════════════════════════════════════════
@@ -622,32 +726,10 @@ const BlackjackGame = (() => {
       }
     });
 
-    // 로컬 사용자 코인 업데이트 및 영구 저장
-    const me = _state.players.find(p => String(p.id) === _myId);
-    if (me && !me.isBot) {
-      _saveLocalCoins(me.coins);
-
-      // Supabase 원격 코인 반영
-      if (typeof AppSupabase !== 'undefined') {
-        const user = AppSupabase.getCurrentUser && AppSupabase.getCurrentUser();
-        if (user && typeof AppSupabase.setCoins === 'function') {
-          AppSupabase.setCoins(user.id, me.coins).catch(() => {});
-        }
-      }
-
-      // 사운드 효과
-      if (window.Sound) {
-        if (me.result === 'win' || me.result === 'blackjack_win') {
-          if (typeof Sound.playWin === 'function') Sound.playWin();
-        } else if (me.result === 'lose') {
-          if (typeof Sound.playLose === 'function') Sound.playLose();
-        }
-      }
-    }
-
+    _applyLocalSettlementEffects();
     _syncAndRender();
 
-    // 5초 후 다음 라운드 판돈 설정으로 자동 이동
+    // 4.5초 후 다음 라운드 판돈 설정으로 자동 이동
     if (_isHost) {
       _nextRoundTimer = setTimeout(() => {
         if (_state.isGameOver) return;
@@ -655,17 +737,19 @@ const BlackjackGame = (() => {
         _state.players.forEach(p => {
           p.status = 'betting';
           p.cards = [];
+          p.doubled = false;
           p.result = null;
           p.payout = 0;
           if (p.coins < MIN_BET) p.bet = 0;
+          else if (p.bet > p.coins) p.bet = Math.floor(p.coins / BET_STEP) * BET_STEP;
         });
         _renderBettingPhase();
-      }, 5000);
+      }, 4500);
     }
   }
 
   /* ═══════════════════════════════════════════════════════════════════
-     7. AI 봇 타이머 & 의사결정
+     7. 봇 베이직 전략 의사결정 & 턴 타이머
      ═══════════════════════════════════════════════════════════════════ */
   function _startTurnTimer() {
     clearInterval(_turnCountdownTimer);
@@ -677,9 +761,8 @@ const BlackjackGame = (() => {
 
     _updateTurnLabel();
 
-    // 봇의 경우 자연스러운 생각 시간 후 결정
     if (curPlayer.isBot && _isHost) {
-      const thinkDelay = 800 + Math.random() * 800;
+      const thinkDelay = 750 + Math.random() * 850;
       _botTimer = setTimeout(() => {
         _executeBotDecision(curPlayer);
       }, thinkDelay);
@@ -692,8 +775,7 @@ const BlackjackGame = (() => {
       _updateTurnLabel();
       if (_turnTimeLeft <= 0) {
         clearInterval(_turnCountdownTimer);
-        if (String(curPlayer.id) === _myId) {
-          handleAction('stand', curPlayer.id);
+        if (String(curPlayer.id) === _myId && !_isHost) {
           _sendP2PAction('stand');
         } else if (_isHost) {
           handleAction('stand', curPlayer.id);
@@ -703,23 +785,50 @@ const BlackjackGame = (() => {
   }
 
   function _executeBotDecision(bot) {
-    const val = _calcHandValue(bot.cards);
-    const softHand = bot.cards.some(c => c.value === 'A') && val <= 21 && (val - 11) >= 0;
+    const { total: val, isSoft } = _evaluateHand(bot.cards);
+    const dealerUp = _getCardPoint(_state.dealerCards[0]); // 2~11 (Ace=11)
+    const canDouble = bot.cards.length === 2 && bot.coins >= bot.bet;
 
+    // 1. 더블 다운 판단 (하드 10~11 또는 소프트 16~18 vs 딜러 4~6)
+    if (canDouble) {
+      if (!isSoft && val === 11 && dealerUp <= 10 && Math.random() < 0.75) {
+        handleAction('double', bot.id);
+        return;
+      }
+      if (!isSoft && val === 10 && dealerUp <= 9 && Math.random() < 0.65) {
+        handleAction('double', bot.id);
+        return;
+      }
+      if (isSoft && val >= 16 && val <= 18 && dealerUp >= 4 && dealerUp <= 6 && Math.random() < 0.45) {
+        handleAction('double', bot.id);
+        return;
+      }
+    }
+
+    // 2. 소프트 핸드 전략
+    if (isSoft) {
+      if (val <= 17) {
+        handleAction('hit', bot.id);
+      } else if (val === 18 && dealerUp >= 9) {
+        handleAction('hit', bot.id);
+      } else {
+        handleAction('stand', bot.id);
+      }
+      return;
+    }
+
+    // 3. 하드 핸드 Basic Strategy
     if (val <= 11) {
       handleAction('hit', bot.id);
-    } else if (val <= 15) {
-      // 12~15: 80% 확률로 Hit
-      if (Math.random() < 0.8) handleAction('hit', bot.id);
-      else handleAction('stand', bot.id);
-    } else if (val === 16) {
-      // 16: 50% 확률로 Hit
-      if (Math.random() < 0.5) handleAction('hit', bot.id);
-      else handleAction('stand', bot.id);
-    } else if (val === 17 && softHand) {
-      // 소프트 17: Hit 유리
-      if (Math.random() < 0.6) handleAction('hit', bot.id);
-      else handleAction('stand', bot.id);
+    } else if (val === 12) {
+      handleAction((dealerUp >= 4 && dealerUp <= 6) ? 'stand' : 'hit', bot.id);
+    } else if (val >= 13 && val <= 16) {
+      // 딜러 업카드가 2~6(버스트 위험)이면 스탠드, 7~A면 히트
+      if (dealerUp <= 6) {
+        handleAction(Math.random() < 0.85 ? 'stand' : 'hit', bot.id);
+      } else {
+        handleAction(Math.random() < 0.85 ? 'hit' : 'stand', bot.id);
+      }
     } else {
       handleAction('stand', bot.id);
     }
@@ -752,7 +861,7 @@ const BlackjackGame = (() => {
         <div class="bj-table-mat custom-scroll">
           <!-- 딜러 영역 -->
           <div class="bj-dealer-area" id="bj-dealer-area">
-            <div class="bj-dealer-label">DEALER</div>
+            <div class="bj-dealer-label">딜러</div>
             <div class="bj-dealer-cards" id="bj-dealer-cards"></div>
             <div class="bj-dealer-score" id="bj-dealer-score"></div>
           </div>
@@ -764,24 +873,33 @@ const BlackjackGame = (() => {
           <div class="bj-players-row" id="bj-players-row"></div>
         </div>
 
-        <!-- 하단 액션 버튼 (내 차례에만 활성화, 단순하고 명료한 Hit / Stand) -->
+        <!-- 하단 액션 버튼 (내 차례에만 활성화 · Hit / Stand / Double) -->
         <div class="bj-action-controls controls-disabled" id="bj-action-controls">
           <button type="button" class="bj-act-btn bj-btn-hit" data-act="hit">
-            <i class="fa-solid fa-plus"></i> Hit
+            <i class="fa-solid fa-plus"></i> Hit <small class="bj-act-sub">받기</small>
           </button>
           <button type="button" class="bj-act-btn bj-btn-stand" data-act="stand">
-            <i class="fa-solid fa-hand"></i> Stand
+            <i class="fa-solid fa-hand"></i> Stand <small class="bj-act-sub">멈춤</small>
+          </button>
+          <button type="button" class="bj-act-btn bj-btn-double" id="bj-btn-double" data-act="double">
+            <i class="fa-solid fa-angles-up"></i> Double <small class="bj-act-sub">2배</small>
           </button>
         </div>
       </div>
     `;
 
-    // 액션 버튼 리스너
+    // 액션 버튼 리스너 (게스트는 호스트에게 요청만 전송해 덱 불일치 방지)
     _container.querySelectorAll('.bj-act-btn').forEach(btn => {
       btn.addEventListener('click', () => {
+        if (_pendingActionLock) return;
         const act = btn.dataset.act;
-        handleAction(act, _myId);
-        _sendP2PAction(act);
+        if (_isHost) {
+          handleAction(act, _myId);
+        } else {
+          _pendingActionLock = true;
+          _updateActionControls();
+          _sendP2PAction(act);
+        }
       });
     });
   }
@@ -854,27 +972,32 @@ const BlackjackGame = (() => {
         playersRow.innerHTML = _state.players.map((p, idx) => {
           const isMe = String(p.id) === _myId;
           const isCurTurn = idx === _state.currentTurnIdx && _state.phase === 'playing';
-          const val = _calcHandValue(p.cards);
+          const { total: val, isSoft } = _evaluateHand(p.cards);
 
-          // 상태 태그 (Bust, Stand 등)
+          // 상태 태그 (Bust, Blackjack, Stand, Double)
           let statusTagHtml = '';
           if (p.status === 'bust') {
-            statusTagHtml = '<span class="bj-status-tag bust">Bust</span>';
+            statusTagHtml = '<span class="bj-status-tag bust">버스트</span>';
           } else if (p.status === 'blackjack') {
-            statusTagHtml = '<span class="bj-status-tag blackjack">Blackjack</span>';
+            statusTagHtml = '<span class="bj-status-tag blackjack">블랙잭</span>';
           } else if (p.status === 'stand') {
-            statusTagHtml = '<span class="bj-status-tag stand">Stand</span>';
+            statusTagHtml = `<span class="bj-status-tag stand">${p.doubled ? '더블' : '스탠드'}</span>`;
           }
 
           // 점수 노출 로직: 내 점수는 항상 보이고, 상대방 점수는 결과 발표 때만 공개!
           const isResultPhase = _state.phase === 'result';
           const shouldShowScore = isMe || isResultPhase;
 
+          let scoreText = String(val);
+          if (isSoft && val < 21 && _state.phase === 'playing' && p.status === 'playing') {
+            scoreText = `${val - 10} / ${val}`;
+          }
+
           let scoreDisplayHtml = '';
           if (shouldShowScore && p.cards.length > 0) {
             scoreDisplayHtml = `
               <div class="bj-ps-score">
-                <span class="bj-score-val">${val}</span>
+                <span class="bj-score-val">${scoreText}</span>
                 ${statusTagHtml}
               </div>
             `;
@@ -888,7 +1011,7 @@ const BlackjackGame = (() => {
             scoreDisplayHtml = '<div class="bj-ps-score bj-score-placeholder"></div>';
           }
 
-          // 결과 텍스트 (단순화: +1,000 / -100 / 무승부)
+          // 결과 텍스트
           let resultText = '';
           let resultClass = '';
           if (isResultPhase && p.result) {
@@ -898,7 +1021,7 @@ const BlackjackGame = (() => {
                 resultClass = 'win';
                 break;
               case 'blackjack_win':
-                resultText = `+${p.payout.toLocaleString()} (BJ)`;
+                resultText = `+${p.payout.toLocaleString()} 블랙잭`;
                 resultClass = 'win';
                 break;
               case 'push':
@@ -955,12 +1078,18 @@ const BlackjackGame = (() => {
     if (!controls) return;
 
     const curPlayer = _state.players[_state.currentTurnIdx];
-    const isMyTurn = curPlayer && String(curPlayer.id) === _myId && curPlayer.status === 'playing' && _state.phase === 'playing';
+    const isMyTurn = !_pendingActionLock && curPlayer && String(curPlayer.id) === _myId && curPlayer.status === 'playing' && _state.phase === 'playing';
 
     if (isMyTurn) {
       controls.classList.remove('controls-disabled');
     } else {
       controls.classList.add('controls-disabled');
+    }
+
+    const doubleBtn = document.getElementById('bj-btn-double');
+    if (doubleBtn) {
+      const canDouble = isMyTurn && curPlayer.cards.length === 2 && curPlayer.coins >= curPlayer.bet;
+      doubleBtn.disabled = !canDouble;
     }
   }
 
@@ -1021,8 +1150,14 @@ const BlackjackGame = (() => {
     } else if (data.type === 'blackjack_sync') {
       if (!_isHost && data.state) {
         _state = data.state;
+        _pendingActionLock = false;
         if (_state.phase === 'betting') {
           _updateBettingUI();
+        } else if (_state.phase === 'playing') {
+          const me = _state.players.find(p => String(p.id) === _myId);
+          if (me && !me.isBot) _saveLocalCoins(me.coins);
+        } else if (_state.phase === 'result') {
+          _applyLocalSettlementEffects();
         }
         _syncAndRender();
       }

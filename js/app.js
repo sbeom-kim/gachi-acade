@@ -1033,7 +1033,7 @@
 
     _applyAccentColor(currentAccentColor);
 
-    const targetColor = theme === 'dark' ? '#222632' : '#f6f4ec';
+    const targetColor = theme === 'dark' ? '#151821' : '#f6f4ec';
     document.querySelectorAll('meta[name="theme-color"]').forEach(el => {
       el.setAttribute('content', targetColor);
     });
@@ -4637,6 +4637,10 @@
         _closeProfileModal();
         return;
       }
+      if ($('seotda-rules-modal') && !$('seotda-rules-modal').classList.contains('hidden')) {
+        $('seotda-rules-modal').classList.add('hidden');
+        return;
+      }
       if ($('overlay-settings') && !$('overlay-settings').classList.contains('hidden')) {
         _closeSettingsModal();
         return;
@@ -6903,7 +6907,7 @@
       P2P.send(data, null, senderPeerId);
     }else if (data.type === 'profile_emoji') {
       // 🌟 호스트 화면에 이모지 표시
-      _showProfileEmoji(data.senderId, data.emojiSrc);
+      _showProfileEmoji(data.senderId, data.emojiSrc, data.emojiKey);
       // 🌟 메시지를 보낸 게스트를 제외한 다른 게스트들에게 릴레이 전송!
       P2P.send(data, null, senderPeerId);
     }
@@ -7144,7 +7148,7 @@
     } else if (data.type === 'profile_emoji') {
       // 🌟 게스트 수신부: 내가 보낸 이모지의 에코 반사는 무시하고 화면에 표시
       if (data.senderId && data.senderId === P2P.getMyId()) return;
-      _showProfileEmoji(data.senderId, data.emojiSrc);
+      _showProfileEmoji(data.senderId, data.emojiSrc, data.emojiKey);
     }
   }
 
@@ -8989,10 +8993,11 @@
 
     const myId = String(P2P.getMyId()); // 확실한 문자열 비교를 위해 String 감싸기
     const emojiSrc = img.src;
+    const emojiKey = btn.dataset.emoji || '';
 
-    // 내 화면에 띄우기
+    // 내 화면에 띄우기 + 약한 감정 효과음 재생
     if (typeof _showProfileEmoji === 'function') {
-      _showProfileEmoji(myId, emojiSrc);
+      _showProfileEmoji(myId, emojiSrc, emojiKey);
     }
 
     // 다른 사람들에게 전송
@@ -9000,14 +9005,29 @@
       P2P.send({
         type: 'profile_emoji',
         senderId: myId,
-        emojiSrc: emojiSrc
+        emojiSrc: emojiSrc,
+        emojiKey: emojiKey
       });
     } catch (_) {}
   });
 
+  function _resolveEmojiSoundKey(emojiKey, emojiSrc) {
+    const raw = String(emojiKey || '') + ' ' + String(emojiSrc || '');
+    if (raw.includes('😂') || raw.includes('1f602')) return 'laugh';
+    if (raw.includes('😡') || raw.includes('1f621')) return 'angry';
+    if (raw.includes('😮') || raw.includes('1f62e')) return 'surprise';
+    if (raw.includes('🎉') || raw.includes('1f389')) return 'celebrate';
+    return '';
+  }
+
 // 1. 프로필 이모지 실행 및 상태 관리 함수
-  function _showProfileEmoji(playerId, emojiSrc) {
+  function _showProfileEmoji(playerId, emojiSrc, emojiKey) {
     if (!playerId || !emojiSrc) return;
+
+    if (localStorage.getItem('arcade_show_emojis') !== 'false' && typeof Sound !== 'undefined' && typeof Sound.playEmoji === 'function') {
+      const sfxKey = _resolveEmojiSoundKey(emojiKey, emojiSrc);
+      if (sfxKey) Sound.playEmoji(sfxKey);
+    }
 
     // 기존 타이머가 존재하면 취소
     if (activeProfileEmojis[playerId]) {

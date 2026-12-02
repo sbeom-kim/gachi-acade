@@ -57,30 +57,37 @@ const SeotdaGame = (() => {
   const START_CHIPS = 10000;
   const DEFAULT_ANTE = 100;
 
-  /* ── 사람 같은 봇 닉네임 풀 ── */
+  /* ── 자연스러운 플레이어 닉네임 풀 ── */
   const BOT_NICKNAMES = [
-    '타짜조승우', '불꽃피망', '포커페이스', '한강뷰가자', '황금손',
-    '밑장빼기금지', '섯다마스터', '고니의제자', '아귀의의수', '평경장'
+    '민준', '서연', '지훈', '하은', '도윤',
+    '수빈', '현우', '예진', '주원', '유진'
   ];
 
   let _state = {
     round: 1,
     pot: 0,
+    carryOverPot: 0,    // 구사/나가리 이월 판돈
     currentTurnIdx: 0,
     bettingStage: 1,    // 1: 1차 베팅(1장 수령), 2: 2차 베팅(2장 수령), 3: 쇼다운
     highestBet: 0,
     lastRaiseAmount: DEFAULT_ANTE,
+    hasRaiseInStage: false,
     dealerIdx: 0,
     isGameOver: false,
     isNagari: false,    // 구사 재경기 플래그
-    players: [],        // { id, name, isBot, chips, currentBet, totalBet, folded, cards: [], hand: null }
-    deck: [],
-    revealedCards: false, // 로컬 쪼기/오픈 여부
+    nagariReason: '',
+    showdownReason: '',
+    players: [],        // { id, name, isBot, chips, currentBet, totalBet, folded, hasActed, inRematch, isWinner, wonAmount, cards: [] }
+    deck: []
   };
 
   let _botTimer = null;
   let _turnCountdownTimer = null;
+  let _roundTransitionTimer = null;
   let _turnTimeLeft = 15;
+  let _localRevealed = false;
+  let _localRevealedRound = 0;
+  let _pendingActionLock = false;
 
   /* ═══════════════════════════════════════════════════════════════════
      1. 족보 계산기 (Hand Evaluator)
@@ -99,15 +106,15 @@ const SeotdaGame = (() => {
 
     // 1. 38광땡
     if (hasId('3_gwang') && hasId('8_gwang')) {
-      return { rank: HAND_RANK.GWANG_38, name: '38광땡', desc: '천하무적 최고의 패!', isSpecial: '38gwang' };
+      return { rank: HAND_RANK.GWANG_38, name: '38광땡', desc: '최상위 광땡', isSpecial: '38gwang' };
     }
 
     // 2. 13광땡, 18광땡
     if (hasId('1_gwang') && hasId('3_gwang')) {
-      return { rank: HAND_RANK.GWANG_13_18, name: '13광땡', desc: '강력한 광땡 (암행어사 주의)', isSpecial: '13gwang' };
+      return { rank: HAND_RANK.GWANG_13_18, name: '13광땡', desc: '광땡 (암행어사 주의)', isSpecial: '13gwang' };
     }
     if (hasId('1_gwang') && hasId('8_gwang')) {
-      return { rank: HAND_RANK.GWANG_13_18, name: '18광땡', desc: '강력한 광땡 (암행어사 주의)', isSpecial: '18gwang' };
+      return { rank: HAND_RANK.GWANG_13_18, name: '18광땡', desc: '광땡 (암행어사 주의)', isSpecial: '18gwang' };
     }
 
     // 3. 특수 족보 판별 (암행어사, 땡잡이, 멍구, 구사)
@@ -119,97 +126,101 @@ const SeotdaGame = (() => {
     // 4. 땡 (장땡 & 1땡~9땡)
     if (m1 === m2) {
       if (m1 === 10) {
-        return { rank: HAND_RANK.DDAENG_10, name: '장땡', desc: '10땡! 광땡 바로 아래 최상위 땡' };
+        return { rank: HAND_RANK.DDAENG_10, name: '장땡', desc: '10월 쌍' };
       }
-      return { rank: 70 + m1, name: `${m1}땡`, desc: `${m1}월의 땡 (땡잡이 주의)` };
+      return { rank: 70 + m1, name: `${m1}땡`, desc: `${m1}월 쌍` };
     }
 
     // 5. 알리, 독사, 구삥, 장삥, 장사, 세륙
-    if (m1 === 1 && m2 === 2) return { rank: HAND_RANK.ALLI, name: '알리', desc: '1월과 2월의 조합' };
-    if (m1 === 1 && m2 === 4) return { rank: HAND_RANK.DOKSA, name: '독사', desc: '1월과 4월의 조합' };
-    if (m1 === 1 && m2 === 9) return { rank: HAND_RANK.GUBBING, name: '구삥', desc: '1월과 9월의 조합' };
-    if (m1 === 1 && m2 === 10) return { rank: HAND_RANK.JANGBBING, name: '장삥', desc: '1월과 10월의 조합' };
-    if (m1 === 4 && m2 === 10) return { rank: HAND_RANK.JANGSA, name: '장사', desc: '4월과 10월의 조합' };
-    if (m1 === 4 && m2 === 6) return { rank: HAND_RANK.SERYUK, name: '세륙', desc: '4월과 6월의 조합' };
+    if (m1 === 1 && m2 === 2) return { rank: HAND_RANK.ALLI, name: '알리', desc: '1 · 2 조합' };
+    if (m1 === 1 && m2 === 4) return { rank: HAND_RANK.DOKSA, name: '독사', desc: '1 · 4 조합' };
+    if (m1 === 1 && m2 === 9) return { rank: HAND_RANK.GUBBING, name: '구삥', desc: '1 · 9 조합' };
+    if (m1 === 1 && m2 === 10) return { rank: HAND_RANK.JANGBBING, name: '장삥', desc: '1 · 10 조합' };
+    if (m1 === 4 && m2 === 10) return { rank: HAND_RANK.JANGSA, name: '장사', desc: '4 · 10 조합' };
+    if (m1 === 4 && m2 === 6) return { rank: HAND_RANK.SERYUK, name: '세륙', desc: '4 · 6 조합' };
 
     // 6. 특수 패 단독 보유 시 기본 명칭
-    if (isAmhaeng) return { rank: 21, name: '암행어사', desc: '13/18광땡을 잡는 비밀병기 (평소 1끗)', isSpecial: 'amhaeng' };
-    if (isDdaengJabi) return { rank: 10, name: '땡잡이', desc: '1땡~9땡을 잡는 사냥꾼 (평소 망통)', isSpecial: 'ddaengjabi' };
-    if (isMeongGu) return { rank: 10, name: '멍텅구리 구사', desc: '장땡 이하 판을 엎고 재경기!', isSpecial: 'meonggu' };
-    if (isGusa) return { rank: 23, name: '구사', desc: '알리 이하 판을 엎고 재경기!', isSpecial: 'gusa' };
+    if (isAmhaeng) return { rank: 21, name: '암행어사', desc: '13·18광땡 제압 (기본 1끗)', isSpecial: 'amhaeng' };
+    if (isDdaengJabi) return { rank: 10, name: '땡잡이', desc: '1~9땡 제압 (기본 망통)', isSpecial: 'ddaengjabi' };
+    if (isMeongGu) return { rank: 13, name: '멍텅구리 구사', desc: '장땡 이하 재경기 (기본 3끗)', isSpecial: 'meonggu' };
+    if (isGusa) return { rank: 23, name: '구사', desc: '알리 이하 재경기 (기본 3끗)', isSpecial: 'gusa' };
 
     // 7. 갑오 & 끗 & 망통
     const sumMod = (m1 + m2) % 10;
-    if (sumMod === 9) return { rank: 29, name: '갑오 (9끗)', desc: '끗 중 최상위인 9끗' };
+    if (sumMod === 9) return { rank: 29, name: '갑오', desc: '9끗' };
     if (sumMod === 0) return { rank: 10, name: '망통', desc: '0끗' };
     return { rank: 20 + sumMod, name: `${sumMod}끗`, desc: `${sumMod}끗` };
   }
 
   /* ═══════════════════════════════════════════════════════════════════
-     2. 쇼다운 판정 (최종 승자 및 특수 족보 상성 해결)
+     2. 쇼다운 판정 (정통 특수 족보 상성 해결 & 다자 비교)
      ═══════════════════════════════════════════════════════════════════ */
   function resolveShowdown(activePlayers) {
     if (!activePlayers || activePlayers.length === 0) return { winners: [], isNagari: false, reason: '' };
 
-    // 1명만 남은 경우 (나머지 전부 다이)
     if (activePlayers.length === 1) {
       return { winners: [activePlayers[0]], isNagari: false, reason: '기권승' };
     }
 
     const evals = activePlayers.map(p => {
       const evalResult = evaluateHand(p.cards[0], p.cards[1]);
-      return { player: p, eval: evalResult };
+      return { player: p, eval: evalResult, effRank: evalResult.rank };
     });
 
     const has38Gwang = evals.some(e => e.eval.isSpecial === '38gwang');
     const hasOtherGwang = evals.some(e => e.eval.isSpecial === '13gwang' || e.eval.isSpecial === '18gwang');
-    const hasDdaeng1to9 = evals.some(e => e.eval.rank >= 71 && e.eval.rank <= 79);
-    const hasJangDdaeng = evals.some(e => e.eval.rank === HAND_RANK.DDAENG_10);
-    const highestStandardRank = Math.max(...evals.map(e => e.eval.rank));
+    const hasDdaeng1to9 = evals.some(e => e.effRank >= 71 && e.effRank <= 79);
+    const highestStandardRank = Math.max(...evals.map(e => e.effRank));
 
-    // 1. 멍텅구리 구사 재경기 검사 (광땡이 없고 장땡 이하일 때 재경기)
+    // 1. 멍텅구리 구사(4열+9열): 광땡(38/13/18)이 없으면 재경기
     const meongGuPlayer = evals.find(e => e.eval.isSpecial === 'meonggu');
     if (meongGuPlayer && !has38Gwang && !hasOtherGwang) {
-      return { winners: [], isNagari: true, reason: '멍텅구리 구사로 인한 재경기! (판돈 이월)' };
+      return { winners: [], isNagari: true, reason: '멍텅구리 구사 · 재경기 (판돈 이월)' };
     }
 
-    // 2. 일반 구사 재경기 검사 (땡 이상이 없고 알리 이하일 때 재경기)
+    // 2. 일반 구사(4+9): 땡·광땡 없고 알리 이하일 때 재경기
     const gusaPlayer = evals.find(e => e.eval.isSpecial === 'gusa');
-    if (gusaPlayer && !has38Gwang && !hasOtherGwang && !hasJangDdaeng && !hasDdaeng1to9 && highestStandardRank <= HAND_RANK.ALLI) {
-      return { winners: [], isNagari: true, reason: '구사로 인한 재경기! (판돈 이월)' };
+    if (gusaPlayer && highestStandardRank <= HAND_RANK.ALLI) {
+      return { winners: [], isNagari: true, reason: '구사 · 재경기 (판돈 이월)' };
     }
 
-    // 3. 암행어사 카운터 검사 (13/18광땡이 판에 있으면 암행어사가 잡음)
+    let counterMsg = '';
+
+    // 3. 암행어사: 38광땡 없이 13/18광땡이 있으면 해당 광땡을 제압 (단 장땡/땡 등 상위 패가 있으면 정상 비교)
     const amhaengEntry = evals.find(e => e.eval.isSpecial === 'amhaeng');
     if (amhaengEntry && hasOtherGwang && !has38Gwang) {
-      return {
-        winners: [amhaengEntry.player],
-        isNagari: false,
-        reason: '암행어사 출두요! 13/18광땡을 격파하고 승리!'
-      };
+      evals.forEach(e => {
+        if (e.eval.isSpecial === '13gwang' || e.eval.isSpecial === '18gwang') {
+          e.effRank = -1;
+        }
+      });
+      counterMsg = '암행어사 (13·18광땡 제압)';
     }
 
-    // 4. 땡잡이 카운터 검사 (1땡~9땡이 있고 광땡/장땡이 없으면 땡잡이가 잡음)
+    // 4. 땡잡이: 1~9땡을 제압 (상위 광땡/장땡/알리 등이 있으면 정상 비교, 없으면 땡잡이 승)
     const ddaengJabiEntry = evals.find(e => e.eval.isSpecial === 'ddaengjabi');
-    if (ddaengJabiEntry && hasDdaeng1to9 && !has38Gwang && !hasOtherGwang && !hasJangDdaeng) {
-      return {
-        winners: [ddaengJabiEntry.player],
-        isNagari: false,
-        reason: '땡잡이 성공! 1~9땡을 사냥하여 승리!'
-      };
+    if (ddaengJabiEntry && hasDdaeng1to9) {
+      evals.forEach(e => {
+        if (e.effRank >= 71 && e.effRank <= 79) {
+          e.effRank = -1;
+        }
+      });
+      if (!counterMsg) counterMsg = '땡잡이 (1~9땡 제압)';
     }
 
-    // 5. 기본 최고 랭크 판정
-    let maxRank = -1;
-    evals.forEach(e => {
-      if (e.eval.rank > maxRank) maxRank = e.eval.rank;
-    });
+    const maxRank = Math.max(...evals.map(e => e.effRank));
+    const topEntries = evals.filter(e => e.effRank === maxRank);
+    const reason = (topEntries[0] === amhaengEntry && counterMsg)
+      ? counterMsg
+      : (topEntries[0] === ddaengJabiEntry && counterMsg)
+        ? counterMsg
+        : `${topEntries[0].eval.name} 승리`;
 
-    const topEntries = evals.filter(e => e.eval.rank === maxRank);
     return {
       winners: topEntries.map(e => e.player),
       isNagari: false,
-      reason: topEntries[0].eval.name + ' 승리!'
+      reason,
+      evals
     };
   }
 
@@ -232,9 +243,15 @@ const SeotdaGame = (() => {
 
     _state.round = 1;
     _state.pot = 0;
+    _state.carryOverPot = 0;
     _state.isGameOver = false;
     _state.isNagari = false;
+    _state.nagariReason = '';
+    _state.showdownReason = '';
     _state.dealerIdx = 0;
+    _localRevealed = false;
+    _localRevealedRound = 0;
+    _pendingActionLock = false;
 
     // 참가자 목록 초기화 (최대 5인)
     const rawPlayers = (_context.players && _context.players.length > 0)
@@ -246,7 +263,7 @@ const SeotdaGame = (() => {
 
     _state.players = rawPlayers.map(p => {
       let assignedName = p.name || '플레이어';
-      if (p.isBot && (!p.name || p.name.startsWith('봇') || p.name.startsWith('Bot'))) {
+      if (p.isBot && (!p.name || p.name.startsWith('테스트봇') || p.name.startsWith('봇') || p.name.startsWith('Bot'))) {
         assignedName = shuffledNicknames[botNickIdx++ % shuffledNicknames.length];
       }
       return {
@@ -257,6 +274,10 @@ const SeotdaGame = (() => {
         currentBet: 0,
         totalBet: 0,
         folded: false,
+        hasActed: false,
+        inRematch: false,
+        isWinner: false,
+        wonAmount: 0,
         cards: [],
         hand: null,
         theme: p.theme,
@@ -274,6 +295,7 @@ const SeotdaGame = (() => {
   function destroy() {
     clearTimeout(_botTimer);
     clearInterval(_turnCountdownTimer);
+    clearTimeout(_roundTransitionTimer);
     if (typeof P2P !== 'undefined' && typeof P2P.offMessage === 'function') {
       P2P.offMessage(_onP2PMessage);
     }
@@ -286,60 +308,83 @@ const SeotdaGame = (() => {
   function _startNewRound() {
     if (_state.isGameOver) return;
 
-    // 파산자(칩 0) 제외
-    const alivePlayers = _state.players.filter(p => p.chips > 0);
-    if (alivePlayers.length <= 1) {
-      _handleMatchOver(alivePlayers[0]);
+    const isRematch = !!_state.isNagari;
+    // 재경기 시 이전 라운드 생존자(올인 포함)는 참여 허용
+    const eligiblePlayers = _state.players.filter(p => p.chips > 0 || (isRematch && p.inRematch));
+    if (eligiblePlayers.length <= 1) {
+      const topByChips = [..._state.players].sort((a, b) => b.chips - a.chips)[0];
+      _handleMatchOver(eligiblePlayers[0] || topByChips);
       return;
     }
 
-    // 덱 셔플
-    _state.deck = [...HWATU_CARDS].sort(() => Math.random() - 0.5);
+    // 덱 셔플 (Fisher-Yates)
+    const deck = [...HWATU_CARDS];
+    for (let i = deck.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [deck[i], deck[j]] = [deck[j], deck[i]];
+    }
+    _state.deck = deck;
 
-    // 베팅 변수 리셋 (재경기인 경우 팟 유지)
-    if (!_state.isNagari) {
+    if (!isRematch) {
       _state.pot = 0;
+      _state.carryOverPot = 0;
     }
     _state.isNagari = false;
-    _state.highestBet = DEFAULT_ANTE;
+    _state.nagariReason = '';
+    _state.showdownReason = '';
     _state.lastRaiseAmount = DEFAULT_ANTE;
+    _state.hasRaiseInStage = false;
     _state.bettingStage = 1;
-    _state.revealedCards = false;
+    _localRevealed = false;
+    _localRevealedRound = _state.round;
+    _pendingActionLock = false;
 
-    // 앤티(기본 판돈) 걷기 및 1차 카드 배분 (각 1장)
+    let maxAnte = 0;
     _state.players.forEach(p => {
+      const canJoin = p.chips > 0 || (isRematch && p.inRematch);
       p.currentBet = 0;
       p.totalBet = 0;
-      p.folded = p.chips <= 0;
+      p.folded = !canJoin;
+      p.hasActed = false;
+      p.inRematch = false;
+      p.isWinner = false;
+      p.wonAmount = 0;
       p.cards = [];
       p.hand = null;
 
       if (!p.folded) {
-        const ante = Math.min(p.chips, DEFAULT_ANTE);
+        const ante = isRematch ? 0 : Math.min(p.chips, DEFAULT_ANTE);
         p.chips -= ante;
         p.currentBet = ante;
         p.totalBet = ante;
         _state.pot += ante;
+        if (ante > maxAnte) maxAnte = ante;
 
-        // 1번째 카드 지급
         p.cards.push(_state.deck.pop());
       }
     });
+    _state.highestBet = maxAnte;
 
     _state.dealerIdx = (_state.dealerIdx + 1) % _state.players.length;
-    // 첫 턴은 딜러 다음 살아있는 사람
-    _state.currentTurnIdx = _findNextAliveIdx(_state.dealerIdx);
+    _state.currentTurnIdx = _findNextActableIdx(_state.dealerIdx);
 
     if (window.Sound) {
-      Sound.playChipBet();
-      setTimeout(() => Sound.playHwatuDeal(), 200);
+      if (!isRematch) Sound.playChipBet();
+      setTimeout(() => Sound.playHwatuDeal(), 180);
+    }
+
+    // 전원 올인 등으로 행동 가능한 인원이 1명 이하이면 자동으로 2차전/쇼다운으로 연결
+    const actableCount = _state.players.filter(p => !p.folded && p.chips > 0).length;
+    if (actableCount <= 1) {
+      _checkBettingStageComplete();
+      return;
     }
 
     _syncAndRender();
     _startTurnTimer();
   }
 
-  function _findNextAliveIdx(fromIdx) {
+  function _findNextActableIdx(fromIdx) {
     const len = _state.players.length;
     for (let i = 1; i <= len; i++) {
       const idx = (fromIdx + i) % len;
@@ -353,96 +398,129 @@ const SeotdaGame = (() => {
   /* ═══════════════════════════════════════════════════════════════════
      5. 베팅 액션 처리 (다이, 체크, 콜, 삥, 따당, 하프, 쿼터, 올인)
      ═══════════════════════════════════════════════════════════════════ */
+  function _resetOtherActed(raiserId) {
+    _state.players.forEach(p => {
+      if (String(p.id) !== String(raiserId) && !p.folded && p.chips > 0) {
+        p.hasActed = false;
+      }
+    });
+  }
+
   function handleBetAction(action, playerId) {
+    if (_state.bettingStage >= 3) return;
     const curPlayer = _state.players[_state.currentTurnIdx];
     if (!curPlayer || String(curPlayer.id) !== String(playerId)) return;
     if (curPlayer.folded) return;
 
     clearInterval(_turnCountdownTimer);
 
-    const neededToCall = _state.highestBet - curPlayer.currentBet;
+    const neededToCall = Math.max(0, _state.highestBet - curPlayer.currentBet);
 
     switch (action) {
       case 'fold':
         curPlayer.folded = true;
+        curPlayer.hasActed = true;
         if (window.Sound) Sound.playSeotdaFold();
         break;
 
       case 'check':
-        if (neededToCall > 0) return; // 낼 판돈이 있으면 체크 불가
+        if (neededToCall > 0) return;
+        curPlayer.hasActed = true;
         if (window.Sound) Sound.playClick();
         break;
 
       case 'call': {
+        if (neededToCall <= 0) return;
         const pay = Math.min(curPlayer.chips, neededToCall);
         curPlayer.chips -= pay;
         curPlayer.currentBet += pay;
         curPlayer.totalBet += pay;
         _state.pot += pay;
+        curPlayer.hasActed = true;
         if (window.Sound) Sound.playChipBet();
         break;
       }
 
-      case 'ping': { // 기본액(100) 베팅
-        const pay = Math.min(curPlayer.chips, neededToCall + DEFAULT_ANTE);
+      case 'ping': { // 기본 판돈(100) 선 베팅
+        if (neededToCall > 0 || _state.hasRaiseInStage || curPlayer.chips < DEFAULT_ANTE) return;
+        const pay = Math.min(curPlayer.chips, DEFAULT_ANTE);
         curPlayer.chips -= pay;
         curPlayer.currentBet += pay;
         curPlayer.totalBet += pay;
         _state.pot += pay;
         _state.highestBet = curPlayer.currentBet;
-        _state.lastRaiseAmount = DEFAULT_ANTE;
+        _state.lastRaiseAmount = pay;
+        _state.hasRaiseInStage = true;
+        curPlayer.hasActed = true;
+        _resetOtherActed(curPlayer.id);
         if (window.Sound) Sound.playChipBet();
         break;
       }
 
-      case 'dadang': { // 앞사람 레이즈의 2배 레이즈
+      case 'dadang': { // 직전 베팅 상승분의 2배 레이즈
         const raise = Math.max(DEFAULT_ANTE, _state.lastRaiseAmount * 2);
-        const pay = Math.min(curPlayer.chips, neededToCall + raise);
-        curPlayer.chips -= pay;
-        curPlayer.currentBet += pay;
-        curPlayer.totalBet += pay;
-        _state.pot += pay;
+        const totalPay = neededToCall + raise;
+        if (curPlayer.chips < totalPay) return;
+        curPlayer.chips -= totalPay;
+        curPlayer.currentBet += totalPay;
+        curPlayer.totalBet += totalPay;
+        _state.pot += totalPay;
         _state.highestBet = curPlayer.currentBet;
         _state.lastRaiseAmount = raise;
+        _state.hasRaiseInStage = true;
+        curPlayer.hasActed = true;
+        _resetOtherActed(curPlayer.id);
         if (window.Sound) Sound.playChipBet();
         break;
       }
 
       case 'half': { // 팟의 50% 레이즈
         const raise = Math.max(DEFAULT_ANTE, Math.floor(_state.pot * 0.5));
-        const pay = Math.min(curPlayer.chips, neededToCall + raise);
-        curPlayer.chips -= pay;
-        curPlayer.currentBet += pay;
-        curPlayer.totalBet += pay;
-        _state.pot += pay;
+        const totalPay = neededToCall + raise;
+        if (curPlayer.chips < totalPay) return;
+        curPlayer.chips -= totalPay;
+        curPlayer.currentBet += totalPay;
+        curPlayer.totalBet += totalPay;
+        _state.pot += totalPay;
         _state.highestBet = curPlayer.currentBet;
         _state.lastRaiseAmount = raise;
+        _state.hasRaiseInStage = true;
+        curPlayer.hasActed = true;
+        _resetOtherActed(curPlayer.id);
         if (window.Sound) Sound.playChipBet();
         break;
       }
 
       case 'quarter': { // 팟의 25% 레이즈
         const raise = Math.max(DEFAULT_ANTE, Math.floor(_state.pot * 0.25));
-        const pay = Math.min(curPlayer.chips, neededToCall + raise);
-        curPlayer.chips -= pay;
-        curPlayer.currentBet += pay;
-        curPlayer.totalBet += pay;
-        _state.pot += pay;
+        const totalPay = neededToCall + raise;
+        if (curPlayer.chips < totalPay) return;
+        curPlayer.chips -= totalPay;
+        curPlayer.currentBet += totalPay;
+        curPlayer.totalBet += totalPay;
+        _state.pot += totalPay;
         _state.highestBet = curPlayer.currentBet;
         _state.lastRaiseAmount = raise;
+        _state.hasRaiseInStage = true;
+        curPlayer.hasActed = true;
+        _resetOtherActed(curPlayer.id);
         if (window.Sound) Sound.playChipBet();
         break;
       }
 
       case 'allin': { // 올인
+        if (curPlayer.chips <= 0) return;
         const pay = curPlayer.chips;
         curPlayer.chips = 0;
         curPlayer.currentBet += pay;
         curPlayer.totalBet += pay;
         _state.pot += pay;
+        curPlayer.hasActed = true;
         if (curPlayer.currentBet > _state.highestBet) {
           _state.lastRaiseAmount = curPlayer.currentBet - _state.highestBet;
           _state.highestBet = curPlayer.currentBet;
+          _state.hasRaiseInStage = true;
+          _resetOtherActed(curPlayer.id);
         }
         if (window.Sound) Sound.playChipBet();
         break;
@@ -455,14 +533,14 @@ const SeotdaGame = (() => {
   function _checkBettingStageComplete() {
     const active = _state.players.filter(p => !p.folded);
 
-    // 1명 빼고 다 다이한 경우 즉시 승리
+    // 1명만 남으면 즉시 기권승 정산
     if (active.length <= 1) {
       _showdownAndPayout();
       return;
     }
 
-    // 모든 생존자의 현재 베팅액이 최고 베팅액과 일치하거나 올인했는지 확인
-    const isStageDone = active.every(p => p.chips === 0 || p.currentBet === _state.highestBet);
+    // 모든 생존자가 최소 1회 행동했거나 올인 상태이며 베팅액이 일치하는지 검사
+    const isStageDone = active.every(p => p.chips === 0 || (p.hasActed && p.currentBet === _state.highestBet));
 
     if (isStageDone) {
       if (_state.bettingStage === 1) {
@@ -470,70 +548,137 @@ const SeotdaGame = (() => {
         _state.bettingStage = 2;
         _state.highestBet = 0;
         _state.lastRaiseAmount = DEFAULT_ANTE;
+        _state.hasRaiseInStage = false;
+        _localRevealed = false;
         _state.players.forEach(p => {
           p.currentBet = 0;
+          p.hasActed = false;
           if (!p.folded) {
             p.cards.push(_state.deck.pop());
           }
         });
 
         if (window.Sound) Sound.playHwatuDeal();
-        _state.currentTurnIdx = _findNextAliveIdx(_state.dealerIdx);
+
+        // 2차 스테이지에서 칩이 남은 인원이 1명 이하(올인 대치)면 바로 쇼다운
+        const actableCount = active.filter(p => p.chips > 0).length;
+        if (actableCount <= 1) {
+          _syncAndRender();
+          _roundTransitionTimer = setTimeout(() => _showdownAndPayout(), 900);
+          return;
+        }
+
+        _state.currentTurnIdx = _findNextActableIdx(_state.dealerIdx);
         _syncAndRender();
         _startTurnTimer();
       } else {
-        // 2차 베팅 완료 -> 쇼다운
         _showdownAndPayout();
       }
     } else {
-      // 다음 사람에게 턴 넘김
-      _state.currentTurnIdx = _findNextAliveIdx(_state.currentTurnIdx);
+      _state.currentTurnIdx = _findNextActableIdx(_state.currentTurnIdx);
       _syncAndRender();
       _startTurnTimer();
     }
   }
 
   /* ═══════════════════════════════════════════════════════════════════
-     6. 쇼다운 & 팟 정산
+     6. 쇼다운 & 사이드 팟 공정 정산
      ═══════════════════════════════════════════════════════════════════ */
+  function _settlePots(active) {
+    const carry = _state.carryOverPot || 0;
+    const totalContribs = _state.players.map(p => ({ player: p, rem: p.totalBet || 0 }));
+    const tiers = [...new Set(totalContribs.filter(c => c.rem > 0).map(c => c.rem))].sort((a, b) => a - b);
+
+    // 1. 이월 팟(carryOverPot)은 전체 최종 승자에게 지급
+    if (carry > 0) {
+      const mainRes = resolveShowdown(active);
+      if (mainRes.winners.length > 0) {
+        const share = Math.floor(carry / mainRes.winners.length);
+        mainRes.winners.forEach((w, idx) => {
+          const bonus = share + (idx === 0 ? (carry % mainRes.winners.length) : 0);
+          w.chips += bonus;
+          w.wonAmount += bonus;
+          w.isWinner = true;
+        });
+      }
+    }
+
+    // 2. 이번 라운드 베팅액은 기여 티어별 사이드 팟으로 공정 분배
+    let prevCap = 0;
+    for (const cap of tiers) {
+      const slice = cap - prevCap;
+      if (slice <= 0) continue;
+
+      let potSlice = 0;
+      totalContribs.forEach(c => {
+        if (c.rem > prevCap) {
+          potSlice += Math.min(c.rem, cap) - prevCap;
+        }
+      });
+
+      const eligible = active.filter(p => (p.totalBet || 0) >= cap);
+      if (eligible.length > 0 && potSlice > 0) {
+        const res = resolveShowdown(eligible);
+        const wCount = res.winners.length;
+        if (wCount > 0) {
+          const share = Math.floor(potSlice / wCount);
+          const rem = potSlice % wCount;
+          res.winners.forEach((w, idx) => {
+            const gain = share + (idx === 0 ? rem : 0);
+            w.chips += gain;
+            w.wonAmount += gain;
+            w.isWinner = true;
+          });
+        }
+      }
+      prevCap = cap;
+    }
+
+    _state.carryOverPot = 0;
+    _state.pot = 0;
+  }
+
   function _showdownAndPayout() {
     clearInterval(_turnCountdownTimer);
+    clearTimeout(_botTimer);
     _state.bettingStage = 3; // 쇼다운 모드
 
     const active = _state.players.filter(p => !p.folded);
     const result = resolveShowdown(active);
 
     if (result.isNagari) {
-      // 구사 재경기: 팟 유지하고 다음 라운드로
+      // 구사 재경기: 현재 팟 전액 이월 & 생존자(올인 포함) 재경기 참여 표시
       _state.isNagari = true;
+      _state.nagariReason = result.reason || '구사 재경기 (판돈 이월)';
+      _state.carryOverPot = _state.pot;
+      active.forEach(p => { p.inRematch = true; });
       if (window.Sound) Sound.playSeotdaRematch();
       _syncAndRender();
 
-      setTimeout(() => {
-        if (_isHost) {
+      _roundTransitionTimer = setTimeout(() => {
+        if (_isHost && !_state.isGameOver) {
           _state.round++;
           _startNewRound();
         }
-      }, 4000);
+      }, 3600);
       return;
     }
 
-    // 승자 상금 분배
-    const winCount = result.winners.length;
-    const winAmount = Math.floor(_state.pot / winCount);
-    result.winners.forEach(w => {
-      w.chips += winAmount;
-    });
-    _state.pot = 0;
+    _state.showdownReason = result.reason || '';
+    _settlePots(active);
 
     // 사운드 연출
-    if (window.Sound) {
+    if (window.Sound && result.winners.length > 0) {
       const topWinner = result.winners[0];
-      const winHand = evaluateHand(topWinner.cards[0], topWinner.cards[1]);
-      if (winHand.rank >= HAND_RANK.GWANG_13_18) {
-        Sound.playSeotdaGwang();
-      } else if (winHand.rank >= 70) {
-        Sound.playSeotdaDdaeng();
+      if (topWinner.cards.length >= 2) {
+        const winHand = evaluateHand(topWinner.cards[0], topWinner.cards[1]);
+        if (winHand.rank >= HAND_RANK.GWANG_13_18) {
+          Sound.playSeotdaGwang();
+        } else if (winHand.rank >= 70) {
+          Sound.playSeotdaDdaeng();
+        } else {
+          Sound.playWin();
+        }
       } else {
         Sound.playWin();
       }
@@ -541,13 +686,13 @@ const SeotdaGame = (() => {
 
     _syncAndRender();
 
-    // 5초 후 다음 라운드 진행
-    setTimeout(() => {
+    // 4.5초 후 다음 라운드 진행
+    _roundTransitionTimer = setTimeout(() => {
       if (_isHost && !_state.isGameOver) {
         _state.round++;
         _startNewRound();
       }
-    }, 5000);
+    }, 4500);
   }
 
   function _handleMatchOver(finalWinner) {
@@ -555,7 +700,7 @@ const SeotdaGame = (() => {
     _syncAndRender();
     if (_onResult) {
       const iWon = finalWinner && String(finalWinner.id) === String(_myId);
-      setTimeout(() => _onResult(iWon), 2000);
+      _roundTransitionTimer = setTimeout(() => _onResult(iWon), 2000);
     }
   }
 
@@ -592,17 +737,18 @@ const SeotdaGame = (() => {
       return;
     }
 
-    // 타이머 인터벌
+    // 타이머 인터벌 (게스트는 호스트에게 타임아웃 액션 요청)
     _turnCountdownTimer = setInterval(() => {
       _turnTimeLeft--;
       _updateTurnLabel();
       if (_turnTimeLeft <= 0) {
         clearInterval(_turnCountdownTimer);
         const needed = _state.highestBet - curPlayer.currentBet;
-        if (needed === 0) {
-          handleBetAction('check', curPlayer.id);
-        } else {
-          handleBetAction('fold', curPlayer.id);
+        const autoAct = (needed === 0) ? 'check' : 'fold';
+        if (_isHost) {
+          handleBetAction(autoAct, curPlayer.id);
+        } else if (String(curPlayer.id) === String(_myId)) {
+          _sendP2PAction(autoAct);
         }
       }
     }, 1000);
@@ -643,10 +789,11 @@ const SeotdaGame = (() => {
     const canBluff = (bot.personality === 'bluffer' || Math.random() < 0.12) && _state.pot <= bot.chips * 0.4;
     if (canBluff && rank < 30) {
       if (needed === 0) {
-        if (Math.random() < 0.6) handleBetAction('half', bot.id);
-        else handleBetAction('ping', bot.id);
+        if (!_state.hasRaiseInStage && Math.random() < 0.45 && bot.chips >= DEFAULT_ANTE) handleBetAction('ping', bot.id);
+        else if (Math.random() < 0.5 && bot.chips >= Math.max(DEFAULT_ANTE, Math.floor(_state.pot * 0.5))) handleBetAction('half', bot.id);
+        else handleBetAction('check', bot.id);
       } else if (needed <= bot.chips * 0.25) {
-        if (Math.random() < 0.5) handleBetAction('dadang', bot.id);
+        if (Math.random() < 0.45 && bot.chips >= needed + Math.max(DEFAULT_ANTE, _state.lastRaiseAmount * 2)) handleBetAction('dadang', bot.id);
         else handleBetAction('call', bot.id);
       } else {
         handleBetAction('fold', bot.id);
@@ -656,14 +803,18 @@ const SeotdaGame = (() => {
 
     // 3. 초강력 패 (광땡, 땡 70점 이상)
     if (rank >= 70) {
-      if (bot.chips >= needed + Math.floor(_state.pot * 0.5) && Math.random() < 0.45) {
+      const halfPay = needed + Math.max(DEFAULT_ANTE, Math.floor(_state.pot * 0.5));
+      const dadangPay = needed + Math.max(DEFAULT_ANTE, _state.lastRaiseAmount * 2);
+      if (bot.chips >= halfPay && Math.random() < 0.45) {
         handleBetAction('half', bot.id);
-      } else if (bot.chips >= needed + _state.lastRaiseAmount * 2 && Math.random() < 0.7) {
+      } else if (bot.chips >= dadangPay && Math.random() < 0.7) {
         handleBetAction('dadang', bot.id);
       } else if (needed > 0) {
         handleBetAction('call', bot.id);
-      } else {
+      } else if (!_state.hasRaiseInStage && bot.chips >= DEFAULT_ANTE) {
         handleBetAction('ping', bot.id);
+      } else {
+        handleBetAction('check', bot.id);
       }
       return;
     }
@@ -671,17 +822,16 @@ const SeotdaGame = (() => {
     // 4. 중상급 패 (알리, 독사, 구삥, 장삥, 7~9끗, rank 40~69)
     if (rank >= 40) {
       if (needed === 0) {
-        if (Math.random() < 0.55) handleBetAction('ping', bot.id);
+        if (!_state.hasRaiseInStage && Math.random() < 0.55 && bot.chips >= DEFAULT_ANTE) handleBetAction('ping', bot.id);
         else handleBetAction('check', bot.id);
       } else if (needed <= bot.chips * 0.35) {
-        // 판돈 대비 콜 비용이 적당하면 콜
-        if (Math.random() < 0.25 && bot.chips >= needed + _state.lastRaiseAmount * 2) {
+        const dadangPay = needed + Math.max(DEFAULT_ANTE, _state.lastRaiseAmount * 2);
+        if (Math.random() < 0.25 && bot.chips >= dadangPay) {
           handleBetAction('dadang', bot.id);
         } else {
           handleBetAction('call', bot.id);
         }
       } else {
-        // 비용이 너무 비싸면 tight 성향은 다이
         if (bot.personality === 'tight' || Math.random() < 0.5) {
           handleBetAction('fold', bot.id);
         } else {
@@ -792,32 +942,32 @@ const SeotdaGame = (() => {
         <div class="seotda-rules-modal hidden" id="seotda-rules-modal">
           <div class="seotda-rules-content card">
             <div class="rules-header">
-              <h3><i class="fa-solid fa-book-bookmark" style="color:#f59e0b;"></i> 섯다 족보표</h3>
+              <h3><i class="fa-solid fa-book-bookmark" style="color:var(--green);"></i> 섯다 족보표</h3>
               <button type="button" class="btn-icon sm" id="btn-close-seotda-rules"><i class="fa-solid fa-xmark"></i></button>
             </div>
             <div class="rules-body custom-scroll">
               <div class="rule-tier tier-gold">
-                <strong>1. 광땡 (최고 족보)</strong>
-                <p>38광땡 (천하무적) > 18광땡 / 13광땡</p>
+                <strong>1. 광땡</strong>
+                <p>38광땡 &gt; 18광땡 / 13광땡</p>
               </div>
               <div class="rule-tier tier-purple">
-                <strong>2. 땡 (월별 쌍)</strong>
-                <p>장땡(10땡) > 9땡 > 8땡 > ... > 1땡(삥땡)</p>
+                <strong>2. 땡</strong>
+                <p>장땡(10땡) &gt; 9땡 &gt; ... &gt; 1땡</p>
               </div>
               <div class="rule-tier tier-blue">
-                <strong>3. 알리 & 족보</strong>
-                <p>알리(1+2) > 독사(1+4) > 구삥(1+9) > 장삥(1+10) > 장사(4+10) > 세륙(4+6)</p>
+                <strong>3. 중간 족보</strong>
+                <p>알리(1·2) &gt; 독사(1·4) &gt; 구삥(1·9) &gt; 장삥(1·10) &gt; 장사(4·10) &gt; 세륙(4·6)</p>
               </div>
               <div class="rule-tier tier-green">
-                <strong>4. 갑오 & 끗</strong>
-                <p>갑오(9끗) > 8끗 > 7끗 > ... > 1끗 > 망통(0끗)</p>
+                <strong>4. 끗</strong>
+                <p>갑오(9끗) &gt; 8끗 &gt; ... &gt; 1끗 &gt; 망통(0끗)</p>
               </div>
               <div class="rule-tier tier-red">
-                <strong>5. 특수 카운터 족보</strong>
-                <p>• <strong>암행어사(4열+7열)</strong>: 13/18광땡을 사냥! (평소 1끗)</p>
-                <p>• <strong>땡잡이(3광+7열)</strong>: 1땡~9땡을 사냥! (평소 망통)</p>
-                <p>• <strong>멍텅구리 구사(4열+9열)</strong>: 장땡 이하 판을 엎고 재경기!</p>
-                <p>• <strong>구사(4+9)</strong>: 알리 이하 판을 엎고 재경기!</p>
+                <strong>5. 특수패</strong>
+                <p>• <strong>암행어사(4열+7열)</strong>: 13·18광땡 제압 (기본 1끗)</p>
+                <p>• <strong>땡잡이(3광+7열)</strong>: 1~9땡 제압 (기본 망통)</p>
+                <p>• <strong>멍텅구리 구사(4열+9열)</strong>: 광땡 없으면 재경기</p>
+                <p>• <strong>구사(4+9)</strong>: 알리 이하일 때 재경기</p>
               </div>
             </div>
           </div>
@@ -825,24 +975,32 @@ const SeotdaGame = (() => {
       </div>
     `;
 
-    // 족보표 토글 리스너
+    // 족보표 토글 리스너 (배경 클릭 닫기 포함)
     const rulesBtn = document.getElementById('btn-seotda-rules');
     const rulesModal = document.getElementById('seotda-rules-modal');
     const closeRulesBtn = document.getElementById('btn-close-seotda-rules');
     if (rulesBtn && rulesModal) {
       rulesBtn.addEventListener('click', () => rulesModal.classList.remove('hidden'));
+      rulesModal.addEventListener('click', (e) => {
+        if (e.target === rulesModal) rulesModal.classList.add('hidden');
+      });
     }
     if (closeRulesBtn && rulesModal) {
       closeRulesBtn.addEventListener('click', () => rulesModal.classList.add('hidden'));
     }
 
-    // 베팅 버튼 리스너 연결
+    // 베팅 버튼 리스너 (게스트는 호스트로만 전송해 턴/덱 불일치 방지)
     _container.querySelectorAll('.btn-bet-act').forEach(btn => {
       btn.addEventListener('click', () => {
+        if (_pendingActionLock) return;
         const act = btn.dataset.act;
-        handleBetAction(act, _myId);
-        // P2P 전송
-        _sendP2PAction(act);
+        if (_isHost) {
+          handleBetAction(act, _myId);
+        } else {
+          _pendingActionLock = true;
+          _updateBetControls();
+          _sendP2PAction(act);
+        }
       });
     });
   }
@@ -870,11 +1028,11 @@ const SeotdaGame = (() => {
     const statusMsgEl = document.getElementById('seotda-status-msg');
     if (statusMsgEl) {
       if (_state.isNagari) {
-        statusMsgEl.innerHTML = '<span class="status-nagari"><i class="fa-solid fa-rotate-left"></i> 구사 재경기! 판돈 이월</span>';
+        statusMsgEl.innerHTML = `<span class="status-nagari"><i class="fa-solid fa-rotate-left"></i> ${_escapeHtml(_state.nagariReason || '구사 · 재경기 (판돈 이월)')}</span>`;
       } else if (_state.bettingStage === 3) {
-        statusMsgEl.innerHTML = '<span class="status-showdown">★ 쇼다운 & 결과 발표 ★</span>';
+        statusMsgEl.innerHTML = `<span class="status-showdown">${_escapeHtml(_state.showdownReason || '패 공개')}</span>`;
       } else {
-        statusMsgEl.textContent = `베팅 ${_state.bettingStage}차전`;
+        statusMsgEl.textContent = `${_state.bettingStage}차 베팅`;
       }
     }
 
@@ -883,9 +1041,8 @@ const SeotdaGame = (() => {
     if (oppRow) {
       const opps = _state.players.filter(p => String(p.id) !== String(_myId));
       oppRow.innerHTML = opps.map(p => {
-        const isCur = String(p.id) === String(_state.players[_state.currentTurnIdx]?.id);
-        const cardHtml = p.cards.map((c, i) => {
-          // 쇼다운이거나 내가 볼 수 있을 때 오픈
+        const isCur = String(p.id) === String(_state.players[_state.currentTurnIdx]?.id) && _state.bettingStage < 3;
+        const cardHtml = p.cards.map(c => {
           const isShow = _state.bettingStage === 3 && !p.folded;
           const imgSrc = isShow ? c.img : CARD_BACK_IMG;
           return `<div class="seotda-card-mini ${isShow ? 'open' : ''}"><img src="${imgSrc}" alt="card" /></div>`;
@@ -894,17 +1051,19 @@ const SeotdaGame = (() => {
         let handBadge = '';
         if (_state.bettingStage === 3 && !p.folded && p.cards.length >= 2) {
           const evalR = evaluateHand(p.cards[0], p.cards[1]);
-          handBadge = `<div class="opp-hand-badge">${evalR.name}</div>`;
+          handBadge = `<div class="opp-hand-badge ${p.isWinner ? 'is-winner' : ''}">${evalR.name}${p.isWinner && p.wonAmount > 0 ? ` +${p.wonAmount.toLocaleString()}` : ''}</div>`;
+        } else if (_state.bettingStage === 3 && p.isWinner) {
+          handBadge = `<div class="opp-hand-badge is-winner">승리 +${(p.wonAmount || 0).toLocaleString()}</div>`;
         }
 
         return `
-          <div class="seotda-opp-seat ${p.folded ? 'folded' : ''} ${isCur ? 'active-turn' : ''}">
+          <div class="seotda-opp-seat ${p.folded ? 'folded' : ''} ${isCur ? 'active-turn' : ''} ${p.isWinner ? 'is-winner' : ''}">
             <div class="opp-avatar"><i class="${p.avatarIcon || 'fa-solid fa-user'}"></i></div>
             <div class="opp-name">${_escapeHtml(p.name)}</div>
             <div class="opp-cards">${cardHtml}</div>
             ${handBadge}
             <div class="opp-chips"><i class="fa-solid fa-coins"></i> ${p.chips.toLocaleString()}</div>
-            <div class="opp-bet-pill">${p.folded ? '다이' : `베팅: ${p.currentBet.toLocaleString()}`}</div>
+            <div class="opp-bet-pill">${p.folded ? '다이' : (p.chips === 0 && _state.bettingStage < 3 ? '올인' : `베팅 ${p.currentBet.toLocaleString()}`)}</div>
           </div>
         `;
       }).join('');
@@ -913,38 +1072,46 @@ const SeotdaGame = (() => {
     // 3. 내 좌석 렌더링
     const me = _state.players.find(p => String(p.id) === String(_myId)) || _state.players[0];
     if (me) {
+      const canSeeSecondCard = _localRevealed || _state.bettingStage === 3 || me.folded;
       const myCardsWrap = document.getElementById('seotda-my-cards-wrap');
       if (myCardsWrap) {
         myCardsWrap.innerHTML = me.cards.map((c, idx) => {
-          // 2번째 카드는 쪼기 인터랙션 지원
-          const isPeek = idx === 1 && !_state.revealedCards && _state.bettingStage < 3;
+          const isPeek = idx === 1 && !canSeeSecondCard;
           const imgSrc = isPeek ? CARD_BACK_IMG : c.img;
           return `
             <div class="seotda-hwatu-card ${isPeek ? 'card-peeking' : 'card-open'}" data-card-idx="${idx}">
-              <img src="${imgSrc}" alt="${c.name}" />
-              ${isPeek ? '<span class="peeking-hint">탭하여 쪼기</span>' : ''}
+              <img src="${imgSrc}" alt="${isPeek ? '뒷면' : c.name}" />
+              ${isPeek ? '<span class="peeking-hint">탭하여 확인</span>' : ''}
             </div>
           `;
         }).join('');
 
-        // 카드 쪼기/오픈 클릭 이벤트
+        // 카드 쪼기/오픈 클릭 이벤트 (로컬 상태만 변경)
         myCardsWrap.querySelectorAll('.card-peeking').forEach(cardEl => {
           cardEl.addEventListener('click', () => {
-            _state.revealedCards = true;
+            _localRevealed = true;
+            _localRevealedRound = _state.round;
             if (window.Sound) Sound.playHwatuSnap();
             _syncAndRender();
           });
         });
       }
 
-      // 내 족보 배지
+      // 내 족보 배지 (2번째 패 확인 전 스포일러 방지)
       const handBadgeEl = document.getElementById('seotda-my-hand-badge');
       if (handBadgeEl) {
         if (me.cards.length >= 2) {
-          const evalR = evaluateHand(me.cards[0], me.cards[1]);
-          handBadgeEl.innerHTML = `<span class="my-rank-tag ${evalR.rank >= 70 ? 'tag-gold' : ''}">★ ${evalR.name} (${evalR.desc})</span>`;
+          if (canSeeSecondCard) {
+            const evalR = evaluateHand(me.cards[0], me.cards[1]);
+            const winSuffix = (_state.bettingStage === 3 && me.isWinner && me.wonAmount > 0)
+              ? ` · +${me.wonAmount.toLocaleString()}`
+              : '';
+            handBadgeEl.innerHTML = `<span class="my-rank-tag ${evalR.rank >= 70 || me.isWinner ? 'tag-gold' : ''}">${evalR.name} (${evalR.desc})${winSuffix}</span>`;
+          } else {
+            handBadgeEl.innerHTML = `<span class="my-rank-tag">두 번째 패를 눌러 확인하세요</span>`;
+          }
         } else if (me.cards.length === 1) {
-          handBadgeEl.innerHTML = `<span class="my-rank-tag">첫 번째 패: ${me.cards[0].name}</span>`;
+          handBadgeEl.innerHTML = `<span class="my-rank-tag">첫 패: ${me.cards[0].name}</span>`;
         } else {
           handBadgeEl.innerHTML = '';
         }
@@ -954,8 +1121,8 @@ const SeotdaGame = (() => {
       const myInfoBar = document.getElementById('seotda-my-info-bar');
       if (myInfoBar) {
         myInfoBar.innerHTML = `
-          <div class="my-meta-pill"><i class="fa-solid fa-coins"></i> 보유: <strong>${me.chips.toLocaleString()}</strong> 칩</div>
-          <div class="my-meta-pill"><i class="fa-solid fa-circle-dollar-to-slot"></i> 이번 판 베팅: <strong>${me.totalBet.toLocaleString()}</strong> 칩</div>
+          <div class="my-meta-pill"><i class="fa-solid fa-coins"></i> 보유: <strong>${me.chips.toLocaleString()}</strong></div>
+          <div class="my-meta-pill"><i class="fa-solid fa-circle-dollar-to-slot"></i> 총 베팅: <strong>${me.totalBet.toLocaleString()}</strong></div>
         `;
       }
     }
@@ -975,7 +1142,7 @@ const SeotdaGame = (() => {
 
   function _updateBetControls() {
     const curPlayer = _state.players[_state.currentTurnIdx];
-    const isMyTurn = curPlayer && String(curPlayer.id) === String(_myId) && !curPlayer.folded && _state.bettingStage < 3;
+    const isMyTurn = !_pendingActionLock && curPlayer && String(curPlayer.id) === String(_myId) && !curPlayer.folded && _state.bettingStage < 3;
 
     const controls = document.getElementById('seotda-bet-controls');
     if (!controls) return;
@@ -987,7 +1154,7 @@ const SeotdaGame = (() => {
     controls.classList.remove('controls-disabled');
 
     const me = curPlayer;
-    const needed = _state.highestBet - me.currentBet;
+    const needed = Math.max(0, _state.highestBet - me.currentBet);
 
     // 1. 각 베팅별 필요 금액 산출
     const dadangRaise = Math.max(DEFAULT_ANTE, _state.lastRaiseAmount * 2);
@@ -1004,10 +1171,10 @@ const SeotdaGame = (() => {
     if (subCheck) subCheck.textContent = needed === 0 ? '통과' : '불가';
 
     const subCall = document.getElementById('sub-call');
-    if (subCall) subCall.textContent = needed > 0 ? `+${needed.toLocaleString()}` : '0';
+    if (subCall) subCall.textContent = needed > 0 ? `+${needed.toLocaleString()}` : '-';
 
     const subPing = document.getElementById('sub-ping');
-    if (subPing) subPing.textContent = `+${DEFAULT_ANTE.toLocaleString()}`;
+    if (subPing) subPing.textContent = (!(_state.hasRaiseInStage) && needed === 0) ? `+${DEFAULT_ANTE.toLocaleString()}` : '불가';
 
     const subDadang = document.getElementById('sub-dadang');
     if (subDadang) subDadang.textContent = `+${dadangPay.toLocaleString()}`;
@@ -1026,10 +1193,10 @@ const SeotdaGame = (() => {
     if (btnCheck) btnCheck.disabled = needed > 0;
 
     const btnCall = controls.querySelector('.btn-bet-call');
-    if (btnCall) btnCall.disabled = needed === 0 && _state.highestBet === 0;
+    if (btnCall) btnCall.disabled = needed <= 0;
 
     const btnPing = controls.querySelector('.btn-bet-ping');
-    if (btnPing) btnPing.disabled = needed > 0 || me.chips < DEFAULT_ANTE;
+    if (btnPing) btnPing.disabled = needed > 0 || _state.hasRaiseInStage || me.chips < DEFAULT_ANTE;
 
     const btnDadang = controls.querySelector('.btn-bet-dadang');
     if (btnDadang) btnDadang.disabled = me.chips < dadangPay;
@@ -1077,7 +1244,14 @@ const SeotdaGame = (() => {
       }
     } else if (data.type === 'seotda_sync') {
       if (!_isHost && data.state) {
+        const prevRound = _state.round;
+        const prevStage = _state.bettingStage;
         _state = data.state;
+        _pendingActionLock = false;
+        if (_state.round !== prevRound || _state.bettingStage === 1 || (prevStage === 1 && _state.bettingStage === 2)) {
+          _localRevealed = false;
+          _localRevealedRound = _state.round;
+        }
         _syncAndRender();
       }
     }
@@ -1098,8 +1272,12 @@ const SeotdaGame = (() => {
     const p = _state.players.find(x => String(x.id) === String(playerId));
     if (p) {
       p.folded = true;
+      p.hasActed = true;
+      p.inRematch = false;
       p.chips = 0;
-      _checkBettingStageComplete();
+      if (_isHost && _state.bettingStage < 3) {
+        _checkBettingStageComplete();
+      }
     }
   }
 
