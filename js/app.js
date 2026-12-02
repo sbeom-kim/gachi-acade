@@ -23,6 +23,7 @@
     minesweeper: { module: MinesweeperGame, title: '지뢰찾기',      maxPlayers: 8, isTurnBased: false },
     blackjack:   { module: BlackjackGame,   title: '블랙잭',        maxPlayers: 5, isTurnBased: true },
     codebreaker: { module: CodeBreakerGame, title: '코드 브레이커', maxPlayers: 4, isTurnBased: true },
+    tilerummy:   { module: TileRummyGame,   title: '타일 러미',     maxPlayers: 4, isTurnBased: true },
   };
 
   // 끝말잇기 첫 단어 랜덤 풀
@@ -1746,7 +1747,7 @@
       progressBonus = 25;
     } else if (gameKey === 'wordchain') {
       progressBonus = 20;
-    } else if (gameKey === 'gomoku' || gameKey === 'chess' || gameKey === 'janggi' || gameKey === 'codebreaker') {
+    } else if (gameKey === 'gomoku' || gameKey === 'chess' || gameKey === 'janggi' || gameKey === 'codebreaker' || gameKey === 'tilerummy') {
       progressBonus = 22;
     } else if (gameKey === 'othello' || gameKey === 'connect4') {
       progressBonus = 18;
@@ -4650,6 +4651,10 @@
         $('cb-rules-modal').classList.add('hidden');
         return;
       }
+      if ($('tr-rules-modal') && !$('tr-rules-modal').classList.contains('hidden')) {
+        $('tr-rules-modal').classList.add('hidden');
+        return;
+      }
       if ($('overlay-settings') && !$('overlay-settings').classList.contains('hidden')) {
         _closeSettingsModal();
         return;
@@ -5822,7 +5827,8 @@
     seotda: { title: '섯다', icon: 'fa-solid fa-clone' },
     minesweeper: { title: '지뢰찾기', icon: 'fa-solid fa-bomb' },
     blackjack: { title: '블랙잭', icon: 'fa-solid fa-diamond' },
-    codebreaker: { title: '코드 브레이커', icon: 'fa-solid fa-key' }
+    codebreaker: { title: '코드 브레이커', icon: 'fa-solid fa-key' },
+    tilerummy: { title: '타일 러미', icon: 'fa-solid fa-layer-group' }
   };
 
   function _createEmptyStats() {
@@ -8921,6 +8927,13 @@
       tag: '2~4인 • 숫자 추리',
       tagClass: 'tag-multi',
       desc: '0~11 흑·백 타일을 오름차순으로 추리해 상대의 패를 모두 공개시키는 심리 추리 보드게임입니다. 맞히면 연속 추리도 가능합니다.'
+    },
+    tilerummy: {
+      title: '타일 러미',
+      icon: 'fa-solid fa-layer-group',
+      tag: '2~4인 • 숫자 조합',
+      tagClass: 'tag-multi',
+      desc: '4색 1~13 숫자 타일과 와일드(★)를 그룹·런으로 조합해 내 타일을 가장 먼저 모두 내려놓는 두뇌 보드게임입니다. 최초 30점 등록 후 자유로운 테이블 분할과 재배열을 즐길 수 있습니다.'
     }
   };
 
