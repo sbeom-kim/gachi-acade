@@ -18,6 +18,7 @@ const TileRummyGame = (() => {
 
   const RACK_ROWS = 2;
   const MIN_RACK_COLS = 14;
+  const TOUCH_DRAG_THRESHOLD_PX = 10;
   const INITIAL_HAND_SIZE = 14;
   const INITIAL_MELD_MIN_POINTS = 30;
   const TURN_SECONDS = 60;
@@ -73,6 +74,22 @@ const TileRummyGame = (() => {
   let _pointerState = null;
   let _dragGhostEl = null;
   let _tapSelected = null;      // { source: 'rack'|'table', tileIds: [id], meldId?, rackCells? }
+  let _autoScrollRaf = null;
+  let _resizeTimer = null;
+  let _lastMinRackCols = MIN_RACK_COLS;
+
+  function _getMinRackCols() {
+    const winW = (typeof window !== 'undefined' && window.innerWidth) ? window.innerWidth : 1200;
+    if (winW <= 480) return 9;
+    if (winW <= 640) return 11;
+    return MIN_RACK_COLS;
+  }
+
+  function _toggleHostMobileLayoutClass(active) {
+    if (typeof document === 'undefined') return;
+    const layout = document.querySelector('.game-main-layout');
+    if (layout) layout.classList.toggle('tilerummy-layout-mode', !!active);
+  }
 
   let _turnTimer = null;
   let _botTimer = null;
@@ -485,7 +502,9 @@ const TileRummyGame = (() => {
      ═══════════════════════════════════════════════════════════════════ */
   function _syncRackWithHand(handIds, forceSort = false) {
     const handSet = new Set(handIds || []);
-    const neededCols = Math.max(MIN_RACK_COLS, Math.ceil((handIds.length + 4) / RACK_ROWS));
+    const minCols = _getMinRackCols();
+    _lastMinRackCols = minCols;
+    const neededCols = Math.max(minCols, Math.ceil((handIds.length + 4) / RACK_ROWS));
     _rackCols = neededCols;
 
     if (forceSort || Object.keys(_rackGrid).length === 0) {
@@ -625,8 +644,10 @@ const TileRummyGame = (() => {
     jokers.forEach(id => remainder.push(id));
 
     const totalTiles = (tileIds || []).length;
+    const minCols = _getMinRackCols();
+    _lastMinRackCols = minCols;
     const gapCount = playableGroups.length > 0 ? (remainder.length > 0 ? playableGroups.length : playableGroups.length - 1) : 0;
-    _rackCols = Math.max(MIN_RACK_COLS, Math.ceil((totalTiles + gapCount + 2) / RACK_ROWS));
+    _rackCols = Math.max(minCols, Math.ceil((totalTiles + gapCount + 2) / RACK_ROWS));
 
     const nextGrid = {};
     let r = 0;
@@ -773,12 +794,14 @@ const TileRummyGame = (() => {
     _draftBaseSeq = -1;
     _undoStack = [];
     _rackGrid = {};
-    _rackCols = MIN_RACK_COLS;
+    _lastMinRackCols = _getMinRackCols();
+    _rackCols = _lastMinRackCols;
     _remoteHover = null;
     _localHoverPreview = null;
     _recentMovedIds = new Set();
     _tapSelected = null;
     _cleanupPointerDrag();
+    _toggleHostMobileLayoutClass(true);
 
     const rawPlayers = (_context.players && _context.players.length > 0)
       ? _context.players.slice(0, 4)
@@ -818,8 +841,10 @@ const TileRummyGame = (() => {
     clearTimeout(_endTimer);
     clearTimeout(_recentMovedTimer);
     clearTimeout(_turnChimeTimer);
+    clearTimeout(_resizeTimer);
     _unbindGlobalPointerEvents();
     _cleanupPointerDrag();
+    _toggleHostMobileLayoutClass(false);
     _playedEventSeq = 0;
     _lastReportedTurnId = null;
     _lastNotifiedTurnKey = '';
@@ -1359,19 +1384,87 @@ const TileRummyGame = (() => {
     _renderAllBoards();
   }
 
+  function _onWindowResize() {
+    clearTimeout(_resizeTimer);
+    _resizeTimer = setTimeout(() => {
+      if (!_container || _pointerState) return;
+      const nextMinCols = _getMinRackCols();
+      if (nextMinCols !== _lastMinRackCols) {
+        _syncRackWithHand(_getGridTileIds(_rackGrid), false);
+        _renderRackGrid();
+      }
+    }, 120);
+  }
+
   function _bindGlobalPointerEvents() {
     window.addEventListener('pointermove', _onWindowPointerMove, { passive: false });
     window.addEventListener('pointerup', _onWindowPointerUp);
     window.addEventListener('pointercancel', _onWindowPointerCancel);
+    window.addEventListener('resize', _onWindowResize);
   }
 
   function _unbindGlobalPointerEvents() {
     window.removeEventListener('pointermove', _onWindowPointerMove);
     window.removeEventListener('pointerup', _onWindowPointerUp);
     window.removeEventListener('pointercancel', _onWindowPointerCancel);
+    window.removeEventListener('resize', _onWindowResize);
+  }
+
+  function _stopEdgeAutoScroll() {
+    if (_autoScrollRaf && typeof cancelAnimationFrame === 'function') {
+      cancelAnimationFrame(_autoScrollRaf);
+    }
+    _autoScrollRaf = null;
+  }
+
+  function _startEdgeAutoScroll() {
+    if (_autoScrollRaf || typeof requestAnimationFrame !== 'function') return;
+    const tick = () => {
+      const ps = _pointerState;
+      if (!ps || !ps.dragging) {
+        _autoScrollRaf = null;
+        return;
+      }
+
+      const hit = _getDragHitPoint(ps, ps.curX, ps.curY);
+      const tScroll = document.getElementById('tr-table-scroll');
+      if (tScroll && typeof tScroll.getBoundingClientRect === 'function') {
+        const r = tScroll.getBoundingClientRect();
+        if (hit.x >= r.left - 16 && hit.x <= r.right + 16) {
+          const edge = 34;
+          if (hit.y >= r.top - 12 && hit.y < r.top + edge && tScroll.scrollTop > 0) {
+            tScroll.scrollTop = Math.max(0, tScroll.scrollTop - 7);
+          } else if (hit.y <= r.bottom + 12 && hit.y > r.bottom - edge && tScroll.scrollTop + tScroll.clientHeight < tScroll.scrollHeight) {
+            tScroll.scrollTop += 7;
+          }
+        }
+      }
+
+      const rScroll = document.getElementById('tr-rack-scroll');
+      if (rScroll && typeof rScroll.getBoundingClientRect === 'function') {
+        const r = rScroll.getBoundingClientRect();
+        if (hit.y >= r.top - 14 && hit.y <= r.bottom + 14) {
+          const edge = 30;
+          if (hit.x >= r.left - 12 && hit.x < r.left + edge && rScroll.scrollLeft > 0) {
+            rScroll.scrollLeft = Math.max(0, rScroll.scrollLeft - 8);
+          } else if (hit.x <= r.right + 12 && hit.x > r.right - edge && rScroll.scrollLeft + rScroll.clientWidth < rScroll.scrollWidth) {
+            rScroll.scrollLeft += 8;
+          }
+        }
+      }
+
+      _autoScrollRaf = requestAnimationFrame(tick);
+    };
+    _autoScrollRaf = requestAnimationFrame(tick);
+  }
+
+  function _getDragHitPoint(ps, clientX, clientY) {
+    if (!ps || !ps.isTouch) return { x: clientX, y: clientY };
+    return { x: clientX, y: clientY - 40 };
   }
 
   function _cleanupPointerDrag() {
+    _stopEdgeAutoScroll();
     if (_pointerState && _pointerState.longPressTimer) {
       clearTimeout(_pointerState.longPressTimer);
     }
@@ -1498,6 +1591,9 @@ const TileRummyGame = (() => {
     }
 
     if (ps.isGroup) {
+      if (ps.isTouch && pickGroup && typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
+        try { navigator.vibrate(14); } catch (_) {}
+      }
       if (window.Sound && typeof Sound.playTileGroupPickup === 'function') Sound.playTileGroupPickup(false);
     } else if (!ps.pickupSfxPlayed) {
       if (window.Sound && typeof Sound.playTilePickup === 'function') Sound.playTilePickup(false);
@@ -1510,6 +1606,7 @@ const TileRummyGame = (() => {
     _renderAllBoards();
     _createDragGhost(ps);
     _updateDragGhostPosition(ps);
+    _startEdgeAutoScroll();
   }
 
   function _createDragGhost(ps) {
@@ -1523,14 +1620,14 @@ const TileRummyGame = (() => {
 
   function _updateDragGhostPosition(ps) {
     if (!_dragGhostEl) return;
-    const liftY = ps.isTouch ? -38 : -10;
+    const liftY = ps.isTouch ? -40 : -10;
     const winW = (typeof window !== 'undefined' && window.innerWidth) ? window.innerWidth : 1200;
     const winH = (typeof window !== 'undefined' && window.innerHeight) ? window.innerHeight : 800;
-    const tileW = winW <= 640 ? 35 : 44;
-    const tileH = winW <= 640 ? 48 : 60;
+    const tileW = winW <= 640 ? 34 : 44;
+    const tileH = winW <= 640 ? 46 : 60;
     const ghostW = ps.liftedIds.length * tileW;
     const rawX = Math.round(ps.curX - ((ps.anchorOffset + 0.5) * tileW));
-    const rawY = Math.round(ps.curY + liftY - 26);
+    const rawY = Math.round(ps.curY + liftY - Math.round(tileH / 2));
     const clampedX = Math.max(4, Math.min(Math.max(4, winW - ghostW - 4), rawX));
     const clampedY = Math.max(4, Math.min(Math.max(4, winH - tileH - 4), rawY));
     _dragGhostEl.style.transform = `translate3d(${clampedX}px, ${clampedY}px, 0)`;
@@ -1538,27 +1635,38 @@ const TileRummyGame = (() => {
 
   /**
    * 자유 펠트 테이블 위 커서 좌표를 분석하여 가장 직관적인 삽입 대상 찾기:
-   * 1) 기존 세트 위(또는 타일 바로 좌/우 여유 16px 이내) -> 해당 세트의 정확한 타일 인덱스 삽입 (기존 세트는 옆으로 밀림)
+   * 1) 기존 세트 위(또는 타일 바로 좌/우 여유 이내) -> 해당 세트의 정확한 타일 인덱스 삽입 (기존 세트는 옆으로 밀림)
    * 2) 두 세트 사이 또는 줄 빈 공간 -> 해당 위치에 새 세트 생성 (뒤 세트들이 자동으로 옆으로 밀림)
    */
-  function _hitTestFreeTableTarget(clientX, clientY) {
+  function _hitTestFreeTableTarget(clientX, clientY, isTouch = false) {
     const felt = document.getElementById('tr-table-felt');
     if (!felt || typeof felt.getBoundingClientRect !== 'function') return null;
+    const scrollBox = document.getElementById('tr-table-scroll');
     const feltRect = felt.getBoundingClientRect();
-    if (clientX < feltRect.left - 12 || clientX > feltRect.right + 12 ||
-        clientY < feltRect.top - 12 || clientY > feltRect.bottom + 12) {
+    const zoneRect = (scrollBox && typeof scrollBox.getBoundingClientRect === 'function')
+      ? scrollBox.getBoundingClientRect()
+      : feltRect;
+    const outerLeft = Math.min(feltRect.left, zoneRect.left);
+    const outerRight = Math.max(feltRect.right, zoneRect.right);
+    const outerTop = Math.min(feltRect.top, zoneRect.top);
+    const outerBottom = Math.max(feltRect.bottom, zoneRect.bottom);
+    const edgePad = isTouch ? 16 : 12;
+    if (clientX < outerLeft - edgePad || clientX > outerRight + edgePad ||
+        clientY < outerTop - edgePad || clientY > outerBottom + edgePad) {
       return null;
     }
 
     const me = _getMyPlayer();
     const meldEls = Array.from(felt.querySelectorAll('.tr-meld-cluster'));
+    const meldPadX = isTouch ? 18 : 16;
+    const meldPadY = isTouch ? 16 : 12;
 
-    // 1. 기존 세트 근처/내부 히트 판정 (앞뒤 16px 포함 -> 손쉽게 끝에 붙이기 가능!)
+    // 1. 기존 세트 근처/내부 히트 판정 (앞뒤 여유 포함 -> 손쉽게 끝에 붙이기 가능!)
     for (let mi = 0; mi < meldEls.length; mi++) {
       const mEl = meldEls[mi];
       const mRect = mEl.getBoundingClientRect();
-      if (clientY >= mRect.top - 12 && clientY <= mRect.bottom + 12 &&
-          clientX >= mRect.left - 16 && clientX <= mRect.right + 16) {
+      if (clientY >= mRect.top - meldPadY && clientY <= mRect.bottom + meldPadY &&
+          clientX >= mRect.left - meldPadX && clientX <= mRect.right + meldPadX) {
         const meldId = mEl.dataset.mid;
         const meldObj = _state.tableMelds.find(m => m.id === meldId);
         if (meldObj && !(me && !me.hasMelded && _isMeldLockedForPlayer(meldObj))) {
@@ -1600,11 +1708,12 @@ const TileRummyGame = (() => {
     };
   }
 
-  function _hitTestRackCell(clientX, clientY, anchorOffset, blockLen) {
+  function _hitTestRackCell(clientX, clientY, anchorOffset, blockLen, isTouch = false) {
     const el = document.getElementById('tr-rack-grid');
     if (!el || typeof el.getBoundingClientRect !== 'function') return null;
     const rect = el.getBoundingClientRect();
-    if (clientX < rect.left - 8 || clientX > rect.right + 8 || clientY < rect.top - 8 || clientY > rect.bottom + 8) {
+    const pad = isTouch ? 14 : 8;
+    if (clientX < rect.left - pad || clientX > rect.right + pad || clientY < rect.top - pad || clientY > rect.bottom + pad) {
       return null;
     }
     const cellW = rect.width / _rackCols;
@@ -1632,7 +1741,8 @@ const TileRummyGame = (() => {
 
     if (!ps.dragging) {
       const dist = Math.hypot(ps.curX - ps.startX, ps.curY - ps.startY);
-      if (dist >= DRAG_THRESHOLD_PX) {
+      const threshold = ps.isTouch ? TOUCH_DRAG_THRESHOLD_PX : DRAG_THRESHOLD_PX;
+      if (dist >= threshold) {
         _beginDragFromPointerState(ps, false);
       } else {
         return;
@@ -1642,14 +1752,14 @@ const TileRummyGame = (() => {
     e.preventDefault();
     _updateDragGhostPosition(ps);
 
-    const hitY = ps.isTouch ? ps.curY - 28 : ps.curY;
+    const hit = _getDragHitPoint(ps, ps.curX, ps.curY);
     const myTurn = _isMyTurn();
 
     let tableHit = null;
     if (myTurn) {
-      tableHit = _hitTestFreeTableTarget(ps.curX, hitY);
+      tableHit = _hitTestFreeTableTarget(hit.x, hit.y, ps.isTouch);
     }
-    const rackHit = !tableHit ? _hitTestRackCell(ps.curX, hitY, ps.anchorOffset, ps.liftedIds.length) : null;
+    const rackHit = !tableHit ? _hitTestRackCell(hit.x, hit.y, ps.anchorOffset, ps.liftedIds.length, ps.isTouch) : null;
 
     const hoverKey = tableHit
       ? `table:${tableHit.targetType}:${tableHit.meldId || ''}:${tableHit.index}`
@@ -1703,10 +1813,10 @@ const TileRummyGame = (() => {
       return;
     }
 
-    const hitY = ps.isTouch ? e.clientY - 28 : e.clientY;
+    const hit = _getDragHitPoint(ps, e.clientX, e.clientY);
     const myTurn = _isMyTurn();
-    const tableHit = myTurn ? _hitTestFreeTableTarget(e.clientX, hitY) : null;
-    const rackHit = !tableHit ? _hitTestRackCell(e.clientX, hitY, ps.anchorOffset, ps.liftedIds.length) : null;
+    const tableHit = myTurn ? _hitTestFreeTableTarget(hit.x, hit.y, ps.isTouch) : null;
+    const rackHit = !tableHit ? _hitTestRackCell(hit.x, hit.y, ps.anchorOffset, ps.liftedIds.length, ps.isTouch) : null;
 
     if (myTurn) _broadcastLiveHover(null, null);
 
@@ -2004,7 +2114,8 @@ const TileRummyGame = (() => {
     if (felt) {
       felt.addEventListener('click', (e) => {
         if (!_tapSelected || !_isMyTurn() || _pendingActionLock) return;
-        const target = _hitTestFreeTableTarget(e.clientX, e.clientY);
+        if (e.target && typeof e.target.closest === 'function' && e.target.closest('.tr-tile')) return;
+        const target = _hitTestFreeTableTarget(e.clientX, e.clientY, true);
         if (target) {
           _moveTapSelectedToTable(target);
         }

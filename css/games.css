@@ -5693,6 +5693,8 @@
   gap: 8px;
   user-select: none;
   -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
   box-sizing: border-box;
   overflow-anchor: none;
 }
@@ -5808,6 +5810,7 @@
   overflow-y: auto;
   overflow-x: hidden;
   -webkit-overflow-scrolling: touch;
+  overscroll-behavior-y: contain;
   touch-action: pan-y;
   scrollbar-width: thin;
   scrollbar-color: rgba(255, 255, 255, 0.28) transparent;
@@ -6040,6 +6043,7 @@
   overflow-x: auto;
   overflow-y: hidden;
   -webkit-overflow-scrolling: touch;
+  overscroll-behavior-x: contain;
   touch-action: pan-x;
   scrollbar-width: thin;
 }
@@ -6105,6 +6109,7 @@
   flex-shrink: 0;
   touch-action: none;
   -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
   transition: transform 0.12s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.12s ease, border-color 0.12s ease;
 }
 
@@ -6281,31 +6286,96 @@
   color: var(--yellow);
 }
 
+/* ── 태블릿/모바일 외부 프레임 최적화 (<= 960px: 이중 테두리·과다 여백 제거) ── */
+@media (max-width: 960px) {
+  .game-main-layout.tilerummy-layout-mode,
+  .game-main-layout:has(.tilerummy-wrap) {
+    padding: 6px 8px 24px 8px !important;
+    gap: 8px !important;
+  }
+  .game-main-layout.tilerummy-layout-mode .game-left-panel,
+  .game-main-layout:has(.tilerummy-wrap) .game-left-panel {
+    padding: 6px 8px !important;
+  }
+  .game-main-layout.tilerummy-layout-mode .gsp-list,
+  .game-main-layout:has(.tilerummy-wrap) .gsp-list {
+    max-height: 116px !important;
+    gap: 5px !important;
+  }
+  .game-main-layout.tilerummy-layout-mode .game-play-area,
+  .game-main-layout:has(.tilerummy-wrap) .game-play-area {
+    padding: 0 !important;
+    border: none !important;
+    background: transparent !important;
+    box-shadow: none !important;
+    overflow: visible !important;
+  }
+}
+
 /* ── 모바일 반응형 (<= 640px) ── */
 @media (max-width: 640px) {
-  .tilerummy-board { padding: 8px; gap: 7px; }
-  .tr-player-chip { padding: 3px 8px; font-size: 0.72rem; gap: 4px; }
-  .tr-p-name { max-width: 68px; }
-  .tr-table-zone { padding: 7px; }
-  .tr-table-scroll { height: min(44vh, 336px); }
-  .tr-table-felt { gap: 10px 12px; padding: 4px 2px 12px; }
-  .tr-tile { width: 34px; height: 46px; font-size: 1rem; border-radius: 7px; }
-  .tr-tile-insert-gap { width: 18px; height: 44px; }
-  .tr-felt-insert-cluster { width: 34px; height: 46px; }
-  .tr-my-rack-card { padding: 7px 7px 8px; gap: 6px; }
-  .tr-rack-toolbar { height: 34px; min-height: 34px; }
-  .tr-rack-scroll { height: 118px; }
-  .tr-rack-grid {
-    grid-template-columns: repeat(var(--tr-rack-cols, 14), 36px);
-    grid-template-rows: repeat(2, 48px);
-    gap: 5px 3px;
-    min-width: calc(var(--tr-rack-cols, 14) * 39px);
-    padding: 4px 3px;
+  .tilerummy-wrap { gap: 6px; }
+  .tilerummy-hud-bar { gap: 6px; flex-wrap: nowrap; }
+  .tilerummy-hud-bar .turn-label { font-size: 0.78rem; white-space: nowrap; }
+  .tilerummy-hud-bar .game-hud-pill,
+  .tilerummy-hud-bar .btn-hud-action { font-size: 0.74rem; padding: 4px 8px; }
+  .tilerummy-board { padding: 6px; gap: 6px; border-radius: 16px; }
+  .tr-players-bar {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    overflow-y: hidden;
+    scrollbar-width: none;
+    min-height: 26px;
+    gap: 5px;
+    padding-bottom: 1px;
   }
-  .tr-tile.is-rack { font-size: 1rem; }
-  .tr-drag-ghost .tr-tile { width: 35px; height: 47px; font-size: 1rem; }
-  .tr-sort-btn { padding: 5px 9px; font-size: 0.74rem; }
-  .tr-act-btn { padding: 5px 9px; font-size: 0.75rem; }
+  .tr-players-bar::-webkit-scrollbar { display: none; }
+  .tr-player-chip { flex-shrink: 0; padding: 3px 8px; font-size: 0.72rem; gap: 4px; }
+  .tr-p-name { max-width: 68px; }
+  .tr-table-zone { padding: 6px; }
+  .tr-table-scroll {
+    height: clamp(200px, 36vh, 300px);
+    height: clamp(200px, 36dvh, 300px);
+  }
+  .tr-table-felt { gap: 8px 10px; padding: 4px 2px 14px; }
+  .tr-meld-cluster { gap: 2px; padding: 2px 3px 5px; }
+  .tr-tile { width: 33px; height: 45px; font-size: 0.98rem; border-radius: 7px; }
+  .tr-tile-insert-gap { width: 18px; height: 44px; }
+  .tr-felt-insert-cluster { width: 34px; height: 45px; }
+  .tr-my-rack-card { padding: 6px 6px 7px; gap: 5px; }
+  .tr-rack-toolbar { height: 34px; min-height: 34px; gap: 4px; }
+  .tr-rack-tools-left,
+  .tr-rack-tools-right { gap: 3px; }
+  .tr-sort-btn { height: 30px; padding: 0 8px; font-size: 0.72rem; border-radius: 7px; }
+  .tr-score-meter { height: 28px; padding: 0 7px; font-size: 0.7rem; }
+  .tr-act-btn { height: 30px; padding: 0 8px; font-size: 0.73rem; border-radius: 8px; }
+  .tr-act-btn.is-util { min-width: 28px; width: 28px; padding: 0; }
+  .tr-act-btn.is-commit { padding-inline: 10px; }
+  .tr-rack-scroll { height: 106px; scrollbar-width: none; }
+  .tr-rack-scroll::-webkit-scrollbar { display: none; }
+  .tr-rack-grid {
+    grid-template-columns: repeat(var(--tr-rack-cols, 9), minmax(31px, 1fr));
+    grid-template-rows: repeat(2, 45px);
+    gap: 4px 3px;
+    min-width: calc(var(--tr-rack-cols, 9) * 34px);
+    padding: 5px 4px;
+  }
+  .tr-tile.is-rack { max-width: 42px; max-height: 45px; font-size: 0.98rem; }
+  .tr-drag-ghost .tr-tile { width: 34px; height: 46px; font-size: 0.98rem; }
+  .tr-rules-content { width: 94%; max-height: 82dvh; overflow-y: auto; padding: 14px; }
+}
+
+@media (max-width: 375px) {
+  .tr-tile { width: 31px; height: 43px; font-size: 0.94rem; }
+  .tr-rack-scroll { height: 102px; }
+  .tr-rack-grid {
+    grid-template-columns: repeat(var(--tr-rack-cols, 9), minmax(29px, 1fr));
+    grid-template-rows: repeat(2, 43px);
+    min-width: calc(var(--tr-rack-cols, 9) * 32px);
+  }
+  .tr-tile.is-rack { max-height: 43px; font-size: 0.94rem; }
+  .tr-sort-btn { padding: 0 6px; font-size: 0.7rem; }
+  .tr-act-btn { padding: 0 7px; font-size: 0.71rem; }
 }
 
 @media (prefers-reduced-motion: reduce) {
