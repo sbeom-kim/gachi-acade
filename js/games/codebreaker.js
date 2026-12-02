@@ -44,6 +44,7 @@ const CodeBreakerGame = (() => {
   let _turnTimeLeft = TURN_SECONDS;
   let _pendingActionLock = false;
   let _playedEventSeq = 0;
+  let _lastReportedTurnId = null;
 
   /* ═══════════════════════════════════════════════════════════════════
      1. 덱 생성 & 정렬 유틸
@@ -154,6 +155,7 @@ const CodeBreakerGame = (() => {
     _pendingGuessTarget = null;
     _pendingActionLock = false;
     _playedEventSeq = 0;
+    _lastReportedTurnId = null;
 
     const rawPlayers = (_context.players && _context.players.length > 0)
       ? _context.players.slice(0, 4)
@@ -191,6 +193,7 @@ const CodeBreakerGame = (() => {
     clearTimeout(_endTimer);
     _pendingGuessTarget = null;
     _playedEventSeq = 0;
+    _lastReportedTurnId = null;
     if (typeof P2P !== 'undefined' && typeof P2P.offMessage === 'function') {
       P2P.offMessage(_onP2PMessage);
     }
@@ -880,7 +883,13 @@ const CodeBreakerGame = (() => {
       oppsGrid.querySelectorAll('.cb-tile.is-picked').forEach(el => el.classList.remove('is-picked'));
     }
     const modal = document.getElementById('cb-guess-modal');
-    if (modal) modal.classList.add('hidden');
+    if (modal) {
+      const actEl = (typeof document !== 'undefined') ? document.activeElement : null;
+      if (actEl && typeof modal.contains === 'function' && modal.contains(actEl) && typeof actEl.blur === 'function') {
+        actEl.blur();
+      }
+      modal.classList.add('hidden');
+    }
   }
 
   function _dispatchAction(payload) {
@@ -899,6 +908,15 @@ const CodeBreakerGame = (() => {
 
   function _syncAndRender() {
     if (!_container) return;
+
+    // 모바일에서 DOM 갱신/빗나감 배지 표시 시 자동 아래 스크롤 방지 (포커스 해제 + 스크롤 위치 고정)
+    const gameScreen = document.getElementById('screen-game');
+    const savedGameScroll = gameScreen ? gameScreen.scrollTop : 0;
+    const savedWinY = (typeof window !== 'undefined' && typeof window.scrollY === 'number') ? window.scrollY : 0;
+    const activeEl = (typeof document !== 'undefined') ? document.activeElement : null;
+    if (activeEl && typeof _container.contains === 'function' && _container.contains(activeEl) && typeof activeEl.blur === 'function') {
+      activeEl.blur();
+    }
 
     const curPlayer = _state.players[_state.currentTurnIdx];
     const isMyTurn = !_pendingActionLock && _state.phase !== 'gameover' && curPlayer && String(curPlayer.id) === _myId;
@@ -1078,6 +1096,28 @@ const CodeBreakerGame = (() => {
     }
 
     _updateTurnHud();
+
+    // 인게임 참가자 사이드바 턴 테두리 동기화
+    if (_state.phase !== 'gameover' && curPlayer && String(curPlayer.id) !== _lastReportedTurnId) {
+      _lastReportedTurnId = String(curPlayer.id);
+      if (typeof window !== 'undefined' && window.App && typeof window.App.updateInGameTurn === 'function') {
+        window.App.updateInGameTurn(curPlayer.id);
+      }
+    }
+
+    // 모바일 자동 스크롤 점프 차단: DOM 갱신 전 스크롤 위치 복원
+    const restoreScroll = () => {
+      if (gameScreen && gameScreen.scrollTop !== savedGameScroll) {
+        gameScreen.scrollTop = savedGameScroll;
+      }
+      if (typeof window !== 'undefined' && typeof window.scrollTo === 'function' && typeof window.scrollY === 'number' && window.scrollY !== savedWinY) {
+        window.scrollTo(window.scrollX || 0, savedWinY);
+      }
+    };
+    restoreScroll();
+    if (typeof requestAnimationFrame === 'function') {
+      requestAnimationFrame(restoreScroll);
+    }
 
     if (_isHost && typeof P2P !== 'undefined' && typeof P2P.send === 'function') {
       P2P.send({ type: 'codebreaker_sync', state: _state });

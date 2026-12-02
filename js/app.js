@@ -8503,14 +8503,16 @@
   function _scrollToCurrentTurnPlayer() {
     const listEl = $('gsp-player-list');
     if (!listEl) return;
+    // 목록이 한 화면에 다 보이면 불필요한 스크롤 호출을 생략 (모바일 화면 떨림 방지)
+    if (listEl.scrollHeight <= listEl.clientHeight + 2) return;
     const currentTurnEl = listEl.querySelector('.gsp-item.is-current-turn');
     if (!currentTurnEl) return;
 
-    // 현재 턴 플레이어가 목록 최상단에 오도록 자연스럽게 스크롤 (스크롤 한계 도달 시 자연스럽게 멈춤)
     const listRect = listEl.getBoundingClientRect();
     const itemRect = currentTurnEl.getBoundingClientRect();
-    const targetScrollTop = listEl.scrollTop + (itemRect.top - listRect.top);
-    listEl.scrollTo({ top: Math.max(0, targetScrollTop), behavior: 'smooth' });
+    const targetScrollTop = Math.max(0, listEl.scrollTop + (itemRect.top - listRect.top));
+    if (Math.abs(listEl.scrollTop - targetScrollTop) < 2) return;
+    listEl.scrollTo({ top: targetScrollTop, behavior: 'smooth' });
   }
 
   // 🌟 턴 변경 및 DOM 렌더링 후 스크롤이 확실하게 동작하도록 다중 타이머 안전 호출

@@ -1591,6 +1591,197 @@ const Sound = (() => {
     } catch (_) {}
   }
 
+  /* ═══════════════════════════════════════════════════════════════════
+     타일 러미 전용 아크릴/세라믹 타일 물리 효과음 엔진
+     - 잡기(Pickup), 묶음 들기(Group), 칸 이동(Slide), 내려놓기(Drop),
+       정렬 셔플(Sort), 뽑기(Draw), 원복(Reset), 완료(Commit), 거부(Invalid)
+     ═══════════════════════════════════════════════════════════════════ */
+  let _lastTileSlideTs = 0;
+
+  function _playCeramicKnock(ctx, t, pitchScale = 1.0, volScale = 1.0) {
+    const jitter = 0.96 + Math.random() * 0.08;
+    const fBase = 1040 * pitchScale * jitter;
+
+    // 1. 세라믹/아크릴 바디 노크 (짧은 공명)
+    const bodyOsc = ctx.createOscillator();
+    const bodyGain = ctx.createGain();
+    bodyOsc.type = 'triangle';
+    bodyOsc.frequency.setValueAtTime(fBase, t);
+    bodyOsc.frequency.exponentialRampToValueAtTime(fBase * 0.44, t + 0.032);
+
+    bodyGain.gain.setValueAtTime(0.0001, t);
+    bodyGain.gain.linearRampToValueAtTime(0.20 * volScale * _sfxVolume, t + 0.0025);
+    bodyGain.gain.exponentialRampToValueAtTime(0.0001, t + 0.038);
+
+    bodyOsc.connect(bodyGain);
+    bodyGain.connect(ctx.destination);
+    bodyOsc.start(t);
+    bodyOsc.stop(t + 0.044);
+
+    // 2. 고주파 딱! 부딪힘 어택 (필터링 노이즈)
+    const noise = _getNoiseBuffer(ctx);
+    if (noise) {
+      const nSrc = ctx.createBufferSource();
+      nSrc.buffer = noise;
+      const bp = ctx.createBiquadFilter();
+      bp.type = 'bandpass';
+      bp.frequency.setValueAtTime(2550 * pitchScale * jitter, t);
+      bp.Q.setValueAtTime(2.2, t);
+
+      const nGain = ctx.createGain();
+      nGain.gain.setValueAtTime(0.0001, t);
+      nGain.gain.linearRampToValueAtTime(0.24 * volScale * _sfxVolume, t + 0.002);
+      nGain.gain.exponentialRampToValueAtTime(0.0001, t + 0.018);
+
+      nSrc.connect(bp);
+      bp.connect(nGain);
+      nGain.connect(ctx.destination);
+      nSrc.start(t);
+      nSrc.stop(t + 0.024);
+    }
+  }
+
+  function playTilePickup(isRemote = false) {
+    if (_sfxMuted) return;
+    const ctx = _getCtx();
+    if (!ctx) return;
+    try {
+      const now = ctx.currentTime;
+      const vol = isRemote ? 0.34 : 0.72;
+      _playCeramicKnock(ctx, now, 1.24, vol);
+    } catch (_) {}
+  }
+
+  function playTileGroupPickup() {
+    if (_sfxMuted) return;
+    const ctx = _getCtx();
+    if (!ctx) return;
+    try {
+      const now = ctx.currentTime;
+      _playCeramicKnock(ctx, now, 1.05, 0.72);
+      _playCeramicKnock(ctx, now + 0.042, 1.36, 0.85);
+      const osc = ctx.createOscillator();
+      const g = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(660, now + 0.03);
+      osc.frequency.exponentialRampToValueAtTime(990, now + 0.11);
+      g.gain.setValueAtTime(0.0001, now + 0.03);
+      g.gain.linearRampToValueAtTime(0.075 * _sfxVolume, now + 0.045);
+      g.gain.exponentialRampToValueAtTime(0.0001, now + 0.13);
+      osc.connect(g);
+      g.connect(ctx.destination);
+      osc.start(now + 0.03);
+      osc.stop(now + 0.14);
+    } catch (_) {}
+  }
+
+  function playTileSlide() {
+    if (_sfxMuted) return;
+    const ts = Date.now();
+    if (ts - _lastTileSlideTs < 58) return;
+    _lastTileSlideTs = ts;
+    const ctx = _getCtx();
+    if (!ctx) return;
+    try {
+      _playCeramicKnock(ctx, ctx.currentTime, 1.52, 0.24);
+    } catch (_) {}
+  }
+
+  function playTileDrop(count = 1, isRemote = false) {
+    if (_sfxMuted) return;
+    const ctx = _getCtx();
+    if (!ctx) return;
+    try {
+      const now = ctx.currentTime;
+      const baseVol = isRemote ? 0.45 : 0.96;
+      const clicks = Math.max(1, Math.min(4, count));
+      for (let i = 0; i < clicks; i++) {
+        _playCeramicKnock(ctx, now + i * 0.026, 0.92 + i * 0.07, baseVol * (i === 0 ? 1 : 0.72));
+      }
+    } catch (_) {}
+  }
+
+  function playTileSort() {
+    if (_sfxMuted) return;
+    const ctx = _getCtx();
+    if (!ctx) return;
+    try {
+      const now = ctx.currentTime;
+      for (let i = 0; i < 6; i++) {
+        _playCeramicKnock(ctx, now + i * 0.032, 0.88 + i * 0.11, 0.62);
+      }
+    } catch (_) {}
+  }
+
+  function playTileDraw() {
+    if (_sfxMuted) return;
+    const ctx = _getCtx();
+    if (!ctx) return;
+    try {
+      const now = ctx.currentTime;
+      _playCeramicKnock(ctx, now, 0.82, 0.55);
+      _playCeramicKnock(ctx, now + 0.065, 1.12, 0.85);
+    } catch (_) {}
+  }
+
+  function playTileReset() {
+    if (_sfxMuted) return;
+    const ctx = _getCtx();
+    if (!ctx) return;
+    try {
+      const now = ctx.currentTime;
+      for (let i = 0; i < 3; i++) {
+        _playCeramicKnock(ctx, now + i * 0.038, 1.25 - i * 0.14, 0.68);
+      }
+    } catch (_) {}
+  }
+
+  function playTileInvalid() {
+    if (_sfxMuted) return;
+    const ctx = _getCtx();
+    if (!ctx) return;
+    try {
+      const now = ctx.currentTime;
+      const osc = ctx.createOscillator();
+      const g = ctx.createGain();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(240, now);
+      osc.frequency.exponentialRampToValueAtTime(125, now + 0.11);
+      g.gain.setValueAtTime(0.0001, now);
+      g.gain.linearRampToValueAtTime(0.18 * _sfxVolume, now + 0.008);
+      g.gain.exponentialRampToValueAtTime(0.0001, now + 0.13);
+      osc.connect(g);
+      g.connect(ctx.destination);
+      osc.start(now);
+      osc.stop(now + 0.14);
+    } catch (_) {}
+  }
+
+  function playTileCommit(isFirstMeld = false) {
+    if (_sfxMuted) return;
+    const ctx = _getCtx();
+    if (!ctx) return;
+    try {
+      const now = ctx.currentTime;
+      _playCeramicKnock(ctx, now, 1.05, 0.9);
+      const notes = isFirstMeld ? [523.25, 659.25, 783.99, 1046.5] : [587.33, 880];
+      notes.forEach((f, idx) => {
+        const t = now + 0.02 + idx * 0.045;
+        const osc = ctx.createOscillator();
+        const g = ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(f, t);
+        g.gain.setValueAtTime(0.0001, t);
+        g.gain.linearRampToValueAtTime(0.095 * _sfxVolume, t + 0.01);
+        g.gain.exponentialRampToValueAtTime(0.0001, t + 0.22);
+        osc.connect(g);
+        g.connect(ctx.destination);
+        osc.start(t);
+        osc.stop(t + 0.24);
+      });
+    } catch (_) {}
+  }
+
   return {
     startBgm,
     stopBgm,
@@ -1638,6 +1829,15 @@ const Sound = (() => {
     playSeotdaDdaeng,
     playSeotdaGwang,
     playSeotdaRematch,
-    playEmoji
+    playEmoji,
+    playTilePickup,
+    playTileGroupPickup,
+    playTileSlide,
+    playTileDrop,
+    playTileSort,
+    playTileDraw,
+    playTileReset,
+    playTileInvalid,
+    playTileCommit
   };
 })();
