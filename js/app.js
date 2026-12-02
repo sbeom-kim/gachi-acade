@@ -22,7 +22,7 @@
     seotda:    { module: SeotdaGame,    title: '섯다',            maxPlayers: 5, isTurnBased: true },
     minesweeper: { module: MinesweeperGame, title: '지뢰찾기',      maxPlayers: 8, isTurnBased: false },
     blackjack:   { module: BlackjackGame,   title: '블랙잭',        maxPlayers: 5, isTurnBased: true },
-    davinci:     { module: DaVinciGame,     title: '다빈치 코드',   maxPlayers: 4, isTurnBased: true },
+    codebreaker: { module: CodeBreakerGame, title: '코드 브레이커', maxPlayers: 4, isTurnBased: true },
   };
 
   // 끝말잇기 첫 단어 랜덤 풀
@@ -1746,7 +1746,7 @@
       progressBonus = 25;
     } else if (gameKey === 'wordchain') {
       progressBonus = 20;
-    } else if (gameKey === 'gomoku' || gameKey === 'chess' || gameKey === 'janggi' || gameKey === 'davinci') {
+    } else if (gameKey === 'gomoku' || gameKey === 'chess' || gameKey === 'janggi' || gameKey === 'codebreaker') {
       progressBonus = 22;
     } else if (gameKey === 'othello' || gameKey === 'connect4') {
       progressBonus = 18;
@@ -4642,12 +4642,12 @@
         $('seotda-rules-modal').classList.add('hidden');
         return;
       }
-      if ($('dv-guess-modal') && !$('dv-guess-modal').classList.contains('hidden')) {
-        $('dv-guess-modal').classList.add('hidden');
+      if ($('cb-guess-modal') && !$('cb-guess-modal').classList.contains('hidden')) {
+        $('cb-guess-modal').classList.add('hidden');
         return;
       }
-      if ($('dv-rules-modal') && !$('dv-rules-modal').classList.contains('hidden')) {
-        $('dv-rules-modal').classList.add('hidden');
+      if ($('cb-rules-modal') && !$('cb-rules-modal').classList.contains('hidden')) {
+        $('cb-rules-modal').classList.add('hidden');
         return;
       }
       if ($('overlay-settings') && !$('overlay-settings').classList.contains('hidden')) {
@@ -5822,7 +5822,7 @@
     seotda: { title: '섯다', icon: 'fa-solid fa-clone' },
     minesweeper: { title: '지뢰찾기', icon: 'fa-solid fa-bomb' },
     blackjack: { title: '블랙잭', icon: 'fa-solid fa-diamond' },
-    davinci: { title: '다빈치 코드', icon: 'fa-solid fa-key' }
+    codebreaker: { title: '코드 브레이커', icon: 'fa-solid fa-key' }
   };
 
   function _createEmptyStats() {
@@ -8915,8 +8915,8 @@
       tagClass: 'tag-multi',
       desc: '딜러와의 카드 대결! 21에 가깝게 카드를 모으되 넘지 마세요. Hit, Stand, Double Down으로 전략을 겨루는 카드 게임입니다.'
     },
-    davinci: {
-      title: '다빈치 코드',
+    codebreaker: {
+      title: '코드 브레이커',
       icon: 'fa-solid fa-key',
       tag: '2~4인 • 숫자 추리',
       tagClass: 'tag-multi',

@@ -1,11 +1,11 @@
 /**
- * davinci.js - 가치아케이드 다빈치 코드 (DaVinci Code)
- * 2~4인 실시간 멀티플레이 & 추론형 봇 지원 숫자 추리 보드게임
- * - 0~11 검정/흰색 타일 24장 + 조커(-) 2장 = 총 26장
+ * codebreaker.js - 가치아케이드 코드 브레이커 (Code Breaker)
+ * 2~4인 실시간 멀티플레이 & 논리 추론 봇 지원 숫자 타일 추리 게임
+ * - 0~11 검정/흰색 타일 24장 + 와일드(-) 타일 2장 = 총 26장
  * - 오름차순 정렬 (동일 숫자는 검정이 왼쪽, 흰색이 오른쪽)
- * - P2P 호스트 권위적 동기화 & 연속 추리/스톱, 조커 위치 배치, 탈락 판정 지원
+ * - 와일드(-) 타일 뽑기·배치 과정이 상대에게 노출되지 않도록 비공개 처리
  */
-const DaVinciGame = (() => {
+const CodeBreakerGame = (() => {
   'use strict';
 
   const BOT_NICKNAMES = [
@@ -29,6 +29,7 @@ const DaVinciGame = (() => {
     currentTurnIdx: 0,
     phase: 'draw',       // 'draw' | 'place_joker' | 'guess' | 'continue_or_stop' | 'pick_own_reveal' | 'gameover'
     drawnTileId: null,   // 이번 턴에 뽑은 타일 ID
+    drawnPendingColor: null, // place_joker 중 상대 화면 비공개 임시 표기용 색('black'|'white')
     lastActionMsg: '',
     winnerId: null,
     roundCount: 1
@@ -81,13 +82,11 @@ const DaVinciGame = (() => {
   }
 
   function _sortPlayerTiles(tiles, map) {
-    // 조커를 제외한 일반 타일은 오름차순 정렬, 기존 조커 위치 비율 유지 또는 무작위 삽입
     const normals = tiles.filter(t => !map[t.id].isJoker);
     const jokers = tiles.filter(t => map[t.id].isJoker);
 
     normals.sort((a, b) => map[a.id].sortKey - map[b.id].sortKey);
 
-    // 각 조커에 기록된 anchorSort 또는 index를 기준으로 자연스럽게 재삽입
     const result = [...normals];
     jokers.forEach(jTile => {
       const insertAt = typeof jTile.jokerPos === 'number'
@@ -95,7 +94,6 @@ const DaVinciGame = (() => {
         : Math.floor(Math.random() * (result.length + 1));
       result.splice(insertAt, 0, jTile);
     });
-    // 인덱스 재동기화
     result.forEach((t, idx) => {
       if (map[t.id].isJoker) t.jokerPos = idx;
     });
@@ -117,7 +115,6 @@ const DaVinciGame = (() => {
       return;
     }
 
-    // 일반 타일 삽입 시 기존 조커들의 상대적 순서를 보존하며 오름차순 위치에 삽입
     const newTiles = [...player.tiles];
     let targetIdx = newTiles.length;
     for (let i = 0; i < newTiles.length; i++) {
@@ -202,7 +199,6 @@ const DaVinciGame = (() => {
     _state.winnerId = null;
     _state.roundCount = 1;
 
-    // 2~3인: 각 4장, 4인: 각 3장 배분 (가능하면 흑/백 균형 배분)
     const perPlayer = _state.players.length >= 4 ? 3 : 4;
     _state.players.forEach(p => {
       p.tiles = [];
@@ -219,6 +215,7 @@ const DaVinciGame = (() => {
 
     _state.currentTurnIdx = Math.floor(Math.random() * _state.players.length);
     _state.drawnTileId = null;
+    _state.drawnPendingColor = null;
     _state.phase = (_getTotalDeckCount() > 0) ? 'draw' : 'guess';
     _state.lastActionMsg = `${_state.players[_state.currentTurnIdx].name} 님부터 시작합니다.`;
 
@@ -235,7 +232,7 @@ const DaVinciGame = (() => {
   }
 
   /* ═══════════════════════════════════════════════════════════════════
-     3. 게임 액션 처리 (호스트 권위적 상태 전이)
+     3. 게임 액션 처리 (호스트 권위적 상태 전이 · 조커 스포일러 완전 차단)
      ═══════════════════════════════════════════════════════════════════ */
   function _handleAction(payload, actorId) {
     if (!_isHost || !payload || _state.phase === 'gameover') return;
@@ -264,6 +261,7 @@ const DaVinciGame = (() => {
       if (!tid) {
         _state.phase = 'guess';
         _state.drawnTileId = null;
+        _state.drawnPendingColor = null;
         _state.lastActionMsg = `${curPlayer.name} 님이 추리를 시작합니다.`;
         _syncAndRender();
         _startTurnTimer();
@@ -274,21 +272,25 @@ const DaVinciGame = (() => {
       const meta = _state.allTilesMap[tid];
       if (window.Sound && typeof Sound.playClick === 'function') Sound.playClick();
 
+      // 상대방에게 조커 여부를 절대 노출하지 않기 위해 동일 메시지 사용
+      const colorKr = meta.color === 'black' ? '검정' : '흰색';
+      _state.lastActionMsg = `${curPlayer.name} 님이 ${colorKr} 타일을 뽑았습니다.`;
+
       if (meta.isJoker) {
         if (curPlayer.isBot) {
           const randPos = Math.floor(Math.random() * (curPlayer.tiles.length + 1));
           _insertTileIntoHand(curPlayer, tid, randPos);
+          _state.drawnPendingColor = null;
           _state.phase = 'guess';
-          _state.lastActionMsg = `${curPlayer.name} 님이 ${meta.color === 'black' ? '검정' : '흰색'} 타일을 뽑았습니다.`;
         } else {
-          // 사람이 조커를 뽑으면 내 패 어느 위치에 꽂을지 선택
+          // 본인은 위치를 고르고, 타인 화면에서는 일반 타일처럼 이미 1장이 들어온 것으로 표시
+          _state.drawnPendingColor = meta.color;
           _state.phase = 'place_joker';
-          _state.lastActionMsg = `${curPlayer.name} 님이 조커(-) 타일을 뽑아 위치를 고르는 중입니다.`;
         }
       } else {
+        _state.drawnPendingColor = null;
         _insertTileIntoHand(curPlayer, tid);
         _state.phase = 'guess';
-        _state.lastActionMsg = `${curPlayer.name} 님이 ${meta.color === 'black' ? '검정' : '흰색'} 타일을 뽑았습니다.`;
       }
 
       _syncAndRender();
@@ -296,14 +298,14 @@ const DaVinciGame = (() => {
       return;
     }
 
-    // 2. 조커 타일 위치 배치
+    // 2. 와일드(-) 타일 위치 배치 (완료 시 로그나 HUD 변화로 조커가 드러나지 않도록 유지)
     if (act === 'place_joker' && _state.phase === 'place_joker') {
       const idx = parseInt(payload.insertIdx, 10);
       if (isNaN(idx) || !_state.drawnTileId) return;
       clearInterval(_turnTimer);
       _insertTileIntoHand(curPlayer, _state.drawnTileId, idx);
+      _state.drawnPendingColor = null;
       _state.phase = 'guess';
-      _state.lastActionMsg = `${curPlayer.name} 님이 타일 배치를 마쳤습니다.`;
       if (window.Sound && typeof Sound.playStone === 'function') Sound.playStone();
       _syncAndRender();
       _startTurnTimer();
@@ -317,7 +319,7 @@ const DaVinciGame = (() => {
       const targetTile = targetPlayer.tiles.find(t => t.id === payload.tileId);
       if (!targetTile || targetTile.revealed) return;
 
-      const guessVal = payload.guessValue; // 'joker' | 0..11
+      const guessVal = payload.guessValue;
       const meta = _state.allTilesMap[targetTile.id];
       const isCorrect = meta.isJoker
         ? (guessVal === 'joker' || guessVal === '-')
@@ -332,10 +334,9 @@ const DaVinciGame = (() => {
         const label = meta.isJoker ? '-' : String(meta.num);
         const colorKr = meta.color === 'black' ? '검정' : '흰색';
 
-        // 해당 상대가 모든 타일을 공개했는지 검사
         if (targetPlayer.tiles.every(t => t.revealed)) {
           targetPlayer.eliminated = true;
-          _state.lastActionMsg = `${curPlayer.name} 님이 ${targetPlayer.name} 님의 ${colorKr} [${label}] 타일을 적중시켜 탈락시켰습니다!`;
+          _state.lastActionMsg = `${curPlayer.name} 님이 ${targetPlayer.name} 님의 ${colorKr} [${label}] 적중 · 탈락!`;
         } else {
           _state.lastActionMsg = `${curPlayer.name} 님이 ${targetPlayer.name} 님의 ${colorKr} [${label}] 타일을 맞혔습니다!`;
         }
@@ -346,7 +347,6 @@ const DaVinciGame = (() => {
           Sound.playReady();
         }
 
-        // 생존자 확인
         const alive = _state.players.filter(p => !p.eliminated);
         if (alive.length <= 1) {
           _finishGame(alive[0] || curPlayer);
@@ -357,7 +357,6 @@ const DaVinciGame = (() => {
         _syncAndRender();
         _startTurnTimer();
       } else {
-        // 오답: 이번 턴 뽑은 타일 공개 (만약 덱 소진으로 못 뽑았으면 비공개 타일 중 하나 공개)
         const guessLabel = (guessVal === 'joker' || guessVal === '-') ? '-' : String(guessVal);
         let revealedNow = null;
 
@@ -379,7 +378,6 @@ const DaVinciGame = (() => {
               pick.revealed = true;
               revealedNow = _state.allTilesMap[pick.id];
             } else {
-              // 덱이 비어 뽑은 패가 없던 상태라면 내가 공개할 타일 1개 선택
               _state.phase = 'pick_own_reveal';
               _state.lastActionMsg = `${curPlayer.name} 님의 추리([${guessLabel}]) 빗나감! 공개할 내 타일을 선택하세요.`;
               if (window.Sound && typeof Sound.playError === 'function') Sound.playError();
@@ -432,7 +430,7 @@ const DaVinciGame = (() => {
       return;
     }
 
-    // 5. 연속 추리 중단 (턴 안전 종료)
+    // 5. 연속 추리 중단
     if (act === 'stop' && _state.phase === 'continue_or_stop') {
       clearInterval(_turnTimer);
       clearTimeout(_botTimer);
@@ -444,6 +442,7 @@ const DaVinciGame = (() => {
 
   function _advanceTurn() {
     _state.drawnTileId = null;
+    _state.drawnPendingColor = null;
     _state.roundCount++;
     const len = _state.players.length;
     for (let i = 1; i <= len; i++) {
@@ -462,8 +461,8 @@ const DaVinciGame = (() => {
     clearInterval(_turnTimer);
     clearTimeout(_botTimer);
     _state.phase = 'gameover';
+    _state.drawnPendingColor = null;
     _state.winnerId = winner ? winner.id : null;
-    // 종료 시 모든 타일 공개
     _state.players.forEach(p => p.tiles.forEach(t => { t.revealed = true; }));
     if (winner) {
       _state.lastActionMsg = `${winner.name} 님이 최후의 승자가 되었습니다!`;
@@ -485,7 +484,7 @@ const DaVinciGame = (() => {
   }
 
   /* ═══════════════════════════════════════════════════════════════════
-     4. 턴 타이머 & 논리 추론형 AI 봇
+     4. 턴 타이머 & 논리 추론형 봇
      ═══════════════════════════════════════════════════════════════════ */
   function _startTurnTimer() {
     clearInterval(_turnTimer);
@@ -558,6 +557,12 @@ const DaVinciGame = (() => {
     }
   }
 
+  function _sendAction(payload) {
+    if (typeof P2P !== 'undefined' && typeof P2P.send === 'function') {
+      P2P.send({ type: 'codebreaker_action', playerId: _myId, payload });
+    }
+  }
+
   function _executeBotStep(bot) {
     if (_state.phase === 'gameover') return;
     if (_state.phase === 'draw') {
@@ -570,7 +575,6 @@ const DaVinciGame = (() => {
     }
 
     if (_state.phase === 'continue_or_stop') {
-      // 확실한 후보(1~2개)가 보이면 계속 추리, 아니면 안전하게 멈춤
       const best = _computeLogicalGuess(bot);
       const shouldContinue = best && (best.candidateCount <= 2 || (best.candidateCount <= 3 && Math.random() < 0.45));
       if (shouldContinue) {
@@ -589,7 +593,6 @@ const DaVinciGame = (() => {
     }
   }
 
-  // 공개된 타일 + 봇 자신의 손패 + 좌/우 순서 제약을 분석해 후보 숫자를 좁히는 추론 함수
   function _computeLogicalGuess(actor) {
     const knownIds = new Set();
     actor.tiles.forEach(t => knownIds.add(t.id));
@@ -607,7 +610,6 @@ const DaVinciGame = (() => {
         if (tile.revealed) return;
         const meta = _state.allTilesMap[tile.id];
 
-        // 좌측에서 가장 가까운 공개 일반 타일 & 중간 미공개 개수 파악
         let minSort = -1;
         let leftUnknownSteps = 0;
         for (let l = idx - 1; l >= 0; l--) {
@@ -620,7 +622,6 @@ const DaVinciGame = (() => {
           leftUnknownSteps++;
         }
 
-        // 우측에서 가장 가까운 공개 일반 타일 파악
         let maxSort = 24;
         for (let r = idx + 1; r < opp.tiles.length; r++) {
           const rt = opp.tiles[r];
@@ -641,14 +642,12 @@ const DaVinciGame = (() => {
           }
         }
 
-        // 조커 후보도 아직 미공개면 소폭 추가 가능
         const jokerId = `${meta.color === 'black' ? 'b' : 'w'}_joker`;
         if (!knownIds.has(jokerId) && candidates.length === 0) {
           candidates.push('joker');
         }
 
         const pool = candidates.length > 0 ? candidates : [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11];
-        // 좌우 간격(leftUnknownSteps)에 맞는 자연스러운 위치의 후보 선택
         const pickIdx = Math.min(pool.length - 1, Math.floor(Math.random() * Math.min(pool.length, leftUnknownSteps + 2)));
         const chosen = pool[pickIdx];
 
@@ -673,63 +672,63 @@ const DaVinciGame = (() => {
     if (!_container) return;
 
     _container.innerHTML = `
-      <div class="davinci-wrap">
+      <div class="codebreaker-wrap">
         <!-- 상단 통일 HUD 바 -->
-        <div class="davinci-hud-bar game-hud-bar">
-          <div class="turn-indicator" id="dv-turn-indicator">
-            <span class="turn-label" id="dv-turn-label">
+        <div class="codebreaker-hud-bar game-hud-bar">
+          <div class="turn-indicator" id="cb-turn-indicator">
+            <span class="turn-label" id="cb-turn-label">
               <i class="fa-solid fa-key"></i>
-              <span id="dv-turn-text">준비 중...</span>
+              <span id="cb-turn-text">준비 중...</span>
             </span>
           </div>
           <div class="game-hud-group">
-            <span class="game-hud-pill is-neutral" id="dv-deck-pill">남은 타일: 0</span>
-            <span class="game-hud-pill is-accent" id="dv-stage-pill">대기</span>
-            <button type="button" class="btn-hud-action" id="btn-dv-rules">
+            <span class="game-hud-pill is-neutral" id="cb-deck-pill">남은 타일: 0</span>
+            <span class="game-hud-pill is-accent" id="cb-stage-pill">대기</span>
+            <button type="button" class="btn-hud-action" id="btn-cb-rules">
               <i class="fa-solid fa-book-open"></i> <span>규칙</span>
             </button>
           </div>
         </div>
 
         <!-- 메인 테이블 -->
-        <div class="davinci-board card">
-          <div class="dv-opponents-grid" id="dv-opponents-grid"></div>
+        <div class="codebreaker-board card">
+          <div class="cb-opponents-grid" id="cb-opponents-grid"></div>
 
-          <div class="dv-center-bar" id="dv-center-bar">
-            <div class="dv-log-banner" id="dv-log-banner">타일을 확인하는 중입니다...</div>
-            <div class="dv-action-strip" id="dv-action-strip"></div>
+          <div class="cb-center-bar" id="cb-center-bar">
+            <div class="cb-log-banner" id="cb-log-banner">타일을 확인하는 중입니다...</div>
+            <div class="cb-action-strip" id="cb-action-strip"></div>
           </div>
 
-          <div class="dv-my-rack-card" id="dv-my-rack-card">
-            <div class="dv-my-rack-header">
-              <span class="dv-my-rack-title"><i class="fa-solid fa-shield-halved"></i> 내 타일 (오름차순 정렬 · 동수는 검정 우선)</span>
-              <span class="dv-my-rack-status" id="dv-my-rack-status"></span>
+          <div class="cb-my-rack-card" id="cb-my-rack-card">
+            <div class="cb-my-rack-header">
+              <span class="cb-my-rack-title"><i class="fa-solid fa-shield-halved"></i> 내 타일 (오름차순 정렬 · 동수는 검정 우선)</span>
+              <span class="cb-my-rack-status" id="cb-my-rack-status"></span>
             </div>
-            <div class="dv-my-tiles-row" id="dv-my-tiles-row"></div>
+            <div class="cb-my-tiles-row" id="cb-my-tiles-row"></div>
           </div>
         </div>
 
         <!-- 숫자 선택 키패드 팝업 -->
-        <div class="dv-guess-modal hidden" id="dv-guess-modal">
-          <div class="dv-guess-card card">
-            <div class="dv-guess-header">
-              <span id="dv-guess-target-title">타일 숫자 선택</span>
-              <button type="button" class="btn-icon sm" id="btn-close-dv-guess"><i class="fa-solid fa-xmark"></i></button>
+        <div class="cb-guess-modal hidden" id="cb-guess-modal">
+          <div class="cb-guess-card card">
+            <div class="cb-guess-header">
+              <span id="cb-guess-target-title">타일 숫자 선택</span>
+              <button type="button" class="btn-icon sm" id="btn-close-cb-guess"><i class="fa-solid fa-xmark"></i></button>
             </div>
-            <div class="dv-keypad-grid" id="dv-keypad-grid"></div>
+            <div class="cb-keypad-grid" id="cb-keypad-grid"></div>
           </div>
         </div>
 
         <!-- 규칙 안내 모달 -->
-        <div class="dv-rules-modal hidden" id="dv-rules-modal">
-          <div class="dv-rules-content card">
-            <div class="dv-guess-header">
-              <span><i class="fa-solid fa-key" style="color:var(--green);"></i> 다빈치 코드 규칙</span>
-              <button type="button" class="btn-icon sm" id="btn-close-dv-rules"><i class="fa-solid fa-xmark"></i></button>
+        <div class="cb-rules-modal hidden" id="cb-rules-modal">
+          <div class="cb-rules-content card">
+            <div class="cb-guess-header">
+              <span><i class="fa-solid fa-key" style="color:var(--green);"></i> 코드 브레이커 규칙</span>
+              <button type="button" class="btn-icon sm" id="btn-close-cb-rules"><i class="fa-solid fa-xmark"></i></button>
             </div>
-            <div class="dv-rules-body">
+            <div class="cb-rules-body">
               <p><strong>1. 타일 정렬</strong>: 모든 타일은 왼쪽부터 오른쪽으로 <strong>작은 수 → 큰 수</strong> 순서로 놓입니다. 같은 숫자라면 <strong>검정이 왼쪽, 흰색이 오른쪽</strong>입니다.</p>
-              <p><strong>2. 조커(-)</strong>: 조커 타일은 원하는 위치 아무 곳에나 배치할 수 있으므로 순서 추리에 주의하세요.</p>
+              <p><strong>2. 와일드(-)</strong>: <strong>-</strong> 타일은 원하는 위치 아무 곳에나 비밀리에 끼워 넣을 수 있습니다. (상대에게는 일반 타일을 뽑은 것처럼 보입니다)</p>
               <p><strong>3. 턴 진행</strong>: 내 턴마다 덱에서 타일을 1장 뽑은 뒤 상대방의 비공개 타일을 지목해 숫자를 맞힙니다.</p>
               <p><strong>4. 적중 vs 실패</strong>: 맞히면 계속 추리하거나 안전하게 턴을 마칠 수 있습니다. 틀리면 <strong>방금 뽑은 내 타일이 공개</strong>됩니다.</p>
               <p><strong>5. 승리 조건</strong>: 상대방의 모든 타일을 공개시키면 탈락! 최후까지 타일이 남은 플레이어가 승리합니다.</p>
@@ -739,17 +738,16 @@ const DaVinciGame = (() => {
       </div>
     `;
 
-    // 키패드 버튼 생성 (0 ~ 11, -)
-    const keypad = document.getElementById('dv-keypad-grid');
+    const keypad = document.getElementById('cb-keypad-grid');
     if (keypad) {
       const items = [...Array(12).keys(), 'joker'];
       keypad.innerHTML = items.map(v => `
-        <button type="button" class="dv-key-btn ${v === 'joker' ? 'is-joker' : ''}" data-val="${v}">
-          ${v === 'joker' ? '-' : v}
+        <button type="button" class="cb-key-btn ${v === 'joker' ? 'is-joker' : ''}" data-val="${v}">
+          ${v === 'joker' ? '- (와일드)' : v}
         </button>
       `).join('');
 
-      keypad.querySelectorAll('.dv-key-btn').forEach(btn => {
+      keypad.querySelectorAll('.cb-key-btn').forEach(btn => {
         btn.addEventListener('click', () => {
           if (!_pendingGuessTarget || _pendingActionLock) return;
           const valRaw = btn.dataset.val;
@@ -766,8 +764,8 @@ const DaVinciGame = (() => {
       });
     }
 
-    const closeGuess = document.getElementById('btn-close-dv-guess');
-    const guessModal = document.getElementById('dv-guess-modal');
+    const closeGuess = document.getElementById('btn-close-cb-guess');
+    const guessModal = document.getElementById('cb-guess-modal');
     if (closeGuess && guessModal) {
       closeGuess.addEventListener('click', _closeGuessModal);
       guessModal.addEventListener('click', (e) => {
@@ -775,9 +773,9 @@ const DaVinciGame = (() => {
       });
     }
 
-    const rulesBtn = document.getElementById('btn-dv-rules');
-    const rulesModal = document.getElementById('dv-rules-modal');
-    const closeRules = document.getElementById('btn-close-dv-rules');
+    const rulesBtn = document.getElementById('btn-cb-rules');
+    const rulesModal = document.getElementById('cb-rules-modal');
+    const closeRules = document.getElementById('btn-close-cb-rules');
     if (rulesBtn && rulesModal) {
       rulesBtn.addEventListener('click', () => rulesModal.classList.remove('hidden'));
       rulesModal.addEventListener('click', (e) => {
@@ -790,8 +788,8 @@ const DaVinciGame = (() => {
   }
 
   function _openGuessModal(targetPlayer, tile) {
-    const modal = document.getElementById('dv-guess-modal');
-    const title = document.getElementById('dv-guess-target-title');
+    const modal = document.getElementById('cb-guess-modal');
+    const title = document.getElementById('cb-guess-target-title');
     if (!modal || !title) return;
     const meta = _state.allTilesMap[tile.id];
     const colorText = meta.color === 'black' ? '검정' : '흰색';
@@ -802,7 +800,7 @@ const DaVinciGame = (() => {
 
   function _closeGuessModal() {
     _pendingGuessTarget = null;
-    const modal = document.getElementById('dv-guess-modal');
+    const modal = document.getElementById('cb-guess-modal');
     if (modal) modal.classList.add('hidden');
   }
 
@@ -813,7 +811,7 @@ const DaVinciGame = (() => {
       _pendingActionLock = true;
       _renderActionStrip();
       P2P.send({
-        type: 'davinci_action',
+        type: 'codebreaker_action',
         playerId: _myId,
         payload
       });
@@ -827,7 +825,7 @@ const DaVinciGame = (() => {
     const isMyTurn = !_pendingActionLock && _state.phase !== 'gameover' && curPlayer && String(curPlayer.id) === _myId;
 
     // 1. 상대방 랙
-    const oppsGrid = document.getElementById('dv-opponents-grid');
+    const oppsGrid = document.getElementById('cb-opponents-grid');
     if (oppsGrid) {
       const opps = _state.players.filter(p => String(p.id) !== _myId);
       const canClickTarget = isMyTurn && (_state.phase === 'guess' || _state.phase === 'continue_or_stop');
@@ -835,42 +833,52 @@ const DaVinciGame = (() => {
       oppsGrid.innerHTML = opps.map(opp => {
         const isTurn = curPlayer && String(curPlayer.id) === String(opp.id) && _state.phase !== 'gameover';
         const isWin = _state.winnerId && String(_state.winnerId) === String(opp.id);
-        const tilesHtml = opp.tiles.map(t => {
-          const meta = _state.allTilesMap[t.id];
-          const isOpen = !!t.revealed || _state.phase === 'gameover';
+
+        // 조커(와일드) 배치 중인 상대방도 일반 타일을 이미 1장 꽂은 것처럼 보여 스포일러 방지
+        let displayTiles = [...opp.tiles];
+        if (isTurn && _state.phase === 'place_joker' && _state.drawnPendingColor) {
+          displayTiles.push({ id: '__pending_hidden__', revealed: false, pendingColor: _state.drawnPendingColor });
+        }
+
+        const tilesHtml = displayTiles.map(t => {
+          const isPendingFake = t.id === '__pending_hidden__';
+          const meta = isPendingFake
+            ? { color: t.pendingColor, num: -1, isJoker: true }
+            : _state.allTilesMap[t.id];
+          const isOpen = !isPendingFake && (!!t.revealed || _state.phase === 'gameover');
           const numStr = isOpen ? (meta.isJoker ? '-' : String(meta.num)) : '';
-          const clickable = !t.revealed && canClickTarget && !opp.eliminated;
-          const isNew = _state.drawnTileId === t.id && !t.revealed;
+          const clickable = !isPendingFake && !t.revealed && canClickTarget && !opp.eliminated;
+          const isNew = isPendingFake || (_state.drawnTileId === t.id && !t.revealed);
           return `
             <button type="button"
-              class="dv-tile is-${meta.color} ${isOpen ? 'is-revealed' : 'is-hidden'} ${clickable ? 'is-targetable' : ''}"
+              class="cb-tile is-${meta.color} ${isOpen ? 'is-revealed' : 'is-hidden'} ${clickable ? 'is-targetable' : ''}"
               data-pid="${_escapeHtml(opp.id)}"
               data-tid="${_escapeHtml(t.id)}"
               ${clickable ? '' : 'disabled'}>
-              <span class="dv-tile-num">${numStr || '?'}</span>
-              ${isNew ? '<span class="dv-tile-tag">NEW</span>' : ''}
+              <span class="cb-tile-num">${numStr || '?'}</span>
+              ${isNew ? '<span class="cb-tile-tag">NEW</span>' : ''}
             </button>
           `;
         }).join('');
 
         return `
-          <div class="dv-opp-card ${isTurn ? 'is-turn' : ''} ${opp.eliminated ? 'is-out' : ''} ${isWin ? 'is-win' : ''}">
-            <div class="dv-opp-head">
-              <span class="dv-opp-name">${_escapeHtml(opp.name)}</span>
+          <div class="cb-opp-card ${isTurn ? 'is-turn' : ''} ${opp.eliminated ? 'is-out' : ''} ${isWin ? 'is-win' : ''}">
+            <div class="cb-opp-head">
+              <span class="cb-opp-name">${_escapeHtml(opp.name)}</span>
               ${opp.eliminated
-                ? '<span class="dv-state-chip is-out">탈락</span>'
+                ? '<span class="cb-state-chip is-out">탈락</span>'
                 : isWin
-                  ? '<span class="dv-state-chip is-win">승리</span>'
+                  ? '<span class="cb-state-chip is-win">승리</span>'
                   : isTurn
-                    ? '<span class="dv-state-chip is-turn">차례</span>'
+                    ? '<span class="cb-state-chip is-turn">차례</span>'
                     : ''}
             </div>
-            <div class="dv-tiles-row">${tilesHtml}</div>
+            <div class="cb-tiles-row">${tilesHtml}</div>
           </div>
         `;
       }).join('');
 
-      oppsGrid.querySelectorAll('.dv-tile.is-targetable').forEach(btn => {
+      oppsGrid.querySelectorAll('.cb-tile.is-targetable').forEach(btn => {
         btn.addEventListener('click', () => {
           const opp = _state.players.find(p => String(p.id) === btn.dataset.pid);
           const tile = opp && opp.tiles.find(t => t.id === btn.dataset.tid);
@@ -882,7 +890,7 @@ const DaVinciGame = (() => {
     }
 
     // 2. 중앙 로그 & 액션 바
-    const logBanner = document.getElementById('dv-log-banner');
+    const logBanner = document.getElementById('cb-log-banner');
     if (logBanner) {
       logBanner.textContent = _state.lastActionMsg || '';
     }
@@ -890,8 +898,8 @@ const DaVinciGame = (() => {
 
     // 3. 내 타일 랙
     const me = _state.players.find(p => String(p.id) === _myId) || _state.players[0];
-    const myRow = document.getElementById('dv-my-tiles-row');
-    const myStatus = document.getElementById('dv-my-rack-status');
+    const myRow = document.getElementById('cb-my-tiles-row');
+    const myStatus = document.getElementById('cb-my-rack-status');
     if (me && myRow) {
       const canPickOwn = isMyTurn && _state.phase === 'pick_own_reveal';
 
@@ -905,20 +913,19 @@ const DaVinciGame = (() => {
       }
 
       if (isMyTurn && _state.phase === 'place_joker') {
-        const jMeta = _state.allTilesMap[_state.drawnTileId];
-        let html = `<button type="button" class="dv-joker-slot-btn" data-pos="0"><i class="fa-solid fa-arrow-down"></i></button>`;
+        let html = `<button type="button" class="cb-joker-slot-btn" data-pos="0"><i class="fa-solid fa-arrow-down"></i></button>`;
         me.tiles.forEach((t, idx) => {
           const m = _state.allTilesMap[t.id];
           html += `
-            <div class="dv-tile is-mine is-${m.color} ${t.revealed ? 'is-revealed' : ''}">
-              <span class="dv-tile-num">${m.isJoker ? '-' : m.num}</span>
-              ${t.revealed ? '<span class="dv-tile-tag is-open">공개</span>' : ''}
+            <div class="cb-tile is-mine is-${m.color} ${t.revealed ? 'is-revealed' : ''}">
+              <span class="cb-tile-num">${m.isJoker ? '-' : m.num}</span>
+              ${t.revealed ? '<span class="cb-tile-tag is-open">공개</span>' : ''}
             </div>
-            <button type="button" class="dv-joker-slot-btn" data-pos="${idx + 1}"><i class="fa-solid fa-arrow-down"></i></button>
+            <button type="button" class="cb-joker-slot-btn" data-pos="${idx + 1}"><i class="fa-solid fa-arrow-down"></i></button>
           `;
         });
         myRow.innerHTML = html;
-        myRow.querySelectorAll('.dv-joker-slot-btn').forEach(slotBtn => {
+        myRow.querySelectorAll('.cb-joker-slot-btn').forEach(slotBtn => {
           slotBtn.addEventListener('click', () => {
             _dispatchAction({ action: 'place_joker', insertIdx: Number(slotBtn.dataset.pos) });
           });
@@ -929,15 +936,15 @@ const DaVinciGame = (() => {
           const isNew = _state.drawnTileId === t.id;
           const clickable = canPickOwn && !t.revealed;
           return `
-            <div class="dv-tile is-mine is-${m.color} ${t.revealed ? 'is-revealed' : ''} ${clickable ? 'is-targetable' : ''}" data-tid="${_escapeHtml(t.id)}">
-              <span class="dv-tile-num">${m.isJoker ? '-' : m.num}</span>
-              ${t.revealed ? '<span class="dv-tile-tag is-open">공개</span>' : (isNew ? '<span class="dv-tile-tag">NEW</span>' : '')}
+            <div class="cb-tile is-mine is-${m.color} ${t.revealed ? 'is-revealed' : ''} ${clickable ? 'is-targetable' : ''}" data-tid="${_escapeHtml(t.id)}">
+              <span class="cb-tile-num">${m.isJoker ? '-' : m.num}</span>
+              ${t.revealed ? '<span class="cb-tile-tag is-open">공개</span>' : (isNew ? '<span class="cb-tile-tag">NEW</span>' : '')}
             </div>
           `;
         }).join('');
 
         if (canPickOwn) {
-          myRow.querySelectorAll('.dv-tile.is-targetable').forEach(el => {
+          myRow.querySelectorAll('.cb-tile.is-targetable').forEach(el => {
             el.addEventListener('click', () => {
               _dispatchAction({ action: 'pick_own_reveal', tileId: el.dataset.tid });
             });
@@ -949,12 +956,12 @@ const DaVinciGame = (() => {
     _updateTurnHud();
 
     if (_isHost && typeof P2P !== 'undefined' && typeof P2P.send === 'function') {
-      P2P.send({ type: 'davinci_sync', state: _state });
+      P2P.send({ type: 'codebreaker_sync', state: _state });
     }
   }
 
   function _renderActionStrip() {
-    const strip = document.getElementById('dv-action-strip');
+    const strip = document.getElementById('cb-action-strip');
     if (!strip) return;
 
     const curPlayer = _state.players[_state.currentTurnIdx];
@@ -969,50 +976,56 @@ const DaVinciGame = (() => {
       const bCnt = _state.deckBlack.length;
       const wCnt = _state.deckWhite.length;
       strip.innerHTML = `
-        <button type="button" class="dv-act-btn is-black" id="btn-dv-draw-black" ${bCnt <= 0 ? 'disabled' : ''}>
+        <button type="button" class="cb-act-btn is-black" id="btn-cb-draw-black" ${bCnt <= 0 ? 'disabled' : ''}>
           검정 타일 뽑기 (${bCnt})
         </button>
-        <button type="button" class="dv-act-btn is-white" id="btn-dv-draw-white" ${wCnt <= 0 ? 'disabled' : ''}>
+        <button type="button" class="cb-act-btn is-white" id="btn-cb-draw-white" ${wCnt <= 0 ? 'disabled' : ''}>
           흰색 타일 뽑기 (${wCnt})
         </button>
       `;
-      const bBtn = document.getElementById('btn-dv-draw-black');
-      const wBtn = document.getElementById('btn-dv-draw-white');
+      const bBtn = document.getElementById('btn-cb-draw-black');
+      const wBtn = document.getElementById('btn-cb-draw-white');
       if (bBtn) bBtn.addEventListener('click', () => _dispatchAction({ action: 'draw', color: 'black' }));
       if (wBtn) wBtn.addEventListener('click', () => _dispatchAction({ action: 'draw', color: 'white' }));
     } else if (_state.phase === 'place_joker') {
-      strip.innerHTML = `<span class="dv-prompt-pill"><i class="fa-solid fa-arrows-left-right"></i> 아래 화살표를 눌러 조커(-) 타일 위치를 선택하세요</span>`;
+      const m = _state.allTilesMap[_state.drawnTileId];
+      const colorBadge = m ? (m.color === 'black' ? '검정' : '흰색') : '';
+      strip.innerHTML = `<span class="cb-prompt-pill"><i class="fa-solid fa-arrows-left-right"></i> ${colorBadge} 와일드(-) 획득! 화살표를 눌러 위치를 고르세요 (상대에겐 비공개)</span>`;
     } else if (_state.phase === 'guess') {
-      strip.innerHTML = `<span class="dv-prompt-pill"><i class="fa-solid fa-crosshairs"></i> 상대방의 물음표(?) 타일을 클릭해 숫자를 추리하세요</span>`;
+      strip.innerHTML = `<span class="cb-prompt-pill"><i class="fa-solid fa-crosshairs"></i> 상대방의 물음표(?) 타일을 클릭해 숫자를 추리하세요</span>`;
     } else if (_state.phase === 'continue_or_stop') {
       strip.innerHTML = `
-        <span class="dv-prompt-pill is-hit">적중!</span>
-        <button type="button" class="dv-act-btn is-stop" id="btn-dv-stop-turn">
+        <span class="cb-prompt-pill is-hit">적중!</span>
+        <button type="button" class="cb-act-btn is-stop" id="btn-cb-stop-turn">
           <i class="fa-solid fa-hand"></i> 안전하게 턴 넘기기
         </button>
       `;
-      const sBtn = document.getElementById('btn-dv-stop-turn');
+      const sBtn = document.getElementById('btn-cb-stop-turn');
       if (sBtn) sBtn.addEventListener('click', () => _dispatchAction({ action: 'stop' }));
     } else if (_state.phase === 'pick_own_reveal') {
-      strip.innerHTML = `<span class="dv-prompt-pill is-warn">오답! 아래 내 비공개 타일 중 공개할 1개를 선택하세요</span>`;
+      strip.innerHTML = `<span class="cb-prompt-pill is-warn">오답! 아래 내 비공개 타일 중 공개할 1개를 선택하세요</span>`;
     } else {
       strip.innerHTML = '';
     }
   }
 
   function _updateTurnHud() {
-    const turnLabel = document.getElementById('dv-turn-label');
-    const turnText = document.getElementById('dv-turn-text');
-    const deckPill = document.getElementById('dv-deck-pill');
-    const stagePill = document.getElementById('dv-stage-pill');
+    const turnLabel = document.getElementById('cb-turn-label');
+    const turnText = document.getElementById('cb-turn-text');
+    const deckPill = document.getElementById('cb-deck-pill');
+    const stagePill = document.getElementById('cb-stage-pill');
+
+    const curPlayer = _state.players[_state.currentTurnIdx];
+    const isMine = curPlayer && String(curPlayer.id) === _myId;
 
     if (deckPill) {
       deckPill.textContent = `덱: 검정 ${_state.deckBlack.length} · 흰색 ${_state.deckWhite.length}`;
     }
 
+    // place_joker 는 본인에게만 '와일드 배치'로 보이고, 상대방에게는 '숫자 추리'와 동일하게 노출
     const stageLabels = {
       draw: '타일 뽑기',
-      place_joker: '조커 배치',
+      place_joker: isMine ? '와일드 배치' : '숫자 추리',
       guess: '숫자 추리',
       continue_or_stop: '연속 추리 / 종료',
       pick_own_reveal: '내 패 공개',
@@ -1030,9 +1043,7 @@ const DaVinciGame = (() => {
       return;
     }
 
-    const curPlayer = _state.players[_state.currentTurnIdx];
     if (!curPlayer) return;
-    const isMine = String(curPlayer.id) === _myId;
     if (turnLabel) turnLabel.className = 'turn-label ' + (isMine ? 'my-turn' : 'opp-turn');
     turnText.textContent = isMine ? `내 턴 (${_turnTimeLeft}초)` : `${curPlayer.name} 님 (${_turnTimeLeft}초)`;
   }
@@ -1042,11 +1053,11 @@ const DaVinciGame = (() => {
      ═══════════════════════════════════════════════════════════════════ */
   function _onP2PMessage(data, senderId) {
     if (!data || typeof data !== 'object') return;
-    if (data.type === 'davinci_action') {
+    if (data.type === 'codebreaker_action') {
       if (_isHost && data.payload) {
         _handleAction(data.payload, data.playerId || senderId);
       }
-    } else if (data.type === 'davinci_sync') {
+    } else if (data.type === 'codebreaker_sync') {
       if (!_isHost && data.state) {
         _state = data.state;
         _pendingActionLock = false;
@@ -1059,7 +1070,7 @@ const DaVinciGame = (() => {
   function sendSnapshotTo(targetPeerId) {
     if (!_isHost) return;
     if (typeof P2P !== 'undefined' && typeof P2P.send === 'function') {
-      P2P.send({ type: 'davinci_sync', state: _state }, targetPeerId);
+      P2P.send({ type: 'codebreaker_sync', state: _state }, targetPeerId);
     }
   }
 
