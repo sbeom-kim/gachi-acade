@@ -22,6 +22,7 @@
     seotda:    { module: SeotdaGame,    title: '섯다',            maxPlayers: 5, isTurnBased: true },
     minesweeper: { module: MinesweeperGame, title: '지뢰찾기',      maxPlayers: 8, isTurnBased: false },
     blackjack:   { module: BlackjackGame,   title: '블랙잭',        maxPlayers: 5, isTurnBased: true },
+    davinci:     { module: DaVinciGame,     title: '다빈치 코드',   maxPlayers: 4, isTurnBased: true },
   };
 
   // 끝말잇기 첫 단어 랜덤 풀
@@ -1745,7 +1746,7 @@
       progressBonus = 25;
     } else if (gameKey === 'wordchain') {
       progressBonus = 20;
-    } else if (gameKey === 'gomoku' || gameKey === 'chess' || gameKey === 'janggi') {
+    } else if (gameKey === 'gomoku' || gameKey === 'chess' || gameKey === 'janggi' || gameKey === 'davinci') {
       progressBonus = 22;
     } else if (gameKey === 'othello' || gameKey === 'connect4') {
       progressBonus = 18;
@@ -4641,6 +4642,14 @@
         $('seotda-rules-modal').classList.add('hidden');
         return;
       }
+      if ($('dv-guess-modal') && !$('dv-guess-modal').classList.contains('hidden')) {
+        $('dv-guess-modal').classList.add('hidden');
+        return;
+      }
+      if ($('dv-rules-modal') && !$('dv-rules-modal').classList.contains('hidden')) {
+        $('dv-rules-modal').classList.add('hidden');
+        return;
+      }
       if ($('overlay-settings') && !$('overlay-settings').classList.contains('hidden')) {
         _closeSettingsModal();
         return;
@@ -5812,7 +5821,8 @@
     yacht: { title: '요트 다이스', icon: 'fa-solid fa-dice-five' },
     seotda: { title: '섯다', icon: 'fa-solid fa-clone' },
     minesweeper: { title: '지뢰찾기', icon: 'fa-solid fa-bomb' },
-    blackjack: { title: '블랙잭', icon: 'fa-solid fa-diamond' }
+    blackjack: { title: '블랙잭', icon: 'fa-solid fa-diamond' },
+    davinci: { title: '다빈치 코드', icon: 'fa-solid fa-key' }
   };
 
   function _createEmptyStats() {
@@ -8903,7 +8913,14 @@
       icon: 'fa-solid fa-diamond',
       tag: '2~5인 • 카드 심리전',
       tagClass: 'tag-multi',
-      desc: '딜러와의 카드 대결! 21에 가깝게 카드를 모으되 넘지 마세요. Hit으로 카드를 뽑고, Stand로 멈추세요. 보유 코인으로 판돈을 걸고 승부!'
+      desc: '딜러와의 카드 대결! 21에 가깝게 카드를 모으되 넘지 마세요. Hit, Stand, Double Down으로 전략을 겨루는 카드 게임입니다.'
+    },
+    davinci: {
+      title: '다빈치 코드',
+      icon: 'fa-solid fa-key',
+      tag: '2~4인 • 숫자 추리',
+      tagClass: 'tag-multi',
+      desc: '0~11 흑·백 타일을 오름차순으로 추리해 상대의 패를 모두 공개시키는 심리 추리 보드게임입니다. 맞히면 연속 추리도 가능합니다.'
     }
   };
 

@@ -5004,3 +5004,444 @@
     padding: 18px 20px;
   }
 }
+
+/* ═══════════════════════════════════════════════════════════════════
+   다빈치 코드 (DaVinci Code - 숫자 타일 추리 보드게임)
+   ═══════════════════════════════════════════════════════════════════ */
+.davinci-wrap {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  max-width: 920px;
+  margin: 0 auto;
+  gap: 10px;
+  user-select: none;
+  box-sizing: border-box;
+}
+
+.davinci-hud-bar {
+  width: 100%;
+}
+
+.davinci-board {
+  width: 100%;
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  background: var(--bg-card);
+  border: 2.5px solid var(--border-ink);
+  border-radius: var(--radius-xl);
+  box-shadow: var(--shadow-ink);
+  box-sizing: border-box;
+}
+
+/* 상대방 랙 그리드 */
+.dv-opponents-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 10px;
+  width: 100%;
+}
+
+.dv-opp-card {
+  background: var(--bg-subtle);
+  border: 2px solid var(--border-ink);
+  border-radius: var(--radius-lg);
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  box-shadow: var(--shadow-ink-xs);
+  transition: transform 0.14s ease, box-shadow 0.14s ease, background 0.14s ease;
+}
+
+.dv-opp-card.is-turn {
+  background: var(--green-tint);
+  box-shadow: 2.5px 2.5px 0 var(--green);
+}
+
+.dv-opp-card.is-win {
+  background: var(--yellow-tint);
+  box-shadow: 2.5px 2.5px 0 var(--yellow);
+}
+
+.dv-opp-card.is-out {
+  opacity: 0.52;
+  filter: grayscale(0.7);
+}
+
+.dv-opp-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.dv-opp-name {
+  font-size: 0.86rem;
+  font-weight: 850;
+  color: var(--t1);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.dv-state-chip {
+  font-size: 0.68rem;
+  font-weight: 900;
+  padding: 2px 8px;
+  border-radius: 999px;
+  border: 1.5px solid var(--border-ink);
+  white-space: nowrap;
+}
+.dv-state-chip.is-turn { background: var(--green); color: #ffffff; }
+.dv-state-chip.is-win  { background: var(--yellow); color: #111111; }
+.dv-state-chip.is-out  { background: var(--coral-tint); color: #b91c1c; }
+
+.dv-tiles-row,
+.dv-my-tiles-row {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+
+.dv-my-tiles-row {
+  justify-content: center;
+  gap: 9px;
+  min-height: 76px;
+}
+
+/* ── 검정/흰색 타일 (캐주얼 잉크-팝 입체 블록) ── */
+.dv-tile {
+  position: relative;
+  width: 44px;
+  height: 62px;
+  border-radius: 9px;
+  border: 2px solid var(--border-ink);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--font);
+  font-size: 1.25rem;
+  font-weight: 900;
+  box-shadow: 0 3px 0 #09090b;
+  transition: transform 0.12s ease, box-shadow 0.12s ease, border-color 0.12s ease;
+  padding: 0;
+  flex-shrink: 0;
+}
+
+.dv-tile.is-mine {
+  width: 50px;
+  height: 70px;
+  font-size: 1.38rem;
+}
+
+.dv-tile.is-black {
+  background: #1e2433;
+  color: #f8fafc;
+}
+
+.dv-tile.is-white {
+  background: #ffffff;
+  color: #111111;
+}
+
+.dv-tile.is-hidden.is-black .dv-tile-num {
+  color: #64748b;
+  font-size: 1rem;
+}
+
+.dv-tile.is-hidden.is-white .dv-tile-num {
+  color: #94a3b8;
+  font-size: 1rem;
+}
+
+.dv-tile.is-targetable {
+  cursor: pointer;
+  border-color: var(--green);
+  box-shadow: 0 3px 0 var(--green);
+}
+
+.dv-tile.is-targetable:hover {
+  transform: translateY(-4px);
+  box-shadow: 0 6px 0 var(--green);
+}
+
+.dv-tile.is-mine.is-revealed {
+  outline: 2.5px solid #f59e0b;
+  outline-offset: 2px;
+}
+
+.dv-tile-tag {
+  position: absolute;
+  top: -7px;
+  right: -5px;
+  background: var(--green);
+  color: #ffffff;
+  border: 1.5px solid var(--border-ink);
+  border-radius: 999px;
+  font-size: 0.56rem;
+  font-weight: 900;
+  padding: 1px 5px;
+  line-height: 1.1;
+  pointer-events: none;
+}
+
+.dv-tile-tag.is-open {
+  background: #f59e0b;
+  color: #111111;
+}
+
+/* ── 중앙 안내 & 뽑기/스톱 액션 바 ── */
+.dv-center-bar {
+  background: var(--bg-subtle);
+  border: 2px solid var(--border-ink);
+  border-radius: var(--radius-lg);
+  padding: 10px 14px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+
+.dv-log-banner {
+  font-size: 0.85rem;
+  font-weight: 800;
+  color: var(--t1);
+  text-align: center;
+  line-height: 1.35;
+}
+
+.dv-action-strip {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  min-height: 36px;
+}
+
+.dv-act-btn {
+  padding: 7px 16px;
+  border-radius: 10px;
+  border: 2px solid var(--border-ink);
+  box-shadow: var(--shadow-ink-sm);
+  font-size: 0.86rem;
+  font-weight: 850;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  transition: transform 0.1s ease, box-shadow 0.1s ease, opacity 0.15s ease;
+}
+.dv-act-btn:hover:not(:disabled) {
+  transform: translate(-1px, -1px);
+  box-shadow: var(--shadow-ink);
+}
+.dv-act-btn:active:not(:disabled) {
+  transform: translate(1.5px, 1.5px);
+  box-shadow: none;
+}
+.dv-act-btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+  box-shadow: none;
+}
+.dv-act-btn.is-black { background: #1e2433; color: #f8fafc; }
+.dv-act-btn.is-white { background: #ffffff; color: #111111; }
+.dv-act-btn.is-stop  { background: var(--green); color: #ffffff; }
+
+.dv-prompt-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 12px;
+  border-radius: 999px;
+  border: 2px solid var(--border-ink);
+  background: var(--bg-card);
+  color: var(--t1);
+  font-size: 0.8rem;
+  font-weight: 850;
+}
+.dv-prompt-pill.is-hit  { background: var(--green-tint); color: var(--green-deep); }
+.dv-prompt-pill.is-warn { background: var(--coral-tint); color: #b91c1c; }
+
+/* ── 내 타일 랙 ── */
+.dv-my-rack-card {
+  background: var(--bg-subtle);
+  border: 2px solid var(--border-ink);
+  border-radius: var(--radius-lg);
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.dv-my-rack-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.dv-my-rack-title {
+  font-size: 0.82rem;
+  font-weight: 850;
+  color: var(--t2);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.dv-my-rack-title i { color: var(--green); }
+
+.dv-my-rack-status {
+  font-size: 0.78rem;
+  font-weight: 900;
+  color: var(--green-deep);
+}
+
+.dv-joker-slot-btn {
+  width: 30px;
+  height: 54px;
+  border-radius: 8px;
+  border: 2px dashed var(--green);
+  background: var(--green-tint);
+  color: var(--green-deep);
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.85rem;
+  transition: transform 0.1s ease, background 0.12s ease;
+}
+.dv-joker-slot-btn:hover {
+  transform: translateY(-2px);
+  background: var(--green);
+  color: #ffffff;
+}
+
+/* ── 숫자 선택 키패드 & 규칙 모달 ── */
+.dv-guess-modal,
+.dv-rules-modal {
+  position: fixed;
+  inset: 0;
+  background: var(--overlay-scrim);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 1000;
+}
+.dv-guess-modal.hidden,
+.dv-rules-modal.hidden {
+  display: none !important;
+}
+
+.dv-guess-card,
+.dv-rules-content {
+  width: 92%;
+  max-width: 380px;
+  padding: 16px 18px;
+  border-radius: var(--radius-xl);
+  background: var(--bg-card);
+  border: 2.5px solid var(--border-ink);
+  box-shadow: var(--shadow-ink-lg);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.dv-rules-content {
+  max-width: 460px;
+}
+
+.dv-guess-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 0.96rem;
+  font-weight: 900;
+  color: var(--t1);
+}
+
+.dv-keypad-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+}
+
+.dv-key-btn {
+  height: 44px;
+  border-radius: 10px;
+  border: 2px solid var(--border-ink);
+  background: var(--bg-subtle);
+  color: var(--t1);
+  font-size: 1.05rem;
+  font-weight: 900;
+  cursor: pointer;
+  box-shadow: var(--shadow-ink-xs);
+  transition: transform 0.1s ease, background 0.12s ease;
+}
+.dv-key-btn:hover {
+  background: var(--green-tint);
+  color: var(--green-deep);
+  transform: translate(-1px, -1px);
+}
+.dv-key-btn:active {
+  transform: translate(1px, 1px);
+  box-shadow: none;
+}
+.dv-key-btn.is-joker {
+  grid-column: span 4;
+  background: var(--yellow-tint);
+  color: #854d0e;
+}
+
+.dv-rules-body {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-size: 0.84rem;
+  line-height: 1.5;
+  color: var(--t2);
+}
+.dv-rules-body strong {
+  color: var(--t1);
+}
+
+/* 다크모드 보정 */
+[data-theme="dark"] .davinci-board,
+[data-theme="dark"] .dv-guess-card,
+[data-theme="dark"] .dv-rules-content {
+  background: var(--bg-card);
+  border-color: var(--border-ink);
+}
+[data-theme="dark"] .dv-opp-card,
+[data-theme="dark"] .dv-center-bar,
+[data-theme="dark"] .dv-my-rack-card {
+  background: var(--bg-subtle);
+  border-color: var(--border-ink);
+}
+[data-theme="dark"] .dv-opp-card.is-turn {
+  background: var(--green-tint);
+}
+[data-theme="dark"] .dv-opp-card.is-win {
+  background: var(--yellow-tint);
+}
+[data-theme="dark"] .dv-key-btn.is-joker {
+  color: var(--yellow);
+}
+[data-theme="dark"] .dv-prompt-pill.is-warn,
+[data-theme="dark"] .dv-state-chip.is-out {
+  color: var(--coral);
+}
+
+@media (max-width: 640px) {
+  .davinci-board { padding: 12px; gap: 10px; }
+  .dv-opponents-grid { grid-template-columns: 1fr; }
+  .dv-tile { width: 38px; height: 54px; font-size: 1.1rem; }
+  .dv-tile.is-mine { width: 42px; height: 60px; font-size: 1.2rem; }
+}
