@@ -49,12 +49,12 @@ const Sound = (() => {
   window.addEventListener('touchstart', _unlock, { once: true, passive: true });
 
   /* ═══════════════════════════════════════════════════════════════════
-     BGM 신디사이저 엔진 (모던 웜 일렉트릭 피아노 · 칠 라운지 그루브)
-     - 8비트 칩튠 느낌 대신 부드러운 로즈/펠트 건반 + 스테레오 에코 공간감 적용
+     BGM 신디사이저 엔진 (브라이트 시티팝 아케이드 라운지 그루브)
+     - 맑은 마림바·일렉트릭 건반 + 바운스 핑거 베이스 + 섬세한 브러시/림샷 포켓 리듬
      ═══════════════════════════════════════════════════════════════════ */
   let _currentTrack = 'lobby';
-  let _baseInterval = 156; // 16분음표 약 96 BPM (자연스럽고 여유 있는 템포)
-  let _currentInterval = 156;
+  let _baseInterval = 138; // 16분음표 약 108 BPM (경쾌하고 중독성 있는 라운지 템포)
+  let _currentInterval = 138;
   let _bgmFilter = null;
   let _bgmDelayL = null;
   let _bgmDelayR = null;
@@ -65,50 +65,49 @@ const Sound = (() => {
     return 440 * Math.pow(2, (midi - 69) / 12);
   }
 
-  // 1. 로비 8마디(128스텝) 코지 라운지 일렉트릭 피아노 루프
-  // (Fmaj9 -> G13sus4 -> Em9 -> Am11 -> Dm9 -> G13 -> Cmaj9 -> Gm9/C13)
-  // 여유 있는 음 길이와 여백으로 레트로 스타카토 없이 자연스럽게 흐르는 선율
+  // 1. 로비 8마디(128스텝) 브라이트 시티 라운지 루프
+  // (Gmaj9 -> A13 -> F#m11 -> Bm9 -> Em9 -> A13 -> Dmaj9 -> Am9/D13)
   const LOBBY_LEAD_MIDI = [
-    // Bar 1: Fmaj9 (E5 . . G5 | A5 . . . | G5 . E5 . | C5 . D5 .)
-    76, 0, 0, 79, 81, 0, 0, 0, 79, 0, 76, 0, 72, 0, 74, 0,
-    // Bar 2: G13sus4 (D5 . . E5 | G5 . . . | E5 . D5 . | B4 . . .)
-    74, 0, 0, 76, 79, 0, 0, 0, 76, 0, 74, 0, 71, 0, 0, 0,
-    // Bar 3: Em9 (B4 . . D5 | E5 . . G5 | F#5 . E5 . | D5 . B4 .)
-    71, 0, 0, 74, 76, 0, 0, 79, 78, 0, 76, 0, 74, 0, 71, 0,
-    // Bar 4: Am11 (C5 . . . | . . B4 A4 | G4 . A4 . | C5 . E5 .)
-    72, 0, 0, 0, 0, 0, 71, 69, 67, 0, 69, 0, 72, 0, 76, 0,
-    // Bar 5: Dm9 (F5 . . . | E5 . D5 . | C5 . D5 . | E5 . G5 .)
-    77, 0, 0, 0, 76, 0, 74, 0, 72, 0, 74, 0, 76, 0, 79, 0,
-    // Bar 6: G13 (E5 . . D5 | B4 . . . | A4 . B4 . | D5 . G5 .)
-    76, 0, 0, 74, 71, 0, 0, 0, 69, 0, 71, 0, 74, 0, 79, 0,
-    // Bar 7: Cmaj9 (E5 . . . | . . D5 C5 | B4 . C5 . | D5 . E5 .)
-    76, 0, 0, 0, 0, 0, 74, 72, 71, 0, 72, 0, 74, 0, 76, 0,
-    // Bar 8: Gm9 -> C13 (D5 . . Bb4 | A4 . . . | G4 . . . | . . E4 G4)
-    74, 0, 0, 70, 69, 0, 0, 0, 67, 0, 0, 0, 0, 0, 64, 67
+    // Bar 1: Gmaj9
+    74, 0, 78, 0, 81, 0, 79, 78, 0, 74, 76, 78, 81, 0, 0, 0,
+    // Bar 2: A13
+    79, 0, 78, 0, 76, 0, 74, 76, 0, 71, 74, 76, 78, 0, 0, 0,
+    // Bar 3: F#m11
+    76, 0, 78, 0, 81, 0, 78, 0, 76, 0, 74, 0, 73, 0, 74, 0,
+    // Bar 4: Bm9
+    78, 0, 0, 76, 74, 0, 71, 0, 69, 0, 71, 74, 0, 76, 78, 0,
+    // Bar 5: Em9
+    79, 0, 0, 78, 76, 0, 74, 71, 67, 0, 69, 71, 74, 0, 76, 0,
+    // Bar 6: A13
+    78, 0, 79, 0, 81, 0, 83, 0, 81, 0, 78, 0, 76, 0, 74, 0,
+    // Bar 7: Dmaj9
+    78, 0, 0, 0, 0, 0, 76, 74, 76, 0, 78, 0, 81, 0, 78, 74,
+    // Bar 8: Am9 -> D13
+    76, 0, 0, 74, 72, 0, 0, 0, 74, 0, 76, 0, 78, 0, 0, 0
   ];
 
-  // 8마디 웜 핑거 베이스 (둥글고 여운 있는 어쿠스틱/일렉 베이스 라인)
+  // 8마디 바운스 핑거 베이스 (옥타브 & 5도 그루브)
   const LOBBY_BASS_MIDI = [
-    41, 0, 0, 0, 0, 0, 48, 0, 41, 0, 0, 0, 45, 0, 48, 0, // F2
-    43, 0, 0, 0, 0, 0, 50, 0, 43, 0, 0, 0, 47, 0, 43, 0, // G2
-    40, 0, 0, 0, 0, 0, 47, 0, 40, 0, 0, 0, 43, 0, 47, 0, // E2
-    45, 0, 0, 0, 0, 0, 52, 0, 45, 0, 0, 0, 48, 0, 45, 43, // A2 -> G2
-    38, 0, 0, 0, 0, 0, 45, 0, 38, 0, 0, 0, 41, 0, 45, 0, // D2
-    43, 0, 0, 0, 0, 0, 50, 0, 43, 0, 0, 0, 47, 0, 41, 0, // G2
-    48, 0, 0, 0, 0, 0, 55, 0, 48, 0, 0, 0, 47, 0, 45, 0, // C3
-    43, 0, 0, 0, 0, 0, 48, 0, 48, 0, 0, 0, 0, 0, 43, 45  // Gm9 -> C13
+    43, 0, 0, 0, 0, 0, 50, 0, 43, 0, 0, 43, 47, 0, 50, 0, // G2
+    45, 0, 0, 0, 0, 0, 52, 0, 45, 0, 0, 45, 49, 0, 52, 0, // A2
+    42, 0, 0, 0, 0, 0, 49, 0, 42, 0, 0, 42, 45, 0, 49, 0, // F#2
+    47, 0, 0, 0, 0, 0, 54, 0, 47, 0, 0, 47, 50, 0, 45, 0, // B2
+    40, 0, 0, 0, 0, 0, 47, 0, 40, 0, 0, 40, 43, 0, 47, 0, // E2
+    45, 0, 0, 0, 0, 0, 52, 0, 45, 0, 0, 45, 43, 0, 42, 0, // A2 -> walkdown
+    38, 0, 0, 0, 0, 0, 45, 0, 38, 0, 0, 38, 42, 0, 45, 0, // D2
+    45, 0, 0, 0, 0, 0, 52, 0, 50, 0, 0, 50, 45, 0, 42, 0  // Am9 -> D13
   ];
 
-  // 풍성하고 부드러운 4성 로즈 피아노 보이싱
+  // 글래시 로즈 4성 재즈-팝 코드 보이싱
   const LOBBY_CHORD_VOICINGS = [
-    [60, 64, 67, 69], // Fmaj9 (C4, E4, G4, A4)
-    [60, 62, 67, 71], // G13sus4
+    [59, 62, 66, 69], // Gmaj9
+    [61, 64, 67, 71], // A13
+    [57, 59, 61, 64], // F#m11
+    [57, 61, 62, 66], // Bm9
     [59, 62, 66, 67], // Em9
-    [60, 62, 64, 67], // Am11
-    [60, 64, 65, 69], // Dm9
-    [59, 64, 65, 69], // G13
-    [59, 62, 64, 67], // Cmaj9
-    [58, 62, 64, 69]  // Gm9 / C13
+    [61, 64, 66, 67], // A13
+    [57, 61, 64, 66], // Dmaj9
+    [60, 64, 66, 71]  // Am9 / D13
   ];
 
   // 2. 끝말잇기 전용 모던 플럭 4마디(64스텝) 트랙 (Am9 -> Fmaj7 -> Dm9 -> Em7)
@@ -199,11 +198,11 @@ const Sound = (() => {
     _bgmPlaying = true;
     _bgmStep = 0;
 
-    _baseInterval = (track === 'wordchain') ? 132 : 156;
+    _baseInterval = (track === 'wordchain') ? 132 : 138;
     _currentInterval = _baseInterval;
 
     _ensureBgmBus(ctx);
-    const cutoff = (track === 'wordchain') ? 2600 : 1900;
+    const cutoff = (track === 'wordchain') ? 2600 : 2450;
     _bgmFilter.frequency.setValueAtTime(cutoff, ctx.currentTime);
     _bgmMasterGain.gain.setTargetAtTime(_bgmVolume * 0.30, ctx.currentTime, 0.06);
 
@@ -274,7 +273,7 @@ const Sound = (() => {
           ? Math.max(0.22, stepDur * (1.2 + restSteps * 0.45))
           : Math.max(0.45, stepDur * (2.2 + restSteps * 0.72));
 
-        // 퓨어 사인 + 아주 미세한 디튠 코러스 사인파로 유기적 일렉트릭 피아노 톤 구현
+        // 맑은 사인파 + 부드러운 트라이앵글 바디로 산뜻한 마림바/로즈 리드 톤 구현
         const osc1 = ctx.createOscillator();
         const osc2 = ctx.createOscillator();
         const g1 = ctx.createGain();
@@ -283,20 +282,20 @@ const Sound = (() => {
         osc1.type = 'sine';
         osc1.frequency.setValueAtTime(freq, t);
 
-        osc2.type = 'sine';
-        osc2.frequency.setValueAtTime(freq * 1.0022, t);
+        osc2.type = isWordchain ? 'sine' : 'triangle';
+        osc2.frequency.setValueAtTime(freq * 1.0018, t);
 
-        const peak1 = isWordchain ? 0.14 : 0.19;
-        const peak2 = isWordchain ? 0.05 : 0.075;
-        const attack = isWordchain ? 0.012 : 0.022;
+        const peak1 = isWordchain ? 0.14 : 0.18;
+        const peak2 = isWordchain ? 0.05 : 0.055;
+        const attack = isWordchain ? 0.012 : 0.014;
 
         g1.gain.setValueAtTime(0.0001, t);
         g1.gain.linearRampToValueAtTime(peak1, t + attack);
         g1.gain.exponentialRampToValueAtTime(0.0001, t + dur);
 
         g2.gain.setValueAtTime(0.0001, t);
-        g2.gain.linearRampToValueAtTime(peak2, t + attack + 0.006);
-        g2.gain.exponentialRampToValueAtTime(0.0001, t + dur * 0.85);
+        g2.gain.linearRampToValueAtTime(peak2, t + attack + 0.004);
+        g2.gain.exponentialRampToValueAtTime(0.0001, t + dur * 0.65);
 
         osc1.connect(g1);
         osc2.connect(g2);
@@ -369,17 +368,18 @@ const Sound = (() => {
         bOsc.stop(t + bDur + 0.03);
       }
 
-      // ── 4. 극도로 절제된 어쿠스틱 브러시 포켓 리듬 ──
-      const isKick = isWordchain ? (barStep % 4 === 0) : (barStep === 0 || barStep === 6 || barStep === 8);
+      // ── 4. 경쾌하고 산뜻한 어쿠스틱 림샷 & 셰이커 포켓 리듬 ──
+      const isKick = isWordchain ? (barStep % 4 === 0) : (barStep === 0 || barStep === 6 || barStep === 8 || barStep === 11);
       if (isKick) {
         const kOsc = ctx.createOscillator();
         const kGain = ctx.createGain();
         kOsc.type = 'sine';
-        kOsc.frequency.setValueAtTime(92, t);
-        kOsc.frequency.exponentialRampToValueAtTime(44, t + 0.085);
+        kOsc.frequency.setValueAtTime(98, t);
+        kOsc.frequency.exponentialRampToValueAtTime(46, t + 0.085);
 
+        const kickVol = isWordchain ? 0.16 : (barStep === 11 ? 0.08 : 0.14);
         kGain.gain.setValueAtTime(0.0001, t);
-        kGain.gain.linearRampToValueAtTime(isWordchain ? 0.16 : 0.13, t + 0.008);
+        kGain.gain.linearRampToValueAtTime(kickVol, t + 0.007);
         kGain.gain.exponentialRampToValueAtTime(0.0001, t + 0.105);
 
         kOsc.connect(kGain);
@@ -390,29 +390,44 @@ const Sound = (() => {
 
       const isSnare = (barStep === 4 || barStep === 12);
       if (isSnare) {
+        if (!isWordchain) {
+          // 따뜻한 어쿠스틱 림 클릭(사이드스틱)으로 세련된 리듬감 부여
+          const rimOsc = ctx.createOscillator();
+          const rimGain = ctx.createGain();
+          rimOsc.type = 'triangle';
+          rimOsc.frequency.setValueAtTime(860, t);
+          rimOsc.frequency.exponentialRampToValueAtTime(420, t + 0.025);
+          rimGain.gain.setValueAtTime(0.0001, t);
+          rimGain.gain.linearRampToValueAtTime(0.055, t + 0.003);
+          rimGain.gain.exponentialRampToValueAtTime(0.0001, t + 0.032);
+          rimOsc.connect(rimGain);
+          rimGain.connect(_bgmMasterGain);
+          rimOsc.start(t);
+          rimOsc.stop(t + 0.04);
+        }
         const noise = _getNoiseBuffer(ctx);
         if (noise) {
           const nSrc = ctx.createBufferSource();
           nSrc.buffer = noise;
           const bp = ctx.createBiquadFilter();
           bp.type = 'bandpass';
-          bp.frequency.setValueAtTime(1350, t);
-          bp.Q.setValueAtTime(0.9, t);
+          bp.frequency.setValueAtTime(1650, t);
+          bp.Q.setValueAtTime(0.85, t);
 
           const nGain = ctx.createGain();
           nGain.gain.setValueAtTime(0.0001, t);
-          nGain.gain.linearRampToValueAtTime(isWordchain ? 0.048 : 0.026, t + 0.006);
-          nGain.gain.exponentialRampToValueAtTime(0.0001, t + 0.075);
+          nGain.gain.linearRampToValueAtTime(isWordchain ? 0.048 : 0.022, t + 0.006);
+          nGain.gain.exponentialRampToValueAtTime(0.0001, t + 0.068);
 
           nSrc.connect(bp);
           bp.connect(nGain);
           nGain.connect(_bgmMasterGain);
           nSrc.start(t);
-          nSrc.stop(t + 0.085);
+          nSrc.stop(t + 0.08);
         }
       }
 
-      const isHat = (barStep % 4 === 2) || (isWordchain && barStep % 2 === 0 && !isKick);
+      const isHat = isWordchain ? ((barStep % 4 === 2) || (barStep % 2 === 0 && !isKick)) : (barStep % 2 === 0);
       if (isHat) {
         const noise = _getNoiseBuffer(ctx);
         if (noise) {

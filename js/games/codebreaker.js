@@ -352,9 +352,9 @@ const CodeBreakerGame = (() => {
 
         if (targetPlayer.tiles.every(t => t.revealed)) {
           targetPlayer.eliminated = true;
-          _state.lastActionMsg = `${curPlayer.name} 님이 ${targetPlayer.name} 님의 ${colorKr} [${label}] 적중 · 탈락!`;
+          _state.lastActionMsg = `${curPlayer.name} 님이 ${targetPlayer.name} 님의 ${colorKr} 타일을 [${label}]로 지목해 적중 · 탈락!`;
         } else {
-          _state.lastActionMsg = `${curPlayer.name} 님이 ${targetPlayer.name} 님의 ${colorKr} [${label}] 타일을 맞혔습니다!`;
+          _state.lastActionMsg = `${curPlayer.name} 님이 ${targetPlayer.name} 님의 ${colorKr} 타일을 [${label}]로 지목해 적중!`;
         }
 
         _state.eventSeq = (_state.eventSeq || 0) + 1;
@@ -362,8 +362,11 @@ const CodeBreakerGame = (() => {
           seq: _state.eventSeq,
           type: 'guess',
           actorId: curPlayer.id,
+          actorName: curPlayer.name,
           targetPlayerId: targetPlayer.id,
+          targetColor: meta.color,
           tileId: targetTile.id,
+          guessLabel: label,
           correct: true,
           revealedSelfTileId: null
         };
@@ -385,6 +388,7 @@ const CodeBreakerGame = (() => {
         _startTurnTimer();
       } else {
         const guessLabel = (guessVal === 'joker' || guessVal === '-') ? '-' : String(guessVal);
+        const targetColorKr = meta.color === 'black' ? '검정' : '흰색';
         let revealedNow = null;
         let revealedTileObj = null;
 
@@ -410,14 +414,17 @@ const CodeBreakerGame = (() => {
               revealedNow = _state.allTilesMap[pick.id];
             } else {
               _state.phase = 'pick_own_reveal';
-              _state.lastActionMsg = `${curPlayer.name} 님의 추리([${guessLabel}]) 빗나감! 공개할 내 타일을 선택하세요.`;
+              _state.lastActionMsg = `${curPlayer.name} 님이 ${targetPlayer.name} 님의 ${targetColorKr} 타일을 [${guessLabel}]로 지목했으나 빗나감! 공개할 내 타일을 선택하세요.`;
               _state.eventSeq = (_state.eventSeq || 0) + 1;
               _state.lastEvent = {
                 seq: _state.eventSeq,
                 type: 'guess',
                 actorId: curPlayer.id,
+                actorName: curPlayer.name,
                 targetPlayerId: targetPlayer.id,
+                targetColor: meta.color,
                 tileId: targetTile.id,
+                guessLabel,
                 correct: false,
                 revealedSelfTileId: null
               };
@@ -434,14 +441,17 @@ const CodeBreakerGame = (() => {
         const revStr = revealedNow
           ? `${revealedNow.color === 'black' ? '검정' : '흰색'} [${revealedNow.isJoker ? '-' : revealedNow.num}] 공개`
           : '공개할 타일 없음';
-        _state.lastActionMsg = `${curPlayer.name} 님의 추리([${guessLabel}]) 빗나감 · ${revStr}`;
+        _state.lastActionMsg = `${curPlayer.name} 님이 ${targetPlayer.name} 님의 ${targetColorKr} 타일을 [${guessLabel}]로 지목했으나 빗나감 · ${revStr}`;
         _state.eventSeq = (_state.eventSeq || 0) + 1;
         _state.lastEvent = {
           seq: _state.eventSeq,
           type: 'guess',
           actorId: curPlayer.id,
+          actorName: curPlayer.name,
           targetPlayerId: targetPlayer.id,
+          targetColor: meta.color,
           tileId: targetTile.id,
+          guessLabel,
           correct: false,
           revealedSelfTileId: revealedTileObj ? revealedTileObj.id : null
         };
@@ -932,10 +942,11 @@ const CodeBreakerGame = (() => {
             } else if (ev.type === 'draw' && String(ev.playerId) === String(opp.id) && ev.tileId === t.id) {
               animCls = ' is-sliding-in';
             } else if (ev.type === 'guess' && String(ev.targetPlayerId) === String(opp.id) && ev.tileId === t.id) {
+              const gTxt = _escapeHtml(ev.guessLabel != null ? ev.guessLabel : '?');
               animCls = ev.correct ? ' is-just-picked-hit' : ' is-just-picked-miss';
               fxBadgeHtml = ev.correct
-                ? '<span class="cb-fx-badge is-hit"><i class="fa-solid fa-hand-sparkles"></i> 적중!</span>'
-                : '<span class="cb-fx-badge is-miss"><i class="fa-solid fa-xmark"></i> 빗나감</span>';
+                ? `<span class="cb-fx-badge is-hit"><i class="fa-solid fa-crosshairs"></i> [${gTxt}] 적중!</span>`
+                : `<span class="cb-fx-badge is-miss"><i class="fa-solid fa-crosshairs"></i> [${gTxt}]? 빗나감</span>`;
             } else if ((ev.type === 'guess' && !ev.correct && ev.revealedSelfTileId === t.id && String(ev.actorId) === String(opp.id))
               || (ev.type === 'reveal_self' && String(ev.playerId) === String(opp.id) && ev.tileId === t.id)) {
               animCls = ' is-just-revealed-penalty';
@@ -1032,12 +1043,19 @@ const CodeBreakerGame = (() => {
           const isNew = _state.drawnTileId === t.id;
           const clickable = canPickOwn && !t.revealed;
           let myAnimCls = '';
+          let myFxBadgeHtml = '';
           if (isNewEv) {
             if (ev.type === 'deal') {
               myAnimCls = ' is-dealt';
             } else if ((ev.type === 'draw' || ev.type === 'place_joker')
               && String(ev.playerId) === String(me.id) && ev.tileId === t.id) {
               myAnimCls = ' is-sliding-in';
+            } else if (ev.type === 'guess' && String(ev.targetPlayerId) === String(me.id) && ev.tileId === t.id) {
+              const gTxt = _escapeHtml(ev.guessLabel != null ? ev.guessLabel : '?');
+              myAnimCls = ev.correct ? ' is-just-picked-hit' : ' is-just-picked-miss';
+              myFxBadgeHtml = ev.correct
+                ? `<span class="cb-fx-badge is-hit"><i class="fa-solid fa-crosshairs"></i> [${gTxt}] 적중!</span>`
+                : `<span class="cb-fx-badge is-miss"><i class="fa-solid fa-crosshairs"></i> [${gTxt}]? 빗나감</span>`;
             } else if ((ev.type === 'guess' && !ev.correct && ev.revealedSelfTileId === t.id && String(ev.actorId) === String(me.id))
               || (ev.type === 'reveal_self' && String(ev.playerId) === String(me.id) && ev.tileId === t.id)) {
               myAnimCls = ' is-just-revealed-penalty';
@@ -1047,6 +1065,7 @@ const CodeBreakerGame = (() => {
             <div class="cb-tile is-mine is-${m.color} ${t.revealed ? 'is-revealed' : ''} ${clickable ? 'is-targetable' : ''}${myAnimCls}" style="--cb-idx:${idx};" data-tid="${_escapeHtml(t.id)}">
               <span class="cb-tile-num">${m.isJoker ? '-' : m.num}</span>
               ${t.revealed ? '<span class="cb-tile-tag is-open">공개</span>' : (isNew ? '<span class="cb-tile-tag">NEW</span>' : '')}
+              ${myFxBadgeHtml}
             </div>
           `;
         }).join('');

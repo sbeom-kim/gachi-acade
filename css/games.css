@@ -5243,19 +5243,19 @@
 
 .cb-fx-badge {
   position: absolute;
-  top: -18px;
+  top: -24px;
   left: 50%;
   transform: translateX(-50%);
-  padding: 2px 7px;
+  padding: 2px 8px;
   border-radius: 999px;
   border: 1.5px solid var(--border-ink);
-  font-size: 0.62rem;
+  font-size: 0.66rem;
   font-weight: 900;
   white-space: nowrap;
   pointer-events: none;
   box-shadow: var(--shadow-ink-xs);
-  z-index: 8;
-  animation: cbFxFloatUp 0.9s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  z-index: 12;
+  animation: cbFxFloatUp 1.85s cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
 
 .cb-fx-badge.is-hit {
@@ -5617,9 +5617,10 @@
 
 @keyframes cbFxFloatUp {
   0%   { opacity: 0; transform: translate(-50%, 6px) scale(0.7); }
-  22%  { opacity: 1; transform: translate(-50%, -6px) scale(1.08); }
-  75%  { opacity: 1; transform: translate(-50%, -14px) scale(1); }
-  100% { opacity: 0; transform: translate(-50%, -22px) scale(0.92); }
+  14%  { opacity: 1; transform: translate(-50%, -4px) scale(1.08); }
+  26%  { opacity: 1; transform: translate(-50%, -6px) scale(1); }
+  80%  { opacity: 1; transform: translate(-50%, -10px) scale(1); }
+  100% { opacity: 0; transform: translate(-50%, -18px) scale(0.94); }
 }
 
 @keyframes cbSlotPulse {
