@@ -1,10 +1,9 @@
 /**
  * tilerummy.js - 가치아케이드 타일 러미 (Tile Rummy)
- * 2~4인 실시간 라이브 2D 그리드 테이블 + 자유 정렬 2열 타일 랙 + 꾹 누르기 묶음 드래그
+ * 공식 웹게임 스타일 자유 펠트 테이블 + 실시간 P2P 라이브 중계 + 2열 타일 랙
  * - 4색(빨강/파랑/주황/검정) 1~13 각 2세트(104장) + 와일드(★) 2장 = 총 106장
- * - 최초 등록 30점 규칙, 등록 후 자유로운 테이블 분할·재배치·와일드 재활용 정통 룰
- * - 테이블 타일 잡기·이동·내려놓기 전 과정을 P2P로 모든 참가자에게 실시간 중계
- * - PC 마우스 & 모바일 터치 통합 포인터 드래그 + 320ms 꾹 누르기 연결 묶음 들기 + 원탭 호환
+ * - 격자 없는 자유 펠트 테이블: 아무 곳이나 놓으면 자동 정렬·옆 덱 자동 밀림·유효 나머지 자동 합치기
+ * - 0.32초 꾹 누르기: 누른 타일부터 오른쪽 묶음 전체 들기 (PC 마우스·모바일 터치 완벽 대응)
  */
 const TileRummyGame = (() => {
   'use strict';
@@ -17,11 +16,8 @@ const TileRummyGame = (() => {
   const COLORS = ['red', 'blue', 'amber', 'black'];
   const COLOR_ORDER = { red: 0, blue: 1, amber: 2, black: 3, joker: 4 };
 
-  const GRID_ROWS = 7;
-  const GRID_COLS = 16;
   const RACK_ROWS = 2;
   const MIN_RACK_COLS = 14;
-
   const INITIAL_HAND_SIZE = 14;
   const INITIAL_MELD_MIN_POINTS = 30;
   const TURN_SECONDS = 60;
@@ -35,58 +31,61 @@ const TileRummyGame = (() => {
   let _isHost = false;
 
   let _state = {
-    players: [],         // { id, name, isBot, avatarIcon, avatarColor, tiles: [tileId], hasMelded: false, eliminated: false }
-    deck: [],            // 남은 타일 ID 배열
-    tableGrid: {},       // "r,c" -> tileId (실시간 라이브 테이블)
-    turnStartGrid: {},   // "r,c" -> tileId (이번 턴 시작 스냅샷 — 호스트 권위 검증/원복 기준)
-    allTilesMap: {},     // tileId -> { id, color, num, isJoker, copy, variant? }
+    players: [],          // { id, name, isBot, avatarIcon, avatarColor, tiles: [tileId], hasMelded: false, eliminated: false }
+    deck: [],             // 남은 타일 ID 배열
+    tableMelds: [],       // [{ id: 'm1', tiles: [tileId, ...] }] (자유 펠트 위 실시간 세트 목록)
+    turnStartMelds: [],   // [{ id, tiles }] (이번 턴 시작 스냅샷 — 호스트 권위 검증/원복 기준)
+    allTilesMap: {},      // tileId -> { id, color, num, isJoker, copy, variant? }
     currentTurnIdx: 0,
-    phase: 'playing',    // 'playing' | 'gameover'
+    phase: 'playing',     // 'playing' | 'gameover'
     winnerId: null,
     consecutivePasses: 0,
     lastPlayedTileIds: [],
     eventSeq: 0,
-    lastEvent: null,     // { seq, type, actorId, count, winnerId }
+    lastEvent: null,
     roundCount: 1,
     finalScores: null
   };
 
-  // 개인 2열 랙 자유 배치 상태 (턴이 바뀌어도 내가 정리한 위치 그대로 유지!)
+  // 개인 2열 랙 자유 배치 상태 (상대 턴에도 내 정리 위치 유지!)
   let _rackCols = MIN_RACK_COLS;
-  let _rackGrid = {};          // "r,c" -> tileId (r: 0..1)
-  let _rackSortMode = 'color'; // 'color'(123) | 'num'(777)
+  let _rackGrid = {};           // "r,c" -> tileId (r: 0..1)
+  let _rackSortMode = 'color';  // 'color'(123) | 'num'(777)
 
   // 현재 내 턴 드래프트 & 실행취소 스택
   let _turnStartHandSet = new Set();
-  let _turnStartGridIds = new Set();
+  let _turnStartTableIds = new Set();
+  let _turnStartLockedMeldSigs = new Set(); // 최초 등록 전 수정 불가 판별용
   let _draftBaseSeq = -1;
-  let _undoStack = [];         // [{ tableGrid, rackGrid }]
+  let _undoStack = [];          // [{ tableMelds, rackGrid }]
+  let _meldSeqCounter = 1;
 
   // 실시간 원격 플레이어 호버 미리보기 및 최근 이동 강조
-  let _remoteHover = null;     // { actorId, tiles: [tileId], r, c }
+  let _remoteHover = null;      // { actorId, tiles, targetType, meldId, index }
+  let _localHoverPreview = null;// { targetType: 'meld'|'between'|'end', meldId, index }
   let _recentMovedIds = new Set();
   let _recentMovedTimer = null;
   let _lastHoverSendTs = 0;
   let _lastHoverKey = '';
+  let _lastHoverSoundTs = 0;
 
-  // 통합 포인터 드래그 + 320ms 꾹 누르기 묶음 들기 + 원탭 선택
+  // 통합 포인터 드래그 + 320ms 꾹 누르기 + 원탭 선택
   let _pointerState = null;
   let _dragGhostEl = null;
-  let _tapSelected = null;     // { source: 'rack'|'table', tileIds: [id], originCells: [{r,c,id}] }
+  let _tapSelected = null;      // { source: 'rack'|'table', tileIds: [id], meldId?, rackCells? }
 
   let _turnTimer = null;
   let _botTimer = null;
   let _endTimer = null;
+  let _turnChimeTimer = null;
   let _turnTimeLeft = TURN_SECONDS;
   let _pendingActionLock = false;
   let _playedEventSeq = 0;
   let _lastReportedTurnId = null;
   let _lastNotifiedTurnKey = '';
-  let _lastHoverSoundTs = 0;
-  let _turnChimeTimer = null;
 
   /* ═══════════════════════════════════════════════════════════════════
-     1. 덱 생성 & 2D 그리드 / 정통 세트 검증 엔진
+     1. 덱 생성 & 정통 세트(Group / Run) 검증 엔진
      ═══════════════════════════════════════════════════════════════════ */
   function _buildDeck() {
     const map = {};
@@ -131,6 +130,20 @@ const TileRummyGame = (() => {
     return out;
   }
 
+  function _cloneMelds(melds) {
+    return (melds || [])
+      .filter(m => m && Array.isArray(m.tiles) && m.tiles.length > 0)
+      .map(m => ({ id: m.id, tiles: [...m.tiles] }));
+  }
+
+  function _getMeldsTileIds(melds) {
+    const ids = [];
+    (melds || []).forEach(m => {
+      if (m && Array.isArray(m.tiles)) m.tiles.forEach(tid => ids.push(tid));
+    });
+    return ids;
+  }
+
   function _getGridTileIds(grid) {
     const ids = [];
     if (!grid) return ids;
@@ -140,126 +153,6 @@ const TileRummyGame = (() => {
     return ids;
   }
 
-  /**
-   * 2D 그리드에서 가로로 연속된 모든 세트(Segment) 추출
-   */
-  function _extractMeldsFromGrid(grid, rows = GRID_ROWS, cols = GRID_COLS) {
-    const melds = [];
-    if (!grid) return melds;
-    for (let r = 0; r < rows; r++) {
-      let c = 0;
-      while (c < cols) {
-        const tid = grid[_cellKey(r, c)];
-        if (!tid) {
-          c++;
-          continue;
-        }
-        const startCol = c;
-        const cells = [];
-        const tiles = [];
-        while (c < cols && grid[_cellKey(r, c)]) {
-          const id = grid[_cellKey(r, c)];
-          cells.push({ r, c, id });
-          tiles.push(id);
-          c++;
-        }
-        melds.push({
-          id: `r${r}_c${startCol}`,
-          row: r,
-          startCol,
-          cells,
-          tiles
-        });
-      }
-    }
-    return melds;
-  }
-
-  /**
-   * 특정 좌표 (r, c)부터 오른쪽으로 붙어 있는 연결 묶음 추출
-   * - fromHereOnly=true(꾹 누르기/재탭): 선택한 타일부터 그 오른쪽 끝까지만 분리해 들기
-   */
-  function _getConnectedSegment(grid, r, c, maxCols, lockedSet = null, fromHereOnly = true) {
-    const centerId = grid[_cellKey(r, c)];
-    if (!centerId) return null;
-    if (lockedSet && lockedSet.has(centerId)) return null;
-
-    let left = c;
-    if (!fromHereOnly) {
-      while (left > 0) {
-        const prev = grid[_cellKey(r, left - 1)];
-        if (!prev || (lockedSet && lockedSet.has(prev))) break;
-        left--;
-      }
-    }
-    let right = c;
-    while (right < maxCols - 1) {
-      const next = grid[_cellKey(r, right + 1)];
-      if (!next || (lockedSet && lockedSet.has(next))) break;
-      right++;
-    }
-
-    const cells = [];
-    const tileIds = [];
-    for (let col = left; col <= right; col++) {
-      const id = grid[_cellKey(r, col)];
-      cells.push({ r, c: col, id });
-      tileIds.push(id);
-    }
-    return { row: r, startCol: left, cells, tileIds };
-  }
-
-  /**
-   * 테이블 세트 중간에서 타일을 뺐을 때 남은 조각들이 유효한 세트를 이루면 빈칸을 자동으로 닫아 합침
-   */
-  function _autoCollapseTableGapAfterRemoval(gridBefore, gridAfter, removedCells) {
-    if (!removedCells || removedCells.length === 0) return false;
-    const row = removedCells[0].r;
-    if (!removedCells.every(cell => cell.r === row)) return false;
-
-    const minC = Math.min(...removedCells.map(cell => cell.c));
-    const maxC = Math.max(...removedCells.map(cell => cell.c));
-
-    // 제거 전 같은 행의 원래 연속 구간 [segLeft .. segRight] 확인
-    let segLeft = minC;
-    while (segLeft > 0 && gridBefore[_cellKey(row, segLeft - 1)]) segLeft--;
-    let segRight = maxC;
-    while (segRight < GRID_COLS - 1 && gridBefore[_cellKey(row, segRight + 1)]) segRight++;
-
-    // 제거 후 남은 타일 수집 & 중간 빈칸(갭) 존재 여부 검사
-    const remainingIds = [];
-    let firstCol = -1;
-    let lastCol = -1;
-    for (let c = segLeft; c <= segRight; c++) {
-      const tid = gridAfter[_cellKey(row, c)];
-      if (tid) {
-        remainingIds.push(tid);
-        if (firstCol === -1) firstCol = c;
-        lastCol = c;
-      }
-    }
-
-    // 3장 미만이면 유효한 세트가 될 수 없고, 이미 빈칸 없이 붙어 있으면 합칠 필요 없음
-    if (remainingIds.length < 3 || firstCol === -1) return false;
-    const isAlreadyContiguous = (lastCol - firstCol + 1 === remainingIds.length);
-    if (isAlreadyContiguous) return false;
-
-    const check = _validateMeld(remainingIds, _state.allTilesMap, true);
-    if (!check.valid) return false;
-
-    // 유효한 나머지 세트 -> 왼쪽 기준점(firstCol)부터 빈칸 없이 하나로 합침
-    for (let c = segLeft; c <= segRight; c++) {
-      delete gridAfter[_cellKey(row, c)];
-    }
-    remainingIds.forEach((tid, idx) => {
-      gridAfter[_cellKey(row, firstCol + idx)] = tid;
-    });
-    return true;
-  }
-
-  /**
-   * 그룹 검증 (같은 숫자, 서로 다른 색, 3~4장)
-   */
   function _checkGroup(tileIds, map) {
     if (!tileIds || tileIds.length < 3 || tileIds.length > 4) return null;
     const metas = tileIds.map(id => map[id]).filter(Boolean);
@@ -282,9 +175,6 @@ const TileRummyGame = (() => {
     return { valid: true, type: 'group', points: targetNum * tileIds.length, orderedTiles: ordered, num: targetNum };
   }
 
-  /**
-   * 런 엄격 좌→우 순서 검증 (같은 색, 연속 오름차순 1~13, 13→1 순환 불가)
-   */
   function _checkRunStrictOrder(tileIds, map) {
     if (!tileIds || tileIds.length < 3 || tileIds.length > 13) return null;
     const metas = tileIds.map(id => map[id]).filter(Boolean);
@@ -310,9 +200,6 @@ const TileRummyGame = (() => {
     return { valid: true, type: 'run', color, startNum: base, endNum: base + len - 1, points, orderedTiles: [...tileIds] };
   }
 
-  /**
-   * 런 유연 정렬 검증 (봇 조합 탐색 및 랙 자동 정렬용)
-   */
   function _checkRunFlexible(tileIds, map) {
     if (!tileIds || tileIds.length < 3 || tileIds.length > 13) return null;
     const strict = _checkRunStrictOrder(tileIds, map);
@@ -374,86 +261,85 @@ const TileRummyGame = (() => {
   }
 
   /**
-   * 2D 그리드 기반 턴 확정 전체 정통 규칙 검증 (호스트 권위 검증)
+   * 턴 확정(Commit) 전체 정통 규칙 검증 (호스트 권위 검증)
    */
-  function _validateTurnCommit(turnStartGrid, origHand, nextGrid, hasMelded, map) {
-    const startIds = new Set(_getGridTileIds(turnStartGrid));
+  function _validateTurnCommit(turnStartMelds, origHand, nextMeldsRaw, hasMelded, map) {
+    const startIds = new Set(_getMeldsTileIds(turnStartMelds));
     const handSet = new Set(origHand || []);
 
+    const cleanMelds = [];
     const nextIds = new Set();
-    const cleanGrid = {};
-    for (const key of Object.keys(nextGrid || {})) {
-      const tid = nextGrid[key];
-      if (!tid) continue;
-      const parts = key.split(',');
-      const r = Number(parts[0]);
-      const c = Number(parts[1]);
-      if (!Number.isInteger(r) || !Number.isInteger(c) || r < 0 || r >= GRID_ROWS || c < 0 || c >= GRID_COLS) {
-        return { ok: false, reason: '유효하지 않은 테이블 좌표입니다.' };
+
+    for (let i = 0; i < (nextMeldsRaw || []).length; i++) {
+      const m = nextMeldsRaw[i];
+      if (!m || !Array.isArray(m.tiles) || m.tiles.length === 0) continue;
+      const tiles = [];
+      for (const tid of m.tiles) {
+        if (!map[tid]) return { ok: false, reason: '알 수 없는 타일이 있습니다.' };
+        if (nextIds.has(tid)) return { ok: false, reason: '중복된 타일이 있습니다.' };
+        if (!startIds.has(tid) && !handSet.has(tid)) return { ok: false, reason: '보유하지 않은 타일입니다.' };
+        nextIds.add(tid);
+        tiles.push(tid);
       }
-      if (!map[tid]) return { ok: false, reason: '알 수 없는 타일이 포함되어 있습니다.' };
-      if (nextIds.has(tid)) return { ok: false, reason: '중복된 타일이 있습니다.' };
-      if (!startIds.has(tid) && !handSet.has(tid)) return { ok: false, reason: '보유하지 않은 타일입니다.' };
-      nextIds.add(tid);
-      cleanGrid[_cellKey(r, c)] = tid;
+      cleanMelds.push({ id: m.id || `m_${Date.now()}_${i}`, tiles });
     }
 
-    // 1. 기존 테이블 타일이 모두 테이블에 남아 있어야 함
+    // 1. 기존 테이블 타일 유실 금지
     for (const tid of startIds) {
       if (!nextIds.has(tid)) {
         return { ok: false, reason: '기존 테이블 타일을 랙으로 가져갈 수 없습니다.' };
       }
     }
 
-    // 2. 내 손패에서 최소 1장 이상 내려놓아야 함
+    // 2. 최소 1장 이상 손패에서 내려놓아야 함
     const playedIds = [];
     for (const tid of nextIds) {
       if (handSet.has(tid)) playedIds.push(tid);
     }
     if (playedIds.length === 0) {
-      return { ok: false, reason: '타일을 1장 이상 내려놓아야 합니다.' };
+      return { ok: false, reason: '내 타일을 1장 이상 내려놓아야 합니다.' };
     }
 
-    // 3. 테이블 위 모든 가로 연속 세트가 유효해야 함
-    const melds = _extractMeldsFromGrid(cleanGrid);
-    const invalidMeldIds = [];
+    // 3. 모든 세트 유효성 검사
+    const normalizedMelds = [];
     let pureNewPoints = 0;
 
-    for (const m of melds) {
+    for (const m of cleanMelds) {
       const res = _validateMeld(m.tiles, map, true);
       if (!res.valid) {
-        invalidMeldIds.push(m.id);
+        return { ok: false, reason: '규칙에 맞지 않는 세트가 있습니다.' };
       }
-      m._res = res;
-    }
-    if (invalidMeldIds.length > 0) {
-      return { ok: false, reason: '규칙에 맞지 않는 타일 묶음이 있습니다.', invalidMeldIds };
+      normalizedMelds.push({
+        id: m.id,
+        tiles: res.orderedTiles,
+        _points: res.points
+      });
     }
 
-    // 4. 최초 등록(30점 규칙) 검증
+    // 4. 최초 30점 등록 규칙 검증
     if (!hasMelded) {
-      const origMeldsSig = _extractMeldsFromGrid(turnStartGrid)
+      const origSigs = _cloneMelds(turnStartMelds)
         .map(m => m.tiles.join(','))
         .sort();
-      const untouchedSig = [];
+      const untouchedSigs = [];
 
-      for (const m of melds) {
-        const hasHand = m.tiles.some(tid => handSet.has(tid));
-        const hasStart = m.tiles.some(tid => startIds.has(tid));
+      for (const nm of normalizedMelds) {
+        const hasHand = nm.tiles.some(tid => handSet.has(tid));
+        const hasStart = nm.tiles.some(tid => startIds.has(tid));
         if (hasHand && hasStart) {
           return { ok: false, reason: '최초 30점 등록 전에는 기존 세트에 붙일 수 없습니다.' };
         }
         if (hasStart) {
-          untouchedSig.push(m.tiles.join(','));
+          untouchedSigs.push(nm.tiles.join(','));
         } else {
-          pureNewPoints += m._res.points;
+          pureNewPoints += nm._points;
         }
       }
 
-      untouchedSig.sort();
-      if (untouchedSig.length !== origMeldsSig.length ||
-          untouchedSig.some((sig, i) => sig !== origMeldsSig[i])) {
-        return { ok: false, reason: '최초 등록 전에는 기존 테이블 세트를 변경할 수 없습니다.' };
+      untouchedSigs.sort();
+      if (untouchedSigs.length !== origSigs.length ||
+          untouchedSigs.some((s, i) => s !== origSigs[i])) {
+        return { ok: false, reason: '최초 등록 전에는 기존 세트를 수정할 수 없습니다.' };
       }
 
       if (pureNewPoints < INITIAL_MELD_MIN_POINTS) {
@@ -473,7 +359,7 @@ const TileRummyGame = (() => {
       reason: '',
       initialMeldPoints: pureNewPoints,
       playedIds,
-      cleanGrid,
+      normalizedMelds: normalizedMelds.map(m => ({ id: m.id, tiles: m.tiles })),
       nextHand
     };
   }
@@ -486,25 +372,35 @@ const TileRummyGame = (() => {
   }
 
   /**
-   * 2D 그리드의 지정 좌표에 타일 블록 배치 (필요 시 같은 행 인접 타일을 좌/우로 부드럽게 밀어 삽입)
+   * 랙 좌→우 묶음 추출 (꾹 누르기/재탭 시 선택 타일부터 오른쪽 끝까지만)
    */
-  function _placeBlockOnGrid(grid, maxRows, maxCols, targetR, targetC, tileIds, lockedSet = null, allowSwapSingle = false, origSingleCell = null) {
-    const L = tileIds.length;
-    if (L === 0 || targetR < 0 || targetR >= maxRows || L > maxCols) return null;
+  function _getRackSegmentFrom(grid, r, c, maxCols) {
+    const startId = grid[_cellKey(r, c)];
+    if (!startId) return null;
+    let right = c;
+    while (right < maxCols - 1 && grid[_cellKey(r, right + 1)]) {
+      right++;
+    }
+    const cells = [];
+    const tileIds = [];
+    for (let col = c; col <= right; col++) {
+      const id = grid[_cellKey(r, col)];
+      cells.push({ r, c: col, id });
+      tileIds.push(id);
+    }
+    return { row: r, startCol: c, cells, tileIds };
+  }
 
-    const startC = Math.max(0, Math.min(maxCols - L, targetC));
+  /**
+   * 2열 랙 배치 보조 (빈칸 없을 시 옆 타일 부드럽게 밀기, 1장 드롭 시 맞교환 가능)
+   */
+  function _placeBlockOnRackGrid(grid, targetR, targetC, tileIds, allowSwapSingle = false, origSingleCell = null) {
+    const L = tileIds.length;
+    if (L === 0 || targetR < 0 || targetR >= RACK_ROWS || L > _rackCols) return null;
+
+    const startC = Math.max(0, Math.min(_rackCols - L, targetC));
     const next = _cloneGrid(grid);
 
-    // 최초 등록 전에는 잠긴(기존 테이블) 타일 바로 옆에 붙이는 것도 차단
-    if (lockedSet && lockedSet.size > 0) {
-      const leftNeighbor = startC > 0 ? next[_cellKey(targetR, startC - 1)] : null;
-      const rightNeighbor = (startC + L < maxCols) ? next[_cellKey(targetR, startC + L)] : null;
-      if ((leftNeighbor && lockedSet.has(leftNeighbor)) || (rightNeighbor && lockedSet.has(rightNeighbor))) {
-        return null;
-      }
-    }
-
-    // 1. 목표 칸이 모두 비어 있으면 즉시 배치
     let allEmpty = true;
     for (let i = 0; i < L; i++) {
       if (next[_cellKey(targetR, startC + i)]) {
@@ -513,63 +409,44 @@ const TileRummyGame = (() => {
       }
     }
     if (allEmpty) {
-      for (let i = 0; i < L; i++) {
-        next[_cellKey(targetR, startC + i)] = tileIds[i];
-      }
+      for (let i = 0; i < L; i++) next[_cellKey(targetR, startC + i)] = tileIds[i];
       return { grid: next, startC };
     }
 
-    // 2. 랙에서 1장 이동 시 점유된 칸에 놓으면 깔끔하게 자리 맞교환(Swap)
     if (allowSwapSingle && L === 1 && origSingleCell) {
       const occupant = next[_cellKey(targetR, startC)];
-      if (occupant && (!lockedSet || !lockedSet.has(occupant))) {
+      if (occupant) {
         next[_cellKey(targetR, startC)] = tileIds[0];
         next[_cellKey(origSingleCell.r, origSingleCell.c)] = occupant;
         return { grid: next, startC };
       }
     }
 
-    // 3. 같은 행에서 점유된 타일들을 오른쪽(또는 왼쪽)으로 부드럽게 밀어 공간 확보
     const rowArr = [];
-    for (let c = 0; c < maxCols; c++) {
-      rowArr.push(next[_cellKey(targetR, c)] || null);
-    }
+    for (let c = 0; c < _rackCols; c++) rowArr.push(next[_cellKey(targetR, c)] || null);
 
-    // 오른쪽으로 밀기 시도
     const tryShiftRight = () => {
       const arr = [...rowArr];
-      // startC 이후 연속적으로 비어있지 않은 블록을 필요한 만큼 우측 이동
       const moving = [];
       let scan = startC;
-      while (scan < maxCols) {
+      while (scan < _rackCols) {
         if (arr[scan]) {
-          if (lockedSet && lockedSet.has(arr[scan])) return null;
           moving.push(arr[scan]);
           arr[scan] = null;
         }
-        // startC + L 이후에 moving을 전부 넣을 수 있는 연속 공간 확인
         const neededEnd = startC + L + moving.length;
-        if (neededEnd > maxCols) return null;
+        if (neededEnd > _rackCols) return null;
         if (scan + 1 >= neededEnd) break;
         scan++;
       }
-      // moving을 startC + L부터 배치
       for (let i = 0; i < moving.length; i++) {
         if (arr[startC + L + i]) return null;
         arr[startC + L + i] = moving[i];
       }
-      for (let i = 0; i < L; i++) {
-        arr[startC + i] = tileIds[i];
-      }
-      // 잠긴 타일과 인접 확인
-      if (lockedSet && lockedSet.size > 0) {
-        if (startC > 0 && arr[startC - 1] && lockedSet.has(arr[startC - 1])) return null;
-        if (startC + L < maxCols && arr[startC + L] && lockedSet.has(arr[startC + L])) return null;
-      }
+      for (let i = 0; i < L; i++) arr[startC + i] = tileIds[i];
       return arr;
     };
 
-    // 왼쪽으로 밀기 시도
     const tryShiftLeft = () => {
       const arr = [...rowArr];
       const endC = startC + L - 1;
@@ -577,7 +454,6 @@ const TileRummyGame = (() => {
       let scan = endC;
       while (scan >= 0) {
         if (arr[scan]) {
-          if (lockedSet && lockedSet.has(arr[scan])) return null;
           moving.unshift(arr[scan]);
           arr[scan] = null;
         }
@@ -590,93 +466,22 @@ const TileRummyGame = (() => {
         if (arr[startC - moving.length + i]) return null;
         arr[startC - moving.length + i] = moving[i];
       }
-      for (let i = 0; i < L; i++) {
-        arr[startC + i] = tileIds[i];
-      }
-      if (lockedSet && lockedSet.size > 0) {
-        if (startC > 0 && arr[startC - 1] && lockedSet.has(arr[startC - 1])) return null;
-        if (startC + L < maxCols && arr[startC + L] && lockedSet.has(arr[startC + L])) return null;
-      }
+      for (let i = 0; i < L; i++) arr[startC + i] = tileIds[i];
       return arr;
     };
 
     const shifted = tryShiftRight() || tryShiftLeft();
     if (!shifted) return null;
 
-    for (let c = 0; c < maxCols; c++) {
+    for (let c = 0; c < _rackCols; c++) {
       if (shifted[c]) next[_cellKey(targetR, c)] = shifted[c];
       else delete next[_cellKey(targetR, c)];
     }
     return { grid: next, startC };
   }
 
-  /**
-   * 여러 세트를 2D 테이블 그리드에 1칸 간격으로 깔끔하게 자동 배치 (봇용)
-   */
-  function _layoutMeldsOnGrid(meldTileArrays) {
-    const grid = {};
-    let r = 0;
-    let c = 0;
-
-    for (const tiles of meldTileArrays) {
-      if (!tiles || tiles.length === 0) continue;
-      if (c > 0 && c + tiles.length > GRID_COLS) {
-        r++;
-        c = 0;
-      }
-      if (r >= GRID_ROWS) {
-        // 공간이 빽빽할 경우 남은 빈 행 슬롯 탐색
-        let placed = false;
-        for (let rr = 0; rr < GRID_ROWS && !placed; rr++) {
-          for (let cc = 0; cc <= GRID_COLS - tiles.length; cc++) {
-            const res = _placeBlockOnGrid(grid, GRID_ROWS, GRID_COLS, rr, cc, tiles);
-            if (res) {
-              Object.keys(grid).forEach(k => delete grid[k]);
-              Object.assign(grid, res.grid);
-              placed = true;
-              break;
-            }
-          }
-        }
-        continue;
-      }
-      for (let i = 0; i < tiles.length; i++) {
-        grid[_cellKey(r, c + i)] = tiles[i];
-      }
-      c += tiles.length + 1; // 세트 간 1칸 공백 유지
-    }
-    return grid;
-  }
-
-  /**
-   * 기존 테이블 그리드를 최대한 보존하면서 새 세트를 빈 공간에 추가 (봇용)
-   */
-  function _appendMeldToGrid(grid, tiles) {
-    const L = tiles.length;
-    for (let r = 0; r < GRID_ROWS; r++) {
-      for (let c = 0; c <= GRID_COLS - L; c++) {
-        let ok = true;
-        // 좌우 1칸 여백까지 비어 있어야 기존 세트와 엉키지 않음
-        if (c > 0 && grid[_cellKey(r, c - 1)]) ok = false;
-        if (ok && c + L < GRID_COLS && grid[_cellKey(r, c + L)]) ok = false;
-        for (let i = 0; i < L && ok; i++) {
-          if (grid[_cellKey(r, c + i)]) ok = false;
-        }
-        if (ok) {
-          const next = _cloneGrid(grid);
-          for (let i = 0; i < L; i++) next[_cellKey(r, c + i)] = tiles[i];
-          return next;
-        }
-      }
-    }
-    // 빈 여백이 없으면 전체 깔끔하게 재배치
-    const all = _extractMeldsFromGrid(grid).map(m => m.tiles);
-    all.push(tiles);
-    return _layoutMeldsOnGrid(all);
-  }
-
   /* ═══════════════════════════════════════════════════════════════════
-     2. 개인 2열 타일 랙 배치 & 123 / 777 자동 정렬
+     2. 개인 2열 랙 배치 & 123 / 777 자동 정렬 (3장+ 세트만 띄고 나머지 밀착)
      ═══════════════════════════════════════════════════════════════════ */
   function _syncRackWithHand(handIds, forceSort = false) {
     const handSet = new Set(handIds || []);
@@ -688,15 +493,14 @@ const TileRummyGame = (() => {
       return;
     }
 
-    // 기존 사용자가 정리해 둔 위치 유지: 사라진 타일만 제거, 새로 들어온 타일은 빈 칸에 삽입
     const kept = new Set();
     const cleaned = {};
     Object.keys(_rackGrid).forEach(k => {
       const tid = _rackGrid[k];
       if (handSet.has(tid) && !kept.has(tid)) {
-        const parts = k.split(',');
-        const r = Number(parts[0]);
-        const c = Number(parts[1]);
+        const [rStr, cStr] = k.split(',');
+        const r = Number(rStr);
+        const c = Number(cStr);
         if (r >= 0 && r < RACK_ROWS && c >= 0 && c < _rackCols) {
           cleaned[k] = tid;
           kept.add(tid);
@@ -740,12 +544,10 @@ const TileRummyGame = (() => {
     const normals = (tileIds || []).filter(id => map[id] && !map[id].isJoker).sort(compareTiles);
     const jokers = (tileIds || []).filter(id => map[id] && map[id].isJoker);
 
-    // 1. 3장 이상 바로 낼 수 있는 유효 세트만 별도 묶음으로 추출, 나머지는 빈칸 없이 일괄 부착
     const playableGroups = [];
     const remainder = [];
 
     if (mode === 'num') {
-      // 777 모드: 숫자별 서로 다른 색 3~4장 그룹 추출
       const byNum = {};
       for (let n = 1; n <= 13; n++) byNum[n] = [];
       normals.forEach(id => byNum[map[id].num].push(id));
@@ -776,7 +578,6 @@ const TileRummyGame = (() => {
         pool.forEach(id => remainder.push(id));
       }
     } else {
-      // 123 모드: 색상별 3장 이상 연속 런 추출
       const byColor = {};
       COLORS.forEach(c => { byColor[c] = []; });
       normals.forEach(id => {
@@ -786,7 +587,6 @@ const TileRummyGame = (() => {
       COLORS.forEach(c => {
         let pool = byColor[c];
         while (pool.length >= 3) {
-          // 각 숫자 1개씩만 사용해 가장 긴 연속 런 찾기
           const byN = {};
           pool.forEach(id => {
             const num = map[id].num;
@@ -805,7 +605,6 @@ const TileRummyGame = (() => {
             }
           }
           if (curNums.length >= 3 && curNums.length > bestRun.length) bestRun = [...curNums];
-
           if (bestRun.length < 3) break;
 
           const pickedIds = [];
@@ -825,7 +624,6 @@ const TileRummyGame = (() => {
     remainder.sort(compareTiles);
     jokers.forEach(id => remainder.push(id));
 
-    // 2. 2열 랙 배치: 3장 이상 세트는 1칸 여백으로 띄우고, 나머지는 빈칸 없이 다 붙여 배치
     const totalTiles = (tileIds || []).length;
     const gapCount = playableGroups.length > 0 ? (remainder.length > 0 ? playableGroups.length : playableGroups.length - 1) : 0;
     _rackCols = Math.max(MIN_RACK_COLS, Math.ceil((totalTiles + gapCount + 2) / RACK_ROWS));
@@ -848,12 +646,10 @@ const TileRummyGame = (() => {
         nextGrid[_cellKey(r, c)] = tid;
         c++;
       });
-      // 다음 낼 수 있는 세트 또는 나머지 묶음 전 1칸만 띄움
       const hasMoreAfter = (idx < playableGroups.length - 1) || (remainder.length > 0);
       if (hasMoreAfter && c < _rackCols) c++;
     });
 
-    // 나머지 타일은 빈칸 없이 연속으로 촘촘히 붙여서 배치
     remainder.forEach(tid => {
       if (c >= _rackCols) {
         if (r < RACK_ROWS - 1) {
@@ -871,7 +667,89 @@ const TileRummyGame = (() => {
   }
 
   /* ═══════════════════════════════════════════════════════════════════
-     3. 초기화 & 생명주기
+     3. 자유 펠트 테이블 스마트 조작 (자동 정렬·삽입·분할·유효 나머지 합치기)
+     ═══════════════════════════════════════════════════════════════════ */
+  function _isMeldLockedForPlayer(meld) {
+    const me = _getMyPlayer();
+    if (!me || me.hasMelded || !meld) return false;
+    // 이번 턴 시작부터 있던 기존 테이블 타일이 섞인 세트는 잠김
+    return meld.tiles.some(tid => _turnStartTableIds.has(tid));
+  }
+
+  /**
+   * 테이블 세트에 타일 묶음 삽입 (사용자 편의 극대화:
+   * - 직접 지정한 위치가 바로 유효하면 그대로 유지
+   * - 그렇지 않고 _validateMeld(flexible)로 유효해지면 자동으로 올바른 자리에 정렬해 꽂아줌!
+   */
+  function _smartInsertIntoMeld(meld, insertIdx, tileIds) {
+    const clean = tileIds.filter(tid => !meld.tiles.includes(tid));
+    if (clean.length === 0) return;
+
+    const atExactPos = [...meld.tiles];
+    atExactPos.splice(Math.max(0, Math.min(atExactPos.length, insertIdx)), 0, ...clean);
+
+    const strictCheck = _validateMeld(atExactPos, _state.allTilesMap, true);
+    if (strictCheck.valid) {
+      // 그룹이면 색 순서대로 깔끔하게, 런이면 사용자가 지정한 정확한 순서(와일드 위치 등) 유지
+      meld.tiles = strictCheck.type === 'group' ? strictCheck.orderedTiles : atExactPos;
+      return;
+    }
+
+    // 지정 위치가 어긋났더라도 합쳐서 유효한 그룹/런이 되면 자동으로 올바른 순서로 맞춤
+    const flexCheck = _validateMeld(atExactPos, _state.allTilesMap, false);
+    if (flexCheck.valid) {
+      meld.tiles = flexCheck.orderedTiles;
+      return;
+    }
+
+    meld.tiles = atExactPos;
+  }
+
+  /**
+   * 테이블 세트 중간에서 타일(들)을 뺐을 때:
+   * - 원래 순서가 깨지지 않았거나(앞/뒤), 빼고 남은 조각들이 합쳐서 유효하면 1세트로 자동 합치기!
+   * - 뺐을 때 양쪽이 유효하지 않고 길이가 3장 이상 쪼개진 경우에만(예: 1-2-3-4-5에서 3 빼기) 두 갈래로 분리해 표시
+   */
+  function _removeTilesFromTableMeld(meldId, tileIdx, count) {
+    const mIdx = _state.tableMelds.findIndex(m => m.id === meldId);
+    if (mIdx < 0) return;
+    const meld = _state.tableMelds[mIdx];
+
+    const leftPart = meld.tiles.slice(0, tileIdx);
+    const rightPart = meld.tiles.slice(tileIdx + count);
+
+    if (leftPart.length === 0 && rightPart.length === 0) {
+      _state.tableMelds.splice(mIdx, 1);
+      return;
+    }
+    if (leftPart.length === 0) {
+      meld.tiles = rightPart;
+      return;
+    }
+    if (rightPart.length === 0) {
+      meld.tiles = leftPart;
+      return;
+    }
+
+    // 중간에서 타일을 빼낸 경우:
+    const combined = [...leftPart, ...rightPart];
+    const validRemain = _validateMeld(combined, _state.allTilesMap, true);
+    if (validRemain.valid) {
+      // 나머지로 동작(유효한 세트)되면 자동으로 하나로 합침!
+      meld.tiles = validRemain.type === 'group' ? validRemain.orderedTiles : combined;
+    } else {
+      // 유효한 단일 세트가 아니면 양쪽 조각을 자연스럽게 두 세트로 나눔 (원하는 쪽에 덧붙이기 쉬움)
+      _state.tableMelds.splice(
+        mIdx,
+        1,
+        { id: meld.id, tiles: leftPart },
+        { id: `m_${Date.now()}_${_meldSeqCounter++}`, tiles: rightPart }
+      );
+    }
+  }
+
+  /* ═══════════════════════════════════════════════════════════════════
+     4. 초기화 & 생명주기
      ═══════════════════════════════════════════════════════════════════ */
   function init(container, onResult, context) {
     _container = container;
@@ -897,6 +775,7 @@ const TileRummyGame = (() => {
     _rackGrid = {};
     _rackCols = MIN_RACK_COLS;
     _remoteHover = null;
+    _localHoverPreview = null;
     _recentMovedIds = new Set();
     _tapSelected = null;
     _cleanupPointerDrag();
@@ -945,6 +824,7 @@ const TileRummyGame = (() => {
     _lastReportedTurnId = null;
     _lastNotifiedTurnKey = '';
     _remoteHover = null;
+    _localHoverPreview = null;
     _tapSelected = null;
     if (typeof P2P !== 'undefined' && typeof P2P.offMessage === 'function') {
       P2P.offMessage(_onP2PMessage);
@@ -956,8 +836,8 @@ const TileRummyGame = (() => {
     const { map, deck } = _buildDeck();
     _state.allTilesMap = map;
     _state.deck = deck;
-    _state.tableGrid = {};
-    _state.turnStartGrid = {};
+    _state.tableMelds = [];
+    _state.turnStartMelds = [];
     _state.winnerId = null;
     _state.finalScores = null;
     _state.consecutivePasses = 0;
@@ -997,7 +877,7 @@ const TileRummyGame = (() => {
   }
 
   /* ═══════════════════════════════════════════════════════════════════
-     4. 호스트 권위 액션 처리 & 실시간 P2P 라이브 테이블 중계
+     5. 호스트 권위 액션 처리 & 실시간 라이브 P2P 중계
      ═══════════════════════════════════════════════════════════════════ */
   function _handleAction(payload, actorId) {
     if (!_isHost || !payload || _state.phase === 'gameover') return;
@@ -1006,12 +886,11 @@ const TileRummyGame = (() => {
 
     const act = payload.action;
 
-    // 1. 턴 확정
     if (act === 'commit_turn') {
       const check = _validateTurnCommit(
-        _state.turnStartGrid,
+        _state.turnStartMelds,
         curPlayer.tiles,
-        payload.tableGrid,
+        payload.tableMelds,
         curPlayer.hasMelded,
         _state.allTilesMap
       );
@@ -1025,8 +904,8 @@ const TileRummyGame = (() => {
       clearTimeout(_botTimer);
 
       const wasFirstMeld = !curPlayer.hasMelded;
-      _state.tableGrid = _cloneGrid(check.cleanGrid);
-      _state.turnStartGrid = _cloneGrid(check.cleanGrid);
+      _state.tableMelds = _cloneMelds(check.normalizedMelds);
+      _state.turnStartMelds = _cloneMelds(check.normalizedMelds);
       curPlayer.tiles = check.nextHand;
       curPlayer.hasMelded = true;
       _state.consecutivePasses = 0;
@@ -1046,12 +925,11 @@ const TileRummyGame = (() => {
       return;
     }
 
-    // 2. 타일 뽑기 / 패스 / 타임아웃 페널티 (진행 중이던 테이블 변경 원복 후 진행)
     if (act === 'draw_pass' || act === 'timeout_penalty') {
       clearInterval(_turnTimer);
       clearTimeout(_botTimer);
 
-      _state.tableGrid = _cloneGrid(_state.turnStartGrid);
+      _state.tableMelds = _cloneMelds(_state.turnStartMelds);
       _remoteHover = null;
 
       const drawCount = act === 'timeout_penalty' ? (payload.penaltyCount || 1) : 1;
@@ -1087,7 +965,7 @@ const TileRummyGame = (() => {
     _state.roundCount++;
     _state.eventSeq = (_state.eventSeq || 0) + 1;
     _state.lastEvent = evMeta ? { seq: _state.eventSeq, ...evMeta } : { seq: _state.eventSeq, type: 'turn' };
-    _state.turnStartGrid = _cloneGrid(_state.tableGrid);
+    _state.turnStartMelds = _cloneMelds(_state.tableMelds);
     const len = _state.players.length;
     for (let i = 1; i <= len; i++) {
       const idx = (_state.currentTurnIdx + i) % len;
@@ -1158,23 +1036,23 @@ const TileRummyGame = (() => {
       P2P.send({
         type: 'tilerummy_live',
         actorId: _myId,
-        tableGrid: _cloneGrid(_state.tableGrid),
+        tableMelds: _cloneMelds(_state.tableMelds),
         movedTileIds: [...movedTileIds],
         sfx: sfxKind
       });
     }
   }
 
-  function _broadcastLiveHover(tiles, r, c) {
+  function _broadcastLiveHover(tiles, preview) {
     if (typeof P2P === 'undefined' || typeof P2P.send !== 'function') return;
-    if (!tiles || tiles.length === 0) {
+    if (!tiles || tiles.length === 0 || !preview) {
       if (_lastHoverKey !== '') {
         _lastHoverKey = '';
         P2P.send({ type: 'tilerummy_hover', actorId: _myId, tiles: null });
       }
       return;
     }
-    const key = `${r},${c},${tiles.join('|')}`;
+    const key = `${preview.targetType}:${preview.meldId || ''}:${preview.index}:${tiles.join('|')}`;
     const now = Date.now();
     if (key === _lastHoverKey || now - _lastHoverSendTs < 65) return;
     _lastHoverKey = key;
@@ -1183,8 +1061,7 @@ const TileRummyGame = (() => {
       type: 'tilerummy_hover',
       actorId: _myId,
       tiles: [...tiles],
-      r,
-      c
+      preview
     });
   }
 
@@ -1194,14 +1071,14 @@ const TileRummyGame = (() => {
     if (_recentMovedIds.size > 0) {
       _recentMovedTimer = setTimeout(() => {
         _recentMovedIds = new Set();
-        const area = document.getElementById('tr-table-grid');
-        if (area) area.querySelectorAll('.is-fresh-drop').forEach(el => el.classList.remove('is-fresh-drop'));
+        const felt = document.getElementById('tr-table-felt');
+        if (felt) felt.querySelectorAll('.is-fresh-drop').forEach(el => el.classList.remove('is-fresh-drop'));
       }, 520);
     }
   }
 
   /* ═══════════════════════════════════════════════════════════════════
-     5. 턴 타이머 & 2D 그리드 전략 AI 봇
+     6. 턴 타이머 & 전략 AI 봇
      ═══════════════════════════════════════════════════════════════════ */
   function _startTurnTimer() {
     clearInterval(_turnTimer);
@@ -1243,50 +1120,44 @@ const TileRummyGame = (() => {
     if (!bot.hasMelded) {
       const bestPlan = _findBestHandMelds(bot.tiles, map, true);
       if (bestPlan && bestPlan.totalPoints >= INITIAL_MELD_MIN_POINTS && bestPlan.melds.length > 0) {
-        let nextGrid = _cloneGrid(_state.turnStartGrid);
-        bestPlan.melds.forEach(mTiles => {
-          nextGrid = _appendMeldToGrid(nextGrid, mTiles);
+        const nextMelds = _cloneMelds(_state.turnStartMelds);
+        bestPlan.melds.forEach((mTiles, idx) => {
+          nextMelds.push({ id: `bm_${Date.now()}_${idx}`, tiles: mTiles });
         });
-        _handleAction({ action: 'commit_turn', tableGrid: nextGrid }, bot.id);
+        _handleAction({ action: 'commit_turn', tableMelds: nextMelds }, bot.id);
       } else {
         _handleAction({ action: 'draw_pass' }, bot.id);
       }
       return;
     }
 
-    let melds = _extractMeldsFromGrid(_state.turnStartGrid).map(m => [...m.tiles]);
+    const workMelds = _cloneMelds(_state.turnStartMelds);
     let workHand = [...bot.tiles];
     let playedAny = false;
-    let touchedExisting = false;
-    let workGrid = _cloneGrid(_state.turnStartGrid);
 
-    // 1. 손패만으로 새 세트 추가
     const handPlan = _findBestHandMelds(workHand, map, false);
     if (handPlan && handPlan.melds.length > 0) {
       const used = new Set();
-      handPlan.melds.forEach(mTiles => {
-        melds.push([...mTiles]);
-        workGrid = _appendMeldToGrid(workGrid, mTiles);
+      handPlan.melds.forEach((mTiles, idx) => {
+        workMelds.push({ id: `bm_${Date.now()}_${idx}`, tiles: mTiles });
         mTiles.forEach(id => used.add(id));
       });
       workHand = workHand.filter(id => !used.has(id));
       playedAny = true;
     }
 
-    // 2. 기존 세트 확장
     let extended = true;
     while (extended && workHand.length > 0) {
       extended = false;
       for (let hi = 0; hi < workHand.length; hi++) {
         const tid = workHand[hi];
         let placed = false;
-        for (let bi = 0; bi < melds.length; bi++) {
-          const res = _validateMeld([...melds[bi], tid], map, false);
+        for (let bi = 0; bi < workMelds.length; bi++) {
+          const res = _validateMeld([...workMelds[bi].tiles, tid], map, false);
           if (res.valid) {
-            melds[bi] = res.orderedTiles;
+            workMelds[bi].tiles = res.orderedTiles;
             workHand.splice(hi, 1);
             playedAny = true;
-            touchedExisting = true;
             extended = true;
             placed = true;
             break;
@@ -1296,16 +1167,15 @@ const TileRummyGame = (() => {
       }
     }
 
-    // 3. 4장 이상 세트에서 1장 빌려 내 손패 2장과 새 세트 구성
     if (workHand.length >= 2) {
       let borrowed = true;
       while (borrowed && workHand.length >= 2) {
         borrowed = false;
-        for (let bi = 0; bi < melds.length && !borrowed; bi++) {
-          if (melds[bi].length < 4) continue;
-          for (let ti = 0; ti < melds[bi].length && !borrowed; ti++) {
-            const spareId = melds[bi][ti];
-            const rem = melds[bi].filter((_, idx) => idx !== ti);
+        for (let bi = 0; bi < workMelds.length && !borrowed; bi++) {
+          if (workMelds[bi].tiles.length < 4) continue;
+          for (let ti = 0; ti < workMelds[bi].tiles.length && !borrowed; ti++) {
+            const spareId = workMelds[bi].tiles[ti];
+            const rem = workMelds[bi].tiles.filter((_, idx) => idx !== ti);
             const remRes = _validateMeld(rem, map, false);
             if (!remRes.valid) continue;
 
@@ -1313,12 +1183,11 @@ const TileRummyGame = (() => {
               for (let b = a + 1; b < workHand.length && !borrowed; b++) {
                 const tRes = _validateMeld([spareId, workHand[a], workHand[b]], map, false);
                 if (tRes.valid) {
-                  melds[bi] = remRes.orderedTiles;
-                  melds.push(tRes.orderedTiles);
+                  workMelds[bi].tiles = remRes.orderedTiles;
+                  workMelds.push({ id: `bm_sp_${Date.now()}_${bi}`, tiles: tRes.orderedTiles });
                   const rmSet = new Set([workHand[a], workHand[b]]);
                   workHand = workHand.filter(id => !rmSet.has(id));
                   playedAny = true;
-                  touchedExisting = true;
                   borrowed = true;
                 }
               }
@@ -1329,10 +1198,9 @@ const TileRummyGame = (() => {
     }
 
     if (playedAny) {
-      const candidateGrid = touchedExisting ? _layoutMeldsOnGrid(melds) : workGrid;
-      const check = _validateTurnCommit(_state.turnStartGrid, bot.tiles, candidateGrid, true, map);
+      const check = _validateTurnCommit(_state.turnStartMelds, bot.tiles, workMelds, true, map);
       if (check.ok) {
-        _handleAction({ action: 'commit_turn', tableGrid: check.cleanGrid }, bot.id);
+        _handleAction({ action: 'commit_turn', tableMelds: check.normalizedMelds }, bot.id);
         return;
       }
     }
@@ -1450,7 +1318,7 @@ const TileRummyGame = (() => {
   }
 
   /* ═══════════════════════════════════════════════════════════════════
-     6. 내 턴 Undo / Reset & 포인터 드래그 + 320ms 꾹 누르기 묶음 들기
+     7. 드래프트 Undo/Reset & 자유 테이블·랙 통합 포인터 드래그
      ═══════════════════════════════════════════════════════════════════ */
   function _ensureTurnDraftBase(forceSortRack = false) {
     const me = _getMyPlayer();
@@ -1459,28 +1327,20 @@ const TileRummyGame = (() => {
     if (_draftBaseSeq !== _state.eventSeq) {
       _draftBaseSeq = _state.eventSeq;
       _turnStartHandSet = new Set(me.tiles);
-      _turnStartGridIds = new Set(_getGridTileIds(_state.turnStartGrid));
+      _turnStartTableIds = new Set(_getMeldsTileIds(_state.turnStartMelds));
+      _turnStartLockedMeldSigs = new Set(_cloneMelds(_state.turnStartMelds).map(m => m.tiles.join(',')));
       _undoStack = [];
       _tapSelected = null;
       _syncRackWithHand(me.tiles, forceSortRack);
     } else if (!_isMyTurn()) {
-      // 상대 턴이어도 내 랙의 타일 수 변경(드로우 등)만 동기화하며 사용자 수동 배치는 유지!
       _syncRackWithHand(me.tiles, false);
     }
-  }
-
-  function _pushUndo() {
-    _undoStack.push({
-      tableGrid: _cloneGrid(_state.tableGrid),
-      rackGrid: _cloneGrid(_rackGrid)
-    });
-    if (_undoStack.length > 50) _undoStack.shift();
   }
 
   function _undoLastMove() {
     if (!_isMyTurn() || _undoStack.length === 0) return;
     const prev = _undoStack.pop();
-    _state.tableGrid = prev.tableGrid;
+    _state.tableMelds = prev.tableMelds;
     _rackGrid = prev.rackGrid;
     _tapSelected = null;
     if (window.Sound && typeof Sound.playTileReset === 'function') Sound.playTileReset();
@@ -1490,7 +1350,7 @@ const TileRummyGame = (() => {
 
   function _resetTurnBoard() {
     if (!_isMyTurn() || _undoStack.length === 0) return;
-    _state.tableGrid = _cloneGrid(_state.turnStartGrid);
+    _state.tableMelds = _cloneMelds(_state.turnStartMelds);
     _syncRackWithHand([..._turnStartHandSet], false);
     _undoStack = [];
     _tapSelected = null;
@@ -1516,23 +1376,25 @@ const TileRummyGame = (() => {
       clearTimeout(_pointerState.longPressTimer);
     }
     _pointerState = null;
+    _localHoverPreview = null;
     if (_dragGhostEl && _dragGhostEl.parentNode) {
       _dragGhostEl.parentNode.removeChild(_dragGhostEl);
     }
     _dragGhostEl = null;
-    _clearDropPreviewClasses();
+    _clearRackPreviewClasses();
   }
 
-  function _onTilePointerDown(e, source, r, c, tileId) {
+  function _onTilePointerDown(e, meta) {
     if (_state.phase === 'gameover' || _pendingActionLock) return;
     if (e.button !== undefined && e.button !== 0) return;
 
     const myTurn = _isMyTurn();
     const me = _getMyPlayer();
 
-    if (source === 'table') {
+    if (meta.source === 'table') {
       if (!myTurn) return;
-      if (me && !me.hasMelded && _turnStartGridIds.has(tileId)) {
+      const meld = _state.tableMelds.find(m => m.id === meta.meldId);
+      if (me && !me.hasMelded && _isMeldLockedForPlayer(meld)) {
         if (window.Sound && typeof Sound.playTileInvalid === 'function') Sound.playTileInvalid();
         _pulseScoreMeter();
         return;
@@ -1542,7 +1404,6 @@ const TileRummyGame = (() => {
     e.preventDefault();
     e.stopPropagation();
 
-    // 손/마우스로 타일을 집는 순간 즉시 0ms 세라믹 터치 효과음 재생!
     if (window.Sound && typeof Sound.playTilePickup === 'function') {
       Sound.playTilePickup(false);
     }
@@ -1551,10 +1412,12 @@ const TileRummyGame = (() => {
     const ps = {
       pointerId: e.pointerId,
       isTouch,
-      source,
-      r,
-      c,
-      tileId,
+      source: meta.source,
+      meldId: meta.meldId || null,
+      tileIdx: meta.tileIdx ?? 0,
+      r: meta.r ?? 0,
+      c: meta.c ?? 0,
+      tileId: meta.tileId,
       startX: e.clientX,
       startY: e.clientY,
       curX: e.clientX,
@@ -1562,16 +1425,16 @@ const TileRummyGame = (() => {
       dragging: false,
       isGroup: false,
       pickupSfxPlayed: true,
-      liftedCells: [],    // [{ r, c, id }]
-      liftedIds: [],      // [id]
-      anchorOffset: 0,    // 잡은 타일이 묶음 내 몇 번째인지
-      savedTable: null,
+      liftedIds: [],
+      rackCells: [],
+      anchorOffset: 0,
+      savedMelds: null,
       savedRack: null,
-      lastHoverCellKey: '',
+      lastHoverKey: '',
       longPressTimer: null
     };
 
-    // 320ms 꾹 누르기 -> 옆에 연결된 타일 묶음 전부 한 번에 들기!
+    // 320ms 꾹 누르기 -> 선택한 타일부터 오른쪽 묶음 전체 들기!
     ps.longPressTimer = setTimeout(() => {
       if (!_pointerState || _pointerState !== ps || ps.dragging) return;
       _beginDragFromPointerState(ps, true);
@@ -1587,41 +1450,51 @@ const TileRummyGame = (() => {
       ps.longPressTimer = null;
     }
 
-    const me = _getMyPlayer();
-    const lockedSet = (ps.source === 'table' && me && !me.hasMelded) ? _turnStartGridIds : null;
-    const grid = ps.source === 'table' ? _state.tableGrid : _rackGrid;
-    const maxCols = ps.source === 'table' ? GRID_COLS : _rackCols;
-
-    let cells = [{ r: ps.r, c: ps.c, id: ps.tileId }];
+    let liftedIds = [ps.tileId];
     let anchorOffset = 0;
+    let rackCells = ps.source === 'rack' ? [{ r: ps.r, c: ps.c, id: ps.tileId }] : [];
 
     if (pickGroup) {
-      const seg = _getConnectedSegment(grid, ps.r, ps.c, maxCols, lockedSet, true);
-      if (seg && seg.cells.length > 1) {
-        cells = seg.cells;
-        anchorOffset = 0; // 잡은 타일이 묶음의 맨 왼쪽 시작점이 되어 오른쪽이 뒤따름
-        ps.isGroup = true;
+      if (ps.source === 'table') {
+        const meld = _state.tableMelds.find(m => m.id === ps.meldId);
+        if (meld) {
+          const tail = meld.tiles.slice(ps.tileIdx);
+          if (tail.length > 1) {
+            liftedIds = tail;
+            ps.isGroup = true;
+          }
+        }
+      } else {
+        const seg = _getRackSegmentFrom(_rackGrid, ps.r, ps.c, _rackCols);
+        if (seg && seg.cells.length > 1) {
+          liftedIds = seg.tileIds;
+          rackCells = seg.cells;
+          ps.isGroup = true;
+        }
       }
     } else if (_tapSelected && _tapSelected.source === ps.source && _tapSelected.tileIds.includes(ps.tileId) && _tapSelected.tileIds.length > 1) {
-      cells = _tapSelected.originCells;
-      anchorOffset = Math.max(0, cells.findIndex(x => x.id === ps.tileId));
+      liftedIds = [..._tapSelected.tileIds];
+      if (ps.source === 'rack') rackCells = [...(_tapSelected.rackCells || [])];
+      anchorOffset = Math.max(0, liftedIds.indexOf(ps.tileId));
       ps.isGroup = true;
     }
 
     ps.dragging = true;
-    ps.liftedCells = cells;
-    ps.liftedIds = cells.map(x => x.id);
+    ps.liftedIds = liftedIds;
+    ps.rackCells = rackCells;
     ps.anchorOffset = anchorOffset;
-    ps.savedTable = _cloneGrid(_state.tableGrid);
+    ps.savedMelds = _cloneMelds(_state.tableMelds);
     ps.savedRack = _cloneGrid(_rackGrid);
     _tapSelected = null;
 
-    // 원래 그리드에서 들어 올리기 (+ 테이블 중간 타일을 뺐을 때 나머지가 유효하면 자동 합치기)
-    cells.forEach(cell => {
-      delete grid[_cellKey(cell.r, cell.c)];
-    });
     if (ps.source === 'table') {
-      _autoCollapseTableGapAfterRemoval(ps.savedTable, _state.tableGrid, cells);
+      const meld = _state.tableMelds.find(m => m.id === ps.meldId);
+      const startIdx = meld ? meld.tiles.indexOf(liftedIds[0]) : -1;
+      if (meld && startIdx >= 0) {
+        _removeTilesFromTableMeld(meld.id, startIdx, liftedIds.length);
+      }
+    } else {
+      rackCells.forEach(cell => delete _rackGrid[_cellKey(cell.r, cell.c)]);
     }
 
     if (ps.isGroup) {
@@ -1630,10 +1503,8 @@ const TileRummyGame = (() => {
       if (window.Sound && typeof Sound.playTilePickup === 'function') Sound.playTilePickup(false);
     }
 
-    // 테이블에서 집은 경우 즉시 실시간 중계!
     if (ps.source === 'table' && _isMyTurn()) {
       _broadcastLiveTable(ps.isGroup ? 'group_pickup' : 'pickup', []);
-      _broadcastLiveHover(ps.liftedIds, ps.r, ps.c - anchorOffset);
     }
 
     _renderAllBoards();
@@ -1645,7 +1516,7 @@ const TileRummyGame = (() => {
     if (_dragGhostEl && _dragGhostEl.parentNode) _dragGhostEl.parentNode.removeChild(_dragGhostEl);
     const ghost = document.createElement('div');
     ghost.className = `tr-drag-ghost ${ps.isGroup ? 'is-group-lift' : ''}`;
-    ghost.innerHTML = ps.liftedIds.map(id => _renderTileInnerHtml(id, false)).join('');
+    ghost.innerHTML = ps.liftedIds.map(id => _renderTileHtml(id, false)).join('');
     document.body.appendChild(ghost);
     _dragGhostEl = ghost;
   }
@@ -1665,56 +1536,91 @@ const TileRummyGame = (() => {
     _dragGhostEl.style.transform = `translate3d(${clampedX}px, ${clampedY}px, 0)`;
   }
 
-  function _hitTestGridUnderPoint(clientX, clientY, anchorOffset, blockLen) {
-    const checkZone = (elId, zoneName, rows, cols) => {
-      const el = document.getElementById(elId);
-      if (!el || typeof el.getBoundingClientRect !== 'function') return null;
-      const rect = el.getBoundingClientRect();
-      if (clientX < rect.left - 8 || clientX > rect.right + 8 || clientY < rect.top - 8 || clientY > rect.bottom + 8) {
-        return null;
-      }
-      const cellW = rect.width / cols;
-      const cellH = rect.height / rows;
-      const rawR = Math.floor((clientY - rect.top) / cellH);
-      const rawC = Math.floor((clientX - rect.left) / cellW);
-      const r = Math.max(0, Math.min(rows - 1, rawR));
-      const c = Math.max(0, Math.min(cols - blockLen, rawC - anchorOffset));
-      return { zone: zoneName, r, c };
-    };
+  /**
+   * 자유 펠트 테이블 위 커서 좌표를 분석하여 가장 직관적인 삽입 대상 찾기:
+   * 1) 기존 세트 위(또는 타일 바로 좌/우 여유 16px 이내) -> 해당 세트의 정확한 타일 인덱스 삽입 (기존 세트는 옆으로 밀림)
+   * 2) 두 세트 사이 또는 줄 빈 공간 -> 해당 위치에 새 세트 생성 (뒤 세트들이 자동으로 옆으로 밀림)
+   */
+  function _hitTestFreeTableTarget(clientX, clientY) {
+    const felt = document.getElementById('tr-table-felt');
+    if (!felt || typeof felt.getBoundingClientRect !== 'function') return null;
+    const feltRect = felt.getBoundingClientRect();
+    if (clientX < feltRect.left - 12 || clientX > feltRect.right + 12 ||
+        clientY < feltRect.top - 12 || clientY > feltRect.bottom + 12) {
+      return null;
+    }
 
-    return checkZone('tr-table-grid', 'table', GRID_ROWS, GRID_COLS) ||
-           checkZone('tr-rack-grid', 'rack', RACK_ROWS, _rackCols);
+    const me = _getMyPlayer();
+    const meldEls = Array.from(felt.querySelectorAll('.tr-meld-cluster'));
+
+    // 1. 기존 세트 근처/내부 히트 판정 (앞뒤 16px 포함 -> 손쉽게 끝에 붙이기 가능!)
+    for (let mi = 0; mi < meldEls.length; mi++) {
+      const mEl = meldEls[mi];
+      const mRect = mEl.getBoundingClientRect();
+      if (clientY >= mRect.top - 12 && clientY <= mRect.bottom + 12 &&
+          clientX >= mRect.left - 16 && clientX <= mRect.right + 16) {
+        const meldId = mEl.dataset.mid;
+        const meldObj = _state.tableMelds.find(m => m.id === meldId);
+        if (meldObj && !(me && !me.hasMelded && _isMeldLockedForPlayer(meldObj))) {
+          const tileEls = Array.from(mEl.querySelectorAll('.tr-tile'));
+          let insertIdx = tileEls.length;
+          for (let ti = 0; ti < tileEls.length; ti++) {
+            const tRect = tileEls[ti].getBoundingClientRect();
+            const midX = tRect.left + tRect.width / 2;
+            if (clientX < midX) {
+              insertIdx = ti;
+              break;
+            }
+          }
+          return { zone: 'table', targetType: 'meld', meldId, index: insertIdx };
+        }
+      }
+    }
+
+    // 2. 세트와 세트 사이의 빈 공간 판정 -> 그 자리에 새 세트를 만들어 뒤 세트들을 자동으로 옆으로 밀어줌
+    let betweenIdx = meldEls.length;
+    for (let mi = 0; mi < meldEls.length; mi++) {
+      const mRect = meldEls[mi].getBoundingClientRect();
+      // 커서보다 아래쪽 줄에 있는 첫 세트 앞, 또는 같은 줄에서 커서 오른쪽에 있는 세트 앞
+      if (clientY < mRect.top - 8) {
+        betweenIdx = mi;
+        break;
+      }
+      if (clientY <= mRect.bottom + 8 && clientX < mRect.left) {
+        betweenIdx = mi;
+        break;
+      }
+    }
+
+    return {
+      zone: 'table',
+      targetType: betweenIdx < meldEls.length ? 'between' : 'end',
+      meldId: null,
+      index: betweenIdx
+    };
   }
 
-  function _clearDropPreviewClasses() {
-    const tg = document.getElementById('tr-table-grid');
+  function _hitTestRackCell(clientX, clientY, anchorOffset, blockLen) {
+    const el = document.getElementById('tr-rack-grid');
+    if (!el || typeof el.getBoundingClientRect !== 'function') return null;
+    const rect = el.getBoundingClientRect();
+    if (clientX < rect.left - 8 || clientX > rect.right + 8 || clientY < rect.top - 8 || clientY > rect.bottom + 8) {
+      return null;
+    }
+    const cellW = rect.width / _rackCols;
+    const cellH = rect.height / RACK_ROWS;
+    const r = Math.max(0, Math.min(RACK_ROWS - 1, Math.floor((clientY - rect.top) / cellH)));
+    const c = Math.max(0, Math.min(_rackCols - blockLen, Math.floor((clientX - rect.left) / cellW) - anchorOffset));
+    return { zone: 'rack', r, c };
+  }
+
+  function _clearRackPreviewClasses() {
     const rg = document.getElementById('tr-rack-grid');
-    [tg, rg].forEach(g => {
-      if (!g) return;
-      g.querySelectorAll('.is-drop-ok, .is-drop-bad').forEach(el => {
+    if (rg) {
+      rg.querySelectorAll('.is-drop-ok, .is-drop-bad').forEach(el => {
         el.classList.remove('is-drop-ok', 'is-drop-bad');
       });
-    });
-  }
-
-  function _canDropAtHit(hit, ps) {
-    if (!hit) return false;
-    const myTurn = _isMyTurn();
-    const me = _getMyPlayer();
-
-    if (hit.zone === 'table') {
-      if (!myTurn) return false;
-      const lockedSet = (me && !me.hasMelded) ? _turnStartGridIds : null;
-      return !!_placeBlockOnGrid(_state.tableGrid, GRID_ROWS, GRID_COLS, hit.r, hit.c, ps.liftedIds, lockedSet, false, null);
     }
-
-    if (hit.zone === 'rack') {
-      // 기존 테이블 타일(이번 턴 시작부터 있던 타일)은 내 랙으로 가져갈 수 없음
-      if (ps.liftedIds.some(tid => _turnStartGridIds.has(tid))) return false;
-      const origSingle = (ps.source === 'rack' && ps.liftedIds.length === 1) ? ps.liftedCells[0] : null;
-      return !!_placeBlockOnGrid(_rackGrid, RACK_ROWS, _rackCols, hit.r, hit.c, ps.liftedIds, null, true, origSingle);
-    }
-    return false;
   }
 
   function _onWindowPointerMove(e) {
@@ -1736,41 +1642,48 @@ const TileRummyGame = (() => {
     e.preventDefault();
     _updateDragGhostPosition(ps);
 
-    // 모바일에서 테이블 가장자리로 드래그 시 가로 자동 스크롤
-    const tableScroll = document.getElementById('tr-table-scroll');
-    if (tableScroll && typeof tableScroll.getBoundingClientRect === 'function') {
-      const sr = tableScroll.getBoundingClientRect();
-      if (ps.curY >= sr.top && ps.curY <= sr.bottom) {
-        if (ps.curX < sr.left + 32) tableScroll.scrollLeft -= 10;
-        else if (ps.curX > sr.right - 32) tableScroll.scrollLeft += 10;
-      }
-    }
-
     const hitY = ps.isTouch ? ps.curY - 28 : ps.curY;
-    const hit = _hitTestGridUnderPoint(ps.curX, hitY, ps.anchorOffset, ps.liftedIds.length);
-    const hoverKey = hit ? `${hit.zone}:${hit.r},${hit.c}` : '';
+    const myTurn = _isMyTurn();
 
-    if (hoverKey !== ps.lastHoverCellKey) {
-      ps.lastHoverCellKey = hoverKey;
-      _clearDropPreviewClasses();
+    let tableHit = null;
+    if (myTurn) {
+      tableHit = _hitTestFreeTableTarget(ps.curX, hitY);
+    }
+    const rackHit = !tableHit ? _hitTestRackCell(ps.curX, hitY, ps.anchorOffset, ps.liftedIds.length) : null;
 
-      if (hit) {
-        const ok = _canDropAtHit(hit, ps);
-        const gridEl = document.getElementById(hit.zone === 'table' ? 'tr-table-grid' : 'tr-rack-grid');
-        if (gridEl) {
-          for (let i = 0; i < ps.liftedIds.length; i++) {
-            const cellEl = gridEl.querySelector(`[data-rc="${hit.r},${hit.c + i}"]`);
-            if (cellEl) cellEl.classList.add(ok ? 'is-drop-ok' : 'is-drop-bad');
+    const hoverKey = tableHit
+      ? `table:${tableHit.targetType}:${tableHit.meldId || ''}:${tableHit.index}`
+      : (rackHit ? `rack:${rackHit.r},${rackHit.c}` : '');
+
+    if (hoverKey !== ps.lastHoverKey) {
+      ps.lastHoverKey = hoverKey;
+      _clearRackPreviewClasses();
+
+      if (tableHit) {
+        _localHoverPreview = tableHit;
+        _renderTableFelt();
+        if (window.Sound && typeof Sound.playTileSlide === 'function') Sound.playTileSlide(false);
+        _broadcastLiveHover(ps.liftedIds, tableHit);
+      } else {
+        if (_localHoverPreview) {
+          _localHoverPreview = null;
+          _renderTableFelt();
+        }
+        if (myTurn) _broadcastLiveHover(null, null);
+
+        if (rackHit) {
+          const cannotReturn = ps.liftedIds.some(tid => _turnStartTableIds.has(tid));
+          const origSingle = (ps.source === 'rack' && ps.liftedIds.length === 1) ? ps.rackCells[0] : null;
+          const ok = !cannotReturn && !!_placeBlockOnRackGrid(_rackGrid, rackHit.r, rackHit.c, ps.liftedIds, true, origSingle);
+          const rg = document.getElementById('tr-rack-grid');
+          if (rg) {
+            for (let i = 0; i < ps.liftedIds.length; i++) {
+              const cellEl = rg.querySelector(`[data-rc="${rackHit.r},${rackHit.c + i}"]`);
+              if (cellEl) cellEl.classList.add(ok ? 'is-drop-ok' : 'is-drop-bad');
+            }
           }
+          if (window.Sound && typeof Sound.playTileSlide === 'function') Sound.playTileSlide(false);
         }
-        if (window.Sound && typeof Sound.playTileSlide === 'function') Sound.playTileSlide();
-        if (hit.zone === 'table' && _isMyTurn()) {
-          _broadcastLiveHover(ps.liftedIds, hit.r, hit.c);
-        } else if (_isMyTurn()) {
-          _broadcastLiveHover(null);
-        }
-      } else if (_isMyTurn()) {
-        _broadcastLiveHover(null);
       }
     }
   }
@@ -1785,48 +1698,60 @@ const TileRummyGame = (() => {
     }
 
     if (!ps.dragging) {
-      // 짧은 탭 -> 선택 / 같은 타일 재탭 시 연결 묶음 전체 선택
-      _handleQuickTapTile(ps.source, ps.r, ps.c, ps.tileId);
+      _handleQuickTapTile(ps);
       _cleanupPointerDrag();
       return;
     }
 
     const hitY = ps.isTouch ? e.clientY - 28 : e.clientY;
-    const hit = _hitTestGridUnderPoint(e.clientX, hitY, ps.anchorOffset, ps.liftedIds.length);
-    const ok = _canDropAtHit(hit, ps);
     const myTurn = _isMyTurn();
-    const me = _getMyPlayer();
+    const tableHit = myTurn ? _hitTestFreeTableTarget(e.clientX, hitY) : null;
+    const rackHit = !tableHit ? _hitTestRackCell(e.clientX, hitY, ps.anchorOffset, ps.liftedIds.length) : null;
 
-    if (myTurn) _broadcastLiveHover(null);
+    if (myTurn) _broadcastLiveHover(null, null);
 
-    if (ok && hit) {
-      if (hit.zone === 'table') {
-        const lockedSet = (me && !me.hasMelded) ? _turnStartGridIds : null;
-        const placed = _placeBlockOnGrid(_state.tableGrid, GRID_ROWS, GRID_COLS, hit.r, hit.c, ps.liftedIds, lockedSet, false, null);
-        if (placed) {
-          _undoStack.push({ tableGrid: ps.savedTable, rackGrid: ps.savedRack });
-          if (_undoStack.length > 50) _undoStack.shift();
-          _state.tableGrid = placed.grid;
-          _markRecentMoved(ps.liftedIds);
-          if (window.Sound && typeof Sound.playTileDrop === 'function') Sound.playTileDrop(ps.liftedIds.length, false);
-          _broadcastLiveTable('drop', ps.liftedIds);
+    let committed = false;
+    if (tableHit) {
+      if (tableHit.targetType === 'meld') {
+        const destMeld = _state.tableMelds.find(m => m.id === tableHit.meldId);
+        if (destMeld) {
+          _smartInsertIntoMeld(destMeld, tableHit.index, ps.liftedIds);
+          committed = true;
         }
       } else {
-        const origSingle = (ps.source === 'rack' && ps.liftedIds.length === 1) ? ps.liftedCells[0] : null;
-        const placed = _placeBlockOnGrid(_rackGrid, RACK_ROWS, _rackCols, hit.r, hit.c, ps.liftedIds, null, true, origSingle);
-        if (placed) {
-          if (ps.source === 'table' && myTurn) {
-            _undoStack.push({ tableGrid: ps.savedTable, rackGrid: ps.savedRack });
-            if (_undoStack.length > 50) _undoStack.shift();
-            _broadcastLiveTable('drop', []);
-          }
-          _rackGrid = placed.grid;
-          if (window.Sound && typeof Sound.playTileDrop === 'function') Sound.playTileDrop(ps.liftedIds.length, false);
-        }
+        const newMeld = { id: `m_${Date.now()}_${_meldSeqCounter++}`, tiles: [...ps.liftedIds] };
+        const idx = Math.max(0, Math.min(_state.tableMelds.length, tableHit.index));
+        _state.tableMelds.splice(idx, 0, newMeld);
+        committed = true;
       }
-    } else {
-      // 원위치 복귀
-      _state.tableGrid = ps.savedTable;
+
+      if (committed) {
+        _undoStack.push({ tableMelds: ps.savedMelds, rackGrid: ps.savedRack });
+        if (_undoStack.length > 50) _undoStack.shift();
+        _markRecentMoved(ps.liftedIds);
+        if (window.Sound && typeof Sound.playTileDrop === 'function') Sound.playTileDrop(ps.liftedIds.length, false);
+        _broadcastLiveTable('drop', ps.liftedIds);
+      }
+    } else if (rackHit) {
+      const cannotReturn = ps.liftedIds.some(tid => _turnStartTableIds.has(tid));
+      const origSingle = (ps.source === 'rack' && ps.liftedIds.length === 1) ? ps.rackCells[0] : null;
+      const placed = !cannotReturn
+        ? _placeBlockOnRackGrid(_rackGrid, rackHit.r, rackHit.c, ps.liftedIds, true, origSingle)
+        : null;
+      if (placed) {
+        if (ps.source === 'table' && myTurn) {
+          _undoStack.push({ tableMelds: ps.savedMelds, rackGrid: ps.savedRack });
+          if (_undoStack.length > 50) _undoStack.shift();
+          _broadcastLiveTable('drop', []);
+        }
+        _rackGrid = placed.grid;
+        if (window.Sound && typeof Sound.playTileDrop === 'function') Sound.playTileDrop(ps.liftedIds.length, false);
+        committed = true;
+      }
+    }
+
+    if (!committed) {
+      _state.tableMelds = ps.savedMelds;
       _rackGrid = ps.savedRack;
       if (window.Sound && typeof Sound.playTileInvalid === 'function') Sound.playTileInvalid();
       if (ps.source === 'table' && myTurn) {
@@ -1842,10 +1767,10 @@ const TileRummyGame = (() => {
     const ps = _pointerState;
     if (!ps) return;
     if (ps.dragging) {
-      _state.tableGrid = ps.savedTable;
+      _state.tableMelds = ps.savedMelds;
       _rackGrid = ps.savedRack;
       if (_isMyTurn()) {
-        _broadcastLiveHover(null);
+        _broadcastLiveHover(null, null);
         if (ps.source === 'table') _broadcastLiveTable('reset', []);
       }
     }
@@ -1853,78 +1778,124 @@ const TileRummyGame = (() => {
     _renderAllBoards();
   }
 
-  function _handleQuickTapTile(source, r, c, tileId) {
-    const me = _getMyPlayer();
-    const lockedSet = (source === 'table' && me && !me.hasMelded) ? _turnStartGridIds : null;
-    const grid = source === 'table' ? _state.tableGrid : _rackGrid;
-    const maxCols = source === 'table' ? GRID_COLS : _rackCols;
+  function _handleQuickTapTile(ps) {
+    // 선택 상태에서 다른 테이블 세트 타일을 탭한 경우 -> 사용자 편의상 해당 세트 끝에 바로 붙이기!
+    if (_tapSelected && _tapSelected.source !== ps.source && ps.source === 'table' && _isMyTurn()) {
+      const destMeld = _state.tableMelds.find(m => m.id === ps.meldId);
+      const me = _getMyPlayer();
+      if (destMeld && !(me && !me.hasMelded && _isMeldLockedForPlayer(destMeld))) {
+        _moveTapSelectedToTable({ targetType: 'meld', meldId: destMeld.id, index: destMeld.tiles.length });
+        return;
+      }
+    }
 
-    if (_tapSelected && _tapSelected.source === source && _tapSelected.tileIds.length === 1 && _tapSelected.tileIds[0] === tileId) {
-      // 같은 타일 한 번 더 탭 -> 선택한 타일부터 그 오른쪽 끝 묶음 선택
-      const seg = _getConnectedSegment(grid, r, c, maxCols, lockedSet, true);
-      if (seg && seg.cells.length > 1) {
-        _tapSelected = { source, tileIds: seg.tileIds, originCells: seg.cells };
-        if (window.Sound && typeof Sound.playTileGroupPickup === 'function') Sound.playTileGroupPickup(false);
+    if (_tapSelected && _tapSelected.source === ps.source && _tapSelected.tileIds.length === 1 && _tapSelected.tileIds[0] === ps.tileId) {
+      // 재탭 -> 누른 타일부터 오른쪽 묶음 선택
+      if (ps.source === 'table') {
+        const meld = _state.tableMelds.find(m => m.id === ps.meldId);
+        if (meld) {
+          const tail = meld.tiles.slice(ps.tileIdx);
+          if (tail.length > 1) {
+            _tapSelected = { source: 'table', meldId: meld.id, tileIdx: ps.tileIdx, tileIds: tail };
+            if (window.Sound && typeof Sound.playTileGroupPickup === 'function') Sound.playTileGroupPickup(false);
+            _renderAllBoards();
+            return;
+          }
+        }
+        _tapSelected = null;
       } else {
+        const seg = _getRackSegmentFrom(_rackGrid, ps.r, ps.c, _rackCols);
+        if (seg && seg.cells.length > 1) {
+          _tapSelected = { source: 'rack', tileIds: seg.tileIds, rackCells: seg.cells };
+          if (window.Sound && typeof Sound.playTileGroupPickup === 'function') Sound.playTileGroupPickup(false);
+          _renderAllBoards();
+          return;
+        }
         _tapSelected = null;
       }
-    } else if (_tapSelected && _tapSelected.tileIds.includes(tileId)) {
+    } else if (_tapSelected && _tapSelected.tileIds.includes(ps.tileId)) {
       _tapSelected = null;
     } else {
-      _tapSelected = { source, tileIds: [tileId], originCells: [{ r, c, id: tileId }] };
+      if (ps.source === 'table') {
+        _tapSelected = { source: 'table', meldId: ps.meldId, tileIdx: ps.tileIdx, tileIds: [ps.tileId] };
+      } else {
+        _tapSelected = { source: 'rack', tileIds: [ps.tileId], rackCells: [{ r: ps.r, c: ps.c, id: ps.tileId }] };
+      }
     }
     _renderAllBoards();
   }
 
-  function _onEmptyCellClick(zone, r, c) {
-    if (!_tapSelected || _state.phase === 'gameover' || _pendingActionLock) return;
-    const myTurn = _isMyTurn();
-    const me = _getMyPlayer();
+  function _moveTapSelectedToTable(target) {
+    if (!_tapSelected || !_isMyTurn() || _pendingActionLock) return;
     const sel = _tapSelected;
+    const savedMelds = _cloneMelds(_state.tableMelds);
+    const savedRack = _cloneGrid(_rackGrid);
 
-    if (zone === 'table' && !myTurn) return;
-    if (zone === 'rack' && sel.tileIds.some(tid => _turnStartGridIds.has(tid))) {
+    if (sel.source === 'table') {
+      const srcMeld = _state.tableMelds.find(m => m.id === sel.meldId);
+      const startIdx = srcMeld ? srcMeld.tiles.indexOf(sel.tileIds[0]) : -1;
+      if (srcMeld && startIdx >= 0) {
+        _removeTilesFromTableMeld(srcMeld.id, startIdx, sel.tileIds.length);
+      }
+    } else {
+      (sel.rackCells || []).forEach(cell => delete _rackGrid[_cellKey(cell.r, cell.c)]);
+    }
+
+    if (target.targetType === 'meld') {
+      const destMeld = _state.tableMelds.find(m => m.id === target.meldId);
+      if (destMeld) {
+        _smartInsertIntoMeld(destMeld, target.index, sel.tileIds);
+      } else {
+        _state.tableMelds.push({ id: `m_${Date.now()}_${_meldSeqCounter++}`, tiles: [...sel.tileIds] });
+      }
+    } else {
+      const newMeld = { id: `m_${Date.now()}_${_meldSeqCounter++}`, tiles: [...sel.tileIds] };
+      const idx = Math.max(0, Math.min(_state.tableMelds.length, target.index ?? _state.tableMelds.length));
+      _state.tableMelds.splice(idx, 0, newMeld);
+    }
+
+    _undoStack.push({ tableMelds: savedMelds, rackGrid: savedRack });
+    if (_undoStack.length > 50) _undoStack.shift();
+    _markRecentMoved(sel.tileIds);
+    _tapSelected = null;
+    if (window.Sound && typeof Sound.playTileDrop === 'function') Sound.playTileDrop(sel.tileIds.length, false);
+    _broadcastLiveTable('drop', sel.tileIds);
+    _renderAllBoards();
+  }
+
+  function _onRackEmptyCellClick(r, c) {
+    if (!_tapSelected || _state.phase === 'gameover' || _pendingActionLock) return;
+    const sel = _tapSelected;
+    if (sel.tileIds.some(tid => _turnStartTableIds.has(tid))) {
       if (window.Sound && typeof Sound.playTileInvalid === 'function') Sound.playTileInvalid();
       return;
     }
 
-    const savedTable = _cloneGrid(_state.tableGrid);
+    const savedMelds = _cloneMelds(_state.tableMelds);
     const savedRack = _cloneGrid(_rackGrid);
-    const srcGrid = sel.source === 'table' ? _state.tableGrid : _rackGrid;
-    sel.originCells.forEach(cell => delete srcGrid[_cellKey(cell.r, cell.c)]);
     if (sel.source === 'table') {
-      _autoCollapseTableGapAfterRemoval(savedTable, _state.tableGrid, sel.originCells);
-    }
-
-    let placed = null;
-    if (zone === 'table') {
-      const lockedSet = (me && !me.hasMelded) ? _turnStartGridIds : null;
-      placed = _placeBlockOnGrid(_state.tableGrid, GRID_ROWS, GRID_COLS, r, c, sel.tileIds, lockedSet, false, null);
-      if (placed) {
-        _undoStack.push({ tableGrid: savedTable, rackGrid: savedRack });
-        _state.tableGrid = placed.grid;
-        _markRecentMoved(sel.tileIds);
-        if (window.Sound && typeof Sound.playTileDrop === 'function') Sound.playTileDrop(sel.tileIds.length, false);
-        _broadcastLiveTable('drop', sel.tileIds);
+      const srcMeld = _state.tableMelds.find(m => m.id === sel.meldId);
+      const startIdx = srcMeld ? srcMeld.tiles.indexOf(sel.tileIds[0]) : -1;
+      if (srcMeld && startIdx >= 0) {
+        _removeTilesFromTableMeld(srcMeld.id, startIdx, sel.tileIds.length);
       }
     } else {
-      placed = _placeBlockOnGrid(_rackGrid, RACK_ROWS, _rackCols, r, c, sel.tileIds, null, false, null);
-      if (placed) {
-        if (sel.source === 'table' && myTurn) {
-          _undoStack.push({ tableGrid: savedTable, rackGrid: savedRack });
-          _broadcastLiveTable('drop', []);
-        }
-        _rackGrid = placed.grid;
-        if (window.Sound && typeof Sound.playTileDrop === 'function') Sound.playTileDrop(sel.tileIds.length, false);
-      }
+      (sel.rackCells || []).forEach(cell => delete _rackGrid[_cellKey(cell.r, cell.c)]);
     }
 
+    const placed = _placeBlockOnRackGrid(_rackGrid, r, c, sel.tileIds, false, null);
     if (!placed) {
-      _state.tableGrid = savedTable;
+      _state.tableMelds = savedMelds;
       _rackGrid = savedRack;
       if (window.Sound && typeof Sound.playTileInvalid === 'function') Sound.playTileInvalid();
     } else {
+      if (sel.source === 'table' && _isMyTurn()) {
+        _undoStack.push({ tableMelds: savedMelds, rackGrid: savedRack });
+        _broadcastLiveTable('drop', []);
+      }
+      _rackGrid = placed.grid;
       _tapSelected = null;
+      if (window.Sound && typeof Sound.playTileDrop === 'function') Sound.playTileDrop(sel.tileIds.length, false);
     }
     _renderAllBoards();
   }
@@ -1939,14 +1910,13 @@ const TileRummyGame = (() => {
   }
 
   /* ═══════════════════════════════════════════════════════════════════
-     7. UI 셸 & 렌더링 (문구·배너 없는 깔끔하고 큼지막한 테이블 + 2열 랙)
+     8. UI 셸 & 자유 펠트 테이블 / 2열 랙 렌더링
      ═══════════════════════════════════════════════════════════════════ */
   function _renderShell() {
     if (!_container) return;
 
     _container.innerHTML = `
       <div class="tilerummy-wrap">
-        <!-- 상단 통일 HUD 바 -->
         <div class="tilerummy-hud-bar game-hud-bar">
           <div class="turn-indicator" id="tr-turn-indicator">
             <span class="turn-label" id="tr-turn-label">
@@ -1962,26 +1932,24 @@ const TileRummyGame = (() => {
           </div>
         </div>
 
-        <!-- 메인 게임판 (제목·문구 배너 없이 큼지막한 2D 테이블 + 2열 랙) -->
         <div class="tilerummy-board card">
           <div class="tr-players-bar" id="tr-players-bar"></div>
 
-          <!-- 큼지막한 2D 그리드 테이블 -->
+          <!-- 격자선 없는 자유 펠트 테이블 -->
           <div class="tr-table-zone" id="tr-table-zone">
             <div class="tr-table-scroll" id="tr-table-scroll">
-              <div class="tr-table-grid" id="tr-table-grid"></div>
+              <div class="tr-table-felt" id="tr-table-felt"></div>
             </div>
           </div>
 
-          <!-- 게임 종료 시에만 표시되는 컴팩트 점수 바 -->
           <div class="tr-gameover-bar hidden" id="tr-gameover-bar"></div>
 
-          <!-- 2열 개인 타일 랙 & 컴팩트 컨트롤 바 -->
+          <!-- 2열 자유 타일 랙 & 고정 컨트롤 바 -->
           <div class="tr-my-rack-card" id="tr-my-rack-card">
             <div class="tr-rack-toolbar" id="tr-rack-toolbar">
               <div class="tr-rack-tools-left">
-                <button type="button" class="tr-sort-btn active" id="btn-tr-sort-color" title="색상·연속별 2열 정렬">123</button>
-                <button type="button" class="tr-sort-btn" id="btn-tr-sort-num" title="숫자별 2열 정렬">777</button>
+                <button type="button" class="tr-sort-btn active" id="btn-tr-sort-color">123</button>
+                <button type="button" class="tr-sort-btn" id="btn-tr-sort-num">777</button>
               </div>
               <div class="tr-rack-tools-right" id="tr-action-row"></div>
             </div>
@@ -1991,7 +1959,6 @@ const TileRummyGame = (() => {
           </div>
         </div>
 
-        <!-- 규칙 안내 모달 (버튼 클릭 시에만 표시) -->
         <div class="tr-rules-modal hidden" id="tr-rules-modal">
           <div class="tr-rules-content card">
             <div class="tr-rules-header">
@@ -1999,11 +1966,11 @@ const TileRummyGame = (() => {
               <button type="button" class="btn-icon sm" id="btn-close-tr-rules"><i class="fa-solid fa-xmark"></i></button>
             </div>
             <div class="tr-rules-body">
-              <p><strong>1. 세트 조합 (3장 이상)</strong>: <strong>그룹</strong>(같은 숫자·다른 색 3~4장) 또는 <strong>런</strong>(같은 색 연속 오름차순 3장 이상, 13→1 불가)으로 가로로 나란히 놓습니다.</p>
-              <p><strong>2. 최초 등록 (30점 이상)</strong>: 처음에는 내 타일만으로 합계 30점 이상을 새 세트로 등록해야 합니다. 등록 후에는 테이블의 모든 타일을 자유롭게 분할·재배치하고 와일드(★)를 교체해 재활용할 수 있습니다.</p>
-              <p><strong>3. 드래그 & 꾹 누르기</strong>: 타일을 끌어 원하는 칸에 놓을 수 있고, <strong>타일을 꾹 누르면(0.3초) 옆에 붙어 있는 묶음 전체가 한꺼번에 들립니다.</strong> (짧게 두 번 탭해도 묶음 선택 가능)</p>
-              <p><strong>4. 2열 랙 자유 정리</strong>: 상대 차례에도 내 2열 랙 안에서 타일을 자유롭게 옮기거나 <strong>123 / 777</strong>로 정렬할 수 있습니다.</p>
-              <p><strong>5. 승리 조건</strong>: 내 타일을 모두 털면 즉시 승리! 덱 소진 후 전원 패스 시 남은 점수(★=30점)가 가장 적은 사람이 이깁니다.</p>
+              <p><strong>1. 자유 펠트 테이블</strong>: 격자 제약 없이 아무 빈 곳이나 기존 세트 위에 타일을 끌어다 놓으면 자동으로 자리가 잡히고 옆 세트는 자연스럽게 밀립니다.</p>
+              <p><strong>2. 세트 조합 (3장 이상)</strong>: <strong>그룹</strong>(같은 숫자·다른 색 3~4장) 또는 <strong>런</strong>(같은 색 연속 오름차순 3장 이상, 13→1 불가)을 만드세요.</p>
+              <p><strong>3. 최초 등록 (30점)</strong>: 처음에는 내 타일로만 합계 30점 이상을 등록해야 합니다. 이후엔 테이블을 자유롭게 분할·교체·재활용할 수 있습니다.</p>
+              <p><strong>4. 꾹 누르기 & 자동 합침</strong>: 타일을 <strong>꾹 누르면(0.3초)</strong> 그 타일부터 오른쪽 연결 묶음이 한꺼번에 들립니다. 4장 세트 중간을 빼내면 남은 3장은 자동으로 합쳐집니다.</p>
+              <p><strong>5. 승리 조건</strong>: 내 타일을 모두 털면 승리! 덱 소진 전원 패스 시 남은 점수(★=30점) 최소자가 승리합니다.</p>
             </div>
           </div>
         </div>
@@ -2030,6 +1997,17 @@ const TileRummyGame = (() => {
         if (window.Sound && typeof Sound.playTileSort === 'function') Sound.playTileSort();
         _updateSortButtons();
         _renderAllBoards();
+      });
+    }
+
+    const felt = document.getElementById('tr-table-felt');
+    if (felt) {
+      felt.addEventListener('click', (e) => {
+        if (!_tapSelected || !_isMyTurn() || _pendingActionLock) return;
+        const target = _hitTestFreeTableTarget(e.clientX, e.clientY);
+        if (target) {
+          _moveTapSelectedToTable(target);
+        }
       });
     }
 
@@ -2063,7 +2041,7 @@ const TileRummyGame = (() => {
     if (btnNum) btnNum.classList.toggle('active', _rackSortMode === 'num');
   }
 
-  function _renderTileInnerHtml(tid, isRack) {
+  function _renderTileHtml(tid, isRack) {
     const m = _state.allTilesMap[tid];
     if (!m) return '';
     const colorCls = m.isJoker ? `is-joker-${m.variant || 'dark'}` : `is-${m.color}`;
@@ -2093,7 +2071,6 @@ const TileRummyGame = (() => {
       _playSyncedEventSfx(_state.lastEvent);
     }
 
-    // 내 차례 시작 시 산뜻한 턴 알림음 재생 (호스트·게스트 공통)
     if (_state.phase === 'playing' && curPlayer) {
       const turnKey = `${_state.eventSeq}:${curPlayer.id}`;
       if (turnKey !== _lastNotifiedTurnKey) {
@@ -2155,7 +2132,7 @@ const TileRummyGame = (() => {
 
   function _renderAllBoards() {
     _renderPlayersBar();
-    _renderTableGrid();
+    _renderTableFelt();
     _renderRackGrid();
     _renderActionControls();
     _updateTurnHud();
@@ -2175,8 +2152,7 @@ const TileRummyGame = (() => {
       if (isMe && myTurn) {
         tileCount = _getGridTileIds(_rackGrid).length;
       } else if (isTurn && _state.phase === 'playing') {
-        const startSet = new Set(_getGridTileIds(_state.turnStartGrid));
-        const placedNow = _getGridTileIds(_state.tableGrid).filter(id => !startSet.has(id)).length;
+        const placedNow = _getMeldsTileIds(_state.tableMelds).filter(id => !_turnStartTableIds.has(id)).length;
         tileCount = Math.max(0, p.tiles.length - placedNow);
       }
 
@@ -2205,98 +2181,92 @@ const TileRummyGame = (() => {
     }
   }
 
-  function _renderTableGrid() {
-    const gridEl = document.getElementById('tr-table-grid');
-    if (!gridEl) return;
+  function _renderTableFelt() {
+    const felt = document.getElementById('tr-table-felt');
+    if (!felt) return;
 
     const myTurn = _isMyTurn();
-    const me = _getMyPlayer();
-
-    // 각 타일이 속한 가로 세트의 유효성(초록/빨강 밑줄) 사전 계산
-    const melds = _extractMeldsFromGrid(_state.tableGrid);
-    const cellValidity = {}; // "r,c" -> { valid, isStart, isEnd }
-    melds.forEach(m => {
-      const res = _validateMeld(m.tiles, _state.allTilesMap, true);
-      m.cells.forEach((cell, idx) => {
-        cellValidity[_cellKey(cell.r, cell.c)] = {
-          valid: res.valid,
-          isStart: idx === 0,
-          isEnd: idx === m.cells.length - 1
-        };
-      });
-    });
-
-    // 원격 플레이어의 실시간 드래그 호버 타일 맵
-    const remoteGhostMap = {};
-    if (_remoteHover && _remoteHover.tiles && String(_remoteHover.actorId) !== _myId) {
-      _remoteHover.tiles.forEach((tid, idx) => {
-        const cc = _remoteHover.c + idx;
-        if (_remoteHover.r >= 0 && _remoteHover.r < GRID_ROWS && cc >= 0 && cc < GRID_COLS) {
-          remoteGhostMap[_cellKey(_remoteHover.r, cc)] = tid;
-        }
-      });
-    }
-
-    gridEl.style.setProperty('--tr-cols', String(GRID_COLS));
-    gridEl.style.setProperty('--tr-rows', String(GRID_ROWS));
+    const preview = _localHoverPreview || (_remoteHover && String(_remoteHover.actorId) !== _myId ? _remoteHover.preview : null);
+    const previewTiles = _localHoverPreview
+      ? (_pointerState ? _pointerState.liftedIds : [])
+      : (_remoteHover && String(_remoteHover.actorId) !== _myId ? _remoteHover.tiles : null);
 
     let html = '';
-    for (let r = 0; r < GRID_ROWS; r++) {
-      for (let c = 0; c < GRID_COLS; c++) {
-        const key = _cellKey(r, c);
-        const tid = _state.tableGrid[key];
-        const ghostTid = remoteGhostMap[key];
+    const melds = _state.tableMelds || [];
 
-        if (tid) {
-          const m = _state.allTilesMap[tid];
-          const colorCls = m.isJoker ? `is-joker-${m.variant || 'dark'}` : `is-${m.color}`;
-          const v = cellValidity[key];
-          const validCls = v ? (v.valid ? 'is-set-valid' : 'is-set-invalid') : '';
-          const edgeCls = v ? `${v.isStart ? 'is-seg-start' : ''} ${v.isEnd ? 'is-seg-end' : ''}` : '';
-          const locked = myTurn && me && !me.hasMelded && _turnStartGridIds.has(tid);
-          const fromMyHand = myTurn && _turnStartHandSet.has(tid);
-          const isSel = _tapSelected && _tapSelected.source === 'table' && _tapSelected.tileIds.includes(tid);
-          const isFresh = _recentMovedIds.has(tid);
-
-          html += `
-            <div class="tr-grid-cell has-tile ${validCls} ${edgeCls}" data-rc="${key}">
-              <button type="button"
-                class="tr-tile is-board ${colorCls} ${locked ? 'is-locked' : ''} ${fromMyHand ? 'is-my-draft' : ''} ${isSel ? 'is-selected' : ''} ${isFresh ? 'is-fresh-drop' : ''}"
-                data-src="table" data-r="${r}" data-c="${c}" data-tid="${_escapeHtml(tid)}"
-                ${(!myTurn || locked) ? 'data-non-drag="1"' : ''}>
-                <span class="tr-tile-num">${m.isJoker ? '<i class="fa-solid fa-star"></i>' : m.num}</span>
-                <span class="tr-tile-dot"></span>
-              </button>
-            </div>
-          `;
-        } else if (ghostTid && _state.allTilesMap[ghostTid]) {
-          const gm = _state.allTilesMap[ghostTid];
-          const gColorCls = gm.isJoker ? `is-joker-${gm.variant || 'dark'}` : `is-${gm.color}`;
-          html += `
-            <div class="tr-grid-cell is-remote-hover" data-rc="${key}">
-              <div class="tr-tile is-board is-remote-ghost ${gColorCls}">
-                <span class="tr-tile-num">${gm.isJoker ? '<i class="fa-solid fa-star"></i>' : gm.num}</span>
-                <span class="tr-tile-dot"></span>
-              </div>
-            </div>
-          `;
+    melds.forEach((meld, mIdx) => {
+      if (preview && preview.targetType === 'between' && preview.index === mIdx) {
+        if (previewTiles && previewTiles.length > 0 && !_localHoverPreview) {
+          html += `<div class="tr-meld-cluster is-remote-ghost-cluster">${previewTiles.map(id => _renderTileHtml(id, false)).join('')}</div>`;
         } else {
-          html += `<div class="tr-grid-cell is-empty" data-rc="${key}" data-zone="table" data-r="${r}" data-c="${c}"></div>`;
+          html += `<div class="tr-felt-insert-cluster"></div>`;
         }
+      }
+
+      const check = _validateMeld(meld.tiles, _state.allTilesMap, true);
+      const locked = myTurn && _isMeldLockedForPlayer(meld);
+      const tilesHtml = [];
+
+      meld.tiles.forEach((tid, tIdx) => {
+        if (preview && preview.targetType === 'meld' && preview.meldId === meld.id && preview.index === tIdx) {
+          if (!_localHoverPreview && previewTiles && previewTiles.length > 0) {
+            tilesHtml.push(previewTiles.map(pid => `<div class="tr-remote-inline-ghost">${_renderTileHtml(pid, false)}</div>`).join(''));
+          } else {
+            tilesHtml.push(`<span class="tr-tile-insert-gap"></span>`);
+          }
+        }
+
+        const m = _state.allTilesMap[tid];
+        if (!m) return;
+        const colorCls = m.isJoker ? `is-joker-${m.variant || 'dark'}` : `is-${m.color}`;
+        const fromMyHand = myTurn && _turnStartHandSet.has(tid);
+        const isSel = _tapSelected && _tapSelected.source === 'table' && _tapSelected.tileIds.includes(tid);
+        const isFresh = _recentMovedIds.has(tid);
+
+        tilesHtml.push(`
+          <button type="button"
+            class="tr-tile is-board ${colorCls} ${locked ? 'is-locked' : ''} ${fromMyHand ? 'is-my-draft' : ''} ${isSel ? 'is-selected' : ''} ${isFresh ? 'is-fresh-drop' : ''}"
+            data-src="table" data-mid="${_escapeHtml(meld.id)}" data-tidx="${tIdx}" data-tid="${_escapeHtml(tid)}"
+            ${(!myTurn || locked) ? 'data-non-drag="1"' : ''}>
+            <span class="tr-tile-num">${m.isJoker ? '<i class="fa-solid fa-star"></i>' : m.num}</span>
+            <span class="tr-tile-dot"></span>
+          </button>
+        `);
+      });
+
+      if (preview && preview.targetType === 'meld' && preview.meldId === meld.id && preview.index >= meld.tiles.length) {
+        if (!_localHoverPreview && previewTiles && previewTiles.length > 0) {
+          tilesHtml.push(previewTiles.map(pid => `<div class="tr-remote-inline-ghost">${_renderTileHtml(pid, false)}</div>`).join(''));
+        } else {
+          tilesHtml.push(`<span class="tr-tile-insert-gap"></span>`);
+        }
+      }
+
+      html += `
+        <div class="tr-meld-cluster ${check.valid ? 'is-valid' : 'is-invalid'} ${locked ? 'is-locked' : ''}" data-mid="${_escapeHtml(meld.id)}">
+          ${tilesHtml.join('')}
+        </div>
+      `;
+    });
+
+    if (preview && preview.targetType === 'end') {
+      if (!_localHoverPreview && previewTiles && previewTiles.length > 0) {
+        html += `<div class="tr-meld-cluster is-remote-ghost-cluster">${previewTiles.map(id => _renderTileHtml(id, false)).join('')}</div>`;
+      } else {
+        html += `<div class="tr-felt-insert-cluster"></div>`;
       }
     }
 
-    gridEl.innerHTML = html;
+    felt.innerHTML = html;
 
-    // 이벤트 바인딩
-    gridEl.querySelectorAll('.tr-tile[data-src="table"]').forEach(btn => {
+    felt.querySelectorAll('.tr-tile[data-src="table"]').forEach(btn => {
       btn.addEventListener('pointerdown', (e) => {
-        _onTilePointerDown(e, 'table', Number(btn.dataset.r), Number(btn.dataset.c), btn.dataset.tid);
-      });
-    });
-    gridEl.querySelectorAll('.tr-grid-cell.is-empty').forEach(cell => {
-      cell.addEventListener('click', () => {
-        _onEmptyCellClick('table', Number(cell.dataset.r), Number(cell.dataset.c));
+        _onTilePointerDown(e, {
+          source: 'table',
+          meldId: btn.dataset.mid,
+          tileIdx: Number(btn.dataset.tidx),
+          tileId: btn.dataset.tid
+        });
       });
     });
   }
@@ -2328,7 +2298,7 @@ const TileRummyGame = (() => {
             </div>
           `;
         } else {
-          html += `<div class="tr-rack-cell is-empty" data-rc="${key}" data-zone="rack" data-r="${r}" data-c="${c}"></div>`;
+          html += `<div class="tr-rack-cell is-empty" data-rc="${key}" data-r="${r}" data-c="${c}"></div>`;
         }
       }
     }
@@ -2337,20 +2307,24 @@ const TileRummyGame = (() => {
 
     rackEl.querySelectorAll('.tr-tile[data-src="rack"]').forEach(btn => {
       btn.addEventListener('pointerdown', (e) => {
-        _onTilePointerDown(e, 'rack', Number(btn.dataset.r), Number(btn.dataset.c), btn.dataset.tid);
+        _onTilePointerDown(e, {
+          source: 'rack',
+          r: Number(btn.dataset.r),
+          c: Number(btn.dataset.c),
+          tileId: btn.dataset.tid
+        });
       });
     });
     rackEl.querySelectorAll('.tr-rack-cell.is-empty').forEach(cell => {
       cell.addEventListener('click', () => {
-        _onEmptyCellClick('rack', Number(cell.dataset.r), Number(cell.dataset.c));
+        _onRackEmptyCellClick(Number(cell.dataset.r), Number(cell.dataset.c));
       });
     });
   }
 
   function _calcLiveInitialPoints() {
-    const melds = _extractMeldsFromGrid(_state.tableGrid);
     let total = 0;
-    for (const m of melds) {
+    for (const m of (_state.tableMelds || [])) {
       if (m.tiles.every(tid => _turnStartHandSet.has(tid))) {
         const res = _validateMeld(m.tiles, _state.allTilesMap, true);
         if (res.valid) total += res.points;
@@ -2367,9 +2341,9 @@ const TileRummyGame = (() => {
 
     const commitCheck = myTurn
       ? _validateTurnCommit(
-          _state.turnStartGrid,
+          _state.turnStartMelds,
           [..._turnStartHandSet],
-          _state.tableGrid,
+          _state.tableMelds,
           me ? me.hasMelded : false,
           _state.allTilesMap
         )
@@ -2382,7 +2356,6 @@ const TileRummyGame = (() => {
       meterHtml = `<span class="tr-score-meter ${pts >= INITIAL_MELD_MIN_POINTS ? 'is-ok' : ''} ${myTurn ? '' : 'is-dim'}" id="tr-score-meter">${pts}/${INITIAL_MELD_MIN_POINTS}</span>`;
     }
 
-    // 상대 턴에도 동일한 버튼 높이를 유지해 화면 길이가 출렁이지 않도록 고정
     row.innerHTML = `
       ${meterHtml}
       <button type="button" class="tr-act-btn is-util" id="btn-tr-undo" ${hasUndo ? '' : 'disabled'} title="되돌리기">
@@ -2414,9 +2387,9 @@ const TileRummyGame = (() => {
     });
     bind('btn-tr-commit', () => {
       const recheck = _validateTurnCommit(
-        _state.turnStartGrid,
+        _state.turnStartMelds,
         [..._turnStartHandSet],
-        _state.tableGrid,
+        _state.tableMelds,
         me ? me.hasMelded : false,
         _state.allTilesMap
       );
@@ -2425,7 +2398,7 @@ const TileRummyGame = (() => {
         _pulseScoreMeter();
         return;
       }
-      _dispatchAction({ action: 'commit_turn', tableGrid: recheck.cleanGrid });
+      _dispatchAction({ action: 'commit_turn', tableMelds: recheck.normalizedMelds });
     });
   }
 
@@ -2469,7 +2442,7 @@ const TileRummyGame = (() => {
   }
 
   /* ═══════════════════════════════════════════════════════════════════
-     8. P2P 메시지 & 실시간 라이브 릴레이 & 중도 이탈 처리
+     9. P2P 메시지 & 실시간 라이브 릴레이 & 중도 이탈 처리
      ═══════════════════════════════════════════════════════════════════ */
   function _onP2PMessage(data, senderId) {
     if (!data || typeof data !== 'object') return;
@@ -2481,14 +2454,13 @@ const TileRummyGame = (() => {
       return;
     }
 
-    // 실시간 라이브 테이블 동기화 (모든 참가자가 즉시 이동 과정을 봄!)
     if (data.type === 'tilerummy_live') {
       const curPlayer = _state.players[_state.currentTurnIdx];
       const actor = String(data.actorId || senderId || '');
       if (!curPlayer || String(curPlayer.id) !== actor) return;
 
-      if (actor !== _myId && data.tableGrid) {
-        _state.tableGrid = _cloneGrid(data.tableGrid);
+      if (actor !== _myId && data.tableMelds) {
+        _state.tableMelds = _cloneMelds(data.tableMelds);
         if (data.movedTileIds && data.movedTileIds.length > 0) {
           _markRecentMoved(data.movedTileIds);
         }
@@ -2498,15 +2470,14 @@ const TileRummyGame = (() => {
           else if (data.sfx === 'reset' && typeof Sound.playTileReset === 'function') Sound.playTileReset();
           else if (typeof Sound.playTileDrop === 'function') Sound.playTileDrop((data.movedTileIds || []).length || 1, true);
         }
-        _renderTableGrid();
+        _renderTableFelt();
         _renderPlayersBar();
       }
-      // 호스트는 게스트의 실시간 움직임을 다른 모든 참가자에게 중계
       if (_isHost && actor !== _myId && typeof P2P !== 'undefined' && typeof P2P.send === 'function') {
         P2P.send({
           type: 'tilerummy_live',
           actorId: actor,
-          tableGrid: _cloneGrid(_state.tableGrid),
+          tableMelds: _cloneMelds(_state.tableMelds),
           movedTileIds: data.movedTileIds || [],
           sfx: data.sfx || 'drop'
         });
@@ -2514,7 +2485,6 @@ const TileRummyGame = (() => {
       return;
     }
 
-    // 실시간 원격 타일 드래그 호버 미리보기
     if (data.type === 'tilerummy_hover') {
       const curPlayer = _state.players[_state.currentTurnIdx];
       const actor = String(data.actorId || senderId || '');
@@ -2522,10 +2492,10 @@ const TileRummyGame = (() => {
 
       if (actor !== _myId) {
         const hadHover = !!_remoteHover;
-        const nextHover = (data.tiles && data.tiles.length > 0)
-          ? { actorId: actor, tiles: [...data.tiles], r: data.r, c: data.c }
+        const nextHover = (data.tiles && data.tiles.length > 0 && data.preview)
+          ? { actorId: actor, tiles: [...data.tiles], preview: data.preview }
           : null;
-        if (nextHover && hadHover && (_remoteHover.r !== nextHover.r || _remoteHover.c !== nextHover.c)) {
+        if (nextHover && hadHover) {
           const now = Date.now();
           if (now - _lastHoverSoundTs >= 75 && window.Sound && typeof Sound.playTileSlide === 'function') {
             _lastHoverSoundTs = now;
@@ -2533,15 +2503,14 @@ const TileRummyGame = (() => {
           }
         }
         _remoteHover = nextHover;
-        _renderTableGrid();
+        _renderTableFelt();
       }
       if (_isHost && actor !== _myId && typeof P2P !== 'undefined' && typeof P2P.send === 'function') {
         P2P.send({
           type: 'tilerummy_hover',
           actorId: actor,
           tiles: data.tiles || null,
-          r: data.r,
-          c: data.c
+          preview: data.preview || null
         });
       }
       return;
@@ -2579,7 +2548,7 @@ const TileRummyGame = (() => {
       if (idx === _state.currentTurnIdx) {
         clearInterval(_turnTimer);
         clearTimeout(_botTimer);
-        _state.tableGrid = _cloneGrid(_state.turnStartGrid);
+        _state.tableMelds = _cloneMelds(_state.turnStartMelds);
         _remoteHover = null;
         _advanceTurn();
       } else {
@@ -2601,3 +2570,7 @@ const TileRummyGame = (() => {
     removePlayer
   };
 })();
+
+if (typeof window !== 'undefined') {
+  window.TileRummyGame = TileRummyGame;
+}
