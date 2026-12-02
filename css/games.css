@@ -5367,6 +5367,15 @@
 .cb-prompt-pill.is-hit  { background: var(--green-tint); color: var(--green-deep); animation: cbPopBounce 0.34s cubic-bezier(0.34, 1.56, 0.64, 1); }
 .cb-prompt-pill.is-warn { background: var(--coral-tint); color: #b91c1c; animation: cbPopBounce 0.34s cubic-bezier(0.34, 1.56, 0.64, 1); }
 
+.cb-tile.cb-holding-joker {
+  width: 38px;
+  height: 52px;
+  font-size: 1.15rem;
+  animation: cbTilePick 0.3s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  border-color: var(--yellow);
+  box-shadow: 0 5px 0 var(--green);
+}
+
 /* ── 내 타일 랙 ── */
 .cb-my-rack-card {
   background: var(--bg-subtle);

@@ -293,11 +293,11 @@ const CodeBreakerGame = (() => {
           _state.eventSeq = (_state.eventSeq || 0) + 1;
           _state.lastEvent = { seq: _state.eventSeq, type: 'draw', playerId: curPlayer.id, tileId: tid };
         } else {
-          // 본인은 위치를 고르고, 타인 화면에서는 일반 타일처럼 이미 1장이 들어온 것으로 표시
-          _state.drawnPendingColor = meta.color;
+          // 상대 화면에서는 조커 여부를 알리지 않고, 위치 선택 완료 시점에 최종 자리에 1회 슬라이드 삽입
+          _state.drawnPendingColor = null;
           _state.phase = 'place_joker';
           _state.eventSeq = (_state.eventSeq || 0) + 1;
-          _state.lastEvent = { seq: _state.eventSeq, type: 'draw', playerId: curPlayer.id, tileId: '__pending_hidden__' };
+          _state.lastEvent = { seq: _state.eventSeq, type: 'draw', playerId: curPlayer.id, tileId: '__pending_secret__' };
         }
       } else {
         _state.drawnPendingColor = null;
@@ -915,21 +915,13 @@ const CodeBreakerGame = (() => {
         const isTurn = curPlayer && String(curPlayer.id) === String(opp.id) && _state.phase !== 'gameover';
         const isWin = _state.winnerId && String(_state.winnerId) === String(opp.id);
 
-        // 조커(와일드) 배치 중인 상대방도 일반 타일을 이미 1장 꽂은 것처럼 보여 스포일러 방지
-        let displayTiles = [...opp.tiles];
-        if (isTurn && _state.phase === 'place_joker' && _state.drawnPendingColor) {
-          displayTiles.push({ id: '__pending_hidden__', revealed: false, pendingColor: _state.drawnPendingColor });
-        }
-
-        const tilesHtml = displayTiles.map((t, tIdx) => {
-          const isPendingFake = t.id === '__pending_hidden__';
-          const meta = isPendingFake
-            ? { color: t.pendingColor, num: -1, isJoker: true }
-            : _state.allTilesMap[t.id];
-          const isOpen = !isPendingFake && (!!t.revealed || _state.phase === 'gameover');
+        // 아직 위치 미확정인 와일드 타일을 끝자리에 임시 표시하지 않고, 확정 시 최종 자리에 1회만 삽입해 자리 이동 위화감/노출 방지
+        const tilesHtml = opp.tiles.map((t, tIdx) => {
+          const meta = _state.allTilesMap[t.id];
+          const isOpen = !!t.revealed || _state.phase === 'gameover';
           const numStr = isOpen ? (meta.isJoker ? '-' : String(meta.num)) : '';
-          const clickable = !isPendingFake && !t.revealed && canClickTarget && !opp.eliminated;
-          const isNew = isPendingFake || (_state.drawnTileId === t.id && !t.revealed);
+          const clickable = !t.revealed && canClickTarget && !opp.eliminated;
+          const isNew = _state.drawnTileId === t.id && !t.revealed;
           const isPickedNow = clickable && _pendingGuessTarget &&
             String(_pendingGuessTarget.playerId) === String(opp.id) &&
             _pendingGuessTarget.tileId === t.id;
@@ -939,7 +931,8 @@ const CodeBreakerGame = (() => {
           if (isNewEv) {
             if (ev.type === 'deal') {
               animCls = ' is-dealt';
-            } else if (ev.type === 'draw' && String(ev.playerId) === String(opp.id) && ev.tileId === t.id) {
+            } else if ((ev.type === 'draw' || ev.type === 'place_joker')
+              && String(ev.playerId) === String(opp.id) && ev.tileId === t.id) {
               animCls = ' is-sliding-in';
             } else if (ev.type === 'guess' && String(ev.targetPlayerId) === String(opp.id) && ev.tileId === t.id) {
               const gTxt = _escapeHtml(ev.guessLabel != null ? ev.guessLabel : '?');
@@ -1120,8 +1113,15 @@ const CodeBreakerGame = (() => {
       if (wBtn) wBtn.addEventListener('click', () => _dispatchAction({ action: 'draw', color: 'white' }));
     } else if (_state.phase === 'place_joker') {
       const m = _state.allTilesMap[_state.drawnTileId];
+      const colorClass = m ? `is-${m.color}` : 'is-black';
       const colorBadge = m ? (m.color === 'black' ? '검정' : '흰색') : '';
-      strip.innerHTML = `<span class="cb-prompt-pill"><i class="fa-solid fa-arrows-left-right"></i> ${colorBadge} 와일드(-) 획득! 화살표를 눌러 위치를 고르세요 (상대에겐 비공개)</span>`;
+      strip.innerHTML = `
+        <div class="cb-tile ${colorClass} cb-holding-joker" aria-label="배치할 와일드 타일">
+          <span class="cb-tile-num">-</span>
+          <span class="cb-tile-tag">NEW</span>
+        </div>
+        <span class="cb-prompt-pill"><i class="fa-solid fa-arrows-left-right"></i> ${colorBadge} 와일드(-) 획득! 아래 화살표(↓)를 눌러 원하는 위치에 꽂으세요</span>
+      `;
     } else if (_state.phase === 'guess') {
       strip.innerHTML = `<span class="cb-prompt-pill"><i class="fa-solid fa-crosshairs"></i> 상대방의 물음표(?) 타일을 클릭해 숫자를 추리하세요</span>`;
     } else if (_state.phase === 'continue_or_stop') {
