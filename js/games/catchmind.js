@@ -961,18 +961,18 @@ const CatchmindGame = (() => {
         <!-- 최상위 3 2 1 카운트다운 오버레이 -->
         <div id="cm-countdown-overlay" style="
           display:none; position:absolute; inset:0;
-          background:rgba(15, 23, 42, 0.75); border-radius:16px;
+          background:var(--overlay-scrim); border:2.5px solid var(--border-ink); border-radius:16px;
           align-items:center; justify-content:center; flex-direction:column; gap:16px;
-          z-index:99999 !important; backdrop-filter:blur(4px); pointer-events:auto;
+          z-index:99999 !important; pointer-events:auto;
         ">
           <div id="cm-countdown-number" style="
             font-size:8rem; font-weight:900; color:#ffffff;
-            text-shadow:0 6px 30px rgba(0,0,0,0.8);
+            text-shadow:4px 4px 0 #111111;
             font-variant-numeric:tabular-nums; line-height:1;
             animation: cmPop 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
           ">3</div>
           <div id="cm-countdown-label" style="
-            font-size:1.3rem; font-weight:800; color:#cbd5e1;
+            font-size:1.3rem; font-weight:800; color:#f8fafc;
             letter-spacing:1px;
           ">다음 라운드 준비 중...</div>
         </div>
@@ -1012,14 +1012,14 @@ const CatchmindGame = (() => {
 
         <div class="cm-canvas-card card" style="position:relative;">
           <!-- 컬러 휠 팔레트 팝업 -->
-          <div id="cm-color-popup" style="display:none; position:absolute; z-index:9999; background:rgba(26,28,40,0.97); border-radius:16px; border:1.5px solid rgba(255,255,255,0.12); padding:16px; box-shadow:0 8px 32px rgba(0,0,0,0.6); flex-direction:column; align-items:center; gap:12px; left:8px; top:58px;">
-            <div style="font-size:0.85rem;font-weight:700;color:#94a3b8;">🎨 색상 선택</div>
-            <canvas id="cm-color-wheel" width="180" height="180" style="border-radius:50%;cursor:crosshair;display:block;"></canvas>
+          <div id="cm-color-popup" style="display:none; position:absolute; z-index:9999; background:var(--bg-card); border-radius:16px; border:2.5px solid var(--border-ink); padding:16px; box-shadow:var(--shadow-ink-lg); flex-direction:column; align-items:center; gap:12px; left:8px; top:58px;">
+            <div style="font-size:0.85rem;font-weight:800;color:var(--t1);">🎨 색상 선택</div>
+            <canvas id="cm-color-wheel" width="180" height="180" style="border-radius:50%;border:2px solid var(--border-ink);cursor:crosshair;display:block;"></canvas>
             <div style="display:flex;align-items:center;gap:10px;width:100%;">
-              <div id="cm-selected-color-preview" style="width:32px;height:32px;border-radius:8px;border:2px solid #fff;background:#000000;flex-shrink:0;"></div>
-              <input type="text" id="cm-hex-input" value="#000000" maxlength="7" style="flex:1;background:#1a1c28;border:1.5px solid rgba(255,255,255,0.15);border-radius:8px;color:#fff;font-size:0.9rem;font-weight:700;padding:6px 10px;font-family:monospace;">
+              <div id="cm-selected-color-preview" style="width:32px;height:32px;border-radius:8px;border:2px solid var(--border-ink);background:#000000;flex-shrink:0;"></div>
+              <input type="text" id="cm-hex-input" value="#000000" maxlength="7" style="flex:1;background:var(--bg-subtle);border:2px solid var(--border-ink);border-radius:8px;color:var(--t1);font-size:0.9rem;font-weight:700;padding:6px 10px;font-family:monospace;">
             </div>
-            <button type="button" id="cm-color-confirm" style="width:100%;padding:10px;font-weight:800;font-size:0.95rem;background:linear-gradient(135deg,#38a169,#2f855a);color:white;border:none;border-radius:10px;cursor:pointer;">이 색으로 설정</button>
+            <button type="button" id="cm-color-confirm" style="width:100%;padding:10px;font-weight:800;font-size:0.95rem;background:var(--green);color:#ffffff;border:2px solid var(--border-ink);box-shadow:var(--shadow-ink-sm);border-radius:10px;cursor:pointer;">이 색으로 설정</button>
           </div>
           <div class="cm-toolbar" id="cm-toolbar">
             <div class="cm-palette-group">
@@ -1070,16 +1070,16 @@ const CatchmindGame = (() => {
             <!-- 🖌️ 제시어 3지선다 선택 / 대기 오버레이 (도화지 캔버스 영역 전용) -->
             <div id="cm-word-choice-overlay" style="
               display:none; position:absolute; inset:0;
-              background:rgba(15, 23, 42, 0.82); border-radius:inherit;
+              background:var(--overlay-scrim); border-radius:inherit;
               align-items:center; justify-content:center; flex-direction:column; gap:16px;
-              z-index:50; backdrop-filter:blur(5px); pointer-events:auto; padding:24px;
+              z-index:50; pointer-events:auto; padding:24px;
             ">
-              <div id="cm-word-choice-title" style="font-size:1.4rem; font-weight:900; color:#edf2f7; letter-spacing:0.5px; text-shadow:0 2px 8px rgba(0,0,0,0.6); text-align:center;">
+              <div id="cm-word-choice-title" style="font-size:1.4rem; font-weight:900; color:#ffffff; letter-spacing:0.5px; text-shadow:2px 2px 0 #111111; text-align:center;">
                 <i class="fa-solid fa-palette" style="color:var(--green); margin-right:8px;"></i>
                 <span>제시어를 선택하세요!</span>
               </div>
               <div id="cm-word-choice-btns" style="display:flex; flex-wrap:wrap; justify-content:center; gap:12px; width:100%; max-width:440px;"></div>
-              <div id="cm-word-choice-sub" style="font-size:0.88rem; color:#94a3b8; margin-top:2px; text-align:center;">⏱️ 15초 안에 선택하지 않으면 자동으로 첫 번째 단어가 선택됩니다.</div>
+              <div id="cm-word-choice-sub" style="font-size:0.88rem; color:#e2e8f0; margin-top:2px; text-align:center;">⏱️ 15초 안에 선택하지 않으면 자동으로 첫 번째 단어가 선택됩니다.</div>
             </div>
 
             <!-- 🖌️ 출제자 & 참가자 공용 실시간 붓 커서 레이어 -->
@@ -1922,9 +1922,9 @@ const CatchmindGame = (() => {
       <button type="button" class="btn btn-primary" data-word="${word}" style="
         flex: 1 1 110px; min-width: 100px; max-width: 200px; padding: 14px 16px; font-size: 1.15rem; font-weight: 800;
         border-radius: 12px; letter-spacing: 0.5px;
-        background: ${idx===0?'linear-gradient(135deg,#38a169,#2f855a)':idx===1?'linear-gradient(135deg,#3182ce,#2b6cb0)':'linear-gradient(135deg,#805ad5,#6b46c1)'};
-        color: white; border: none; cursor: pointer; box-shadow: 0 4px 12px rgba(0,0,0,0.3);
-        transition: transform 0.15s ease, filter 0.15s ease;
+        background: ${idx===0?'#16a34a':idx===1?'#2563eb':'#7c3aed'};
+        color: #ffffff; border: 2.5px solid #111111; cursor: pointer; box-shadow: 3px 3px 0 #111111;
+        transition: transform 0.15s ease, box-shadow 0.15s ease;
       ">${word}</button>
     `).join('');
 

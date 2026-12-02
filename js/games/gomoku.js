@@ -125,18 +125,14 @@ const GomokuGame = (() => {
     if (!ctx) return;
     ctx.clearRect(0, 0, CANVAS_SIZE, CANVAS_SIZE);
 
-    const bgGrad = ctx.createLinearGradient(0, 0, CANVAS_SIZE, CANVAS_SIZE);
-    bgGrad.addColorStop(0, '#eec98d');
-    bgGrad.addColorStop(0.5, '#e2ba7c');
-    bgGrad.addColorStop(1, '#d5ab6b');
-    ctx.fillStyle = bgGrad;
+    ctx.fillStyle = '#e8c182';
     ctx.fillRect(0, 0, CANVAS_SIZE, CANVAS_SIZE);
 
-    ctx.strokeStyle = '#6b4618';
+    ctx.strokeStyle = '#3d270a';
     ctx.lineWidth = 3;
     ctx.strokeRect(PADDING - 2, PADDING - 2, (BOARD_SIZE - 1) * CELL + 4, (BOARD_SIZE - 1) * CELL + 4);
 
-    ctx.strokeStyle = '#7c5321';
+    ctx.strokeStyle = '#5c3d16';
     ctx.lineWidth = 1.5;
     for (let i = 0; i < BOARD_SIZE; i++) {
       const x = PADDING + i * CELL;
@@ -177,36 +173,27 @@ const GomokuGame = (() => {
     const cy = PADDING + row * CELL;
     const isBlack = color === 1;
 
-    ctx.shadowColor = 'rgba(0,0,0,0.4)';
-    ctx.shadowBlur = 10;
-    ctx.shadowOffsetX = 3.5;
-    ctx.shadowOffsetY = 3.5;
+    // 캐주얼 하드 잉크 그림자 (블러 없음)
+    ctx.fillStyle = 'rgba(17, 17, 17, 0.28)';
+    ctx.beginPath();
+    ctx.arc(cx + 2, cy + 2, STONE_R, 0, Math.PI * 2);
+    ctx.fill();
 
-    const grad = ctx.createRadialGradient(cx - 7, cy - 7, 2, cx, cy, STONE_R);
-    if (isBlack) {
-      grad.addColorStop(0, '#777777');
-      grad.addColorStop(0.65, '#222222');
-      grad.addColorStop(1, '#050505');
-    } else {
-      grad.addColorStop(0, '#ffffff');
-      grad.addColorStop(0.8, '#ededed');
-      grad.addColorStop(1, '#cccccc');
-    }
-    ctx.fillStyle = grad;
+    // 단색 바둑돌 + 두꺼운 잉크 외곽선
+    ctx.fillStyle = isBlack ? '#18181b' : '#ffffff';
     ctx.beginPath();
     ctx.arc(cx, cy, STONE_R, 0, Math.PI * 2);
     ctx.fill();
 
-    if (!isBlack) {
-      ctx.strokeStyle = 'rgba(0,0,0,0.18)';
-      ctx.lineWidth = 1.2;
-      ctx.stroke();
-    }
+    ctx.strokeStyle = '#111111';
+    ctx.lineWidth = 2.2;
+    ctx.stroke();
 
-    ctx.shadowColor = 'transparent';
-    ctx.shadowBlur = 0;
-    ctx.shadowOffsetX = 0;
-    ctx.shadowOffsetY = 0;
+    // 심플한 벡터 포인트 하이라이트
+    ctx.fillStyle = isBlack ? '#52525b' : '#e2e8f0';
+    ctx.beginPath();
+    ctx.arc(cx - STONE_R * 0.32, cy - STONE_R * 0.32, STONE_R * 0.2, 0, Math.PI * 2);
+    ctx.fill();
   }
 
   function _getBoardPos(clientX, clientY) {

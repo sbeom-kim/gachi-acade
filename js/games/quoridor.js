@@ -101,7 +101,7 @@ const QuoridorGame = (() => {
             </span>
           </div>
           <div class="quoridor-header-actions" style="display:flex; align-items:center; gap:8px;">
-            <div class="qd-goal-hint" id="qd-goal-hint" style="font-size:0.8rem; color:var(--t3);">
+            <div class="qd-goal-hint" id="qd-goal-hint">
               ${myPlayerIdx === 0 ? '목표: 상단 끝 줄 도달' : '목표: 하단 끝 줄 도달'}
             </div>
             <button type="button" class="btn-game-resign" id="btn-qd-resign" title="대국 기권">

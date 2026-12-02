@@ -18,7 +18,7 @@
     typing:    { module: TypingGame,    title: '타자연습 대결',    maxPlayers: 8, isTurnBased: false },
     catchmind: { module: CatchmindGame, title: '캐치마인드',      maxPlayers: 8, isTurnBased: true },
     yutnori:   { module: YutnoriGame,   title: '윷놀이',          maxPlayers: 4, isTurnBased: true },
-    yacht:     { module: YachtGame,     title: '야추 다이스',      maxPlayers: 4, isTurnBased: true },
+    yacht:     { module: YachtGame,     title: '요트 다이스',      maxPlayers: 4, isTurnBased: true },
     seotda:    { module: SeotdaGame,    title: '섯다',            maxPlayers: 5, isTurnBased: true },
     minesweeper: { module: MinesweeperGame, title: '지뢰찾기',      maxPlayers: 8, isTurnBased: false },
     blackjack:   { module: BlackjackGame,   title: '블랙잭',        maxPlayers: 5, isTurnBased: true },
@@ -703,7 +703,7 @@
     'Tip - 대기실과 인게임 좌측 패널에서 플레이어를 클릭하면 프로필과 전적 통계를 볼 수 있어요.',
     'Tip - 프로필 카드를 장착하면 대기실, 인게임, 접속자 목록에 멋진 테마가 표시돼요.',
     'Tip - 캐치마인드에서 그림을 그릴 때 투명도, 브러시 크기, 무지개 컬러 휠을 활용해 보세요!',
-    'Tip - 야추 다이스는 주사위를 최대 3번까지 굴릴 수 있으며, 높은 족보를 전략적으로 선점하는 게 중요해요.',
+    'Tip - 요트 다이스는 주사위를 최대 3번까지 굴릴 수 있으며, 높은 족보를 전략적으로 선점하는 게 중요해요.',
     'Tip - 게임 도중 관전자로 참여해도 실시간으로 채팅과 이모지로 함께 응원할 수 있어요.',
     'Tip - 사이드바 상단의 프로필 설정 버튼을 눌러 언제든 귀여운 동물 아바타로 변경할 수 있어요.',
     'Tip - 다크 모드를 켜면 눈의 피로를 덜면서 더욱 몰입감 있게 게임을 즐길 수 있어요.',
@@ -863,19 +863,19 @@
         '--green': '#10b981',
         '--green-hover': '#059669',
         '--green-deep': '#047857',
-        '--green-tint': 'rgba(16, 185, 129, 0.08)',
-        '--green-tint-hi': 'rgba(16, 185, 129, 0.16)',
-        '--green-border': 'rgba(16, 185, 129, 0.28)',
-        '--shadow-green': '0 2px 6px rgba(16, 185, 129, 0.25)',
+        '--green-tint': '#dcfce7',
+        '--green-tint-hi': '#bbf7d0',
+        '--green-border': 'var(--border-ink)',
+        '--shadow-green': 'var(--shadow-ink-sm)',
       },
       dark: {
         '--green': '#10b981',
         '--green-hover': '#34d399',
         '--green-deep': '#6ee7b7',
-        '--green-tint': 'rgba(16, 185, 129, 0.16)',
-        '--green-tint-hi': 'rgba(16, 185, 129, 0.25)',
-        '--green-border': 'rgba(16, 185, 129, 0.35)',
-        '--shadow-green': '0 2px 8px rgba(16, 185, 129, 0.3)',
+        '--green-tint': '#133a2c',
+        '--green-tint-hi': '#194d3b',
+        '--green-border': 'var(--border-ink)',
+        '--shadow-green': 'var(--shadow-ink-sm)',
       }
     },
     apple: {
@@ -885,19 +885,19 @@
         '--green': '#83c774',
         '--green-hover': '#72b863',
         '--green-deep': '#509941',
-        '--green-tint': 'rgba(131, 199, 116, 0.12)',
-        '--green-tint-hi': 'rgba(131, 199, 116, 0.22)',
-        '--green-border': 'rgba(131, 199, 116, 0.35)',
-        '--shadow-green': '0 2px 6px rgba(131, 199, 116, 0.25)',
+        '--green-tint': '#ecfccb',
+        '--green-tint-hi': '#d9f99d',
+        '--green-border': 'var(--border-ink)',
+        '--shadow-green': 'var(--shadow-ink-sm)',
       },
       dark: {
         '--green': '#83c774',
         '--green-hover': '#9ae08c',
         '--green-deep': '#a5e897',
-        '--green-tint': 'rgba(131, 199, 116, 0.18)',
-        '--green-tint-hi': 'rgba(131, 199, 116, 0.28)',
-        '--green-border': 'rgba(131, 199, 116, 0.38)',
-        '--shadow-green': '0 2px 8px rgba(131, 199, 116, 0.3)',
+        '--green-tint': '#213a1c',
+        '--green-tint-hi': '#2c4d25',
+        '--green-border': 'var(--border-ink)',
+        '--shadow-green': 'var(--shadow-ink-sm)',
       }
     },
     blue: {
@@ -907,19 +907,19 @@
         '--green': '#2563eb',
         '--green-hover': '#1d4ed8',
         '--green-deep': '#1e40af',
-        '--green-tint': 'rgba(37, 99, 235, 0.08)',
-        '--green-tint-hi': 'rgba(37, 99, 235, 0.16)',
-        '--green-border': 'rgba(37, 99, 235, 0.28)',
-        '--shadow-green': '0 2px 6px rgba(37, 99, 235, 0.25)',
+        '--green-tint': '#dbeafe',
+        '--green-tint-hi': '#bfdbfe',
+        '--green-border': 'var(--border-ink)',
+        '--shadow-green': 'var(--shadow-ink-sm)',
       },
       dark: {
         '--green': '#3b82f6',
         '--green-hover': '#60a5fa',
         '--green-deep': '#93c5fd',
-        '--green-tint': 'rgba(59, 130, 246, 0.16)',
-        '--green-tint-hi': 'rgba(59, 130, 246, 0.25)',
-        '--green-border': 'rgba(59, 130, 246, 0.35)',
-        '--shadow-green': '0 2px 8px rgba(59, 130, 246, 0.3)',
+        '--green-tint': '#1a2f52',
+        '--green-tint-hi': '#233f6e',
+        '--green-border': 'var(--border-ink)',
+        '--shadow-green': 'var(--shadow-ink-sm)',
       }
     },
     purple: {
@@ -929,19 +929,19 @@
         '--green': '#8b5cf6',
         '--green-hover': '#7c3aed',
         '--green-deep': '#6d28d9',
-        '--green-tint': 'rgba(139, 92, 246, 0.08)',
-        '--green-tint-hi': 'rgba(139, 92, 246, 0.16)',
-        '--green-border': 'rgba(139, 92, 246, 0.28)',
-        '--shadow-green': '0 2px 6px rgba(139, 92, 246, 0.25)',
+        '--green-tint': '#ede9fe',
+        '--green-tint-hi': '#ddd6fe',
+        '--green-border': 'var(--border-ink)',
+        '--shadow-green': 'var(--shadow-ink-sm)',
       },
       dark: {
         '--green': '#a78bfa',
         '--green-hover': '#c4b5fd',
         '--green-deep': '#ddd6fe',
-        '--green-tint': 'rgba(167, 139, 250, 0.16)',
-        '--green-tint-hi': 'rgba(167, 139, 250, 0.25)',
-        '--green-border': 'rgba(167, 139, 250, 0.35)',
-        '--shadow-green': '0 2px 8px rgba(167, 139, 250, 0.3)',
+        '--green-tint': '#2e214d',
+        '--green-tint-hi': '#3d2c66',
+        '--green-border': 'var(--border-ink)',
+        '--shadow-green': 'var(--shadow-ink-sm)',
       }
     },
     rose: {
@@ -951,19 +951,19 @@
         '--green': '#f43f5e',
         '--green-hover': '#e11d48',
         '--green-deep': '#be123c',
-        '--green-tint': 'rgba(244, 63, 94, 0.08)',
-        '--green-tint-hi': 'rgba(244, 63, 94, 0.16)',
-        '--green-border': 'rgba(244, 63, 94, 0.28)',
-        '--shadow-green': '0 2px 6px rgba(244, 63, 94, 0.25)',
+        '--green-tint': '#ffe4e6',
+        '--green-tint-hi': '#fecdd3',
+        '--green-border': 'var(--border-ink)',
+        '--shadow-green': 'var(--shadow-ink-sm)',
       },
       dark: {
         '--green': '#fb7185',
         '--green-hover': '#fda4af',
         '--green-deep': '#fecdd3',
-        '--green-tint': 'rgba(251, 113, 133, 0.16)',
-        '--green-tint-hi': 'rgba(251, 113, 133, 0.25)',
-        '--green-border': 'rgba(251, 113, 133, 0.35)',
-        '--shadow-green': '0 2px 8px rgba(251, 113, 133, 0.3)',
+        '--green-tint': '#4a1d28',
+        '--green-tint-hi': '#612634',
+        '--green-border': 'var(--border-ink)',
+        '--shadow-green': 'var(--shadow-ink-sm)',
       }
     },
     amber: {
@@ -973,19 +973,19 @@
         '--green': '#f59e0b',
         '--green-hover': '#d97706',
         '--green-deep': '#b45309',
-        '--green-tint': 'rgba(245, 158, 11, 0.08)',
-        '--green-tint-hi': 'rgba(245, 158, 11, 0.16)',
-        '--green-border': 'rgba(245, 158, 11, 0.28)',
-        '--shadow-green': '0 2px 6px rgba(245, 158, 11, 0.25)',
+        '--green-tint': '#fef3c7',
+        '--green-tint-hi': '#fde68a',
+        '--green-border': 'var(--border-ink)',
+        '--shadow-green': 'var(--shadow-ink-sm)',
       },
       dark: {
         '--green': '#fbbf24',
         '--green-hover': '#fcd34d',
         '--green-deep': '#fef08a',
-        '--green-tint': 'rgba(251, 191, 36, 0.16)',
-        '--green-tint-hi': 'rgba(251, 191, 36, 0.25)',
-        '--green-border': 'rgba(251, 191, 36, 0.35)',
-        '--shadow-green': '0 2px 8px rgba(251, 191, 36, 0.3)',
+        '--green-tint': '#423110',
+        '--green-tint-hi': '#594216',
+        '--green-border': 'var(--border-ink)',
+        '--shadow-green': 'var(--shadow-ink-sm)',
       }
     }
   };
@@ -1033,7 +1033,7 @@
 
     _applyAccentColor(currentAccentColor);
 
-    const targetColor = theme === 'dark' ? '#0f172a' : '#f6f8f7';
+    const targetColor = theme === 'dark' ? '#222632' : '#f6f4ec';
     document.querySelectorAll('meta[name="theme-color"]').forEach(el => {
       el.setAttribute('content', targetColor);
     });
@@ -2140,7 +2140,7 @@
 
       const isRainbow = item.hex === 'rainbow';
       const previewStyle = isRainbow
-        ? 'background: linear-gradient(90deg, #ff0055, #ff7700, #ffdd00, #00cc66, #0099ff, #aa00ff); -webkit-background-clip: text; -webkit-text-fill-color: transparent; font-weight: 900;'
+        ? 'font-weight: 900;'
         : (item.hex ? `color:${item.hex}; font-weight:800;` : 'color:inherit;');
       const iconColor = isRainbow ? '#ec4899' : (item.hex || 'var(--t2)');
 
@@ -2158,7 +2158,7 @@
         <div class="shop-item-card ${isEquipped ? 'is-equipped' : ''}">
           <div class="shop-item-top">
             <span class="shop-item-name"><i class="${item.icon}" style="color:${iconColor};"></i> ${item.name}</span>
-            <span class="shop-color-preview-text" style="${previewStyle}">
+            <span class="shop-color-preview-text ${isRainbow ? 'nickname-rainbow' : ''}" style="${previewStyle}">
               ${_escapeHtml(myNickname || '플레이어')}
             </span>
           </div>
@@ -2432,22 +2432,18 @@
 
         ctx.beginPath();
         ctx.arc(0, 0, p.radius, 0, Math.PI * 2);
-        const grad = ctx.createLinearGradient(-p.radius, -p.radius, p.radius, p.radius);
-        grad.addColorStop(0, '#fef08a');
-        grad.addColorStop(0.5, '#eab308');
-        grad.addColorStop(1, '#ca8a04');
-        ctx.fillStyle = grad;
+        ctx.fillStyle = '#facc15';
         ctx.fill();
 
-        ctx.lineWidth = 2;
-        ctx.strokeStyle = '#a16207';
+        ctx.lineWidth = 2.5;
+        ctx.strokeStyle = '#111111';
         ctx.stroke();
 
         if (Math.abs(scaleX) > 0.3) {
           ctx.beginPath();
-          ctx.arc(0, 0, p.radius * 0.75, 0, Math.PI * 2);
-          ctx.strokeStyle = '#fef9c3';
-          ctx.lineWidth = 1;
+          ctx.arc(0, 0, p.radius * 0.72, 0, Math.PI * 2);
+          ctx.strokeStyle = '#ca8a04';
+          ctx.lineWidth = 1.5;
           ctx.stroke();
 
           ctx.fillStyle = '#78350f';
@@ -2577,11 +2573,15 @@
             ctx.save();
             ctx.beginPath();
             ctx.arc(cx, cy, ring.r, 0, Math.PI * 2);
-            ctx.strokeStyle = ring.color;
-            ctx.lineWidth = 3;
-            ctx.shadowBlur = 18;
-            ctx.shadowColor = ring.color;
+            ctx.strokeStyle = '#111111';
+            ctx.lineWidth = 5;
             ctx.globalAlpha = ring.alpha;
+            ctx.stroke();
+
+            ctx.beginPath();
+            ctx.arc(cx, cy, ring.r, 0, Math.PI * 2);
+            ctx.strokeStyle = ring.color;
+            ctx.lineWidth = 2.5;
             ctx.stroke();
             ctx.restore();
           }
@@ -2599,11 +2599,16 @@
             ctx.beginPath();
             ctx.moveTo(p.x, p.y);
             ctx.lineTo(p.x - p.vx * 2, p.y - p.vy * 2);
+            ctx.strokeStyle = '#111111';
+            ctx.lineWidth = 4.5;
+            ctx.globalAlpha = p.alpha;
+            ctx.stroke();
+
+            ctx.beginPath();
+            ctx.moveTo(p.x, p.y);
+            ctx.lineTo(p.x - p.vx * 2, p.y - p.vy * 2);
             ctx.strokeStyle = p.color;
             ctx.lineWidth = 2.5;
-            ctx.shadowBlur = 14;
-            ctx.shadowColor = p.color;
-            ctx.globalAlpha = p.alpha;
             ctx.stroke();
             ctx.restore();
           }
@@ -2719,10 +2724,11 @@
             ctx.beginPath();
             ctx.arc(p.x, p.y, p.radius, 0, Math.PI * 2);
             ctx.fillStyle = p.color;
-            ctx.shadowBlur = 8;
-            ctx.shadowColor = p.color;
             ctx.globalAlpha = p.alpha;
             ctx.fill();
+            ctx.lineWidth = 1.5;
+            ctx.strokeStyle = '#111111';
+            ctx.stroke();
             ctx.restore();
           }
         });
@@ -3235,7 +3241,7 @@
         <div class="lrc-top">
           <div class="lrc-badge-group">
             <span class="lrc-code-badge"><i class="fa-solid fa-hashtag"></i> ${code}</span>
-            <span class="lrc-game-badge" style="background:rgba(59,130,246,0.1);color:var(--primary);font-size:0.75rem;padding:3px 8px;border-radius:6px;font-weight:800;"><i class="fa-solid fa-gamepad"></i> ${gameTitle}</span>
+            <span class="lrc-game-badge" style="background:var(--sky-tint);color:var(--sky);border:1.5px solid var(--border-ink);font-size:0.75rem;padding:2px 8px;border-radius:6px;font-weight:800;"><i class="fa-solid fa-gamepad"></i> ${gameTitle}</span>
             ${isLock ? '<span class="lrc-lock-badge"><i class="fa-solid fa-lock"></i> 비밀방</span>' : ''}
             <span class="lrc-status-badge ${isPlaying ? 'playing' : (isFull ? 'full' : 'waiting')}">
               ${isPlaying ? '<i class="fa-solid fa-gamepad"></i> 진행 중' : (isFull ? '<i class="fa-solid fa-user-lock"></i> 만원' : '<i class="fa-solid fa-door-open"></i> 대기 중')}
@@ -3753,7 +3759,7 @@
               <div class="friends-info-box">
                 <div class="friends-name-row">
                   <span class="friends-name ${nameColor === 'rainbow' ? 'nickname-rainbow' : ''}" style="${nameColor && nameColor !== 'rainbow' ? `color:${nameColor} !important;` : ''}">${_escapeHtml(friend.name)}</span>
-                  <span class="friends-level-pill">Lv.${level}</span>
+                  <span class="friends-level-pill ${_getLevelTierClass(level)}">Lv.${level}</span>
                 </div>
                 <div class="friends-status-text ${isOnline ? 'online' : ''}">
                   <i class="fa-solid ${isOnline ? 'fa-circle-check' : 'fa-circle'}"></i>
@@ -3825,7 +3831,7 @@
             <div class="friends-info-box">
               <div class="friends-name-row">
                 <span class="friends-name" style="${req.fromNameColor ? `color:${req.fromNameColor} !important;` : ''}">${_escapeHtml(req.fromName)}</span>
-                <span class="friends-level-pill">Lv.${req.fromLevel || 1}</span>
+                <span class="friends-level-pill ${_getLevelTierClass(req.fromLevel || 1)}">Lv.${req.fromLevel || 1}</span>
               </div>
               <div class="friends-status-text">
                 <span>친구 신청이 도착했습니다</span>
@@ -4078,7 +4084,11 @@
       avEl.innerHTML = `<i class="${invite.fromAvatarIcon || 'fa-solid fa-user'}"></i>`;
     }
     const lvlEl = $('rip-level');
-    if (lvlEl) lvlEl.textContent = invite.fromLevel || 1;
+    if (lvlEl) {
+      const fLvl = invite.fromLevel || 1;
+      lvlEl.textContent = fLvl;
+      lvlEl.className = `rip-level ${_getLevelTierClass(fLvl)}`;
+    }
     const nameEl = $('rip-sender-name');
     if (nameEl) nameEl.textContent = invite.fromName || '친구';
     const gameEl = $('rip-game-name');
@@ -7547,7 +7557,7 @@
           <div class="player-role"></div>
         </div>
         ${readyBadgeHtml}
-        ${(isDevMode && !isThisHost) ? `<button type="button" class="btn-dev-kick-bot" data-bot-id="${p.id}" title="추방하기" style="background:rgba(229,62,62,0.12); color:#e53e3e; border:1px solid rgba(229,62,62,0.3); border-radius:6px; font-size:0.75rem; font-weight:800; cursor:pointer; padding:3px 8px; margin-left:8px; z-index:2; display:inline-flex; align-items:center; gap:4px;"><i class="fa-solid fa-user-minus"></i> 추방</button>` : ''}
+        ${(isDevMode && !isThisHost) ? `<button type="button" class="btn-dev-kick-bot" data-bot-id="${p.id}" title="추방하기" style="background:var(--coral-tint); color:var(--coral); border:1.5px solid var(--border-ink); border-radius:6px; font-size:0.75rem; font-weight:800; cursor:pointer; padding:3px 8px; margin-left:8px; z-index:2; display:inline-flex; align-items:center; gap:4px;"><i class="fa-solid fa-user-minus"></i> 추방</button>` : ''}
       `;
 
       // 🌟 참가자 클릭 이벤트 (전적 보기 & 방장 관리 메뉴)
@@ -7591,8 +7601,8 @@
       slot.className = 'player-slot-empty can-invite';
       if (isDevMode) {
         slot.title = '클릭하여 테스트 플레이어(봇) 추가';
-        slot.style.borderColor = 'var(--primary)';
-        slot.style.background = 'rgba(76, 175, 80, 0.05)';
+        slot.style.borderColor = 'var(--border-ink)';
+        slot.style.background = 'var(--green-tint)';
         slot.innerHTML = `
           <div class="slot-avatar" style="color:var(--primary);"><i class="fa-solid fa-robot"></i></div>
           <div class="slot-text" style="color:var(--primary); font-weight:800;">참가자 대기 중... (클릭 시 봇 추가)</div>
@@ -8832,11 +8842,11 @@
       desc: '장기판 위에서 장기알을 슬링샷처럼 당겨 발사하여 상대방의 모든 기물을 판 밖으로 밀어내는 짜릿한 2인 물리 알까기 배틀입니다.'
     },
     yacht: {
-      title: '야추 다이스',
+      title: '요트 다이스',
       icon: 'fa-solid fa-dice',
       tag: '2~4인 • 주사위 보드게임',
       tagClass: 'tag-multi',
-      desc: '5개의 3D 주사위를 최대 3번 굴려 12가지 족보(초이스, 풀하우스, 스트레이트, 야추 등)를 완성하고 최고 점수를 획득하는 보드게임입니다.'
+      desc: '5개의 3D 주사위를 최대 3번 굴려 12가지 족보(초이스, 풀하우스, 스트레이트, 요트 등)를 완성하고 최고 점수를 획득하는 보드게임입니다.'
     },
     seotda: {
       title: '섯다',

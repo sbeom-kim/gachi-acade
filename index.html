@@ -27,10 +27,10 @@
   <link rel="icon" type="image/png" sizes="192x192" href="https://gachiarcade.kro.kr/favicon.png" />
   <link rel="icon" type="image/png" sizes="512x512" href="https://gachiarcade.kro.kr/favicon.png" />
   <link rel="apple-touch-icon" sizes="180x180" href="https://gachiarcade.kro.kr/favicon.png" />
-  <meta name="theme-color" content="#f8fafc" />
-  <meta name="theme-color" media="(prefers-color-scheme: light)" content="#f8fafc" />
-  <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0f172a" />
-  <meta name="msapplication-navbutton-color" content="#f8fafc" />
+  <meta name="theme-color" content="#f6f4ec" />
+  <meta name="theme-color" media="(prefers-color-scheme: light)" content="#f6f4ec" />
+  <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#222632" />
+  <meta name="msapplication-navbutton-color" content="#f6f4ec" />
 
   <!-- 💬 카카오톡 & SNS 오픈그래프 (Open Graph) 메타 태그 -->
   <meta property="og:type" content="website" />
@@ -90,9 +90,9 @@
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css" />
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
   <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
-  <script src="js/i18n.js"></script>
-  <link rel="stylesheet" href="css/style.css?v=1.19.1" />
-  <link rel="stylesheet" href="css/games.css?v=1.19.1" />
+  <script src="js/i18n.js?v=2.0.2"></script>
+  <link rel="stylesheet" href="css/style.css?v=2.0.2" />
+  <link rel="stylesheet" href="css/games.css?v=2.0.2" />
 </head>
 <body>
 
@@ -183,16 +183,6 @@
         </div>
         <div class="online-users-list custom-scroll" id="online-users-list">
           <!-- JS 동적 생성 -->
-        </div>
-      </div>
-
-      <!-- 📢 로비 사이드바 하단 배너: 가치클라우드 (접속자 카드 아래) -->
-      <div class="arcade-ad-wrapper arcade-ad-sidebar-home" aria-label="가치클라우드 스폰서 배너">
-        <span class="arcade-ad-label">SPONSORED</span>
-        <div class="arcade-ad-content" id="arcade-banner-home">
-          <a href="https://gachicloud.netlify.app" target="_blank" rel="noopener noreferrer" class="arcade-banner-link" title="가치클라우드 바로가기">
-            <img src="gachicloud.png" alt="가치클라우드 - 메신저 대신 웹으로 전송" class="arcade-banner-img" />
-          </a>
         </div>
       </div>
 
@@ -290,7 +280,7 @@
         <li class="sidebar-game-item" data-game="yacht">
           <div class="sg-icon"><i class="fa-solid fa-dice"></i></div>
           <div class="sg-info">
-            <strong>야추 다이스</strong>
+            <strong>요트 다이스</strong>
             <span>3D 주사위 족보 배틀</span>
           </div>
           <div class="sg-tag tag-multi">2~4인</div>
@@ -918,7 +908,7 @@
           <div class="room-game-btn" data-game="yacht">
             <div class="rgb-icon"><i class="fa-solid fa-dice"></i></div>
             <div class="rgb-info">
-              <strong>야추 다이스</strong>
+              <strong>요트 다이스</strong>
               <span>3D 주사위 족보 배틀</span>
             </div>
             <span class="rgb-tag tag-multi">2~4인</span>
@@ -1388,7 +1378,7 @@
           <div class="about-brand-info">
             <div class="about-title-row">
               <h4 class="about-app-name">GachiArcade</h4>
-              <span class="about-version-tag">v1.19.1</span>
+              <span class="about-version-tag">v2.0.2</span>
             </div>
           </div>
         </div>
@@ -1401,6 +1391,22 @@
           </div>
           <div class="settings-changelog-box" id="settings-changelog-box" style="height: 140px; overflow-y: auto;">
             <div class="changelog-entry current">
+              <span class="changelog-ver">[v2.0.2]</span>
+              <span class="changelog-text">전 화면 원형 프로필 아바타·캡슐 레벨 배지 규격 통일, 로비 스폰서 배너 제거·카드 그림자 잘림 해소 및 3단 레이아웃 정돈, '야추 다이스' → '요트 다이스' 명칭 일괄 변경 및 3D 주사위 트레이 반응형 잘림 수정</span>
+            </div>
+            <div class="changelog-entry">
+              <span class="changelog-ver">[v2.0.1]</span>
+              <span class="changelog-text">캐주얼 잉크 팝 세부 완성도 고도화 (전 모달 닫기·뒤로가기·아바타 테두리·상점 미리보기 박스·스크롤바 잉크 규격 통일, 팝 레인보우 카드 및 다크 모드 토스트 대비 보정, 클릭 눌림 물리감 강화 및 모바일 상점 탭 여백 개선)</span>
+            </div>
+            <div class="changelog-entry">
+              <span class="changelog-ver">[v2.0.0]</span>
+              <span class="changelog-text">전체 사이트 디자인 '캐주얼 잉크 팝(Casual Ink-Pop)' 전면 개편 (전 카드 두꺼운 검정 잉크 테두리 및 단색 배경 적용, 블러·그라데이션 전면 제거, 라이트·다크 모드 고대비 캔버스 및 전 15종 게임 UI 통일)</span>
+            </div>
+            <div class="changelog-entry">
+              <span class="changelog-ver">[v1.19.2]</span>
+              <span class="changelog-text">로고 이미지 전 사용처(탑바, 설정 모달, SVG/PNG) 애플 공식 스쿼클(Squircle/Superellipse) 연속 곡률 라운딩 적용으로 자연스럽고 미려한 곡선 마감</span>
+            </div>
+            <div class="changelog-entry">
               <span class="changelog-ver">[v1.19.1]</span>
               <span class="changelog-text">블랙잭 인게임 UI 미니멀 정돈 (상대방 및 딜러 점수 비공개 처리 후 쇼다운 시 공개, 불필요한 라벨 및 AI스러운 장황한 문구 대폭 제거, 버튼 및 테이블 매트 플랫 디자인 마감)</span>
             </div>
@@ -1740,7 +1746,7 @@
     <!-- 모달 푸터: 버전 표시 + 확인/닫기 버튼 -->
     <div class="settings-footer">
       <div class="settings-footer-info">
-        <span class="settings-version-badge">v1.17.0</span>
+        <span class="settings-version-badge">v2.0.2</span>
       </div>
       <button type="button" class="btn btn-primary btn-sm" id="btn-confirm-settings">
         <span data-i18n="settings.close">닫기</span>
@@ -1926,7 +1932,7 @@
 ═══════════════════════════════════════════════════════════════ -->
 <div id="overlay-room-password" class="overlay hidden">
   <div class="pwd-modal card" style="max-width:320px;width:88%;text-align:center;padding:24px 20px;display:flex;flex-direction:column;gap:14px;border-radius:var(--radius-lg);">
-    <div style="width:48px;height:48px;border-radius:50%;background:var(--yellow-tint);border:1.5px solid var(--yellow-border);color:var(--yellow);display:flex;align-items:center;justify-content:center;margin:0 auto;font-size:1.3rem;">
+    <div style="width:48px;height:48px;border-radius:50%;background:var(--yellow-tint);border:2px solid var(--border-ink);box-shadow:var(--shadow-ink-sm);color:var(--yellow);display:flex;align-items:center;justify-content:center;margin:0 auto;font-size:1.3rem;">
       <i class="fa-solid fa-lock"></i>
     </div>
     <h3 style="font-size:1.15rem;font-weight:800;color:var(--t1);margin:0;">비밀번호 입력</h3>
@@ -1938,7 +1944,7 @@
       maxlength="4"
       inputmode="numeric"
       autocomplete="off"
-      style="font-size:1.4rem;letter-spacing:6px;height:44px;text-align:center;background:var(--bg-hover);"
+      style="font-size:1.4rem;letter-spacing:6px;height:44px;text-align:center;background:var(--bg-subtle);border:2px solid var(--border-ink);"
     />
     <div style="display:flex;gap:8px;margin-top:2px;">
       <button type="button" class="btn btn-outline btn-sm" id="btn-cancel-pwd" style="flex:1;">
@@ -1957,7 +1963,7 @@
 ═══════════════════════════════════════════════════════════════ -->
 <div id="overlay-mobile-code-join" class="overlay hidden">
   <div class="pwd-modal card" style="max-width:320px;width:88%;text-align:center;padding:24px 20px;display:flex;flex-direction:column;gap:14px;border-radius:var(--radius-lg);">
-    <div style="width:48px;height:48px;border-radius:50%;background:var(--green-tint);border:1.5px solid var(--green-border);color:var(--green);display:flex;align-items:center;justify-content:center;margin:0 auto;font-size:1.3rem;">
+    <div style="width:48px;height:48px;border-radius:50%;background:var(--green-tint);border:2px solid var(--border-ink);box-shadow:var(--shadow-ink-sm);color:var(--green-deep);display:flex;align-items:center;justify-content:center;margin:0 auto;font-size:1.3rem;">
       <i class="fa-solid fa-key"></i>
     </div>
     <h3 style="font-size:1.15rem;font-weight:800;color:var(--t1);margin:0;">코드 참가</h3>
@@ -1970,7 +1976,7 @@
       maxlength="4"
       inputmode="numeric"
       autocomplete="off"
-      style="font-size:1.5rem;letter-spacing:8px;height:48px;text-align:center;background:var(--bg-hover);"
+      style="font-size:1.5rem;letter-spacing:8px;height:48px;text-align:center;background:var(--bg-subtle);border:2px solid var(--border-ink);"
     />
     <div style="display:flex;gap:8px;margin-top:2px;">
       <button type="button" class="btn btn-outline btn-sm" id="btn-cancel-mobile-code" style="flex:1;">
@@ -2073,7 +2079,7 @@
         <div class="friends-list custom-scroll" id="friends-requests-list">
           <!-- JS 동적 렌더링 -->
         </div>
-        <div style="padding:10px 12px;background:rgba(59,130,246,0.06);border-radius:10px;color:var(--t2);font-size:0.75rem;line-height:1.4;margin-top:6px;">
+        <div style="padding:10px 12px;background:var(--sky-tint);border:2px solid var(--border-ink);border-radius:10px;color:var(--t1);font-size:0.75rem;font-weight:700;line-height:1.4;margin-top:6px;">
           <i class="fa-solid fa-circle-info" style="color:var(--primary);margin-right:4px;"></i>
           친구 신청은 대기실이나 로비에서 다른 플레이어의 <strong>프로필</strong>을 클릭하여 전적 창에서 보낼 수 있습니다.
         </div>
@@ -2103,26 +2109,26 @@
 <script src="js/sound.js"></script>
 <script src="js/dict.js"></script>
 <script src="js/p2p.js"></script>
-<script src="js/games/gomoku.js"></script>
-<script src="js/games/chess.js?v=1.17.0"></script>
-<script src="js/games/janggi.js"></script>
-<script src="js/games/alkkagi.js"></script>
-<script src="js/games/quoridor.js"></script>
+<script src="js/games/gomoku.js?v=2.0.0"></script>
+<script src="js/games/chess.js?v=2.0.0"></script>
+<script src="js/games/janggi.js?v=2.0.0"></script>
+<script src="js/games/alkkagi.js?v=2.0.0"></script>
+<script src="js/games/quoridor.js?v=2.0.0"></script>
 <script src="js/games/baskin31.js"></script>
 <script src="js/games/wordchain.js"></script>
-<script src="js/games/apple.js"></script>
+<script src="js/games/apple.js?v=2.0.1"></script>
 <script src="js/games/typing.js"></script>
-<script src="js/games/catchmind.js?v=1.19.13"></script>
+<script src="js/games/catchmind.js?v=2.0.0"></script>
 <script src="js/games/yutnori.js"></script>
-<script src="js/games/yacht.js"></script>
+<script src="js/games/yacht.js?v=2.0.2"></script>
 <script src="js/games/seotda.js"></script>
 <script src="js/games/minesweeper.js"></script>
-<script src="js/games/blackjack.js?v=1.19.1"></script>
+<script src="js/games/blackjack.js?v=2.0.0"></script>
 <script type="module" src="js/firebase.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="js/supabase-config.js"></script>
 <script src="js/supabase.js"></script>
-<script src="js/app.js?v=1.19.1"></script>
+<script src="js/app.js?v=2.0.2"></script>
 
 </body>
 </html>

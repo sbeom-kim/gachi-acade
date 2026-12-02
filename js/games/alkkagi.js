@@ -857,20 +857,20 @@ const AlkkagiGame = (() => {
 
     ctx.save();
 
-    ctx.shadowColor = 'rgba(0, 0, 0, 0.22)';
-    ctx.shadowBlur = 18;
-    ctx.shadowOffsetY = 8;
+    // 보드 프레임 & 캔버스 외곽 하드 잉크 보더
+    ctx.fillStyle = '#111111';
+    _fillRoundedRect(ctx, bx - 4, by - 4, bw + 12, bh + 12, 10);
 
     ctx.fillStyle = '#c99a61';
     _fillRoundedRect(ctx, bx - 6, by - 6, bw + 12, bh + 12, 10);
 
+    ctx.strokeStyle = '#111111';
+    ctx.lineWidth = 2.5;
+    _strokeRoundedRect(ctx, bx - 6, by - 6, bw + 12, bh + 12, 10);
+
     ctx.restore();
 
-    const grad = ctx.createLinearGradient(bx, by, bx, by + bh);
-    grad.addColorStop(0, '#fce8a6');
-    grad.addColorStop(0.45, '#fae29c');
-    grad.addColorStop(1, '#f2d486');
-    ctx.fillStyle = grad;
+    ctx.fillStyle = '#f5d88c';
     _fillRoundedRect(ctx, bx, by, bw, bh, 6);
 
     ctx.strokeStyle = '#111111';
@@ -925,32 +925,26 @@ const AlkkagiGame = (() => {
       ctx.stroke();
     });
 
-    // 🌟 정통 접이식 장기판 중앙 접힌 자국 (음영 홈 & 하이라이트)
+    // 접이식 장기판 중앙 접힌 자국 (단색 선)
     const cy = by + 235;
-    const foldGrad = ctx.createLinearGradient(0, cy - 3, 0, cy + 3);
-    foldGrad.addColorStop(0, 'rgba(70, 35, 10, 0)');
-    foldGrad.addColorStop(0.35, 'rgba(50, 25, 5, 0.35)');
-    foldGrad.addColorStop(0.5, 'rgba(30, 15, 5, 0.75)');
-    foldGrad.addColorStop(0.65, 'rgba(255, 245, 215, 0.6)');
-    foldGrad.addColorStop(1, 'rgba(255, 245, 215, 0)');
-    ctx.fillStyle = foldGrad;
-    ctx.fillRect(bx, cy - 3, bw, 6);
+    ctx.fillStyle = '#d4a65a';
+    ctx.fillRect(bx, cy - 2, bw, 4);
 
     ctx.beginPath();
     ctx.moveTo(bx, cy);
     ctx.lineTo(bx + bw, cy);
-    ctx.strokeStyle = '#3d210b';
-    ctx.lineWidth = 1.2;
+    ctx.strokeStyle = '#111111';
+    ctx.lineWidth = 1.4;
     ctx.stroke();
 
     ctx.beginPath();
-    ctx.moveTo(bx, cy + 1);
-    ctx.lineTo(bx + bw, cy + 1);
-    ctx.strokeStyle = 'rgba(255, 255, 255, 0.45)';
-    ctx.lineWidth = 0.8;
+    ctx.moveTo(bx, cy + 1.5);
+    ctx.lineTo(bx + bw, cy + 1.5);
+    ctx.strokeStyle = '#fef3c7';
+    ctx.lineWidth = 0.9;
     ctx.stroke();
 
-    // 🌟 좌우 2번째 칸 중앙 쇠클립 / 경첩 렌더링
+    // 좌우 2번째 칸 중앙 쇠클립 / 경첩 렌더링
     HINGES.forEach(h => {
       _drawMetalHinge(ctx, h.cx, h.cy, h.hw, h.hh, h.r);
     });
@@ -959,45 +953,24 @@ const AlkkagiGame = (() => {
   function _drawMetalHinge(context, cx, cy, hw, hh, r) {
     context.save();
 
-    // 그림자
-    context.shadowColor = 'rgba(0, 0, 0, 0.5)';
-    context.shadowBlur = 4;
-    context.shadowOffsetY = 2;
+    // 하드 잉크 그림자 + 단색 경첩
+    context.fillStyle = '#111111';
+    _fillRoundedRect(context, cx - hw + 1.5, cy - hh + 1.5, hw * 2, hh * 2, r);
 
-    // 쇠경첩 메탈릭 그라데이션 본체
-    const grad = context.createLinearGradient(0, cy - hh, 0, cy + hh);
-    grad.addColorStop(0.0, '#334155');
-    grad.addColorStop(0.25, '#cbd5e1');
-    grad.addColorStop(0.55, '#475569');
-    grad.addColorStop(0.85, '#1e293b');
-    grad.addColorStop(1.0, '#0f172a');
-
-    context.fillStyle = grad;
+    context.fillStyle = '#64748b';
     _fillRoundedRect(context, cx - hw, cy - hh, hw * 2, hh * 2, r);
 
-    context.restore();
-
-    // 외곽선
-    context.save();
-    context.strokeStyle = '#1e293b';
-    context.lineWidth = 0.8;
+    context.strokeStyle = '#111111';
+    context.lineWidth = 1.5;
     _strokeRoundedRect(context, cx - hw, cy - hh, hw * 2, hh * 2, r);
 
-    // 3단 배럴 분할선 (2줄의 홈)
     [-7, 7].forEach(offset => {
       const sx = cx + offset;
       context.beginPath();
-      context.moveTo(sx, cy - hh + 0.5);
-      context.lineTo(sx, cy + hh - 0.5);
-      context.strokeStyle = '#0f172a';
-      context.lineWidth = 1.2;
-      context.stroke();
-
-      context.beginPath();
-      context.moveTo(sx + 1, cy - hh + 1);
-      context.lineTo(sx + 1, cy + hh - 1);
-      context.strokeStyle = 'rgba(255, 255, 255, 0.4)';
-      context.lineWidth = 0.8;
+      context.moveTo(sx, cy - hh + 1);
+      context.lineTo(sx, cy + hh - 1);
+      context.strokeStyle = '#111111';
+      context.lineWidth = 1.3;
       context.stroke();
     });
 
@@ -1047,9 +1020,10 @@ const AlkkagiGame = (() => {
         ctx.rotate(p.rotation);
         ctx.globalAlpha = Math.max(0, 1.0 - p.fallProgress);
       } else {
-        ctx.shadowColor = 'rgba(0, 0, 0, 0.40)';
-        ctx.shadowBlur = 8;
-        ctx.shadowOffsetY = 4;
+        ctx.shadowColor = 'rgba(17, 17, 17, 0.35)';
+        ctx.shadowBlur = 0;
+        ctx.shadowOffsetX = 2;
+        ctx.shadowOffsetY = 2;
       }
 
       if (mySide === 'han') {
@@ -1082,10 +1056,8 @@ const AlkkagiGame = (() => {
     ctx.save();
     ctx.beginPath();
     ctx.arc(p.x, p.y, p.radius + 4, 0, Math.PI * 2);
-    ctx.strokeStyle = (p.side === 'cho') ? 'rgba(0, 112, 243, 0.9)' : 'rgba(229, 62, 62, 0.9)';
-    ctx.lineWidth = 2.2;
-    ctx.shadowColor = (p.side === 'cho') ? 'rgba(0, 112, 243, 0.4)' : 'rgba(229, 62, 62, 0.4)';
-    ctx.shadowBlur = 6;
+    ctx.strokeStyle = (p.side === 'cho') ? '#0070f3' : '#e53e3e';
+    ctx.lineWidth = 2.5;
     ctx.stroke();
     ctx.restore();
   }
@@ -1106,47 +1078,42 @@ const AlkkagiGame = (() => {
 
     ctx.save();
 
-    // 1. 최대 파워 외곽 기준선 (연한 점선 가이드 링)
+    // 1. 최대 파워 외곽 기준선 (점선 가이드 링)
     ctx.beginPath();
     ctx.arc(p.x, p.y, GAUGE_MAX_RADIUS, 0, Math.PI * 2);
-    ctx.strokeStyle = 'rgba(255, 255, 255, 0.45)';
+    ctx.strokeStyle = 'rgba(17, 17, 17, 0.35)';
     ctx.lineWidth = 1.5;
     ctx.setLineDash([3, 3]);
     ctx.stroke();
     ctx.setLineDash([]);
 
-    // 2. 🌟 당기는 힘(powerRatio)에 따라 기물 둘레에서부터 점점 커지는 깔끔한 고리 (투명 채움 없이 순수 링만)
+    // 2. 🌟 당기는 힘(powerRatio)에 따라 기물 둘레에서부터 점점 커지는 깔끔한 고리
     const ringRadius = (p.radius + 4) + (GAUGE_MAX_RADIUS - (p.radius + 4)) * powerRatio;
     ctx.beginPath();
     ctx.arc(p.x, p.y, ringRadius, 0, Math.PI * 2);
     ctx.strokeStyle = (p.side === 'cho') ? '#0070f3' : '#e53e3e';
     ctx.lineWidth = 2.6;
-    ctx.shadowColor = (p.side === 'cho') ? 'rgba(0, 112, 243, 0.55)' : 'rgba(229, 62, 62, 0.55)';
-    ctx.shadowBlur = 6;
     ctx.stroke();
 
     // 3. 조준 반대 방향 슬링샷 당김 점선
     ctx.beginPath();
     ctx.moveTo(p.x, p.y);
     ctx.lineTo(dragPos.x, dragPos.y);
-    ctx.strokeStyle = 'rgba(60, 60, 60, 0.65)';
+    ctx.strokeStyle = '#111111';
     ctx.lineWidth = 1.8;
     ctx.setLineDash([4, 4]);
     ctx.stroke();
     ctx.setLineDash([]);
 
-    // 4. 🌟 콤팩트하고 세련된 소형 조준 화살표
+    // 4. 🌟 콤팩트한 벡터 조준 화살표
     const arrowStartDist = GAUGE_MAX_RADIUS + 4;
-    const arrowLen = 14 + powerRatio * 22; // 깔끔한 화살표
+    const arrowLen = 14 + powerRatio * 22;
     const arrowColor = (p.side === 'cho') ? '#0070f3' : '#e53e3e';
-    const arrowGlow = (p.side === 'cho') ? 'rgba(0, 112, 243, 0.7)' : 'rgba(229, 62, 62, 0.7)';
 
     ctx.save();
     ctx.translate(p.x, p.y);
     ctx.rotate(angle);
 
-    ctx.shadowColor = arrowGlow;
-    ctx.shadowBlur = 6;
     ctx.strokeStyle = arrowColor;
     ctx.fillStyle = arrowColor;
     ctx.lineWidth = 2.8 + powerRatio * 1.2;

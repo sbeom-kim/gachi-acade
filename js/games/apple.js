@@ -332,18 +332,22 @@ const AppleGame = (() => {
     targetCtx.ellipse(cx + size * 0.1, cy - r - size * 0.08, size * 0.09, size * 0.05, Math.PI / 4, 0, Math.PI * 2);
     targetCtx.fill();
 
-    // 3. 둥근 사과 바디
-    targetCtx.fillStyle = isSelected ? '#ff4d4d' : '#ee3838';
+    // 3. 둥근 사과 바디 (단색 + 잉크 외곽선)
+    targetCtx.fillStyle = isSelected ? '#ff4d4d' : '#ef4444';
     targetCtx.beginPath();
     targetCtx.arc(cx, cy, r, 0, Math.PI * 2);
     targetCtx.fill();
 
-    // 4. 선택 시 선명한 테두리
-    if (isSelected) {
-      targetCtx.strokeStyle = '#276749';
-      targetCtx.lineWidth = 2.5;
-      targetCtx.stroke();
-    }
+    // 4. 잉크 외곽선 (선택 시 굵은 강조 테두리)
+    targetCtx.strokeStyle = isSelected ? '#166534' : '#111111';
+    targetCtx.lineWidth = isSelected ? 2.6 : 1.6;
+    targetCtx.stroke();
+
+    // 5. 캐주얼 벡터 하이라이트
+    targetCtx.fillStyle = '#fca5a5';
+    targetCtx.beginPath();
+    targetCtx.arc(cx - r * 0.34, cy - r * 0.34, Math.max(2, r * 0.16), 0, Math.PI * 2);
+    targetCtx.fill();
 
     // 5. 정중앙 선명한 숫자 텍스트
     targetCtx.fillStyle = '#ffffff';

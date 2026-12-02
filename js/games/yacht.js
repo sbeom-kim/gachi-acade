@@ -1,5 +1,5 @@
 /**
- * yacht.js - 야추 다이스 (Yacht Dice / Yahtzee)
+ * yacht.js - 요트 다이스 (Yacht Dice)
  * - 2~4인 실시간 WebRTC P2P 완전 멀티플레이어 보드게임 & 관전자 실시간 동기화
  * - 수납함(원목 슬롯)의 주사위는 정렬에서 완벽히 배제 (값, 상태, 슬롯 위치 불변)
  * - 트레이 위의 주사위만 60fps 텀블링 감속 착지 -> 450ms 텀 -> 125ms 간격 3D 회전 오름차순 정렬
@@ -704,7 +704,7 @@ const YachtGame = (() => {
     const curPlayer = players[currentTurnIdx];
     const sheet = (curPlayer && scoreSheets[curPlayer.id]) ? scoreSheets[curPlayer.id] : {};
 
-    // 1. Yacht (현재 턴인 플레이어가 아직 야추 점수를 안 냈을 때만 알림)
+    // 1. Yacht (현재 턴인 플레이어가 아직 요트 점수를 안 냈을 때만 알림)
     if (counts.includes(5) && sheet['yacht'] === null) {
       return { name: 'Yacht', isYacht: true };
     }

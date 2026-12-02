@@ -36,10 +36,10 @@ const BlackjackGame = (() => {
     if (faceDown || !card) {
       return `<div class="bj-card bj-card-back">
         <svg viewBox="0 0 70 100" xmlns="http://www.w3.org/2000/svg">
-          <rect x="2" y="2" width="66" height="96" rx="8" fill="#334155" stroke="#64748b" stroke-width="2"/>
-          <rect x="7" y="7" width="56" height="86" rx="5" fill="none" stroke="#475569" stroke-width="1.5" stroke-dasharray="4 3"/>
-          <circle cx="35" cy="50" r="14" fill="#1e293b" stroke="#64748b" stroke-width="1.5"/>
-          <text x="35" y="55" text-anchor="middle" font-size="16" font-weight="900" fill="#94a3b8" font-family="Pretendard,sans-serif">?</text>
+          <rect x="2" y="2" width="66" height="96" rx="8" fill="#334155" stroke="#111111" stroke-width="2.5"/>
+          <rect x="7" y="7" width="56" height="86" rx="5" fill="none" stroke="#64748b" stroke-width="1.5" stroke-dasharray="4 3"/>
+          <circle cx="35" cy="50" r="14" fill="#1e293b" stroke="#111111" stroke-width="2"/>
+          <text x="35" y="55" text-anchor="middle" font-size="16" font-weight="900" fill="#f8fafc" font-family="Pretendard,sans-serif">?</text>
         </svg>
       </div>`;
     }
@@ -50,7 +50,7 @@ const BlackjackGame = (() => {
 
     return `<div class="bj-card bj-card-front">
       <svg viewBox="0 0 70 100" xmlns="http://www.w3.org/2000/svg">
-        <rect x="2" y="2" width="66" height="96" rx="8" fill="#ffffff" stroke="#cbd5e1" stroke-width="2"/>
+        <rect x="2" y="2" width="66" height="96" rx="8" fill="#ffffff" stroke="#111111" stroke-width="2.5"/>
         <text x="8" y="20" font-size="14" font-weight="900" fill="${color}" font-family="Pretendard,sans-serif">${displayVal}</text>
         <text x="8" y="34" font-size="12" fill="${color}" font-family="Pretendard,sans-serif">${sym}</text>
         <text x="35" y="62" text-anchor="middle" font-size="28" fill="${color}" font-family="Pretendard,sans-serif">${sym}</text>
