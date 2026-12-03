@@ -1807,6 +1807,45 @@ const Sound = (() => {
     } catch (_) {}
   }
 
+  // 제한시간 임박 경고음 (10초 진입 더블 경고 + 5~1초 카운트다운 틱)
+  function playTimerUrgent(sec = 10) {
+    if (_sfxMuted || _sfxVolume <= 0) return;
+    const ctx = _getCtx();
+    if (!ctx) return;
+    try {
+      const now = ctx.currentTime;
+      if (sec >= 6) {
+        [987.77, 783.99].forEach((f, idx) => {
+          const t = now + idx * 0.085;
+          const osc = ctx.createOscillator();
+          const g = ctx.createGain();
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(f, t);
+          g.gain.setValueAtTime(0.0001, t);
+          g.gain.linearRampToValueAtTime(0.16 * _sfxVolume, t + 0.01);
+          g.gain.exponentialRampToValueAtTime(0.0001, t + 0.14);
+          osc.connect(g);
+          g.connect(ctx.destination);
+          osc.start(t);
+          osc.stop(t + 0.16);
+        });
+      } else {
+        const osc = ctx.createOscillator();
+        const g = ctx.createGain();
+        osc.type = 'triangle';
+        const f = sec <= 3 ? 1174.66 : 987.77;
+        osc.frequency.setValueAtTime(f, now);
+        g.gain.setValueAtTime(0.0001, now);
+        g.gain.linearRampToValueAtTime((sec <= 3 ? 0.15 : 0.11) * _sfxVolume, now + 0.008);
+        g.gain.exponentialRampToValueAtTime(0.0001, now + 0.085);
+        osc.connect(g);
+        g.connect(ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.095);
+      }
+    } catch (_) {}
+  }
+
   function playPop() {
     if (_sfxMuted || _sfxVolume <= 0) return;
     const ctx = _getCtx();
@@ -1966,7 +2005,8 @@ const Sound = (() => {
     playTileReset,
     playTileInvalid,
     playTileCommit,
-    playTurnNotify
+    playTurnNotify,
+    playTimerUrgent
   };
 })();
 

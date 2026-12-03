@@ -49,7 +49,9 @@ const TileRummyGame = (() => {
     eventSeq: 0,
     lastEvent: null,     // { seq, type, actorId, count, winnerId }
     roundCount: 1,
-    finalScores: null
+    finalScores: null,
+    turnTimerSeq: 0,
+    turnRemainingSec: TURN_SECONDS
   };
 
   // 개인 2열 랙 자유 배치 상태 (턴이 바뀌어도 내가 정리한 위치 그대로 유지!)
@@ -75,10 +77,16 @@ const TileRummyGame = (() => {
   let _dragGhostEl = null;
   let _tapSelected = null;     // { source: 'rack'|'table', tileIds: [id], originCells: [{r,c,id}] }
 
+  const MIN_TABLE_ZOOM = 1.0;
+  const MAX_TABLE_ZOOM = 2.4;
+
   let _turnTimer = null;
   let _botTimer = null;
   let _endTimer = null;
   let _turnTimeLeft = TURN_SECONDS;
+  let _turnDeadlineMs = 0;
+  let _lastSyncedTimerSeq = -1;
+  let _lastWarnSec = -1;
   let _pendingActionLock = false;
   let _playedEventSeq = 0;
   let _lastReportedTurnId = null;
@@ -89,6 +97,18 @@ const TileRummyGame = (() => {
   let _resizeTimer = null;
   let _resizeObserver = null;
   let _lastMinRackCols = MIN_RACK_COLS;
+
+  // 모바일 핀치 줌 & 확대 시 빈 공간 드래그 이동 상태
+  let _tableZoom = MIN_TABLE_ZOOM;
+  let _tablePointers = new Map();
+  let _pinchSession = null;
+  let _panSession = null;
+  let _suppressTableEmptyClickUntil = 0;
+
+  function _bumpTurnTimerFields(sec = TURN_SECONDS) {
+    _state.turnTimerSeq = (_state.turnTimerSeq || 0) + 1;
+    _state.turnRemainingSec = sec;
+  }
 
   function _getMinRackCols() {
     const winW = (typeof window !== 'undefined' && window.innerWidth) ? window.innerWidth : 1200;
@@ -922,6 +942,14 @@ const TileRummyGame = (() => {
     _remoteHover = null;
     _recentMovedIds = new Set();
     _tapSelected = null;
+    _tableZoom = MIN_TABLE_ZOOM;
+    _tablePointers.clear();
+    _pinchSession = null;
+    _panSession = null;
+    _suppressTableEmptyClickUntil = 0;
+    _turnDeadlineMs = 0;
+    _lastSyncedTimerSeq = -1;
+    _lastWarnSec = -1;
     _cleanupPointerDrag();
     _toggleHostMobileLayoutClass(true);
 
@@ -976,6 +1004,12 @@ const TileRummyGame = (() => {
     _lastNotifiedTurnKey = '';
     _remoteHover = null;
     _tapSelected = null;
+    _tableZoom = MIN_TABLE_ZOOM;
+    _tablePointers.clear();
+    _pinchSession = null;
+    _panSession = null;
+    _lastSyncedTimerSeq = -1;
+    _lastWarnSec = -1;
     if (typeof P2P !== 'undefined' && typeof P2P.offMessage === 'function') {
       P2P.offMessage(_onP2PMessage);
     }
@@ -1012,9 +1046,10 @@ const TileRummyGame = (() => {
       actorId: _state.players[_state.currentTurnIdx] ? _state.players[_state.currentTurnIdx].id : null,
       count: INITIAL_HAND_SIZE
     };
+    _bumpTurnTimerFields(TURN_SECONDS);
 
     _syncAndRender(true);
-    _startTurnTimer();
+    _startTurnTimer(TURN_SECONDS);
   }
 
   function _getMyPlayer() {
@@ -1126,14 +1161,16 @@ const TileRummyGame = (() => {
         break;
       }
     }
+    _bumpTurnTimerFields(TURN_SECONDS);
     _syncAndRender(false);
-    _startTurnTimer();
+    _startTurnTimer(TURN_SECONDS);
   }
 
   function _finishGame(directWinner, finalActionType = 'gameover', finalCount = 0) {
     clearInterval(_turnTimer);
     clearTimeout(_botTimer);
     _state.phase = 'gameover';
+    _state.turnRemainingSec = 0;
     _state.eventSeq = (_state.eventSeq || 0) + 1;
     _remoteHover = null;
 
@@ -1233,28 +1270,51 @@ const TileRummyGame = (() => {
   /* ═══════════════════════════════════════════════════════════════════
      5. 턴 타이머 & 2D 그리드 전략 AI 봇
      ═══════════════════════════════════════════════════════════════════ */
-  function _startTurnTimer() {
+  function _startTurnTimer(initialSec = TURN_SECONDS) {
     clearInterval(_turnTimer);
     clearTimeout(_botTimer);
     if (_state.phase === 'gameover') return;
 
-    _turnTimeLeft = TURN_SECONDS;
     const curPlayer = _state.players[_state.currentTurnIdx];
     if (!curPlayer || curPlayer.eliminated) return;
 
+    const startSec = Math.max(0, Math.round(initialSec));
+    _turnTimeLeft = startSec;
+    _turnDeadlineMs = Date.now() + startSec * 1000;
+    _lastSyncedTimerSeq = typeof _state.turnTimerSeq === 'number' ? _state.turnTimerSeq : _state.eventSeq;
+    _lastWarnSec = -1;
     _updateTurnHud();
 
     if (curPlayer.isBot && _isHost) {
       const delay = 900 + Math.random() * 800;
       _botTimer = setTimeout(() => _executeBotTurn(curPlayer), delay);
-      return;
     }
 
     _turnTimer = setInterval(() => {
-      _turnTimeLeft--;
-      _updateTurnHud();
-      if (_turnTimeLeft <= 0) {
+      if (_state.phase === 'gameover') {
         clearInterval(_turnTimer);
+        return;
+      }
+      const remMs = Math.max(0, _turnDeadlineMs - Date.now());
+      const nextLeft = Math.max(0, Math.ceil(remMs / 1000));
+      const isMine = String(curPlayer.id) === _myId;
+
+      if (nextLeft !== _turnTimeLeft) {
+        _turnTimeLeft = nextLeft;
+        if (_isHost) _state.turnRemainingSec = nextLeft;
+        if (isMine && nextLeft > 0 && nextLeft <= 10 && nextLeft !== _lastWarnSec) {
+          const isFirstLowWarn = (_lastWarnSec === -1);
+          _lastWarnSec = nextLeft;
+          if ((nextLeft === 10 || nextLeft <= 5 || isFirstLowWarn) && window.Sound && typeof Sound.playTimerUrgent === 'function') {
+            Sound.playTimerUrgent(nextLeft);
+          }
+        }
+      }
+      _updateTurnHud(remMs);
+
+      if (nextLeft <= 0) {
+        clearInterval(_turnTimer);
+        if (curPlayer.isBot) return;
         const dirty = _undoStack.length > 0;
         if (_isHost) {
           _handleAction({ action: 'timeout_penalty', penaltyCount: dirty ? 3 : 1 }, curPlayer.id);
@@ -1263,7 +1323,7 @@ const TileRummyGame = (() => {
           _dispatchAction({ action: 'timeout_penalty', penaltyCount: dirty ? 3 : 1 });
         }
       }
-    }, 1000);
+    }, 100);
   }
 
   function _executeBotTurn(bot) {
@@ -1629,9 +1689,108 @@ const TileRummyGame = (() => {
     _clearDropPreviewClasses();
   }
 
+  function _abortTilePointerForPinch() {
+    const ps = _pointerState;
+    if (!ps) return;
+    if (ps.longPressTimer) {
+      clearTimeout(ps.longPressTimer);
+      ps.longPressTimer = null;
+    }
+    if (ps.dragging) {
+      _state.tableGrid = ps.savedTable;
+      _rackGrid = ps.savedRack;
+      if (ps.source === 'table' && _isMyTurn()) {
+        _broadcastLiveHover(null);
+        _broadcastLiveTable('reset', []);
+      }
+      _cleanupPointerDrag();
+      _renderAllBoards();
+    } else {
+      _cleanupPointerDrag();
+    }
+  }
+
+  function _updateZoomPill() {
+    const pill = document.getElementById('tr-zoom-pill');
+    const txt = document.getElementById('tr-zoom-text');
+    if (!pill) return;
+    if (_tableZoom > 1.02) {
+      pill.classList.remove('hidden');
+      if (txt) txt.textContent = `${_tableZoom.toFixed(1)}×`;
+    } else {
+      pill.classList.add('hidden');
+    }
+  }
+
+  function _resetTableZoom() {
+    _tableZoom = MIN_TABLE_ZOOM;
+    _pinchSession = null;
+    _panSession = null;
+    _updateDynamicTableScale();
+    _updateZoomPill();
+    const scrollBox = document.getElementById('tr-table-scroll');
+    if (scrollBox) {
+      scrollBox.scrollLeft = 0;
+      scrollBox.scrollTop = 0;
+    }
+  }
+
+  function _onTableScrollPointerDownCapture(e) {
+    if (_state.phase === 'gameover') return;
+    if (e.button !== undefined && e.button !== 0 && e.pointerType === 'mouse') return;
+
+    const scrollBox = document.getElementById('tr-table-scroll');
+    if (!scrollBox) return;
+
+    _tablePointers.set(e.pointerId, {
+      x: e.clientX,
+      y: e.clientY,
+      type: e.pointerType || 'touch'
+    });
+
+    if (_tablePointers.size >= 2) {
+      _abortTilePointerForPinch();
+      _panSession = null;
+      _suppressTableEmptyClickUntil = Date.now() + 300;
+
+      const pts = Array.from(_tablePointers.values()).slice(0, 2);
+      const startDist = Math.max(12, Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y));
+      const midX = (pts[0].x + pts[1].x) / 2;
+      const midY = (pts[0].y + pts[1].y) / 2;
+      const rect = typeof scrollBox.getBoundingClientRect === 'function'
+        ? scrollBox.getBoundingClientRect()
+        : { left: 0, top: 0 };
+
+      _pinchSession = {
+        startDist,
+        startZoom: _tableZoom,
+        midX,
+        midY,
+        contentX: (midX - rect.left) + (scrollBox.scrollLeft || 0),
+        contentY: (midY - rect.top) + (scrollBox.scrollTop || 0)
+      };
+      return;
+    }
+
+    // 1손가락: 드래그 가능한 내/턴 타일이 아닌 빈 공간(또는 확대 시 잠긴 영역) 누르면 이동 준비
+    const tileBtn = (e.target && typeof e.target.closest === 'function') ? e.target.closest('.tr-tile') : null;
+    const isDraggableTile = tileBtn && !tileBtn.hasAttribute('data-non-drag') && _isMyTurn();
+    if (!isDraggableTile) {
+      _panSession = {
+        pointerId: e.pointerId,
+        startX: e.clientX,
+        startY: e.clientY,
+        lastX: e.clientX,
+        lastY: e.clientY,
+        moved: false
+      };
+    }
+  }
+
   function _onTilePointerDown(e, source, r, c, tileId) {
     if (_state.phase === 'gameover' || _pendingActionLock) return;
     if (e.button !== undefined && e.button !== 0) return;
+    if (_pinchSession || _tablePointers.size >= 2) return;
 
     const myTurn = _isMyTurn();
     const me = _getMyPlayer();
@@ -1829,6 +1988,61 @@ const TileRummyGame = (() => {
   }
 
   function _onWindowPointerMove(e) {
+    if (_tablePointers.has(e.pointerId)) {
+      _tablePointers.set(e.pointerId, {
+        x: e.clientX,
+        y: e.clientY,
+        type: e.pointerType || 'touch'
+      });
+    }
+
+    if (_pinchSession && _tablePointers.size >= 2) {
+      if (typeof e.preventDefault === 'function') e.preventDefault();
+      const scrollBox = document.getElementById('tr-table-scroll');
+      const pts = Array.from(_tablePointers.values()).slice(0, 2);
+      const curDist = Math.max(12, Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y));
+      const curMidX = (pts[0].x + pts[1].x) / 2;
+      const curMidY = (pts[0].y + pts[1].y) / 2;
+
+      const rawZoom = _pinchSession.startZoom * (curDist / _pinchSession.startDist);
+      const nextZoom = Math.max(MIN_TABLE_ZOOM, Math.min(MAX_TABLE_ZOOM, Math.round(rawZoom * 100) / 100));
+      if (Math.abs(nextZoom - _tableZoom) >= 0.01) {
+        _tableZoom = nextZoom;
+        _updateDynamicTableScale();
+        _updateZoomPill();
+      }
+      if (scrollBox) {
+        const rect = typeof scrollBox.getBoundingClientRect === 'function'
+          ? scrollBox.getBoundingClientRect()
+          : { left: 0, top: 0 };
+        const ratio = _tableZoom / Math.max(0.1, _pinchSession.startZoom);
+        scrollBox.scrollLeft = Math.max(0, _pinchSession.contentX * ratio - (curMidX - rect.left));
+        scrollBox.scrollTop = Math.max(0, _pinchSession.contentY * ratio - (curMidY - rect.top));
+      }
+      return;
+    }
+
+    if (_panSession && _panSession.pointerId === e.pointerId) {
+      const dist = Math.hypot(e.clientX - _panSession.startX, e.clientY - _panSession.startY);
+      const scrollBox = document.getElementById('tr-table-scroll');
+      if (scrollBox && dist >= 6) {
+        const canPan = (_tableZoom > 1.01)
+          || ((scrollBox.scrollWidth || 0) > (scrollBox.clientWidth || 0) + 2)
+          || ((scrollBox.scrollHeight || 0) > (scrollBox.clientHeight || 0) + 2);
+        if (canPan) {
+          _panSession.moved = true;
+          if (typeof e.preventDefault === 'function') e.preventDefault();
+          const dx = e.clientX - _panSession.lastX;
+          const dy = e.clientY - _panSession.lastY;
+          scrollBox.scrollLeft = Math.max(0, (scrollBox.scrollLeft || 0) - dx);
+          scrollBox.scrollTop = Math.max(0, (scrollBox.scrollTop || 0) - dy);
+        }
+      }
+      _panSession.lastX = e.clientX;
+      _panSession.lastY = e.clientY;
+      return;
+    }
+
     const ps = _pointerState;
     if (!ps || (ps.pointerId !== undefined && e.pointerId !== ps.pointerId)) return;
 
@@ -1878,6 +2092,18 @@ const TileRummyGame = (() => {
   }
 
   function _onWindowPointerUp(e) {
+    if (e && e.pointerId !== undefined) {
+      _tablePointers.delete(e.pointerId);
+    }
+    if (_pinchSession) {
+      _suppressTableEmptyClickUntil = Date.now() + 280;
+      if (_tablePointers.size < 2) _pinchSession = null;
+    }
+    if (_panSession && e && _panSession.pointerId === e.pointerId) {
+      if (_panSession.moved) _suppressTableEmptyClickUntil = Date.now() + 260;
+      _panSession = null;
+    }
+
     const ps = _pointerState;
     if (!ps || (ps.pointerId !== undefined && e.pointerId !== ps.pointerId)) return;
 
@@ -1940,7 +2166,15 @@ const TileRummyGame = (() => {
     _renderAllBoards();
   }
 
-  function _onWindowPointerCancel() {
+  function _onWindowPointerCancel(e) {
+    if (e && e.pointerId !== undefined) {
+      _tablePointers.delete(e.pointerId);
+    } else {
+      _tablePointers.clear();
+    }
+    if (_pinchSession && _tablePointers.size < 2) _pinchSession = null;
+    _panSession = null;
+
     const ps = _pointerState;
     if (!ps) return;
     if (ps.dragging) {
@@ -1979,6 +2213,7 @@ const TileRummyGame = (() => {
   }
 
   function _onEmptyCellClick(zone, r, c) {
+    if (zone === 'table' && Date.now() < _suppressTableEmptyClickUntil) return;
     if (!_tapSelected || _state.phase === 'gameover' || _pendingActionLock) return;
     const myTurn = _isMyTurn();
     const me = _getMyPlayer();
@@ -2049,7 +2284,10 @@ const TileRummyGame = (() => {
     _container.innerHTML = `
       <div class="tilerummy-wrap">
         <!-- 상단 통일 HUD 바 -->
-        <div class="tilerummy-hud-bar game-hud-bar">
+        <div class="tilerummy-hud-bar game-hud-bar has-top-timer" id="tr-hud-bar">
+          <div class="game-top-timer-track" aria-hidden="true">
+            <div class="game-top-timer-fill" id="tr-timer-fill"></div>
+          </div>
           <div class="turn-indicator" id="tr-turn-indicator">
             <span class="turn-label" id="tr-turn-label">
               <i class="fa-solid fa-layer-group"></i>
@@ -2070,6 +2308,10 @@ const TileRummyGame = (() => {
 
           <!-- 큼지막한 2D 그리드 테이블 -->
           <div class="tr-table-zone" id="tr-table-zone">
+            <button type="button" class="tr-zoom-pill hidden" id="tr-zoom-pill" title="원래 크기로 되돌리기">
+              <i class="fa-solid fa-magnifying-glass-minus"></i>
+              <span id="tr-zoom-text">1.0×</span>
+            </button>
             <div class="tr-table-scroll" id="tr-table-scroll">
               <div class="tr-table-grid" id="tr-table-grid"></div>
             </div>
@@ -2154,6 +2396,18 @@ const TileRummyGame = (() => {
       closeRules.addEventListener('click', () => {
         if (window.Sound && typeof Sound.playClick === 'function') Sound.playClick();
         rulesModal.classList.add('hidden');
+      });
+    }
+
+    const tScrollEl = document.getElementById('tr-table-scroll');
+    if (tScrollEl) {
+      tScrollEl.addEventListener('pointerdown', _onTableScrollPointerDownCapture, { capture: true });
+    }
+    const zoomPillEl = document.getElementById('tr-zoom-pill');
+    if (zoomPillEl) {
+      zoomPillEl.addEventListener('click', () => {
+        if (window.Sound && typeof Sound.playClick === 'function') Sound.playClick();
+        _resetTableZoom();
       });
     }
 
@@ -2377,28 +2631,37 @@ const TileRummyGame = (() => {
     const availH = Math.max(80, boxH - 8);
     const fitW = Math.floor((availW - (GRID_COLS - 1) * colGap) / GRID_COLS);
     const fitH = Math.floor((availH - (GRID_ROWS - 1) * rowGap) / GRID_ROWS);
+    const z = Math.max(MIN_TABLE_ZOOM, Math.min(MAX_TABLE_ZOOM, _tableZoom));
 
-    if (fitW >= baseW && fitH >= baseH) {
+    if (fitW >= baseW && fitH >= baseH && z <= 1.01) {
       _clearStyleVars(gridEl, _BOARD_SCALE_VARS);
       return;
     }
 
-    const cellW = Math.max(minW, Math.min(baseW, fitW));
-    const cellH = Math.max(minH, Math.min(baseH, fitH, Math.round(cellW * 1.42)));
-    const tileW = Math.min(cellW, Math.max(minW, Math.round(cellH * 0.8)));
-    const tileH = Math.min(cellH, Math.max(minH, Math.round(tileW * 1.38)));
-    const scale = Math.min(tileW / baseW, tileH / baseH);
-    const fs = Math.max(0.66, +(baseFs * scale).toFixed(2));
+    const baseCellW = (fitW >= baseW && fitH >= baseH) ? baseW : Math.max(minW, Math.min(baseW, fitW));
+    const baseCellH = (fitW >= baseW && fitH >= baseH) ? baseH : Math.max(minH, Math.min(baseH, fitH, Math.round(baseCellW * 1.42)));
+    const baseTileW = Math.min(baseCellW, Math.max(minW, Math.round(baseCellH * 0.8)));
+    const baseTileH = Math.min(baseCellH, Math.max(minH, Math.round(baseTileW * 1.38)));
+    const fitScale = Math.min(baseTileW / baseW, baseTileH / baseH);
+
+    // 축소는 현재 fit(z = 1.0)가 최소치, 손가락 핀치 확대 시 z배 확대
+    const cellW = Math.round(baseCellW * z);
+    const cellH = Math.round(baseCellH * z);
+    const tileW = Math.round(baseTileW * z);
+    const tileH = Math.round(baseTileH * z);
+    const fs = Math.max(0.66, +(baseFs * fitScale * (1 + (z - 1) * 0.72)).toFixed(2));
+    const effColGap = Math.max(cellW < 25 ? 1 : colGap, Math.round(colGap * (1 + (z - 1) * 0.6)));
+    const effRowGap = Math.max(cellH < 34 ? 2 : rowGap, Math.round(rowGap * (1 + (z - 1) * 0.6)));
 
     gridEl.style.setProperty('--tr-col-w', `${cellW}px`);
     gridEl.style.setProperty('--tr-row-h', `${cellH}px`);
     gridEl.style.setProperty('--tr-board-tile-w', `${tileW}px`);
     gridEl.style.setProperty('--tr-board-tile-h', `${tileH}px`);
     gridEl.style.setProperty('--tr-board-tile-fs', `${fs}rem`);
-    gridEl.style.setProperty('--tr-board-tile-radius', `${tileW < 25 ? 5 : 6}px`);
+    gridEl.style.setProperty('--tr-board-tile-radius', `${tileW < 25 ? 5 : (tileW > 48 ? 9 : 6)}px`);
     gridEl.style.setProperty('--tr-board-tile-border', tileW < 25 ? '1.5px' : '2px');
-    gridEl.style.setProperty('--tr-grid-col-gap', `${cellW < 25 ? 1 : colGap}px`);
-    gridEl.style.setProperty('--tr-grid-row-gap', `${cellH < 34 ? 2 : rowGap}px`);
+    gridEl.style.setProperty('--tr-grid-col-gap', `${effColGap}px`);
+    gridEl.style.setProperty('--tr-grid-row-gap', `${effRowGap}px`);
     gridEl.style.setProperty('--tr-tile-dot-size', tileW < 25 ? '3px' : '4px');
     gridEl.style.setProperty('--tr-tile-depth', tileW < 25 ? '2px' : '3px');
   }
@@ -2674,10 +2937,11 @@ const TileRummyGame = (() => {
     });
   }
 
-  function _updateTurnHud() {
+  function _updateTurnHud(remMsOverride) {
     const turnLabel = document.getElementById('tr-turn-label');
     const turnText = document.getElementById('tr-turn-text');
     const deckPill = document.getElementById('tr-deck-pill');
+    const timerFill = document.getElementById('tr-timer-fill');
 
     const curPlayer = _state.players[_state.currentTurnIdx];
     const isMine = curPlayer && String(curPlayer.id) === _myId;
@@ -2689,14 +2953,31 @@ const TileRummyGame = (() => {
     if (!turnText) return;
     if (_state.phase === 'gameover') {
       if (turnLabel) turnLabel.className = 'turn-label';
+      if (timerFill) {
+        timerFill.style.width = '0%';
+        timerFill.className = 'game-top-timer-fill';
+      }
       const w = _state.players.find(p => String(p.id) === String(_state.winnerId));
       turnText.textContent = w ? `${w.name} 승리` : '종료';
       return;
     }
 
     if (!curPlayer) return;
-    if (turnLabel) turnLabel.className = 'turn-label ' + (isMine ? 'my-turn' : 'opp-turn');
-    turnText.textContent = isMine ? `내 턴 (${_turnTimeLeft}초)` : `${curPlayer.name} (${_turnTimeLeft}초)`;
+    const isUrgent = _turnTimeLeft > 0 && _turnTimeLeft <= 10;
+    if (turnLabel) {
+      turnLabel.className = `turn-label ${isMine ? 'my-turn' : 'opp-turn'}${isUrgent ? ' is-time-urgent' : ''}`;
+    }
+    turnText.textContent = isMine ? `내 턴 ${_turnTimeLeft}초` : `${curPlayer.name} ${_turnTimeLeft}초`;
+
+    if (timerFill) {
+      const totalMs = TURN_SECONDS * 1000;
+      const remMs = (typeof remMsOverride === 'number')
+        ? remMsOverride
+        : (_turnDeadlineMs > 0 ? Math.max(0, _turnDeadlineMs - Date.now()) : _turnTimeLeft * 1000);
+      const pct = Math.max(0, Math.min(100, (remMs / totalMs) * 100));
+      timerFill.style.width = `${pct.toFixed(1)}%`;
+      timerFill.className = `game-top-timer-fill${isMine ? '' : ' is-opp'}${isUrgent ? ' is-urgent' : ''}`;
+    }
   }
 
   function _dispatchAction(payload) {
@@ -2798,6 +3079,17 @@ const TileRummyGame = (() => {
         _pendingActionLock = false;
         _remoteHover = null;
         _syncAndRender(false);
+        if (_state.phase === 'gameover') {
+          clearInterval(_turnTimer);
+          clearTimeout(_botTimer);
+          _lastSyncedTimerSeq = -1;
+        } else {
+          const incomingSeq = typeof _state.turnTimerSeq === 'number' ? _state.turnTimerSeq : _state.eventSeq;
+          if (incomingSeq !== _lastSyncedTimerSeq) {
+            const sec = (typeof _state.turnRemainingSec === 'number') ? _state.turnRemainingSec : TURN_SECONDS;
+            _startTurnTimer(sec);
+          }
+        }
       }
     }
   }
@@ -2805,6 +3097,9 @@ const TileRummyGame = (() => {
   function sendSnapshotTo(targetPeerId) {
     if (!_isHost) return;
     if (typeof P2P !== 'undefined' && typeof P2P.send === 'function') {
+      if (_state.phase !== 'gameover' && _turnDeadlineMs > 0) {
+        _state.turnRemainingSec = Math.max(1, Math.ceil((_turnDeadlineMs - Date.now()) / 1000));
+      }
       P2P.send({ type: 'tilerummy_sync', state: _state }, targetPeerId);
     }
   }

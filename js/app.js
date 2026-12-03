@@ -7603,8 +7603,9 @@
         </div>
         <div class="player-meta">
           <div class="player-name ${p.nameColor === 'rainbow' ? 'nickname-rainbow' : ''}" style="${p.nameColor && p.nameColor !== 'rainbow' ? `color:${p.nameColor}; font-weight:800;` : ''}">
-            ${_escapeHtml(p.name)}
+            <span class="name-ellipsis">${_escapeHtml(p.name)}</span>
             ${isThisHost ? '<i class="fa-solid fa-crown crown-icon"></i>' : ''}
+            ${isMe ? '<span class="my-me-chip">나</span>' : ''}
           </div>
           <div class="player-role"></div>
         </div>
@@ -8290,8 +8291,9 @@
         <div class="gsp-avatar ${frameClass}" style="background:${p.avatarColor || '#38a169'};"><i class="${p.avatarIcon || 'fa-solid fa-paw'}"></i></div>
         <div class="gsp-meta">
           <div class="gsp-name ${p.nameColor === 'rainbow' ? 'nickname-rainbow' : ''}" style="${p.nameColor && p.nameColor !== 'rainbow' ? `color:${p.nameColor}; font-weight:800;` : ''}">
-            ${_escapeHtml(p.name)}
+            <span class="name-ellipsis">${_escapeHtml(p.name)}</span>
             ${p.isHost ? '<i class="fa-solid fa-crown" style="color:var(--yellow);font-size:0.75rem;"></i>' : ''}
+            ${isMe ? '<span class="my-me-chip">나</span>' : ''}
           </div>
           <div class="gsp-tag" style="font-weight:700;">${orderTag}</div>
         </div>
@@ -8343,7 +8345,8 @@
           <div class="gsp-avatar ${spFrameClass}" style="background:${sp.avatarColor || '#718096'}; opacity:0.85;"><i class="${sp.avatarIcon || 'fa-solid fa-user'}"></i></div>
           <div class="gsp-meta">
             <div class="gsp-name ${sp.nameColor === 'rainbow' ? 'nickname-rainbow' : ''}" style="${sp.nameColor && sp.nameColor !== 'rainbow' ? `color:${sp.nameColor}; font-weight:800;` : ''}">
-              ${_escapeHtml(sp.name)}
+              <span class="name-ellipsis">${_escapeHtml(sp.name)}</span>
+              ${isMe ? '<span class="my-me-chip">나</span>' : ''}
             </div>
             <div class="gsp-tag" style="color:var(--t3);font-size:0.7rem;"><i class="fa-regular fa-eye"></i> 실시간 관전 중</div>
           </div>

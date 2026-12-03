@@ -189,6 +189,62 @@
   50% { transform: scale(1.25); opacity: 0.7; }
 }
 
+@keyframes trTimerPulse {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.03); }
+}
+
+/* 정보바(game-hud-bar) 크기 변경 없이 상단 모서리에 밀착되는 얇은 턴 타이머 띠 */
+.game-hud-bar.has-top-timer {
+  overflow: hidden;
+}
+.game-top-timer-track {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 3.5px;
+  background: rgba(15, 23, 42, 0.08);
+  pointer-events: none;
+  overflow: hidden;
+  z-index: 2;
+}
+[data-theme="dark"] .game-top-timer-track {
+  background: rgba(255, 255, 255, 0.09);
+}
+.game-top-timer-fill {
+  width: 100%;
+  height: 100%;
+  background: var(--green, #16a34a);
+  border-radius: 0 3px 3px 0;
+  transition: width 0.14s linear, background-color 0.2s ease;
+  will-change: width;
+}
+.game-top-timer-fill.is-opp {
+  background: #3b82f6;
+  opacity: 0.82;
+}
+.game-top-timer-fill.is-urgent,
+.game-top-timer-fill.is-opp.is-urgent {
+  background: #ef4444;
+  opacity: 1;
+  box-shadow: 0 0 8px rgba(239, 68, 68, 0.65);
+}
+.game-hud-bar .turn-label.is-time-urgent {
+  color: #dc2626 !important;
+  border-color: #ef4444 !important;
+  background: rgba(254, 226, 226, 0.92) !important;
+  animation: trTimerPulse 0.85s ease-in-out infinite;
+}
+.game-hud-bar .turn-label.is-time-urgent i {
+  color: #ef4444 !important;
+}
+[data-theme="dark"] .game-hud-bar .turn-label.is-time-urgent {
+  color: #fca5a5 !important;
+  border-color: #f87171 !important;
+  background: rgba(127, 29, 29, 0.45) !important;
+}
+
 /* 공통 HUD 정보 알약 (라운드 / 점수 / 목표 / 타이머 / 상태) */
 .game-hud-pill {
   display: inline-flex;
@@ -5108,32 +5164,33 @@
   display: flex;
   align-items: center;
   justify-content: flex-start;
+  align-content: center;
   flex-wrap: wrap;
-  gap: 7px;
+  gap: var(--cb-card-gap, 7px);
   perspective: 720px;
 }
 
 .cb-my-tiles-row {
   justify-content: center;
-  gap: 9px;
+  gap: var(--cb-card-gap, 9px);
   min-height: 76px;
 }
 
 /* ── 검정/흰색 타일 (캐주얼 잉크-팝 입체 블록) ── */
 .cb-tile {
   position: relative;
-  width: 44px;
-  height: 62px;
-  border-radius: 9px;
+  width: var(--cb-card-w, 44px);
+  height: var(--cb-card-h, 62px);
+  border-radius: var(--cb-card-radius, 9px);
   border: 2px solid var(--border-ink);
   display: inline-flex;
   align-items: center;
   justify-content: center;
   font-family: var(--font);
-  font-size: 1.25rem;
+  font-size: var(--cb-card-fs, 1.25rem);
   font-weight: 900;
   box-shadow: 0 3px 0 #09090b;
-  transition: transform 0.16s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.16s ease, border-color 0.16s ease;
+  transition: transform 0.16s cubic-bezier(0.22, 1, 0.36, 1), width 0.14s ease, height 0.14s ease, font-size 0.14s ease, box-shadow 0.16s ease, border-color 0.16s ease;
   padding: 0;
   flex-shrink: 0;
   transform-style: preserve-3d;
@@ -5141,9 +5198,9 @@
 }
 
 .cb-tile.is-mine {
-  width: 50px;
-  height: 70px;
-  font-size: 1.38rem;
+  width: var(--cb-card-w, 50px);
+  height: var(--cb-card-h, 70px);
+  font-size: var(--cb-card-fs, 1.38rem);
 }
 
 .cb-tile.is-black {
@@ -5421,8 +5478,8 @@
 }
 
 .cb-joker-slot-btn {
-  width: 30px;
-  height: 54px;
+  width: var(--cb-slot-w, 30px);
+  height: var(--cb-slot-h, 54px);
   border-radius: 8px;
   border: 2px dashed var(--green);
   background: var(--green-tint);
@@ -5432,7 +5489,8 @@
   align-items: center;
   justify-content: center;
   font-size: 0.85rem;
-  transition: transform 0.12s ease, background 0.12s ease;
+  flex-shrink: 0;
+  transition: transform 0.12s ease, background 0.12s ease, width 0.14s ease, height 0.14s ease;
   animation: cbSlotPulse 1.3s ease-in-out infinite;
 }
 .cb-joker-slot-btn:hover {
@@ -5574,20 +5632,14 @@
 
 @keyframes cbTileSlideIn {
   0% {
-    max-width: 0;
-    margin-inline: -4px;
     opacity: 0;
-    transform: translateY(-30px) translateX(16px) scale(0.8) rotate(5deg);
+    transform: translateY(-20px) translateX(12px) scale(0.82) rotate(5deg);
   }
   58% {
-    max-width: 56px;
-    margin-inline: 0;
     opacity: 1;
-    transform: translateY(4px) translateX(0) scale(1.04) rotate(-1deg);
+    transform: translateY(3px) translateX(0) scale(1.04) rotate(-1deg);
   }
   100% {
-    max-width: 56px;
-    margin-inline: 0;
     opacity: 1;
     transform: translateY(0) translateX(0) scale(1) rotate(0deg);
   }
@@ -5675,10 +5727,169 @@
 }
 
 @media (max-width: 640px) {
-  .codebreaker-board { padding: 12px; gap: 10px; }
-  .cb-opponents-grid { grid-template-columns: 1fr; }
-  .cb-tile { width: 38px; height: 54px; font-size: 1.1rem; }
-  .cb-tile.is-mine { width: 42px; height: 60px; font-size: 1.2rem; }
+  .codebreaker-wrap { gap: 6px; }
+  .codebreaker-hud-bar {
+    padding: 6px 9px;
+    gap: 6px;
+    flex-wrap: nowrap;
+  }
+  .codebreaker-hud-bar .turn-label {
+    font-size: 0.76rem;
+    padding: 4px 9px;
+    white-space: nowrap;
+  }
+  .codebreaker-hud-bar .game-hud-group {
+    gap: 4px;
+    flex-wrap: nowrap;
+  }
+  .codebreaker-hud-bar .game-hud-pill,
+  .codebreaker-hud-bar .btn-hud-action {
+    padding: 4px 7px;
+    font-size: 0.7rem;
+    white-space: nowrap;
+  }
+  .codebreaker-board {
+    padding: 8px;
+    gap: 8px;
+    border-radius: 16px;
+  }
+  .cb-opponents-grid {
+    grid-template-columns: 1fr;
+    gap: 7px;
+  }
+  .cb-opp-card {
+    padding: 7px 9px 8px;
+    gap: 6px;
+  }
+  .cb-tiles-row {
+    --cb-card-w: 36px;
+    --cb-card-h: 46px;
+    --cb-card-fs: 1.04rem;
+    --cb-card-gap: 5px;
+    --cb-card-radius: 8px;
+    justify-content: center;
+    align-content: center;
+    height: 98px;
+    min-height: 98px;
+    max-height: 98px;
+  }
+  .cb-opponents-grid.is-multi-opp .cb-tiles-row {
+    height: 90px;
+    min-height: 90px;
+    max-height: 90px;
+  }
+  .cb-center-bar {
+    padding: 7px 9px;
+    gap: 5px;
+  }
+  .cb-log-banner {
+    font-size: 0.76rem;
+    line-height: 1.24;
+    height: 38px;
+    min-height: 38px;
+    max-height: 38px;
+    overflow-y: auto;
+    scrollbar-width: none;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .cb-log-banner::-webkit-scrollbar { display: none; }
+  .cb-action-strip {
+    height: 44px;
+    min-height: 44px;
+    max-height: 44px;
+    width: 100%;
+    flex-wrap: nowrap;
+    gap: 6px;
+    overflow-x: auto;
+    overflow-y: hidden;
+    scrollbar-width: none;
+  }
+  .cb-action-strip::-webkit-scrollbar { display: none; }
+  .cb-act-btn {
+    padding: 6px 11px;
+    font-size: 0.76rem;
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+  .cb-prompt-pill {
+    padding: 4px 10px;
+    font-size: 0.73rem;
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+  .cb-tile.cb-holding-joker {
+    width: 28px;
+    height: 38px;
+    font-size: 0.94rem;
+    flex-shrink: 0;
+  }
+  .cb-my-rack-card {
+    padding: 8px 9px 9px;
+    gap: 6px;
+  }
+  .cb-my-rack-header {
+    flex-wrap: nowrap;
+    height: 22px;
+    min-height: 22px;
+  }
+  .cb-my-rack-title {
+    font-size: 0.76rem;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .cb-sub-guide {
+    font-size: 0.69rem;
+    color: var(--t3);
+  }
+  .cb-my-rack-status {
+    font-size: 0.73rem;
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+  .cb-my-tiles-row {
+    --cb-card-w: 42px;
+    --cb-card-h: 52px;
+    --cb-card-fs: 1.15rem;
+    --cb-card-gap: 6px;
+    --cb-card-radius: 8px;
+    --cb-slot-w: 24px;
+    --cb-slot-h: 48px;
+    justify-content: center;
+    align-content: center;
+    height: 112px;
+    min-height: 112px;
+    max-height: 112px;
+  }
+}
+
+@media (max-width: 375px) {
+  .codebreaker-hud-bar .game-hud-pill#cb-stage-pill {
+    display: none;
+  }
+  .cb-tiles-row {
+    --cb-card-w: 33px;
+    --cb-card-h: 42px;
+    --cb-card-fs: 0.96rem;
+    height: 90px;
+    min-height: 90px;
+    max-height: 90px;
+  }
+  .cb-my-tiles-row {
+    --cb-card-w: 38px;
+    --cb-card-h: 48px;
+    --cb-card-fs: 1.06rem;
+    --cb-slot-w: 20px;
+    --cb-slot-h: 44px;
+    height: 104px;
+    min-height: 104px;
+    max-height: 104px;
+  }
+  .cb-sub-guide {
+    display: none;
+  }
 }
 
 /* ═══════════════════════════════════════════════════════════════════
@@ -5794,6 +6005,7 @@
 
 /* ── 격자선 없는 큼지막한 블루-네이비 2D 펠트 테이블 ── */
 .tr-table-zone {
+  position: relative;
   width: 100%;
   background: radial-gradient(ellipse at 50% 35%, #234b8c 0%, #173468 68%, #0f2247 100%);
   border: 2.5px solid var(--border-ink);
@@ -5804,6 +6016,30 @@
   overflow: hidden;
 }
 
+.tr-zoom-pill {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  z-index: 6;
+  padding: 3px 9px;
+  border-radius: 999px;
+  border: 1.5px solid rgba(255, 255, 255, 0.35);
+  background: rgba(15, 34, 71, 0.78);
+  color: #ffffff;
+  font-size: 0.72rem;
+  font-weight: 850;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  backdrop-filter: blur(4px);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.25);
+  touch-action: manipulation;
+}
+.tr-zoom-pill.hidden {
+  display: none !important;
+}
+
 .tr-table-scroll {
   width: 100%;
   height: 418px;
@@ -5811,7 +6047,7 @@
   overflow-y: auto;
   -webkit-overflow-scrolling: touch;
   overscroll-behavior: contain;
-  touch-action: pan-x pan-y;
+  touch-action: none;
   scrollbar-width: thin;
   scrollbar-color: rgba(255, 255, 255, 0.28) transparent;
 }
@@ -6305,27 +6541,37 @@
 
 /* ── 태블릿/모바일 외부 프레임 최적화 (<= 960px: 이중 테두리·과다 여백 제거) ── */
 @media (max-width: 960px) {
-  .game-main-layout.tilerummy-layout-mode,
-  .game-main-layout:has(.tilerummy-wrap) {
-    padding: 6px 8px 24px 8px !important;
-    gap: 8px !important;
-  }
-  .game-main-layout.tilerummy-layout-mode .game-left-panel,
-  .game-main-layout:has(.tilerummy-wrap) .game-left-panel {
-    padding: 6px 8px !important;
-  }
   .game-main-layout.tilerummy-layout-mode .gsp-list,
-  .game-main-layout:has(.tilerummy-wrap) .gsp-list {
-    max-height: 116px !important;
+  .game-main-layout:has(.tilerummy-wrap) .gsp-list,
+  .game-main-layout.codebreaker-layout-mode .gsp-list,
+  .game-main-layout:has(.codebreaker-wrap) .gsp-list {
+    min-height: 118px !important;
+    max-height: 118px !important;
     gap: 5px !important;
+    padding: 2px 6px 4px 2px !important;
   }
   .game-main-layout.tilerummy-layout-mode .game-play-area,
-  .game-main-layout:has(.tilerummy-wrap) .game-play-area {
+  .game-main-layout:has(.tilerummy-wrap) .game-play-area,
+  .game-main-layout.codebreaker-layout-mode .game-play-area,
+  .game-main-layout:has(.codebreaker-wrap) .game-play-area {
     padding: 0 !important;
     border: none !important;
     background: transparent !important;
     box-shadow: none !important;
     overflow: visible !important;
+  }
+  .game-main-layout.tilerummy-layout-mode,
+  .game-main-layout:has(.tilerummy-wrap),
+  .game-main-layout.codebreaker-layout-mode,
+  .game-main-layout:has(.codebreaker-wrap) {
+    padding: 6px 8px 24px 8px !important;
+    gap: 8px !important;
+  }
+  .game-main-layout.tilerummy-layout-mode .game-left-panel,
+  .game-main-layout:has(.tilerummy-wrap) .game-left-panel,
+  .game-main-layout.codebreaker-layout-mode .game-left-panel,
+  .game-main-layout:has(.codebreaker-wrap) .game-left-panel {
+    padding: 6px 8px !important;
   }
 }
 
@@ -6411,7 +6657,8 @@
   .tr-tile.is-fresh-drop,
   .tr-tile.is-remote-ghost,
   .tr-score-meter.is-shake,
-  .tr-rules-content {
+  .tr-rules-content,
+  .game-hud-bar .turn-label.is-time-urgent {
     animation: none !important;
   }
 }

@@ -3352,25 +3352,29 @@ body {
   box-shadow: var(--shadow-ink-sm);
   transition: transform 0.14s ease, box-shadow 0.14s ease, background-color 0.14s ease;
 }
-.player-item.is-me {
-  position: relative;
-  overflow: visible;
-  padding-left: 16px;
-}
-.player-item.is-me::before {
-  content: '';
-  position: absolute;
-  top: 0;
-  left: 0;
-  bottom: 0;
-  width: 5px;
-  background: var(--green, #16a34a);
-  pointer-events: none;
-  z-index: 2;
-  border-radius: calc(var(--radius) - 2px) 0 0 calc(var(--radius) - 2px);
-}
 .player-item.is-me .player-name {
   font-weight: 800;
+}
+.my-me-chip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1px 6px;
+  border-radius: 999px;
+  font-size: 0.62rem;
+  font-weight: 850;
+  line-height: 1.25;
+  background: var(--green-tint);
+  color: var(--green-deep);
+  border: 1.5px solid var(--green);
+  flex-shrink: 0;
+  vertical-align: middle;
+}
+.name-ellipsis {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .player-item.ready:not([class*="pcard-theme-"]) {
   border-color: var(--border-ink);
@@ -4231,44 +4235,10 @@ body {
   box-sizing: border-box;
   transition: transform 0.14s ease, box-shadow 0.14s ease, background-color 0.14s ease;
 }
-.gsp-item.is-me {
-  position: relative;
-  overflow: visible;
-  padding-left: 13px;
-}
-.gsp-item.is-me::before {
-  content: '';
-  position: absolute;
-  top: 0;
-  left: 0;
-  bottom: 0;
-  width: 4px;
-  background: var(--green, #16a34a);
-  pointer-events: none;
-  z-index: 2;
-  border-radius: 8px 0 0 8px;
-}
 .gsp-item.is-me .gsp-name {
   font-weight: 800;
 }
 
-.gsp-item.gsp-spectator-item.is-me {
-  position: relative;
-  overflow: visible;
-  padding-left: 13px;
-}
-.gsp-item.gsp-spectator-item.is-me::before {
-  content: '';
-  position: absolute;
-  top: 0;
-  left: 0;
-  bottom: 0;
-  width: 4px;
-  background: var(--sky, #0ea5e9);
-  pointer-events: none;
-  z-index: 2;
-  border-radius: 8px 0 0 8px;
-}
 .gsp-item.gsp-spectator-item.is-me .gsp-name {
   font-weight: 800;
 }
@@ -5700,20 +5670,21 @@ html, body {
     box-sizing: border-box !important;
   }
 
-  /* 🌟 참가자 목록 패널: 외부 테두리/그림자 투명화로 일체형 결합 (2줄 118px 고정 스크롤 뷰포트) 🌟 */
+  /* 🌟 참가자 목록 패널: 외부 테두리/그림자 투명화로 일체형 결합 (2명일 때 스크롤 없이 2줄 118px 딱 맞춤) 🌟 */
   .room-players-panel {
     display: flex !important;
     flex-direction: column !important;
-    gap: 6px !important;
+    gap: 5px !important;
     flex: 1 1 auto !important;
     min-width: 0 !important;
     width: auto !important;
     height: 118px !important;
+    min-height: 118px !important;
     max-height: 118px !important;
     overflow-y: auto !important;
     -webkit-overflow-scrolling: touch !important;
     box-sizing: border-box !important;
-    padding: 0 8px 0 0 !important;
+    padding: 2px 6px 4px 2px !important;
     border-radius: 0 !important;
     border: none !important;
     background: transparent !important;
@@ -5729,7 +5700,7 @@ html, body {
   #player-list {
     display: flex !important;
     flex-direction: column !important;
-    gap: 6px !important;
+    gap: 5px !important;
     width: 100% !important;
     padding: 0 !important;
     margin: 0 !important;
@@ -5742,7 +5713,7 @@ html, body {
   .player-slots {
     display: flex !important;
     flex-direction: column !important;
-    gap: 6px !important;
+    gap: 5px !important;
     width: 100% !important;
     margin: 0 !important;
     padding: 0 !important;
@@ -5753,16 +5724,16 @@ html, body {
   .player-slot-empty {
     width: 100% !important;
     min-width: 0 !important;
-    height: 56px !important;
-    min-height: 56px !important;
-    max-height: 56px !important;
+    height: 52px !important;
+    min-height: 52px !important;
+    max-height: 52px !important;
     box-sizing: border-box !important;
     display: flex !important;
     align-items: center !important;
-    padding: 6px 10px !important;
-    font-size: 0.92rem !important;
+    padding: 5px 10px !important;
+    font-size: 0.9rem !important;
     border-radius: 12px !important;
-    gap: 10px !important;
+    gap: 8px !important;
     overflow: hidden !important;
     background: var(--bg-subtle) !important;
     border: 2px dashed var(--border-ink) !important;
@@ -5771,38 +5742,38 @@ html, body {
     cursor: pointer !important;
   }
   .player-slot-empty .slot-avatar {
-    width: 38px !important;
-    height: 38px !important;
-    min-width: 38px !important;
+    width: 34px !important;
+    height: 34px !important;
+    min-width: 34px !important;
     border-radius: 50% !important;
     border: 1.5px dashed var(--border-ink) !important;
     display: flex !important;
     align-items: center !important;
     justify-content: center !important;
-    font-size: 0.9rem !important;
+    font-size: 0.85rem !important;
     color: var(--t2) !important;
     flex-shrink: 0 !important;
   }
   .player-slot-empty .slot-text {
-    font-size: 0.85rem !important;
+    font-size: 0.84rem !important;
     font-weight: 700 !important;
     color: var(--t2) !important;
   }
 
-  /* 🌟 개별 참가자 카드: 1열 56px 높이 & 굵은 검정 잉크 테두리 🌟 */
+  /* 🌟 개별 참가자 카드: 1열 52px 높이 & 굵은 검정 잉크 테두리 (2명 시 115px <= 118px 무스크롤) 🌟 */
   .player-item {
     width: 100% !important;
     min-width: 0 !important;
-    height: 56px !important;
-    min-height: 56px !important;
-    max-height: 56px !important;
+    height: 52px !important;
+    min-height: 52px !important;
+    max-height: 52px !important;
     box-sizing: border-box !important;
     display: flex !important;
     align-items: center !important;
-    padding: 6px 10px !important;
-    font-size: 0.92rem !important;
+    padding: 5px 10px !important;
+    font-size: 0.9rem !important;
     border-radius: 12px !important;
-    gap: 10px !important;
+    gap: 8px !important;
     overflow: hidden !important;
     background: var(--bg-card) !important;
     border: 2px solid var(--border-ink) !important;
@@ -5818,10 +5789,10 @@ html, body {
     box-shadow: 2px 2px 0 var(--green) !important;
   }
   .player-avatar {
-    width: 38px !important;
-    height: 38px !important;
-    min-width: 38px !important;
-    font-size: 1.1rem !important;
+    width: 34px !important;
+    height: 34px !important;
+    min-width: 34px !important;
+    font-size: 1rem !important;
     border-radius: 50% !important;
     flex-shrink: 0 !important;
   }
@@ -6584,37 +6555,38 @@ html, body {
   .gsp-header {
     display: none !important; /* 불필요한 '참가자 (2)' 제목 숨김으로 화면 높이 확보 */
   }
-  /* 🌟 인게임 참가자 목록: 1열 다행 & 상하 부드러운 스크롤 (턴 테두리·그림자 잘림 방지 여백) 🌟 */
-  .gsp-list {
+  /* 🌟 인게임 참가자 목록: 2명일 때 118px 뷰포트에 스크롤 없이 딱 맞춤 & 3명+ 부드러운 스크롤 🌟 */
+  .game-left-panel .gsp-list {
     display: flex !important;
     flex-direction: column !important;
-    gap: 7px !important;
+    gap: 5px !important;
     width: 100% !important;
-    padding: 4px 8px 8px 4px !important;
+    padding: 2px 6px 4px 2px !important;
     margin: 0 !important;
     overflow-y: auto !important;
     -webkit-overflow-scrolling: touch !important;
     height: auto !important;
-    max-height: 148px !important;
+    min-height: 118px !important;
+    max-height: 118px !important;
     box-sizing: border-box !important;
     scrollbar-width: none !important;
     -ms-overflow-style: none !important;
   }
 
-  /* 🌟 인게임 개별 참가자 카드: 1열 56px & 깔끔한 잉크 테두리 🌟 */
-  .gsp-item {
+  /* 🌟 인게임 개별 참가자 카드: 1열 52px 고정 (2명 시 115px <= 118px 무스크롤) 🌟 */
+  .game-left-panel .gsp-item {
     width: 100% !important;
     min-width: 0 !important;
-    height: auto !important;
-    min-height: 54px !important;
-    max-height: none !important;
+    height: 52px !important;
+    min-height: 52px !important;
+    max-height: 52px !important;
     box-sizing: border-box !important;
     display: flex !important;
     align-items: center !important;
-    padding: 7px 10px 7px 12px !important;
-    font-size: 0.92rem !important;
+    padding: 5px 10px !important;
+    font-size: 0.9rem !important;
     border-radius: 12px !important;
-    gap: 10px !important;
+    gap: 8px !important;
     overflow: visible !important;
     background: var(--bg-card) !important;
     border: 2px solid var(--border-ink) !important;
@@ -6638,11 +6610,11 @@ html, body {
     box-shadow: 0 0 0 1.5px var(--green-tint), 2.5px 2.5px 0 var(--green) !important;
     animation: none !important;
   }
-  .gsp-avatar {
-    width: 38px !important;
-    height: 38px !important;
-    min-width: 38px !important;
-    font-size: 1.1rem !important;
+  .game-left-panel .gsp-avatar {
+    width: 34px !important;
+    height: 34px !important;
+    min-width: 34px !important;
+    font-size: 1rem !important;
     border-radius: 50% !important;
     border: 2px solid var(--border-ink) !important;
     flex-shrink: 0 !important;

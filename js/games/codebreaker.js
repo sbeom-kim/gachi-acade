@@ -34,7 +34,9 @@ const CodeBreakerGame = (() => {
     winnerId: null,
     roundCount: 1,
     eventSeq: 0,         // UI 애니메이션 중복 재생 방지용 증가 시퀀스
-    lastEvent: null      // { seq, type: 'deal'|'draw'|'place_joker'|'guess'|'reveal_self'|'stop', ... }
+    lastEvent: null,     // { seq, type: 'deal'|'draw'|'place_joker'|'guess'|'reveal_self'|'stop', ... }
+    turnTimerSeq: 0,     // 호스트-게스트 턴 타이머 리셋 동기화 시퀀스
+    turnRemainingSec: TURN_SECONDS
   };
 
   let _pendingGuessTarget = null; // { playerId, tileId }
@@ -42,11 +44,27 @@ const CodeBreakerGame = (() => {
   let _botTimer = null;
   let _endTimer = null;
   let _turnTimeLeft = TURN_SECONDS;
+  let _turnDeadlineMs = 0;
+  let _lastSyncedTimerSeq = -1;
+  let _lastWarnSec = -1;
   let _pendingActionLock = false;
   let _playedEventSeq = 0;
   let _lastReportedTurnId = null;
   let _lastNotifiedTurnKey = '';
   let _turnChimeTimer = null;
+  let _resizeTimer = null;
+  let _resizeObserver = null;
+
+  function _toggleHostMobileLayoutClass(active) {
+    if (typeof document === 'undefined') return;
+    const layout = document.querySelector('.game-main-layout');
+    if (layout) layout.classList.toggle('codebreaker-layout-mode', !!active);
+  }
+
+  function _bumpTurnTimerFields(sec = TURN_SECONDS) {
+    _state.turnTimerSeq = (_state.turnTimerSeq || 0) + 1;
+    _state.turnRemainingSec = sec;
+  }
 
   /* ═══════════════════════════════════════════════════════════════════
      1. 덱 생성 & 정렬 유틸
@@ -159,7 +177,13 @@ const CodeBreakerGame = (() => {
     _playedEventSeq = 0;
     _lastReportedTurnId = null;
     _lastNotifiedTurnKey = '';
+    _lastSyncedTimerSeq = -1;
+    _lastWarnSec = -1;
+    _lastWarnSec = -1;
+    _turnDeadlineMs = 0;
     clearTimeout(_turnChimeTimer);
+    clearTimeout(_resizeTimer);
+    _toggleHostMobileLayoutClass(true);
 
     const rawPlayers = (_context.players && _context.players.length > 0)
       ? _context.players.slice(0, 4)
@@ -185,6 +209,10 @@ const CodeBreakerGame = (() => {
     });
 
     _renderShell();
+    if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+      window.removeEventListener('resize', _onWindowResize);
+      window.addEventListener('resize', _onWindowResize);
+    }
 
     if (_isHost) {
       _setupInitialDeal();
@@ -196,10 +224,21 @@ const CodeBreakerGame = (() => {
     clearTimeout(_botTimer);
     clearTimeout(_endTimer);
     clearTimeout(_turnChimeTimer);
+    clearTimeout(_resizeTimer);
+    if (_resizeObserver) {
+      try { _resizeObserver.disconnect(); } catch (_) {}
+      _resizeObserver = null;
+    }
+    if (typeof window !== 'undefined' && typeof window.removeEventListener === 'function') {
+      window.removeEventListener('resize', _onWindowResize);
+    }
+    _toggleHostMobileLayoutClass(false);
     _pendingGuessTarget = null;
     _playedEventSeq = 0;
     _lastReportedTurnId = null;
     _lastNotifiedTurnKey = '';
+    _lastSyncedTimerSeq = -1;
+    _lastWarnSec = -1;
     if (typeof P2P !== 'undefined' && typeof P2P.offMessage === 'function') {
       P2P.offMessage(_onP2PMessage);
     }
@@ -235,9 +274,10 @@ const CodeBreakerGame = (() => {
     _state.lastActionMsg = `${_state.players[_state.currentTurnIdx].name} 님부터 시작합니다.`;
     _state.eventSeq = (_state.eventSeq || 0) + 1;
     _state.lastEvent = { seq: _state.eventSeq, type: 'deal' };
+    _bumpTurnTimerFields(TURN_SECONDS);
 
     _syncAndRender();
-    _startTurnTimer();
+    _startTurnTimer(TURN_SECONDS);
   }
 
   function _getTotalDeckCount() {
@@ -276,8 +316,9 @@ const CodeBreakerGame = (() => {
         _state.drawnTileId = null;
         _state.drawnPendingColor = null;
         _state.lastActionMsg = `${curPlayer.name} 님이 추리를 시작합니다.`;
+        _bumpTurnTimerFields(TURN_SECONDS);
         _syncAndRender();
-        _startTurnTimer();
+        _startTurnTimer(TURN_SECONDS);
         return;
       }
 
@@ -312,8 +353,9 @@ const CodeBreakerGame = (() => {
         _state.lastEvent = { seq: _state.eventSeq, type: 'draw', playerId: curPlayer.id, tileId: tid };
       }
 
+      _bumpTurnTimerFields(TURN_SECONDS);
       _syncAndRender();
-      _startTurnTimer();
+      _startTurnTimer(TURN_SECONDS);
       return;
     }
 
@@ -328,8 +370,9 @@ const CodeBreakerGame = (() => {
       _state.eventSeq = (_state.eventSeq || 0) + 1;
       _state.lastEvent = { seq: _state.eventSeq, type: 'place_joker', playerId: curPlayer.id, tileId: _state.drawnTileId };
       if (window.Sound && typeof Sound.playStone === 'function') Sound.playStone();
+      _bumpTurnTimerFields(TURN_SECONDS);
       _syncAndRender();
-      _startTurnTimer();
+      _startTurnTimer(TURN_SECONDS);
       return;
     }
 
@@ -389,8 +432,9 @@ const CodeBreakerGame = (() => {
         }
 
         _state.phase = 'continue_or_stop';
+        _bumpTurnTimerFields(TURN_SECONDS);
         _syncAndRender();
-        _startTurnTimer();
+        _startTurnTimer(TURN_SECONDS);
       } else {
         const guessLabel = (guessVal === 'joker' || guessVal === '-') ? '-' : String(guessVal);
         const targetColorKr = meta.color === 'black' ? '검정' : '흰색';
@@ -434,8 +478,9 @@ const CodeBreakerGame = (() => {
                 revealedSelfTileId: null
               };
               if (window.Sound && typeof Sound.playError === 'function') Sound.playError();
+              _bumpTurnTimerFields(TURN_SECONDS);
               _syncAndRender();
-              _startTurnTimer();
+              _startTurnTimer(TURN_SECONDS);
               return;
             }
           }
@@ -522,14 +567,16 @@ const CodeBreakerGame = (() => {
       }
     }
     _state.phase = (_getTotalDeckCount() > 0) ? 'draw' : 'guess';
+    _bumpTurnTimerFields(TURN_SECONDS);
     _syncAndRender();
-    _startTurnTimer();
+    _startTurnTimer(TURN_SECONDS);
   }
 
   function _finishGame(winner) {
     clearInterval(_turnTimer);
     clearTimeout(_botTimer);
     _state.phase = 'gameover';
+    _state.turnRemainingSec = 0;
     _state.drawnPendingColor = null;
     _state.winnerId = winner ? winner.id : null;
     _state.players.forEach(p => p.tiles.forEach(t => { t.revealed = true; }));
@@ -552,35 +599,58 @@ const CodeBreakerGame = (() => {
   /* ═══════════════════════════════════════════════════════════════════
      4. 턴 타이머 & 논리 추론형 봇
      ═══════════════════════════════════════════════════════════════════ */
-  function _startTurnTimer() {
+  function _startTurnTimer(initialSec = TURN_SECONDS) {
     clearInterval(_turnTimer);
     clearTimeout(_botTimer);
     if (_state.phase === 'gameover') return;
 
-    _turnTimeLeft = TURN_SECONDS;
     const curPlayer = _state.players[_state.currentTurnIdx];
     if (!curPlayer || curPlayer.eliminated) return;
 
+    const startSec = Math.max(0, Math.round(initialSec));
+    _turnTimeLeft = startSec;
+    _turnDeadlineMs = Date.now() + startSec * 1000;
+    _lastSyncedTimerSeq = typeof _state.turnTimerSeq === 'number' ? _state.turnTimerSeq : _state.eventSeq;
+    _lastWarnSec = -1;
     _updateTurnHud();
 
     if (curPlayer.isBot && _isHost) {
       const thinkDelay = 850 + Math.random() * 850;
       _botTimer = setTimeout(() => _executeBotStep(curPlayer), thinkDelay);
-      return;
     }
 
     _turnTimer = setInterval(() => {
-      _turnTimeLeft--;
-      _updateTurnHud();
-      if (_turnTimeLeft <= 0) {
+      if (_state.phase === 'gameover') {
         clearInterval(_turnTimer);
+        return;
+      }
+      const remMs = Math.max(0, _turnDeadlineMs - Date.now());
+      const nextLeft = Math.max(0, Math.ceil(remMs / 1000));
+      const isMine = String(curPlayer.id) === _myId;
+
+      if (nextLeft !== _turnTimeLeft) {
+        _turnTimeLeft = nextLeft;
+        if (_isHost) _state.turnRemainingSec = nextLeft;
+        if (isMine && nextLeft > 0 && nextLeft <= 10 && nextLeft !== _lastWarnSec) {
+          const isFirstLowWarn = (_lastWarnSec === -1);
+          _lastWarnSec = nextLeft;
+          if ((nextLeft === 10 || nextLeft <= 5 || isFirstLowWarn) && window.Sound && typeof Sound.playTimerUrgent === 'function') {
+            Sound.playTimerUrgent(nextLeft);
+          }
+        }
+      }
+      _updateTurnHud(remMs);
+
+      if (nextLeft <= 0) {
+        clearInterval(_turnTimer);
+        if (curPlayer.isBot) return;
         if (_isHost) {
           _handleTimeoutForCurrent(curPlayer);
         } else if (String(curPlayer.id) === _myId) {
           _sendTimeoutFallback(curPlayer);
         }
       }
-    }, 1000);
+    }, 100);
   }
 
   function _handleTimeoutForCurrent(curPlayer) {
@@ -740,7 +810,10 @@ const CodeBreakerGame = (() => {
     _container.innerHTML = `
       <div class="codebreaker-wrap">
         <!-- 상단 통일 HUD 바 -->
-        <div class="codebreaker-hud-bar game-hud-bar">
+        <div class="codebreaker-hud-bar game-hud-bar has-top-timer" id="cb-hud-bar">
+          <div class="game-top-timer-track" aria-hidden="true">
+            <div class="game-top-timer-fill" id="cb-timer-fill"></div>
+          </div>
           <div class="turn-indicator" id="cb-turn-indicator">
             <span class="turn-label" id="cb-turn-label">
               <i class="fa-solid fa-key"></i>
@@ -767,7 +840,7 @@ const CodeBreakerGame = (() => {
 
           <div class="cb-my-rack-card" id="cb-my-rack-card">
             <div class="cb-my-rack-header">
-              <span class="cb-my-rack-title"><i class="fa-solid fa-shield-halved"></i> 내 타일 (오름차순 정렬 · 동수는 검정 우선)</span>
+              <span class="cb-my-rack-title"><i class="fa-solid fa-shield-halved"></i> 내 타일 <span class="cb-sub-guide">(오름차순 · 동수 검정 우선)</span></span>
               <span class="cb-my-rack-status" id="cb-my-rack-status"></span>
             </div>
             <div class="cb-my-tiles-row" id="cb-my-tiles-row"></div>
@@ -851,6 +924,177 @@ const CodeBreakerGame = (() => {
     if (closeRules && rulesModal) {
       closeRules.addEventListener('click', () => rulesModal.classList.add('hidden'));
     }
+
+    if (typeof ResizeObserver !== 'undefined') {
+      if (_resizeObserver) {
+        try { _resizeObserver.disconnect(); } catch (_) {}
+      }
+      _resizeObserver = new ResizeObserver(() => {
+        _updateDynamicCardSizes();
+      });
+      const board = _container.querySelector('.codebreaker-board');
+      const myRow = document.getElementById('cb-my-tiles-row');
+      if (board) _resizeObserver.observe(board);
+      if (myRow) _resizeObserver.observe(myRow);
+    }
+
+    if (typeof requestAnimationFrame === 'function') {
+      requestAnimationFrame(() => {
+        if (_container) _updateDynamicCardSizes();
+      });
+    }
+  }
+
+  function _onWindowResize() {
+    clearTimeout(_resizeTimer);
+    _resizeTimer = setTimeout(() => {
+      if (_container) _updateDynamicCardSizes();
+    }, 90);
+  }
+
+  const _CB_ROW_VARS = ['--cb-card-w', '--cb-card-h', '--cb-card-fs', '--cb-card-gap', '--cb-card-radius', '--cb-slot-w', '--cb-slot-h'];
+
+  function _clearCbVars(el) {
+    if (!el || !el.style) return;
+    _CB_ROW_VARS.forEach(k => {
+      if (typeof el.style.removeProperty === 'function') el.style.removeProperty(k);
+      else if (typeof el.style.setProperty === 'function') el.style.setProperty(k, '');
+    });
+  }
+
+  function _fitTwoRowTiles(rowEl, opts) {
+    if (!rowEl || !rowEl.children) return;
+    const items = Array.from(rowEl.children);
+    if (items.length === 0) {
+      _clearCbVars(rowEl);
+      return;
+    }
+
+    const boxW = rowEl.clientWidth || (typeof rowEl.getBoundingClientRect === 'function' ? rowEl.getBoundingClientRect().width : 0);
+    if (!boxW) return;
+
+    const isSlot = items.map(el => el.classList && el.classList.contains('cb-joker-slot-btn'));
+    const availW = Math.max(120, boxW - 4);
+    const maxH = opts.maxH;
+
+    let chosen = null;
+    for (let s = 1.0; s >= opts.minScale - 0.001; s -= 0.04) {
+      const clamped = Math.max(opts.minScale, Math.round(s * 100) / 100);
+      const w = Math.max(opts.minW, Math.round(opts.baseW * clamped));
+      const h = Math.max(opts.minH, Math.round(opts.baseH * clamped));
+      const slotW = Math.max(16, Math.round(w * 0.56));
+      const gap = Math.max(3, Math.round(opts.baseGap * (clamped < 0.78 ? 0.65 : 1)));
+
+      let rows = 1;
+      let curW = 0;
+      for (let i = 0; i < items.length; i++) {
+        const iw = isSlot[i] ? slotW : w;
+        if (curW > 0 && curW + gap + iw > availW) {
+          rows++;
+          curW = iw;
+        } else {
+          curW += (curW > 0 ? gap : 0) + iw;
+        }
+      }
+      const totalH = rows * h + Math.max(0, rows - 1) * gap;
+      if (rows <= 2 && totalH <= maxH) {
+        chosen = { s: clamped, w, h, slotW, gap };
+        break;
+      }
+    }
+
+    if (!chosen) {
+      const s = opts.minScale;
+      chosen = {
+        s,
+        w: opts.minW,
+        h: opts.minH,
+        slotW: Math.max(15, Math.round(opts.minW * 0.56)),
+        gap: Math.max(3, Math.round(opts.baseGap * 0.65))
+      };
+    }
+
+    if (chosen.s >= 0.99) {
+      _clearCbVars(rowEl);
+      return;
+    }
+
+    const fs = Math.max(0.72, +(opts.baseFs * chosen.s).toFixed(2));
+    rowEl.style.setProperty('--cb-card-w', `${chosen.w}px`);
+    rowEl.style.setProperty('--cb-card-h', `${chosen.h}px`);
+    rowEl.style.setProperty('--cb-card-fs', `${fs}rem`);
+    rowEl.style.setProperty('--cb-card-gap', `${chosen.gap}px`);
+    rowEl.style.setProperty('--cb-card-radius', `${chosen.w < 30 ? 6 : 8}px`);
+    rowEl.style.setProperty('--cb-slot-w', `${chosen.slotW}px`);
+    rowEl.style.setProperty('--cb-slot-h', `${Math.max(26, chosen.h - 4)}px`);
+  }
+
+  /**
+   * 카드 수와 화면 크기에 따라:
+   * - 한 줄이면 중앙 정렬
+   * - 카드가 많아지면 2줄로 자연 줄바꿈
+   * - 더 많아지면 2줄 안에서 카드 크기를 자동 축소 (화면 상하 흔들림 없음)
+   */
+  function _updateDynamicCardSizes() {
+    if (!_container) return;
+    const winW = (typeof window !== 'undefined' && window.innerWidth) ? window.innerWidth : 1200;
+    const isMobile = winW <= 640;
+    const isTiny = winW <= 375;
+
+    const myRow = document.getElementById('cb-my-tiles-row');
+    if (myRow) {
+      _fitTwoRowTiles(myRow, isMobile
+        ? {
+            baseW: isTiny ? 38 : 42,
+            baseH: isTiny ? 48 : 52,
+            baseFs: isTiny ? 1.06 : 1.15,
+            baseGap: 6,
+            maxH: isTiny ? 104 : 112,
+            minW: 22,
+            minH: 30,
+            minScale: 0.54
+          }
+        : {
+            baseW: 50,
+            baseH: 70,
+            baseFs: 1.38,
+            baseGap: 9,
+            maxH: 156,
+            minW: 32,
+            minH: 44,
+            minScale: 0.62
+          }
+      );
+    }
+
+    const oppsGrid = document.getElementById('cb-opponents-grid');
+    if (oppsGrid) {
+      const oppRows = oppsGrid.querySelectorAll('.cb-tiles-row');
+      oppRows.forEach(rowEl => {
+        _fitTwoRowTiles(rowEl, isMobile
+          ? {
+              baseW: isTiny ? 33 : 36,
+              baseH: isTiny ? 42 : 46,
+              baseFs: isTiny ? 0.96 : 1.04,
+              baseGap: 5,
+              maxH: isTiny ? 88 : 98,
+              minW: 20,
+              minH: 27,
+              minScale: 0.54
+            }
+          : {
+              baseW: 44,
+              baseH: 62,
+              baseFs: 1.25,
+              baseGap: 7,
+              maxH: 136,
+              minW: 28,
+              minH: 38,
+              minScale: 0.62
+            }
+        );
+      });
+    }
   }
 
   function _openGuessModal(targetPlayer, tile) {
@@ -928,6 +1172,7 @@ const CodeBreakerGame = (() => {
     if (oppsGrid) {
       const opps = _state.players.filter(p => String(p.id) !== _myId);
       const canClickTarget = isMyTurn && (_state.phase === 'guess' || _state.phase === 'continue_or_stop');
+      oppsGrid.classList.toggle('is-multi-opp', opps.length >= 2);
 
       oppsGrid.innerHTML = opps.map((opp, oppIdx) => {
         const isTurn = curPlayer && String(curPlayer.id) === String(opp.id) && _state.phase !== 'gameover';
@@ -1097,6 +1342,7 @@ const CodeBreakerGame = (() => {
     }
 
     _updateTurnHud();
+    _updateDynamicCardSizes();
 
     // 내 차례 시작 시 알림음 (호스트·게스트 공통)
     if (_state.phase !== 'gameover' && curPlayer) {
@@ -1226,11 +1472,12 @@ const CodeBreakerGame = (() => {
     }
   }
 
-  function _updateTurnHud() {
+  function _updateTurnHud(remMsOverride) {
     const turnLabel = document.getElementById('cb-turn-label');
     const turnText = document.getElementById('cb-turn-text');
     const deckPill = document.getElementById('cb-deck-pill');
     const stagePill = document.getElementById('cb-stage-pill');
+    const timerFill = document.getElementById('cb-timer-fill');
 
     const curPlayer = _state.players[_state.currentTurnIdx];
     const isMine = curPlayer && String(curPlayer.id) === _myId;
@@ -1255,14 +1502,31 @@ const CodeBreakerGame = (() => {
     if (!turnText) return;
     if (_state.phase === 'gameover') {
       if (turnLabel) turnLabel.className = 'turn-label';
+      if (timerFill) {
+        timerFill.style.width = '0%';
+        timerFill.className = 'game-top-timer-fill';
+      }
       const w = _state.players.find(p => String(p.id) === String(_state.winnerId));
       turnText.textContent = w ? `${w.name} 님 승리` : '게임 종료';
       return;
     }
 
     if (!curPlayer) return;
-    if (turnLabel) turnLabel.className = 'turn-label ' + (isMine ? 'my-turn' : 'opp-turn');
-    turnText.textContent = isMine ? `내 턴 (${_turnTimeLeft}초)` : `${curPlayer.name} 님 (${_turnTimeLeft}초)`;
+    const isUrgent = _turnTimeLeft > 0 && _turnTimeLeft <= 10;
+    if (turnLabel) {
+      turnLabel.className = `turn-label ${isMine ? 'my-turn' : 'opp-turn'}${isUrgent ? ' is-time-urgent' : ''}`;
+    }
+    turnText.textContent = isMine ? `내 턴 ${_turnTimeLeft}초` : `${curPlayer.name} ${_turnTimeLeft}초`;
+
+    if (timerFill) {
+      const totalMs = TURN_SECONDS * 1000;
+      const remMs = (typeof remMsOverride === 'number')
+        ? remMsOverride
+        : (_turnDeadlineMs > 0 ? Math.max(0, _turnDeadlineMs - Date.now()) : _turnTimeLeft * 1000);
+      const pct = Math.max(0, Math.min(100, (remMs / totalMs) * 100));
+      timerFill.style.width = `${pct.toFixed(1)}%`;
+      timerFill.className = `game-top-timer-fill${isMine ? '' : ' is-opp'}${isUrgent ? ' is-urgent' : ''}`;
+    }
   }
 
   /* ═══════════════════════════════════════════════════════════════════
@@ -1280,6 +1544,17 @@ const CodeBreakerGame = (() => {
         _pendingActionLock = false;
         _closeGuessModal();
         _syncAndRender();
+        if (_state.phase === 'gameover') {
+          clearInterval(_turnTimer);
+          clearTimeout(_botTimer);
+          _lastSyncedTimerSeq = -1;
+        } else {
+          const incomingSeq = typeof _state.turnTimerSeq === 'number' ? _state.turnTimerSeq : _state.eventSeq;
+          if (incomingSeq !== _lastSyncedTimerSeq) {
+            const sec = (typeof _state.turnRemainingSec === 'number') ? _state.turnRemainingSec : TURN_SECONDS;
+            _startTurnTimer(sec);
+          }
+        }
       }
     }
   }
@@ -1287,6 +1562,9 @@ const CodeBreakerGame = (() => {
   function sendSnapshotTo(targetPeerId) {
     if (!_isHost) return;
     if (typeof P2P !== 'undefined' && typeof P2P.send === 'function') {
+      if (_state.phase !== 'gameover' && _turnDeadlineMs > 0) {
+        _state.turnRemainingSec = Math.max(1, Math.ceil((_turnDeadlineMs - Date.now()) / 1000));
+      }
       P2P.send({ type: 'codebreaker_sync', state: _state }, targetPeerId);
     }
   }
@@ -1329,3 +1607,4 @@ const CodeBreakerGame = (() => {
     removePlayer
   };
 })();
+if (typeof window !== 'undefined') window.CodeBreakerGame = CodeBreakerGame;
