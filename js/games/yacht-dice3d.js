@@ -993,26 +993,26 @@ const YachtDice3D = (() => {
     bc.height = 512;
     const bctx = bc.getContext('2d');
 
-    // 깊은 오일드 아메리칸 월넛 베이스 그라데이션 (테두리·보관함 일체형 찐한 색감)
+    // 깊은 오일드 아메리칸 월넛 베이스 그라데이션 (테두리·하단 보관함 전 영역 묵직하고 찐한 동일 톤)
     const base = ctx.createLinearGradient(0, 0, 512, 0);
-    base.addColorStop(0, '#361708');
-    base.addColorStop(0.35, '#471e0b');
-    base.addColorStop(0.68, '#391809');
-    base.addColorStop(1, '#2a1004');
+    base.addColorStop(0, '#270f05');
+    base.addColorStop(0.35, '#341507');
+    base.addColorStop(0.68, '#291005');
+    base.addColorStop(1, '#1e0b03');
     ctx.fillStyle = base;
     ctx.fillRect(0, 0, 512, 512);
 
     bctx.fillStyle = '#808080';
     bctx.fillRect(0, 0, 512, 512);
 
-    // 자연스러운 사인파 왜곡 나이테 나뭇결 레이어
+    // 자연스러운 사인파 왜곡 나이테 나뭇결 레이어 (뿌연 밝은 선 제거, 깊이 있는 원목 결)
     let seed = 4242;
     const nextN = () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; };
     for (let y = 0; y < 512; y += 2) {
       const wave = Math.sin(y * 0.045) * 14 + Math.sin(y * 0.13) * 4;
       const ring = Math.sin((y + wave) * 0.24);
-      const alpha = 0.10 + Math.abs(ring) * 0.22;
-      ctx.strokeStyle = ring > 0 ? `rgba(128, 68, 30, ${alpha})` : `rgba(18, 7, 2, ${alpha + 0.14})`;
+      const alpha = 0.08 + Math.abs(ring) * 0.18;
+      ctx.strokeStyle = ring > 0 ? `rgba(76, 33, 12, ${alpha})` : `rgba(8, 2, 0, ${alpha + 0.16})`;
       ctx.lineWidth = 2.2;
       ctx.beginPath();
       for (let x = 0; x <= 512; x += 32) {
@@ -1022,7 +1022,7 @@ const YachtDice3D = (() => {
       }
       ctx.stroke();
 
-      const bv = Math.floor(128 + ring * 30);
+      const bv = Math.floor(128 + ring * 26);
       bctx.strokeStyle = `rgb(${bv},${bv},${bv})`;
       bctx.lineWidth = 2;
       bctx.beginPath();
@@ -1039,17 +1039,17 @@ const YachtDice3D = (() => {
       const x = nextN() * 512;
       const y = nextN() * 512;
       const len = 10 + nextN() * 34;
-      ctx.fillStyle = nextN() > 0.30 ? 'rgba(14, 5, 1, 0.34)' : 'rgba(156, 94, 46, 0.16)';
+      ctx.fillStyle = nextN() > 0.28 ? 'rgba(8, 2, 0, 0.42)' : 'rgba(84, 38, 15, 0.14)';
       ctx.fillRect(x, y, len, 1.3);
       bctx.fillStyle = 'rgba(64,64,64,0.48)';
       bctx.fillRect(x, y, len, 1.3);
     }
 
-    // 은은한 오일 바니시 깊이 음영 (번들거리는 흰 하이라이트 제거)
+    // 무광 오일 마감 음영 (뿌연 흰 하이라이트 완전 차단)
     const gloss = ctx.createLinearGradient(0, 0, 0, 512);
-    gloss.addColorStop(0, 'rgba(210, 148, 92, 0.05)');
-    gloss.addColorStop(0.5, 'rgba(0, 0, 0, 0.02)');
-    gloss.addColorStop(1, 'rgba(0, 0, 0, 0.22)');
+    gloss.addColorStop(0, 'rgba(0, 0, 0, 0.04)');
+    gloss.addColorStop(0.5, 'rgba(0, 0, 0, 0.08)');
+    gloss.addColorStop(1, 'rgba(0, 0, 0, 0.16)');
     ctx.fillStyle = gloss;
     ctx.fillRect(0, 0, 512, 512);
 
@@ -1757,16 +1757,16 @@ const YachtDice3D = (() => {
     const woodMat = new THREE.MeshStandardMaterial({
       map: woodTex,
       bumpMap: woodBump,
-      bumpScale: 0.042,
-      roughness: 0.62,
-      metalness: 0.03
+      bumpScale: 0.040,
+      roughness: 0.94,
+      metalness: 0.0
     });
     const darkWoodMat = new THREE.MeshStandardMaterial({
       map: woodTex,
       bumpMap: woodBump,
-      bumpScale: 0.042,
-      roughness: 0.58,
-      metalness: 0.03
+      bumpScale: 0.040,
+      roughness: 0.94,
+      metalness: 0.0
     });
     const brassMat = new THREE.MeshStandardMaterial({
       color: new THREE.Color('#c89c48').convertSRGBToLinear(),
@@ -1814,9 +1814,9 @@ const YachtDice3D = (() => {
     const slotBevelMat = new THREE.MeshStandardMaterial({
       map: woodTex,
       bumpMap: woodBump,
-      bumpScale: 0.040,
-      roughness: 0.56,
-      metalness: 0.03
+      bumpScale: 0.038,
+      roughness: 0.94,
+      metalness: 0.0
     });
     const slotRecessMat = new THREE.MeshStandardMaterial({
       color: new THREE.Color('#030100').convertSRGBToLinear(),
