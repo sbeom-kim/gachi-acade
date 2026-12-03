@@ -6,16 +6,27 @@
 const YachtDice3D = (() => {
   'use strict';
 
-  const TRAY_W = 7.2;
-  const TRAY_D = 5.0;
+  const TRAY_W = 7.4;
+  const TRAY_D = 5.4;
   const TRAY_HALF_W = TRAY_W / 2;
   const TRAY_HALF_D = TRAY_D / 2;
-  const DIE_SIZE = 1.02;
+  const DIE_SIZE = 0.74;
   const DIE_HALF = DIE_SIZE / 2;
-  const DIE_CORNER_R = 0.095;
+  const DIE_CORNER_R = 0.072;
 
-  const CAM_POS = { x: 0, y: 9.35, z: 5.85 };
-  const CAM_TARGET = { x: 0, y: 0.15, z: 0.15 };
+  // 바구니 규격 (주사위가 내부에서 넉넉히 구르고 절대 이탈하지 않도록 물리·시각 일치)
+  const CUP_TOP_R = 1.98;
+  const CUP_BOT_R = 1.62;
+  const CUP_H = 1.38;
+  const CUP_INNER_R = 1.46;
+  const CUP_MAX_DIE_R = CUP_INNER_R - DIE_HALF * 1.15;
+  const CUP_FLOOR_OFFSET = -0.64;
+  const CUP_CEIL_OFFSET = 0.72;
+  const CUP_SHAKE_Y = 1.28;
+
+  // 완전한 탑뷰 카메라 (+X: 우측, -Z: 화면 상단)
+  const CAM_POS = { x: 0, y: 10.6, z: 0.001 };
+  const CAM_TARGET = { x: 0, y: 0, z: 0 };
 
   // Three.js BoxGeometry materials 순서: [+X(0), -X(1), +Y(2), -Y(3), +Z(4), -Z(5)]
   // 표준 카지노 주사위 (마주보는 합=7): 1(+Y), 6(-Y), 2(+Z), 5(-Z), 3(+X), 4(-X)
@@ -144,28 +155,30 @@ const YachtDice3D = (() => {
     return _quatMultiply(yawQ, baseQ);
   }
 
-  function getShowcaseQuatForFace(faceVal, camPos = CAM_POS, diePos = { x: 0, y: 3.5, z: 2.8 }) {
+  function getShowcaseQuatForFace(faceVal, camPos = CAM_POS, camTarget = CAM_TARGET) {
     const spec = FACE_SPECS.find(s => s.val === faceVal) || FACE_SPECS[2];
     const lz = spec.normal;
     const ly = spec.up;
     const lx = _normalizeVec3(_crossVec3(ly, lz));
 
-    const toCam = _normalizeVec3([
-      camPos.x - diePos.x,
-      camPos.y - diePos.y,
-      camPos.z - diePos.z
+    // 모든 주사위가 카메라 평면과 완전히 평행하게 일직선 정렬 (방사형 기울임 제거)
+    const camDir = _normalizeVec3([
+      camPos.x - camTarget.x,
+      camPos.y - camTarget.y,
+      camPos.z - camTarget.z
     ]);
-    const worldUp = [0, 1, 0];
+    const isTopDown = Math.abs(_dotVec3([0, 1, 0], camDir)) > 0.985;
+    const refUp = isTopDown ? [0, 0, -1] : [0, 1, 0];
     const upProjRaw = [
-      worldUp[0] - toCam[0] * _dotVec3(worldUp, toCam),
-      worldUp[1] - toCam[1] * _dotVec3(worldUp, toCam),
-      worldUp[2] - toCam[2] * _dotVec3(worldUp, toCam)
+      refUp[0] - camDir[0] * _dotVec3(refUp, camDir),
+      refUp[1] - camDir[1] * _dotVec3(refUp, camDir),
+      refUp[2] - camDir[2] * _dotVec3(refUp, camDir)
     ];
     const wy = _normalizeVec3(
       Math.hypot(upProjRaw[0], upProjRaw[1], upProjRaw[2]) > 1e-4 ? upProjRaw : [0, 0, -1]
     );
-    const wx = _normalizeVec3(_crossVec3(wy, toCam));
-    const wz = toCam;
+    const wx = _normalizeVec3(_crossVec3(wy, camDir));
+    const wz = camDir;
 
     // R = W * L^T (columns of W multiplied by rows of L^T = columns of L)
     const m00 = wx[0] * lx[0] + wy[0] * ly[0] + wz[0] * lz[0];
@@ -186,25 +199,25 @@ const YachtDice3D = (() => {
   class _FallbackPhysicsWorld {
     constructor(diceIndices, initStates) {
       this.bodies = {};
-      this.cup = { x: 0, y: 2.15, z: 0.1, vx: 0, vz: 0, active: true };
+      this.cup = { x: 0, y: CUP_SHAKE_Y, z: 0, vx: 0, vz: 0, active: true };
       diceIndices.forEach((idx, rank) => {
         const st = initStates && initStates[idx];
-        const col = rank % 3 - 1;
-        const row = Math.floor(rank / 3) - 0.5;
+        const ang = (rank / Math.max(1, diceIndices.length)) * Math.PI * 2;
+        const rad = diceIndices.length > 1 ? 0.52 : 0;
         this.bodies[idx] = {
-          x: st ? st.x : col * 0.85,
-          y: st ? st.y : 2.1 + rank * 0.18,
-          z: st ? st.z : row * 0.85 + 0.1,
+          x: st ? st.x : Math.cos(ang) * rad,
+          y: st ? st.y : CUP_SHAKE_Y + CUP_FLOOR_OFFSET + DIE_HALF + 0.08 + rank * 0.06,
+          z: st ? st.z : Math.sin(ang) * rad,
           qx: st ? st.qx : 0,
           qy: st ? st.qy : 0,
           qz: st ? st.qz : 0,
           qw: st ? st.qw : 1,
-          vx: st ? st.vx : (Math.random() - 0.5) * 2.0,
+          vx: st ? st.vx : (Math.random() - 0.5) * 1.8,
           vy: st ? st.vy : 0,
-          vz: st ? st.vz : (Math.random() - 0.5) * 2.0,
-          wx: st ? st.wx : (Math.random() - 0.5) * 8,
-          wy: st ? st.wy : (Math.random() - 0.5) * 8,
-          wz: st ? st.wz : (Math.random() - 0.5) * 8
+          vz: st ? st.vz : (Math.random() - 0.5) * 1.8,
+          wx: st ? st.wx : (Math.random() - 0.5) * 7,
+          wy: st ? st.wy : (Math.random() - 0.5) * 7,
+          wz: st ? st.wz : (Math.random() - 0.5) * 7
         };
       });
     }
@@ -218,17 +231,51 @@ const YachtDice3D = (() => {
       this.cup.active = active !== false;
     }
 
+    _clampInsideCup(b, cupFloorY, cupCeilY, hits, recordHits) {
+      const half = DIE_HALF;
+      if (b.y - half < cupFloorY) {
+        const imp = Math.abs(b.vy);
+        b.y = cupFloorY + half;
+        b.vy = Math.abs(b.vy) * 0.28 + Math.min(2.2, Math.hypot(this.cup.vx, this.cup.vz) * 0.12);
+        b.vx += this.cup.vx * 0.26 + (Math.random() - 0.5) * 1.2;
+        b.vz += this.cup.vz * 0.26 + (Math.random() - 0.5) * 1.2;
+        b.wx += (b.vz - this.cup.vz) * 0.65 + (Math.random() - 0.5) * 4.5;
+        b.wy += (Math.random() - 0.5) * 4.0;
+        b.wz += -(b.vx - this.cup.vx) * 0.65 + (Math.random() - 0.5) * 4.5;
+        if (recordHits && imp > 1.6) hits.push({ vel: Math.min(1, imp / 10), surface: 'wood' });
+      } else if (b.y + half > cupCeilY) {
+        b.y = cupCeilY - half;
+        b.vy = -Math.abs(b.vy) * 0.25;
+      }
+
+      const dx = b.x - this.cup.x;
+      const dz = b.z - this.cup.z;
+      const dist = Math.hypot(dx, dz);
+      if (dist > CUP_MAX_DIE_R && dist > 1e-4) {
+        const nx = dx / dist, nz = dz / dist;
+        b.x = this.cup.x + nx * CUP_MAX_DIE_R;
+        b.z = this.cup.z + nz * CUP_MAX_DIE_R;
+        const vn = (b.vx - this.cup.vx) * nx + (b.vz - this.cup.vz) * nz;
+        if (vn > 0) {
+          b.vx -= 1.42 * vn * nx;
+          b.vz -= 1.42 * vn * nz;
+          b.wx += nz * vn * 1.4;
+          b.wz -= nx * vn * 1.4;
+          if (recordHits && vn > 1.2) hits.push({ vel: Math.min(1, vn / 9), surface: 'wood' });
+        }
+      }
+    }
+
     step(dt = 1 / 60) {
       const hits = [];
       const keys = Object.keys(this.bodies);
       const half = DIE_HALF;
-      const cupFloorY = this.cup.y - 0.62;
-      const cupCeilY = this.cup.y + 1.05;
-      const cupR = 1.02;
+      const cupFloorY = this.cup.y + CUP_FLOOR_OFFSET;
+      const cupCeilY = this.cup.y + CUP_CEIL_OFFSET;
 
       for (let k = 0; k < keys.length; k++) {
         const b = this.bodies[keys[k]];
-        b.vy -= 28.0 * dt;
+        b.vy -= 26.0 * dt;
         b.x += b.vx * dt;
         b.y += b.vy * dt;
         b.z += b.vz * dt;
@@ -248,49 +295,19 @@ const YachtDice3D = (() => {
         }
 
         if (this.cup.active) {
-          // 바구니 바닥 & 뚜껑 & 원형 내벽 충돌
-          if (b.y - half < cupFloorY) {
-            const imp = Math.abs(b.vy);
-            b.y = cupFloorY + half;
-            b.vy = Math.abs(b.vy) * 0.42 + Math.hypot(this.cup.vx, this.cup.vz) * 0.14;
-            b.vx += this.cup.vx * 0.25 + (Math.random() - 0.5) * 1.4;
-            b.vz += this.cup.vz * 0.25 + (Math.random() - 0.5) * 1.4;
-            b.wx += (Math.random() - 0.5) * 5;
-            b.wy += (Math.random() - 0.5) * 5;
-            b.wz += (Math.random() - 0.5) * 5;
-            if (imp > 1.8) hits.push({ vel: Math.min(1, imp / 10), surface: 'wood' });
-          } else if (b.y + half > cupCeilY) {
-            b.y = cupCeilY - half;
-            b.vy = -Math.abs(b.vy) * 0.35;
-          }
-          const dx = b.x - this.cup.x;
-          const dz = b.z - this.cup.z;
-          const dist = Math.hypot(dx, dz);
-          if (dist > cupR && dist > 1e-4) {
-            const nx = dx / dist, nz = dz / dist;
-            b.x = this.cup.x + nx * cupR;
-            b.z = this.cup.z + nz * cupR;
-            const vn = (b.vx - this.cup.vx) * nx + (b.vz - this.cup.vz) * nz;
-            if (vn > 0) {
-              b.vx -= 1.5 * vn * nx;
-              b.vz -= 1.5 * vn * nz;
-              b.wx += nz * vn * 1.6;
-              b.wz -= nx * vn * 1.6;
-              if (vn > 1.4) hits.push({ vel: Math.min(1, vn / 9), surface: 'wood' });
-            }
-          }
+          this._clampInsideCup(b, cupFloorY, cupCeilY, hits, true);
         } else {
-          // 트레이 펠트 바닥 충돌 + 자연스러운 바닥 안착 토크
+          // 트레이 펠트 바닥 충돌 + 부드러운 바닥 안착 토크
           if (b.y - half < 0) {
             const impactSpd = Math.abs(b.vy);
             b.y = half;
-            b.vy = impactSpd > 0.9 ? impactSpd * 0.42 : 0;
-            b.vx *= 0.78;
-            b.vz *= 0.78;
-            b.wx = b.vz * 1.15 + b.wx * 0.72;
-            b.wz = -b.vx * 1.15 + b.wz * 0.72;
-            b.wy *= 0.75;
-            if (impactSpd > 1.3) hits.push({ vel: Math.min(1, impactSpd / 12), surface: 'felt' });
+            b.vy = impactSpd > 0.9 ? impactSpd * 0.26 : 0;
+            b.vx *= 0.74;
+            b.vz *= 0.74;
+            b.wx = b.vz * 1.15 + b.wx * 0.68;
+            b.wz = -b.vx * 1.15 + b.wz * 0.68;
+            b.wy *= 0.72;
+            if (impactSpd > 1.2) hits.push({ vel: Math.min(1, impactSpd / 12), surface: 'felt' });
           }
           // 구르기 정면 토크 (정육면체 모서리 기울어짐 해소)
           if (b.y <= half + 0.06) {
@@ -304,11 +321,11 @@ const YachtDice3D = (() => {
               b.wy += torqueAxis[1] * settleStrength * dt * 10;
               b.wz += torqueAxis[2] * settleStrength * dt * 10;
             }
-            b.vx *= 0.945;
-            b.vz *= 0.945;
-            b.wx *= 0.88;
-            b.wy *= 0.86;
-            b.wz *= 0.88;
+            b.vx *= 0.925;
+            b.vz *= 0.925;
+            b.wx *= 0.85;
+            b.wy *= 0.84;
+            b.wz *= 0.85;
           }
 
           // 트레이 4면 원목 벽 반발
@@ -317,27 +334,27 @@ const YachtDice3D = (() => {
           if (b.x > limX) {
             const s = Math.abs(b.vx);
             b.x = limX;
-            b.vx = -Math.abs(b.vx) * 0.52;
-            b.wz += s * 0.9;
+            b.vx = -Math.abs(b.vx) * 0.38;
+            b.wz += s * 0.8;
             if (s > 1.2) hits.push({ vel: Math.min(1, s / 10), surface: 'wood' });
           } else if (b.x < -limX) {
             const s = Math.abs(b.vx);
             b.x = -limX;
-            b.vx = Math.abs(b.vx) * 0.52;
-            b.wz -= s * 0.9;
+            b.vx = Math.abs(b.vx) * 0.38;
+            b.wz -= s * 0.8;
             if (s > 1.2) hits.push({ vel: Math.min(1, s / 10), surface: 'wood' });
           }
           if (b.z > limZ) {
             const s = Math.abs(b.vz);
             b.z = limZ;
-            b.vz = -Math.abs(b.vz) * 0.52;
-            b.wx -= s * 0.9;
+            b.vz = -Math.abs(b.vz) * 0.38;
+            b.wx -= s * 0.8;
             if (s > 1.2) hits.push({ vel: Math.min(1, s / 10), surface: 'wood' });
           } else if (b.z < -limZ) {
             const s = Math.abs(b.vz);
             b.z = -limZ;
-            b.vz = Math.abs(b.vz) * 0.52;
-            b.wx += s * 0.9;
+            b.vz = Math.abs(b.vz) * 0.38;
+            b.wx += s * 0.8;
             if (s > 1.2) hits.push({ vel: Math.min(1, s / 10), surface: 'wood' });
           }
         }
@@ -359,14 +376,21 @@ const YachtDice3D = (() => {
             const rvx = b.vx - a.vx, rvy = b.vy - a.vy, rvz = b.vz - a.vz;
             const vn = rvx * nx + rvy * ny + rvz * nz;
             if (vn < 0) {
-              const jImp = -(1.42) * vn * 0.5;
+              const jImp = -(1.32) * vn * 0.5;
               a.vx -= jImp * nx; a.vy -= jImp * ny; a.vz -= jImp * nz;
               b.vx += jImp * nx; b.vy += jImp * ny; b.vz += jImp * nz;
-              a.wx += (Math.random() - 0.5) * 4;
-              b.wz += (Math.random() - 0.5) * 4;
-              if (-vn > 1.5) hits.push({ vel: Math.min(1, -vn / 10), surface: 'dice' });
+              a.wx += (Math.random() - 0.5) * 3.5;
+              b.wz += (Math.random() - 0.5) * 3.5;
+              if (-vn > 1.4) hits.push({ vel: Math.min(1, -vn / 10), surface: 'dice' });
             }
           }
+        }
+      }
+
+      // 주사위 간 충돌 분리 후에도 바구니 밖으로 절대 밀려나가지 않도록 최종 구속
+      if (this.cup.active) {
+        for (let k = 0; k < keys.length; k++) {
+          this._clampInsideCup(this.bodies[keys[k]], cupFloorY, cupCeilY, hits, false);
         }
       }
       return hits;
@@ -565,25 +589,26 @@ const YachtDice3D = (() => {
     const R = (typeof window !== 'undefined') ? window.RAPIER : null;
     if (R && typeof R.World === 'function') {
       try {
-        const world = new R.World({ x: 0, y: -28.0, z: 0 });
+        const world = new R.World({ x: 0, y: -26.0, z: 0 });
         const floorBody = world.createRigidBody(R.RigidBodyDesc.fixed().setTranslation(0, -0.4, 0));
-        world.createCollider(R.ColliderDesc.cuboid(TRAY_HALF_W + 1.5, 0.4, TRAY_HALF_D + 1.5).setFriction(0.72).setRestitution(0.36), floorBody);
+        world.createCollider(R.ColliderDesc.cuboid(TRAY_HALF_W + 1.5, 0.4, TRAY_HALF_D + 1.5).setFriction(0.78).setRestitution(0.22), floorBody);
 
         // 트레이 외곽 4벽
-        const wallH = 2.6;
-        const wallT = 0.45;
+        const wallH = 2.8;
+        const wallT = 0.5;
         const addWall = (tx, ty, tz, hx, hy, hz) => {
           const b = world.createRigidBody(R.RigidBodyDesc.fixed().setTranslation(tx, ty, tz));
-          world.createCollider(R.ColliderDesc.cuboid(hx, hy, hz).setFriction(0.3).setRestitution(0.52), b);
+          world.createCollider(R.ColliderDesc.cuboid(hx, hy, hz).setFriction(0.35).setRestitution(0.34), b);
         };
-        addWall(TRAY_HALF_W + wallT, wallH * 0.5, 0, wallT, wallH * 0.5, TRAY_HALF_D + 0.5);
-        addWall(-TRAY_HALF_W - wallT, wallH * 0.5, 0, wallT, wallH * 0.5, TRAY_HALF_D + 0.5);
-        addWall(0, wallH * 0.5, TRAY_HALF_D + wallT, TRAY_HALF_W + 0.5, wallH * 0.5, wallT);
-        addWall(0, wallH * 0.5, -TRAY_HALF_D - wallT, TRAY_HALF_W + 0.5, wallH * 0.5, wallT);
+        addWall(TRAY_HALF_W + wallT, wallH * 0.5, 0, wallT, wallH * 0.5, TRAY_HALF_D + 0.6);
+        addWall(-TRAY_HALF_W - wallT, wallH * 0.5, 0, wallT, wallH * 0.5, TRAY_HALF_D + 0.6);
+        addWall(0, wallH * 0.5, TRAY_HALF_D + wallT, TRAY_HALF_W + 0.6, wallH * 0.5, wallT);
+        addWall(0, wallH * 0.5, -TRAY_HALF_D - wallT, TRAY_HALF_W + 0.6, wallH * 0.5, wallT);
 
-        // 바구니 Kinematic 강체 (바닥 + 8각 내벽 + 흔들 때 임시 상단 캡)
+        // 바구니 Kinematic 강체 (두꺼운 바닥 + 12각 중첩 내벽 + 상단 투명 캡)
+        const cupState = { x: 0, y: CUP_SHAKE_Y, z: 0, vx: 0, vz: 0 };
         const cupBody = world.createRigidBody(
-          R.RigidBodyDesc.kinematicPositionBased().setTranslation(0, 2.15, 0.1)
+          R.RigidBodyDesc.kinematicPositionBased().setTranslation(cupState.x, cupState.y, cupState.z)
         );
         const cupColliders = [];
         const addCupCol = (desc) => {
@@ -591,21 +616,22 @@ const YachtDice3D = (() => {
           cupColliders.push(col);
           return col;
         };
-        addCupCol(R.ColliderDesc.cuboid(1.25, 0.16, 1.25).setTranslation(0, -0.78, 0).setRestitution(0.45).setFriction(0.35));
-        const ceilCol = addCupCol(R.ColliderDesc.cuboid(1.45, 0.16, 1.45).setTranslation(0, 1.18, 0).setRestitution(0.38));
-        const segs = 8;
-        const ringR = 1.42;
+        addCupCol(R.ColliderDesc.cuboid(1.75, 0.25, 1.75).setTranslation(0, CUP_FLOOR_OFFSET - 0.25, 0).setRestitution(0.30).setFriction(0.42));
+        const ceilCol = addCupCol(R.ColliderDesc.cuboid(1.75, 0.25, 1.75).setTranslation(0, CUP_CEIL_OFFSET + 0.25, 0).setRestitution(0.22));
+        const segs = 12;
+        const wallThickHalf = 0.30;
+        const ringR = CUP_INNER_R + wallThickHalf;
         for (let s = 0; s < segs; s++) {
           const ang = (s / segs) * Math.PI * 2;
           const wx = Math.cos(ang) * ringR;
           const wz = Math.sin(ang) * ringR;
           const q = _quatFromEulerXYZ(0, -ang, 0);
           addCupCol(
-            R.ColliderDesc.cuboid(0.18, 1.02, 0.68)
-              .setTranslation(wx, 0.22, wz)
+            R.ColliderDesc.cuboid(wallThickHalf, 1.15, 0.62)
+              .setTranslation(wx, 0.08, wz)
               .setRotation(q)
-              .setRestitution(0.48)
-              .setFriction(0.25)
+              .setRestitution(0.34)
+              .setFriction(0.28)
           );
         }
 
@@ -613,12 +639,16 @@ const YachtDice3D = (() => {
         const lastVel = {};
         diceIndices.forEach((idx, rank) => {
           const st = initStates && initStates[idx];
-          const col = rank % 3 - 1;
-          const row = Math.floor(rank / 3) - 0.5;
+          const ang = (rank / Math.max(1, diceIndices.length)) * Math.PI * 2;
+          const rad = diceIndices.length > 1 ? 0.52 : 0;
           const bd = R.RigidBodyDesc.dynamic()
-            .setTranslation(st ? st.x : col * 0.72, st ? st.y : 2.0 + rank * 0.15, st ? st.z : row * 0.72 + 0.1)
-            .setLinearDamping(0.38)
-            .setAngularDamping(0.48)
+            .setTranslation(
+              st ? st.x : Math.cos(ang) * rad,
+              st ? st.y : CUP_SHAKE_Y + CUP_FLOOR_OFFSET + DIE_HALF + 0.08 + rank * 0.06,
+              st ? st.z : Math.sin(ang) * rad
+            )
+            .setLinearDamping(0.44)
+            .setAngularDamping(0.54)
             .setCcdEnabled(true);
           if (st) bd.setRotation({ x: st.qx, y: st.qy, z: st.qz, w: st.qw });
           const body = world.createRigidBody(bd);
@@ -627,7 +657,7 @@ const YachtDice3D = (() => {
             body.setAngvel({ x: st.wx || 0, y: st.wy || 0, z: st.wz || 0 }, true);
           }
           world.createCollider(
-            R.ColliderDesc.cuboid(DIE_HALF, DIE_HALF, DIE_HALF).setFriction(0.48).setRestitution(0.44).setDensity(1.3),
+            R.ColliderDesc.cuboid(DIE_HALF, DIE_HALF, DIE_HALF).setFriction(0.56).setRestitution(0.26).setDensity(1.35),
             body
           );
           dieBodies[idx] = body;
@@ -637,11 +667,16 @@ const YachtDice3D = (() => {
         let cupActive = true;
         return {
           isRapier: true,
-          setCup(x, y, z, vx, vz, active, rotQ) {
+          setCup(x, y, z, vx, vz, active) {
+            cupState.x = x;
+            cupState.y = y;
+            cupState.z = z;
+            cupState.vx = vx || 0;
+            cupState.vz = vz || 0;
             if (active === false && cupActive) {
               cupActive = false;
               cupColliders.forEach(c => c.setSensor(true));
-              cupBody.setNextKinematicTranslation({ x: -12, y: 12, z: -12 });
+              cupBody.setNextKinematicTranslation({ x: -16, y: 16, z: -16 });
               return;
             }
             if (active !== false && !cupActive) {
@@ -651,24 +686,30 @@ const YachtDice3D = (() => {
             if (cupActive) {
               if (ceilCol) ceilCol.setSensor(false);
               cupBody.setNextKinematicTranslation({ x, y, z });
-              if (rotQ) cupBody.setNextKinematicRotation(rotQ);
             }
           },
           applyPourImpulse(throwVx, throwVz) {
             const keys = Object.keys(dieBodies);
+            // 얌전히 붓는 형식: 과도한 던지기 속도 억제 & 부드러운 바닥 굴림 부여
+            const baseVx = Math.max(-2.4, Math.min(2.4, (throwVx || 0) * 0.28));
+            const baseVz = Math.max(-2.0, Math.min(2.2, (throwVz || 0) * 0.28));
+            const speed = Math.hypot(baseVx, baseVz);
+            const pourVx = speed < 0.8 ? baseVx + 0.55 : baseVx;
+            const pourVz = speed < 0.8 ? baseVz + 1.35 : baseVz;
+
             keys.forEach((k, rank) => {
               const b = dieBodies[k];
-              const spread = (rank - (keys.length - 1) / 2) * 1.45;
+              const spread = (rank - (keys.length - 1) / 2) * 0.48;
               const lv = b.linvel();
               b.setLinvel({
-                x: (lv.x * 0.45) + throwVx * 0.95 + spread + (Math.random() - 0.5) * 1.8,
-                y: Math.min(-1.8, lv.y - 2.6 - Math.random() * 1.4),
-                z: (lv.z * 0.45) + throwVz * 0.95 + 1.2 + (Math.random() - 0.5) * 2.2
+                x: lv.x * 0.22 + pourVx + spread + (Math.random() - 0.5) * 0.65,
+                y: Math.max(-1.6, Math.min(-0.55, lv.y * 0.2 - 0.85 - Math.random() * 0.45)),
+                z: lv.z * 0.22 + pourVz + (Math.random() - 0.5) * 0.7
               }, true);
               b.setAngvel({
-                x: (Math.random() - 0.5) * 20 + 6,
-                y: (Math.random() - 0.5) * 16,
-                z: (Math.random() - 0.5) * 20 - spread * 2.2
+                x: (Math.random() - 0.5) * 12 + (pourVz >= 0 ? 4.5 : -4.5),
+                y: (Math.random() - 0.5) * 9,
+                z: (Math.random() - 0.5) * 12 - spread * 1.4
               }, true);
             });
           },
@@ -676,17 +717,60 @@ const YachtDice3D = (() => {
             world.step();
             const hits = [];
             const keys = Object.keys(dieBodies);
+            const minY = cupState.y + CUP_FLOOR_OFFSET + DIE_HALF;
+            const maxY = cupState.y + CUP_CEIL_OFFSET - DIE_HALF;
+
             for (let i = 0; i < keys.length; i++) {
               const k = keys[i];
               const b = dieBodies[k];
-              const t = b.translation();
-              const v = b.linvel();
+              let t = b.translation();
+              let v = b.linvel();
+
+              // 흔드는 동안 주사위가 바구니 밖으로 절대 탈출하지 못하도록 강제 구속 가드
+              if (cupActive) {
+                let tx = t.x, ty = t.y, tz = t.z;
+                let vx = v.x, vy = v.y, vz = v.z;
+                let clamped = false;
+
+                const dx = tx - cupState.x;
+                const dz = tz - cupState.z;
+                const dist = Math.hypot(dx, dz);
+                if (dist > CUP_MAX_DIE_R && dist > 1e-4) {
+                  const nx = dx / dist, nz = dz / dist;
+                  tx = cupState.x + nx * CUP_MAX_DIE_R;
+                  tz = cupState.z + nz * CUP_MAX_DIE_R;
+                  const vn = (vx - cupState.vx) * nx + (vz - cupState.vz) * nz;
+                  if (vn > 0) {
+                    vx -= 1.38 * vn * nx;
+                    vz -= 1.38 * vn * nz;
+                    const av = b.angvel();
+                    b.setAngvel({ x: av.x + nz * vn * 1.2, y: av.y, z: av.z - nx * vn * 1.2 }, true);
+                  }
+                  clamped = true;
+                }
+                if (ty < minY) {
+                  ty = minY;
+                  vy = Math.abs(vy) * 0.22;
+                  clamped = true;
+                } else if (ty > maxY) {
+                  ty = maxY;
+                  vy = -Math.abs(vy) * 0.22;
+                  clamped = true;
+                }
+                if (clamped) {
+                  b.setTranslation({ x: tx, y: ty, z: tz }, true);
+                  b.setLinvel({ x: vx, y: vy, z: vz }, true);
+                  t = { x: tx, y: ty, z: tz };
+                  v = { x: vx, y: vy, z: vz };
+                }
+              }
+
               const pv = lastVel[k];
               const dv = Math.hypot(v.x - pv.x, v.y - pv.y, v.z - pv.z);
-              if (dv > 2.4) {
-                const nearWall = Math.abs(t.x) > TRAY_HALF_W - 0.95 || Math.abs(t.z) > TRAY_HALF_D - 0.95;
-                const surf = cupActive ? 'wood' : (nearWall ? 'wood' : (t.y <= DIE_HALF + 0.16 ? 'felt' : 'dice'));
-                hits.push({ vel: Math.min(1, dv / 14), surface: surf });
+              if (dv > 2.2) {
+                const nearWall = Math.abs(t.x) > TRAY_HALF_W - 0.85 || Math.abs(t.z) > TRAY_HALF_D - 0.85;
+                const surf = cupActive ? 'wood' : (nearWall ? 'wood' : (t.y <= DIE_HALF + 0.14 ? 'felt' : 'dice'));
+                hits.push({ vel: Math.min(1, dv / 13), surface: surf });
               }
               lastVel[k] = { x: v.x, y: v.y, z: v.z };
             }
@@ -745,15 +829,21 @@ const YachtDice3D = (() => {
       setCup(x, y, z, vx, vz, active) { fb.setCup(x, y, z, vx, vz, active); },
       applyPourImpulse(throwVx, throwVz) {
         const keys = Object.keys(fb.bodies);
+        const baseVx = Math.max(-2.4, Math.min(2.4, (throwVx || 0) * 0.28));
+        const baseVz = Math.max(-2.0, Math.min(2.2, (throwVz || 0) * 0.28));
+        const speed = Math.hypot(baseVx, baseVz);
+        const pourVx = speed < 0.8 ? baseVx + 0.55 : baseVx;
+        const pourVz = speed < 0.8 ? baseVz + 1.35 : baseVz;
+
         keys.forEach((k, rank) => {
           const b = fb.bodies[k];
-          const spread = (rank - (keys.length - 1) / 2) * 1.45;
-          b.vx = b.vx * 0.4 + throwVx * 0.9 + spread + (Math.random() - 0.5) * 1.8;
-          b.vy = Math.min(-1.8, b.vy - 2.6 - Math.random() * 1.2);
-          b.vz = b.vz * 0.4 + throwVz * 0.9 + 1.1 + (Math.random() - 0.5) * 2.0;
-          b.wx += (Math.random() - 0.5) * 18 + 6;
-          b.wy += (Math.random() - 0.5) * 14;
-          b.wz += (Math.random() - 0.5) * 18 - spread * 2.0;
+          const spread = (rank - (keys.length - 1) / 2) * 0.48;
+          b.vx = b.vx * 0.22 + pourVx + spread + (Math.random() - 0.5) * 0.65;
+          b.vy = Math.max(-1.6, Math.min(-0.55, b.vy * 0.2 - 0.85 - Math.random() * 0.45));
+          b.vz = b.vz * 0.22 + pourVz + (Math.random() - 0.5) * 0.7;
+          b.wx = (Math.random() - 0.5) * 12 + (pourVz >= 0 ? 4.5 : -4.5);
+          b.wy = (Math.random() - 0.5) * 9;
+          b.wz = (Math.random() - 0.5) * 12 - spread * 1.4;
         });
       },
       step() { return fb.step(1 / 60); },
@@ -793,15 +883,16 @@ const YachtDice3D = (() => {
     scene.background = new THREE.Color('#132923');
 
     const camera = new THREE.PerspectiveCamera(38, 1.4, 0.1, 60);
+    camera.up.set(0, 0, -1);
     camera.position.set(CAM_POS.x, CAM_POS.y, CAM_POS.z);
     camera.lookAt(CAM_TARGET.x, CAM_TARGET.y, CAM_TARGET.z);
 
-    // 조명 세팅
-    scene.add(new THREE.AmbientLight('#f8fafc', 0.65));
-    scene.add(new THREE.HemisphereLight('#fffbeb', '#1e293b', 0.42));
+    // 조명 세팅 (탑뷰에서 바구니 내부까지 고르게 밝고 주사위 정면 눈금 반사 번짐은 억제)
+    scene.add(new THREE.AmbientLight('#f8fafc', 0.62));
+    scene.add(new THREE.HemisphereLight('#ffffff', '#1e3a2f', 0.46));
 
-    const dirLight = new THREE.DirectionalLight('#fffdf8', 0.92);
-    dirLight.position.set(3.2, 12.5, 4.5);
+    const dirLight = new THREE.DirectionalLight('#fffdf8', 0.82);
+    dirLight.position.set(2.4, 14.5, 2.8);
     dirLight.castShadow = true;
     dirLight.shadow.mapSize.width = 1024;
     dirLight.shadow.mapSize.height = 1024;
@@ -814,8 +905,8 @@ const YachtDice3D = (() => {
     dirLight.shadow.bias = -0.0008;
     scene.add(dirLight);
 
-    const rimLight = new THREE.DirectionalLight('#bae6fd', 0.25);
-    rimLight.position.set(-4.5, 5.5, -5.0);
+    const rimLight = new THREE.DirectionalLight('#bae6fd', 0.22);
+    rimLight.position.set(-4.0, 7.5, -3.5);
     scene.add(rimLight);
 
     // 1. 펠트 바닥 & 원목 테두리 트레이
@@ -854,7 +945,7 @@ const YachtDice3D = (() => {
     const faceOrderForMaterials = [3, 4, 1, 6, 2, 5]; // +X,-X,+Y,-Y,+Z,-Z
     const diceMats = faceOrderForMaterials.map(v => {
       const tex = _createFaceTexture(THREE, v);
-      const mat = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.22, metalness: 0.04 });
+      const mat = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.44, metalness: 0.02 });
       disposables.push(tex, mat);
       return mat;
     });
@@ -869,51 +960,53 @@ const YachtDice3D = (() => {
       diceMeshes.push(mesh);
     }
 
-    // 3. 3D 다이스 바구니 (우븐/원목 오픈형 컵)
+    // 3. 3D 다이스 바구니 (주사위가 내부에서 여유롭게 구르는 큰 우븐/원목 오픈형 바구니)
     const cupGroup = new THREE.Group();
     const cupTex = _createBasketTexture(THREE);
     disposables.push(cupTex);
 
-    const outerCupGeo = new THREE.CylinderGeometry(1.56, 1.15, 1.48, 28, 1, true);
-    const outerCupMat = new THREE.MeshStandardMaterial({ map: cupTex, roughness: 0.58, metalness: 0.05 });
+    const outerCupGeo = new THREE.CylinderGeometry(CUP_TOP_R, CUP_BOT_R, CUP_H, 32, 1, true);
+    const outerCupMat = new THREE.MeshStandardMaterial({ map: cupTex, roughness: 0.56, metalness: 0.05 });
     const outerCupMesh = new THREE.Mesh(outerCupGeo, outerCupMat);
     outerCupMesh.castShadow = true;
     outerCupMesh.receiveShadow = true;
     cupGroup.add(outerCupMesh);
 
-    const innerCupGeo = new THREE.CylinderGeometry(1.50, 1.11, 1.44, 28, 1, true);
-    const innerCupMat = new THREE.MeshStandardMaterial({ color: '#1a2e26', roughness: 0.9, side: THREE.BackSide });
+    const innerCupGeo = new THREE.CylinderGeometry(CUP_TOP_R - 0.07, CUP_BOT_R - 0.06, CUP_H - 0.04, 32, 1, true);
+    const innerCupMat = new THREE.MeshStandardMaterial({ color: '#2b4f41', roughness: 0.88, side: THREE.BackSide });
     const innerCupMesh = new THREE.Mesh(innerCupGeo, innerCupMat);
     cupGroup.add(innerCupMesh);
 
-    const botInnerGeo = new THREE.CircleGeometry(1.12, 24);
-    const botInnerMesh = new THREE.Mesh(botInnerGeo, innerCupMat);
+    const botInnerGeo = new THREE.CircleGeometry(CUP_BOT_R - 0.05, 28);
+    const botInnerMat = new THREE.MeshStandardMaterial({ color: '#33614f', roughness: 0.9 });
+    const botInnerMesh = new THREE.Mesh(botInnerGeo, botInnerMat);
     botInnerMesh.rotation.x = -Math.PI / 2;
-    botInnerMesh.position.y = -0.71;
+    botInnerMesh.position.y = CUP_FLOOR_OFFSET;
+    botInnerMesh.receiveShadow = true;
     cupGroup.add(botInnerMesh);
 
-    const botOuterGeo = new THREE.CircleGeometry(1.15, 24);
+    const botOuterGeo = new THREE.CircleGeometry(CUP_BOT_R, 28);
     const botOuterMesh = new THREE.Mesh(botOuterGeo, outerCupMat);
     botOuterMesh.rotation.x = Math.PI / 2;
-    botOuterMesh.position.y = -0.74;
+    botOuterMesh.position.y = -CUP_H * 0.5;
     cupGroup.add(botOuterMesh);
 
-    const rimTorusGeo = new THREE.TorusGeometry(1.55, 0.10, 12, 28);
-    const rimTorusMat = new THREE.MeshStandardMaterial({ color: '#451d08', roughness: 0.45 });
+    const rimTorusGeo = new THREE.TorusGeometry(CUP_TOP_R - 0.02, 0.11, 12, 32);
+    const rimTorusMat = new THREE.MeshStandardMaterial({ color: '#4c210a', roughness: 0.44 });
     const rimTorus = new THREE.Mesh(rimTorusGeo, rimTorusMat);
     rimTorus.rotation.x = Math.PI / 2;
-    rimTorus.position.y = 0.74;
+    rimTorus.position.y = CUP_H * 0.5;
     rimTorus.castShadow = true;
     cupGroup.add(rimTorus);
 
-    const bandGeo = new THREE.TorusGeometry(1.22, 0.055, 8, 28);
+    const bandGeo = new THREE.TorusGeometry(CUP_BOT_R + 0.06, 0.055, 8, 32);
     const bandMat = new THREE.MeshStandardMaterial({ color: '#d97706', roughness: 0.35, metalness: 0.25 });
     const bandMesh = new THREE.Mesh(bandGeo, bandMat);
     bandMesh.rotation.x = Math.PI / 2;
-    bandMesh.position.y = -0.62;
+    bandMesh.position.y = -CUP_H * 0.42;
     cupGroup.add(bandMesh);
 
-    disposables.push(outerCupGeo, outerCupMat, innerCupGeo, innerCupMat, botInnerGeo, botOuterGeo, rimTorusGeo, rimTorusMat, bandGeo, bandMat);
+    disposables.push(outerCupGeo, outerCupMat, innerCupGeo, innerCupMat, botInnerGeo, botInnerMat, botOuterGeo, rimTorusGeo, rimTorusMat, bandGeo, bandMat);
     scene.add(cupGroup);
 
     // ── 상태 변수 ──
@@ -922,8 +1015,8 @@ const YachtDice3D = (() => {
     let currentValues = [1, 2, 3, 4, 5];
 
     let shakeSim = null;
-    let cupTarget = { x: 0, z: 0.15, vx: 0, vz: 0 };
-    let cupCurrent = { x: 0, y: 1.45, z: 0.15, rotX: 0.42, rotZ: 0 };
+    let cupTarget = { x: 0, z: 0, vx: 0, vz: 0 };
+    let cupCurrent = { x: 0, y: CUP_SHAKE_Y, z: 0, rotX: 0, rotZ: 0 };
 
     // POURING 재생 상태
     let pourAnim = null;
@@ -945,10 +1038,11 @@ const YachtDice3D = (() => {
         lastW = w;
         lastH = h;
         renderer.setSize(w, h, false);
-        camera.aspect = w / h;
-        // 모바일 좁은 화면(aspect < 1.2)에서는 시야각을 넓혀 좌우 5개 쇼케이스 주사위가 모두 한눈에 들어오도록 보정
-        const fovBoost = w / h < 1.2 ? 44 : 38;
-        camera.fov = fovBoost;
+        const aspect = w / h;
+        camera.aspect = aspect;
+        // 탑뷰에서 PC/모바일 어떤 종횡비에서도 트레이 외곽과 5개 일직선 주사위가 여백 있게 들어가도록 시야각 계산
+        const reqTanHalf = Math.max(0.34, 0.445 / Math.max(0.75, aspect));
+        camera.fov = Math.max(38, Math.min(56, (2 * Math.atan(reqTanHalf) * 180) / Math.PI));
         camera.updateProjectionMatrix();
         renderer.render(scene, camera);
       }
@@ -978,28 +1072,30 @@ const YachtDice3D = (() => {
       }
 
       cupGroup.visible = true;
-      cupCurrent = { x: 0, y: 1.38, z: 0.12, rotX: 0.56, rotZ: 0 };
+      cupCurrent = { x: 0, y: CUP_SHAKE_Y, z: 0, rotX: 0, rotZ: 0 };
       cupGroup.position.set(cupCurrent.x, cupCurrent.y, cupCurrent.z);
       cupGroup.rotation.set(cupCurrent.rotX, 0, cupCurrent.rotZ);
       cupGroup.scale.set(1, 1, 1);
 
+      // 큰 바구니 바닥 안에 작은 주사위 5개가 여유롭게 보이도록 배치
       const offsets = [
-        [-0.45, -0.32, 0.2],
-        [0.45, -0.32, -0.1],
-        [0, 0.42, 0.15],
-        [-0.38, 0.32, -0.18],
-        [0.4, 0.35, 0.08]
+        [-0.66, -0.44],
+        [0.62, -0.46],
+        [0.0, 0.02],
+        [-0.62, 0.56],
+        [0.64, 0.52]
       ];
+      const floorY = cupCurrent.y + CUP_FLOOR_OFFSET + DIE_HALF + 0.01;
       active.forEach((idx, rank) => {
         const off = offsets[rank % offsets.length];
-        const q = getRestQuatForFace(currentValues[idx] || (idx + 1), (rank - 2) * 0.35);
+        const q = getRestQuatForFace(currentValues[idx] || (idx + 1), (rank - 2) * 0.32);
         diceMeshes[idx].position.set(
           cupCurrent.x + off[0],
-          cupCurrent.y + 0.05 + rank * 0.14,
-          cupCurrent.z + off[1] * 0.8 + 0.18
+          floorY,
+          cupCurrent.z + off[1]
         );
         diceMeshes[idx].quaternion.set(q.x, q.y, q.z, q.w);
-        diceMeshes[idx].scale.set(0.84, 0.84, 0.84);
+        diceMeshes[idx].scale.set(1, 1, 1);
       });
     }
 
@@ -1011,23 +1107,21 @@ const YachtDice3D = (() => {
       active.sort((a, b) => (values[a] - values[b]) || (a - b));
 
       const count = active.length;
-      const spreadX = Math.min(1.22, 4.75 / Math.max(1, count));
+      const spreadX = Math.min(1.12, 5.15 / Math.max(1, count));
       const targets = {};
 
-      // 카메라 시선 직선 위 t=0.36 지점 (바닥에서 화면 쪽으로 가까이 날아오면서 여백 유지)
-      const camVec = {
-        x: CAM_TARGET.x + (CAM_POS.x - CAM_TARGET.x) * 0.36,
-        y: CAM_TARGET.y + (CAM_POS.y - CAM_TARGET.y) * 0.36,
-        z: CAM_TARGET.z + (CAM_POS.z - CAM_TARGET.z) * 0.36
-      };
+      // 탑뷰 화면 중앙(z=0) 앞쪽(y=3.9)에 완벽한 가로 일직선 정렬
+      const showcaseY = 3.9;
+      const showcaseZ = 0;
 
       active.forEach((dieIdx, rank) => {
         const pos = {
           x: (rank - (count - 1) / 2) * spreadX,
-          y: camVec.y,
-          z: camVec.z
+          y: showcaseY,
+          z: showcaseZ
         };
-        const q = getShowcaseQuatForFace(values[dieIdx] || 1, CAM_POS, pos);
+        // 모든 주사위가 카메라 평면과 완전히 평행한 동일 정면 각도 유지
+        const q = getShowcaseQuatForFace(values[dieIdx] || 1, CAM_POS, CAM_TARGET);
         targets[dieIdx] = { pos, q, rank };
       });
       return { active, targets };
@@ -1066,7 +1160,7 @@ const YachtDice3D = (() => {
       };
     }
 
-    function _playPourSequence(frames, impacts, kept, values, cupStartPose, onComplete) {
+    function _playPourSequence(frames, impacts, kept, values, cupStartPose, onComplete, pourDir) {
       phase = 'POURING';
       keptMask = [...kept];
       currentValues = [...values];
@@ -1075,6 +1169,9 @@ const YachtDice3D = (() => {
         diceMeshes[i].scale.set(1, 1, 1);
       }
       cupGroup.visible = true;
+      const pdx = pourDir && typeof pourDir.x === 'number' ? pourDir.x : 0.35;
+      const pdz = pourDir && typeof pourDir.z === 'number' ? pourDir.z : 0.94;
+      const plen = Math.hypot(pdx, pdz) || 1;
       pourAnim = {
         startTime: performance.now(),
         frames,
@@ -1083,6 +1180,7 @@ const YachtDice3D = (() => {
         durationMs: Math.max(550, (frames.length - 1) * (1000 / 30)),
         settleHoldMs: 220,
         cupStart: cupStartPose || { ...cupCurrent },
+        pourDir: { x: pdx / plen, z: pdz / plen },
         transitionStarted: false,
         onComplete
       };
@@ -1108,23 +1206,30 @@ const YachtDice3D = (() => {
       if (phase === 'SHAKING' && shakeSim) {
         const prevX = cupCurrent.x;
         const prevZ = cupCurrent.z;
-        cupCurrent.x += (cupTarget.x - cupCurrent.x) * Math.min(1, dt * 20);
-        cupCurrent.z += (cupTarget.z - cupCurrent.z) * Math.min(1, dt * 20);
-        cupCurrent.y += (2.15 - cupCurrent.y) * Math.min(1, dt * 14);
+        // 프레임당 최대 이동량을 제한해 고속 드래그 시에도 바구니 벽 터널링 원천 차단
+        const rawDx = (cupTarget.x - cupCurrent.x) * Math.min(1, dt * 16);
+        const rawDz = (cupTarget.z - cupCurrent.z) * Math.min(1, dt * 16);
+        const stepLen = Math.hypot(rawDx, rawDz);
+        const maxStep = 0.42;
+        const stepScale = stepLen > maxStep ? (maxStep / stepLen) : 1;
+        cupCurrent.x = Math.max(-1.65, Math.min(1.65, cupCurrent.x + rawDx * stepScale));
+        cupCurrent.z = Math.max(-0.95, Math.min(0.95, cupCurrent.z + rawDz * stepScale));
+        cupCurrent.y += (CUP_SHAKE_Y - cupCurrent.y) * Math.min(1, dt * 14);
         const vx = (cupCurrent.x - prevX) / dt;
         const vz = (cupCurrent.z - prevZ) / dt;
-        cupCurrent.rotZ = Math.max(-0.42, Math.min(0.42, -vx * 0.035));
-        cupCurrent.rotX = Math.max(-0.15, Math.min(0.68, 0.35 + vz * 0.03));
+        // 탑뷰에서 내부 주사위가 그대로 보이도록 바구니 기울기는 미세하게만 반응
+        cupCurrent.rotZ = Math.max(-0.14, Math.min(0.14, -vx * 0.014));
+        cupCurrent.rotX = Math.max(-0.14, Math.min(0.14, vz * 0.014));
 
         cupGroup.visible = true;
         cupGroup.position.set(cupCurrent.x, cupCurrent.y, cupCurrent.z);
         cupGroup.rotation.set(cupCurrent.rotX, 0, cupCurrent.rotZ);
+        cupGroup.scale.set(1, 1, 1);
 
-        const cupRotQ = _quatFromEulerXYZ(cupCurrent.rotX * 0.45, 0, cupCurrent.rotZ * 0.45);
-        shakeSim.setCup(cupCurrent.x, cupCurrent.y, cupCurrent.z, vx, vz, true, cupRotQ);
+        shakeSim.setCup(cupCurrent.x, cupCurrent.y, cupCurrent.z, vx, vz, true);
         const hits = shakeSim.step();
         if (hits.length > 0 && typeof Sound !== 'undefined' && Sound.playDiceRattle) {
-          const speedRatio = Math.min(1, Math.hypot(vx, vz) / 18 + 0.35);
+          const speedRatio = Math.min(1, Math.hypot(vx, vz) / 16 + 0.32);
           Sound.playDiceRattle(speedRatio);
         }
 
@@ -1136,23 +1241,45 @@ const YachtDice3D = (() => {
       } else if (phase === 'POURING' && pourAnim) {
         const elapsed = Math.max(0, now - pourAnim.startTime);
 
-        // 1) 바구니가 앞쪽으로 기울어 쏟아지며 원목 테두리 위로 깔끔히 빠지는 연출 (340ms)
-        const cupExitP = Math.min(1, elapsed / 340);
-        const easeOut = 1 - Math.pow(1 - cupExitP, 3);
+        // 1) 바구니가 얌전히 기울어 주사위를 부은 뒤, 자연스럽게 화면 바깥으로 미끄러져 빠지는 연출 (580ms)
         const cs = pourAnim.cupStart;
-        if (cupExitP < 1) {
+        const pd = pourAnim.pourDir || { x: 0.35, z: 0.94 };
+        const tiltDuration = 240;
+        const exitDuration = 340;
+        const totalCupMs = tiltDuration + exitDuration;
+
+        if (elapsed < totalCupMs) {
           cupGroup.visible = true;
-          cupGroup.position.set(
-            cs.x - easeOut * 4.2,
-            cs.y + 0.55 + Math.sin(cupExitP * Math.PI) * 1.45 + easeOut * 3.1,
-            cs.z - easeOut * 3.4
-          );
-          cupGroup.rotation.set(
-            cs.rotX + easeOut * 1.45,
-            0,
-            cs.rotZ + easeOut * 0.5
-          );
-          cupGroup.scale.setScalar(1 - easeOut * 0.28);
+          cupGroup.scale.set(1, 1, 1);
+          if (elapsed <= tiltDuration) {
+            const p = elapsed / tiltDuration;
+            const s = p * p * (3 - 2 * p); // smoothstep
+            cupGroup.position.set(
+              cs.x - pd.x * 0.55 * s,
+              cs.y + 0.16 * s,
+              cs.z - pd.z * 0.55 * s
+            );
+            cupGroup.rotation.set(
+              cs.rotX + pd.z * 1.12 * s,
+              0,
+              cs.rotZ - pd.x * 1.12 * s
+            );
+          } else {
+            const p = Math.min(1, (elapsed - tiltDuration) / exitDuration);
+            const easeInOut = p < 0.5 ? 2 * p * p : 1 - Math.pow(-2 * p + 2, 2) / 2;
+            const glide = 0.55 + easeInOut * 6.4;
+            cupGroup.position.set(
+              cs.x - pd.x * glide,
+              cs.y + 0.16 + easeInOut * 1.15,
+              cs.z - pd.z * glide
+            );
+            const tiltBack = 1.12 * (1 - easeInOut * 0.35);
+            cupGroup.rotation.set(
+              cs.rotX + pd.z * tiltBack,
+              0,
+              cs.rotZ - pd.x * tiltBack
+            );
+          }
         } else {
           cupGroup.visible = false;
         }
@@ -1222,8 +1349,8 @@ const YachtDice3D = (() => {
           vA.set(s.pos.x, s.pos.y, s.pos.z);
           vB.set(t.pos.x, t.pos.y, t.pos.z);
           vA.lerp(vB, ease);
-          // 포물선 아크로 화면 앞으로 솟아오름
-          vA.y += Math.sin(rawT * Math.PI) * 0.65;
+          // 탑뷰 화면 앞으로 부드럽게 떠올라 가로 일직선 정렬
+          vA.y += Math.sin(rawT * Math.PI) * 0.45;
 
           qA.set(s.q.x, s.q.y, s.q.z, s.q.w);
           qB.set(t.q.x, t.q.y, t.q.z, t.q.w);
@@ -1232,7 +1359,7 @@ const YachtDice3D = (() => {
           const m = diceMeshes[idx];
           m.position.copy(vA);
           m.quaternion.copy(qA);
-          const scale = 1 + ease * 0.04;
+          const scale = 1 + ease * 0.12;
           m.scale.setScalar(scale);
 
           if (rawT < 1) allDone = false;
@@ -1270,11 +1397,12 @@ const YachtDice3D = (() => {
         phase = 'SHAKING';
         keptMask = [...kept];
         currentValues = [...(values || currentValues)];
-        cupTarget = { x: 0, z: 0.15, vx: 0, vz: 0 };
-        cupCurrent = { x: 0, y: 2.15, z: 0.15, rotX: 0.34, rotZ: 0 };
+        cupTarget = { x: 0, z: 0, vx: 0, vz: 0 };
+        cupCurrent = { x: 0, y: CUP_SHAKE_Y, z: 0, rotX: 0, rotZ: 0 };
 
         const activeIndices = [];
         const initStates = {};
+        const floorY = CUP_SHAKE_Y + CUP_FLOOR_OFFSET + DIE_HALF + 0.05;
         for (let i = 0; i < 5; i++) {
           diceMeshes[i].visible = !keptMask[i];
           diceMeshes[i].scale.set(1, 1, 1);
@@ -1284,16 +1412,16 @@ const YachtDice3D = (() => {
             const ang = (rank / Math.max(1, 5)) * Math.PI * 2;
             const q = _quatFromEulerXYZ(Math.random() * 6, Math.random() * 6, Math.random() * 6);
             initStates[i] = {
-              x: Math.cos(ang) * 0.48,
-              y: 2.05 + rank * 0.22,
-              z: 0.15 + Math.sin(ang) * 0.48,
+              x: Math.cos(ang) * 0.62,
+              y: floorY + (rank % 2) * 0.14,
+              z: Math.sin(ang) * 0.62,
               qx: q.x, qy: q.y, qz: q.z, qw: q.w,
-              vx: (Math.random() - 0.5) * 3.0,
-              vy: 0.5,
-              vz: (Math.random() - 0.5) * 3.0,
-              wx: (Math.random() - 0.5) * 14,
-              wy: (Math.random() - 0.5) * 14,
-              wz: (Math.random() - 0.5) * 14
+              vx: (Math.random() - 0.5) * 2.2,
+              vy: 0.3,
+              vz: (Math.random() - 0.5) * 2.2,
+              wx: (Math.random() - 0.5) * 11,
+              wy: (Math.random() - 0.5) * 11,
+              wz: (Math.random() - 0.5) * 11
             };
           }
         }
@@ -1301,11 +1429,11 @@ const YachtDice3D = (() => {
       },
 
       setCupDragTarget(nx, nz, vx, vz) {
-        // nx, nz ∈ [-1, 1] 정규화 좌표를 바구니 안전 이동 반경 내로 매핑
-        cupTarget.x = Math.max(-2.1, Math.min(2.1, (nx || 0) * 2.0));
-        cupTarget.z = Math.max(-1.2, Math.min(1.4, (nz || 0) * 1.15 + 0.15));
-        cupTarget.vx = Math.max(-22, Math.min(22, vx || 0));
-        cupTarget.vz = Math.max(-22, Math.min(22, vz || 0));
+        // nx, nz ∈ [-1, 1] 정규화 좌표를 큰 바구니가 트레이 벽과 겹치지 않는 안전 반경으로 매핑
+        cupTarget.x = Math.max(-1.65, Math.min(1.65, (nx || 0) * 1.55));
+        cupTarget.z = Math.max(-0.95, Math.min(0.95, (nz || 0) * 0.90));
+        cupTarget.vx = Math.max(-16, Math.min(16, vx || 0));
+        cupTarget.vz = Math.max(-16, Math.min(16, vz || 0));
       },
 
       releaseAndSimulatePour(kept, throwVx, throwVz, onComplete) {
@@ -1321,9 +1449,9 @@ const YachtDice3D = (() => {
             } else {
               const m = diceMeshes[i];
               snapStates[i] = {
-                x: m.position.x, y: Math.max(1.8, m.position.y), z: m.position.z,
+                x: m.position.x, y: Math.max(CUP_SHAKE_Y + CUP_FLOOR_OFFSET + DIE_HALF, m.position.y), z: m.position.z,
                 qx: m.quaternion.x, qy: m.quaternion.y, qz: m.quaternion.z, qw: m.quaternion.w,
-                vx: 0, vy: 0, vz: 0, wx: 8, wy: 6, wz: 8
+                vx: 0, vy: 0, vz: 0, wx: 6, wy: 5, wz: 6
               };
             }
           }
@@ -1332,10 +1460,14 @@ const YachtDice3D = (() => {
 
         const sim = _createSimWorld(activeIndices, snapStates);
         sim.setCup(cupCurrent.x, cupCurrent.y, cupCurrent.z, 0, 0, false);
-        sim.applyPourImpulse(
-          Math.max(-12, Math.min(12, throwVx || 0)),
-          Math.max(-10, Math.min(10, throwVz || 0))
-        );
+        const clampedVx = Math.max(-8, Math.min(8, throwVx || 0));
+        const clampedVz = Math.max(-8, Math.min(8, throwVz || 0));
+        sim.applyPourImpulse(clampedVx, clampedVz);
+
+        const pSpeed = Math.hypot(clampedVx, clampedVz);
+        const pourDir = pSpeed > 1.2
+          ? { x: clampedVx / pSpeed, z: clampedVz / pSpeed }
+          : { x: 0.35, z: 0.94 };
 
         const frames = [];
         const impacts = [];
@@ -1409,12 +1541,13 @@ const YachtDice3D = (() => {
           mergedValues[Number(k)] = settledMap[k];
         });
 
-        _playPourSequence(frames, impacts, keptMask, mergedValues, { ...cupCurrent }, onComplete);
+        _playPourSequence(frames, impacts, keptMask, mergedValues, { ...cupCurrent }, onComplete, pourDir);
 
         return {
           settledMap,
           pourFrames: frames,
-          impactEvents: impacts.slice(0, 24)
+          impactEvents: impacts.slice(0, 24),
+          pourDir
         };
       },
 
@@ -1427,7 +1560,8 @@ const YachtDice3D = (() => {
             kept,
             values,
             { ...cupCurrent },
-            onComplete
+            onComplete,
+            payload.pourDir || null
           );
           return;
         }
@@ -1488,7 +1622,19 @@ const YachtDice3D = (() => {
     readTopFaceFromQuat,
     getRestQuatForFace,
     getShowcaseQuatForFace,
-    _FallbackPhysicsWorld
+    _FallbackPhysicsWorld,
+    CONSTANTS: {
+      TRAY_HALF_W,
+      TRAY_HALF_D,
+      DIE_SIZE,
+      DIE_HALF,
+      CUP_MAX_DIE_R,
+      CUP_FLOOR_OFFSET,
+      CUP_CEIL_OFFSET,
+      CUP_SHAKE_Y,
+      CAM_POS,
+      CAM_TARGET
+    }
   };
 })();
 

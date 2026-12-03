@@ -224,7 +224,6 @@ const YachtGame = (() => {
     _updateTurnHeader();
     _renderScoreSheet();
     _updateDiceDisplay();
-    _updateStageHint();
 
     // 외부 클릭 시 말풍선 닫기 & 단축키 바인딩
     document.addEventListener('click', _onDocumentClick);
@@ -302,7 +301,7 @@ const YachtGame = (() => {
   function _buildLayout() {
     _container.innerHTML = `
       <div class="yacht-wrap">
-        <!-- 1. 상단 HUD 바 (현재 턴 & 라운드 & 잔여 굴림 · 통일 규격) -->
+        <!-- 1. 상단 HUD 바 (현재 턴 & 라운드 · 통일 규격) -->
         <div class="yacht-header game-hud-bar">
           <div class="yh-meta game-hud-row">
             <span class="yh-round-badge game-hud-pill is-accent" id="yh-round-badge"><i class="fa-solid fa-trophy"></i> 라운드 ${currentRound} / ${TOTAL_ROUNDS}</span>
@@ -311,10 +310,6 @@ const YachtGame = (() => {
                 <i class="fa-solid fa-dice"></i>
                 <span id="yh-turn-text">내 턴</span>
               </span>
-            </div>
-            <div class="yh-rolls-badge game-hud-pill is-neutral" id="yh-rolls-badge">
-              <span>남은 굴림</span>
-              <strong id="yh-rolls-count" class="rolls-3">3회</strong>
             </div>
           </div>
         </div>
@@ -326,7 +321,7 @@ const YachtGame = (() => {
           <div class="yacht-board card">
             <div class="yacht-section-title">
               <span><i class="fa-solid fa-cubes"></i> 주사위 트레이</span>
-              <span class="yh-sub-hint">주사위를 클릭하여 보관하세요</span>
+              <span class="yh-rolls-inline" id="yh-rolls-badge">남은 횟수 <strong id="yh-rolls-count" class="rolls-3">3회</strong></span>
             </div>
 
             <!-- 🌟 일체형 원목 3D 주사위 테이블 (상단 벨벳 롤링 존 + 하단 5칸 일체형 원목 슬롯) -->
@@ -335,7 +330,6 @@ const YachtGame = (() => {
               <!-- 1. 상단 3D 물리 주사위 바구니 & 테이블 존 -->
               <div class="dice-felt-area" id="dice-felt-area">
                 <canvas class="yacht-3d-canvas" id="yacht-3d-canvas"></canvas>
-                <div class="dice-stage-hint" id="dice-stage-hint">바구니를 눌러 흔든 뒤 놓아 굴리세요!</div>
                 <div class="dice-rolling-row" id="dice-rolling-row">
                   ${[0, 1, 2, 3, 4].map(i => `
                     <div class="dice-slot in-tray" id="dice-slot-${i}" data-index="${i}">
@@ -446,37 +440,6 @@ const YachtGame = (() => {
     }
   }
 
-  function _updateStageHint() {
-    const hintEl = document.getElementById('dice-stage-hint');
-    if (!hintEl) return;
-    if (isGameOver) {
-      hintEl.classList.add('is-hidden');
-      return;
-    }
-    const isSpectator = _context && _context.isSpectator;
-    const isMine = _isMyTurn();
-    hintEl.classList.remove('is-hidden');
-
-    if (isSpectator) {
-      hintEl.textContent = '실시간 관전 중';
-    } else if (!isMine) {
-      const curPlayer = players[currentTurnIdx];
-      hintEl.textContent = isShaking
-        ? `${curPlayer ? curPlayer.name : '상대방'}이 바구니를 흔드는 중...`
-        : `${curPlayer ? curPlayer.name : '상대방'}의 차례입니다`;
-    } else if (isShaking) {
-      hintEl.textContent = '드래그로 흔들다가 손을 놓으면 쏟아집니다!';
-    } else if (isRolling) {
-      hintEl.textContent = '주사위가 구르는 중...';
-    } else if (rollsLeft === 3) {
-      hintEl.textContent = '바구니를 드래그해 흔든 뒤 놓아 굴리세요!';
-    } else if (rollsLeft > 0) {
-      hintEl.textContent = '주사위 클릭으로 보관 · 빈 곳 드래그로 재굴림';
-    } else {
-      hintEl.textContent = '오른쪽 점수표에서 기록할 칸을 선택하세요!';
-    }
-  }
-
   /* ═══════════════════════════════════════════════════════════════
      3D 주사위 렌더링 & 트레이/원목 슬롯 부드러운 이동 (원목 슬롯 고정 위치)
      ═══════════════════════════════════════════════════════════════ */
@@ -576,8 +539,8 @@ const YachtGame = (() => {
       lastT = now;
 
       _lastThrowMeta = {
-        vx: Math.max(-12, Math.min(12, vx * 0.45)),
-        vz: Math.max(-10, Math.min(10, vz * 0.45 + 1.5))
+        vx: Math.max(-5, Math.min(5, vx * 0.25)),
+        vz: Math.max(-4.5, Math.min(4.5, vz * 0.25 + 0.8))
       };
 
       const { nx, nz } = mapPointerToNormalized(e.clientX, e.clientY);
@@ -609,7 +572,7 @@ const YachtGame = (() => {
       const elapsed = performance.now() - _shakeStartedAt;
       if (elapsed < 280 && maxMoveDist < 16) {
         _startAutoCupCircleShake(320, () => {
-          if (isShaking && _isMyTurn()) _finishRoll(true, null, null, { vx: (Math.random() - 0.5) * 3.5, vz: 2.6 });
+          if (isShaking && _isMyTurn()) _finishRoll(true, null, null, { vx: (Math.random() - 0.5) * 1.8, vz: 1.6 });
         });
       } else {
         _finishRoll(true, null, null, _lastThrowMeta);
@@ -732,7 +695,6 @@ const YachtGame = (() => {
     if (dice3D) {
       dice3D.syncKeptState(keptDice, diceValues, rollsLeft);
     }
-    _updateStageHint();
     if (typeof Sound !== 'undefined' && Sound.playPop) Sound.playPop();
 
     if (isLocal) {
@@ -762,7 +724,7 @@ const YachtGame = (() => {
       if (dice3D) {
         dice3D.setCupDragTarget(nx, nz, vx, vz);
       }
-      _lastThrowMeta = { vx: vx * 0.35, vz: vz * 0.35 + 2.0 };
+      _lastThrowMeta = { vx: vx * 0.2, vz: vz * 0.2 + 1.4 };
       if (now - _lastShakeSyncAt >= 65) {
         _lastShakeSyncAt = now;
         P2P.send({ type: 'YACHT_SHAKE_MOVE', nx, nz, vx, vz });
@@ -784,7 +746,7 @@ const YachtGame = (() => {
     _startShaking(true);
     _startAutoCupCircleShake(360, () => {
       if (isShaking && _isMyTurn()) {
-        _finishRoll(true, null, null, { vx: (Math.random() - 0.5) * 4, vz: 2.8 });
+        _finishRoll(true, null, null, { vx: (Math.random() - 0.5) * 2.0, vz: 1.8 });
       }
     });
   }
@@ -834,7 +796,6 @@ const YachtGame = (() => {
     _shakeStartedAt = performance.now();
     _clearAlignTimeouts();
     _hideComboOverlay();
-    _updateStageHint();
 
     const btn = document.getElementById('btn-roll-dice');
     if (btn) btn.classList.add('shaking');
@@ -893,7 +854,6 @@ const YachtGame = (() => {
     }
     isShaking = false;
     isRolling = true;
-    _updateStageHint();
 
     const btn = document.getElementById('btn-roll-dice');
     if (btn) btn.classList.remove('shaking');
@@ -915,7 +875,6 @@ const YachtGame = (() => {
       _updateDiceDisplay();
       _updateRollsUI();
       _renderScoreSheet();
-      _updateStageHint();
 
       const combo = _detectSpecialCombo(diceValues);
       if (combo) {
@@ -946,7 +905,8 @@ const YachtGame = (() => {
           keeperSlotOfDie: keeperSlotOfDie,
           rollsLeft: rollsLeft,
           pourFrames: simRes.pourFrames,
-          impactEvents: simRes.impactEvents
+          impactEvents: simRes.impactEvents,
+          pourDir: simRes.pourDir
         });
       } else {
         const rawValues = [...diceValues];
@@ -1476,7 +1436,6 @@ const YachtGame = (() => {
     }
 
     _updateRollsUI();
-    _updateStageHint();
   }
 
   /* ═══════════════════════════════════════════════════════════════

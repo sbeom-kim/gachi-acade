@@ -8672,26 +8672,29 @@ html, body {
   font-size: 0.8rem;
   font-weight: 900;
 }
-.yh-rolls-badge {
+.yh-rolls-inline {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  font-size: 0.8rem;
-  font-weight: 850;
+  gap: 5px;
+  font-size: 0.82rem;
+  font-weight: 800;
   color: var(--t2);
+  background: none;
+  border: none;
+  padding: 0;
 }
-.yh-rolls-badge strong {
-  padding: 2px 8px;
-  border-radius: 999px;
-  border: 1.5px solid var(--border-ink);
-  font-size: 0.78rem;
+.yh-rolls-inline strong {
+  background: none;
+  border: none;
+  padding: 0;
+  font-size: 0.86rem;
   font-weight: 900;
   line-height: 1.2;
 }
-.rolls-3 { background: var(--green-tint); color: var(--green-deep); }
-.rolls-2 { background: var(--sky-tint); color: #1d4ed8; }
-.rolls-1 { background: var(--yellow-tint); color: #854d0e; }
-.rolls-0 { background: var(--coral-tint); color: #b91c1c; }
+.rolls-3 { color: var(--green-deep); }
+.rolls-2 { color: #1d4ed8; }
+.rolls-1 { color: #b45309; }
+.rolls-0 { color: #dc2626; }
 
 .yacht-main-grid {
   display: grid;
@@ -8732,11 +8735,6 @@ html, body {
   color: var(--t1);
   border-bottom: 2px solid var(--border-ink);
   padding-bottom: 8px;
-}
-.yh-sub-hint {
-  font-size: 0.72rem;
-  font-weight: 600;
-  color: var(--t3);
 }
 
 /* ── 🌟 일체형 원목 3D 주사위 트레이 테이블 (컨테이너 비율 자동 스케일링으로 5개 주사위 잘림 원천 차단) ── */
@@ -8784,8 +8782,7 @@ html, body {
   user-select: none;
 }
 
-.dice-felt-area:not(.is-3d-active) .yacht-3d-canvas,
-.dice-felt-area:not(.is-3d-active) .dice-stage-hint {
+.dice-felt-area:not(.is-3d-active) .yacht-3d-canvas {
   display: none;
 }
 
@@ -8805,28 +8802,6 @@ html, body {
 
 .yacht-3d-canvas.is-dragging {
   cursor: grabbing;
-}
-
-.dice-stage-hint {
-  position: absolute;
-  bottom: 8px;
-  left: 50%;
-  transform: translateX(-50%);
-  z-index: 12;
-  padding: 4px 12px;
-  border-radius: 999px;
-  background: rgba(15, 23, 42, 0.74);
-  border: 1.5px solid rgba(255, 255, 255, 0.24);
-  color: #f8fafc;
-  font-size: 0.74rem;
-  font-weight: 800;
-  letter-spacing: -0.1px;
-  white-space: nowrap;
-  pointer-events: none;
-}
-
-.dice-stage-hint.is-hidden {
-  display: none;
 }
 
 .dice-rolling-row {
@@ -9170,11 +9145,6 @@ html, body {
   .dice-felt-area.is-3d-active {
     height: clamp(210px, 64vw, 270px);
     min-height: 205px;
-  }
-  .dice-stage-hint {
-    font-size: 0.68rem;
-    padding: 3px 10px;
-    bottom: 6px;
   }
   .yacht-scoresheet {
     padding: 12px 10px;
@@ -10202,10 +10172,10 @@ html, body {
   background: var(--coral-tint);
   color: var(--coral);
 }
-[data-theme="dark"] .rolls-3 { background: var(--green-tint); color: var(--green-deep); }
-[data-theme="dark"] .rolls-2 { background: var(--sky-tint); color: var(--sky); }
-[data-theme="dark"] .rolls-1 { background: var(--yellow-tint); color: var(--yellow); }
-[data-theme="dark"] .rolls-0 { background: var(--coral-tint); color: var(--coral); }
+[data-theme="dark"] .rolls-3 { color: var(--green); }
+[data-theme="dark"] .rolls-2 { color: var(--sky); }
+[data-theme="dark"] .rolls-1 { color: var(--yellow); }
+[data-theme="dark"] .rolls-0 { color: var(--coral); }
 [data-theme="dark"] .btn-game-resign,
 [data-theme="dark"] .btn-jg-header-resign,
 [data-theme="dark"] .game-hud-bar .btn-hud-action {
