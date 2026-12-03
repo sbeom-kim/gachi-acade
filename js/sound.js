@@ -2157,6 +2157,19 @@ const Sound = (() => {
     } catch (_) {}
   }
 
+  function playStackBuild(stackCount = 2) {
+    if (_sfxMuted || _sfxVolume <= 0) return;
+    const ctx = _getCtx();
+    if (!ctx) return;
+    try {
+      const now = ctx.currentTime;
+      const tier = Math.min(8, Math.max(1, Math.floor(stackCount / 2)));
+      const base = 420 + tier * 55;
+      _cardTone(ctx, now, base, base * 1.35, 0.11, 0.14 * _sfxVolume, 'triangle');
+      _cardTone(ctx, now + 0.055, base * 1.35, base * 1.68, 0.13, 0.13 * _sfxVolume, 'sine');
+    } catch (_) {}
+  }
+
   function playWinSound() {
     playWin();
   }
@@ -2235,7 +2248,8 @@ const Sound = (() => {
     playColorPick,
     playUnoDanger,
     playUnoCatch,
-    playUnoShout
+    playUnoShout,
+    playStackBuild
   };
 })();
 

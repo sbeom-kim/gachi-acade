@@ -36,12 +36,13 @@ const ColorOneGame = (() => {
     direction: 1,           // 1: 시계, -1: 반시계
     currentTurnIdx: 0,
     phase: 'play',          // 'play' | 'drawn_playable' | 'choose_start_color' | 'gameover'
+    drawStack: 0,           // +2 / +4 누적 스택 장수 (하우스룰)
     drawnCardId: null,      // 'drawn_playable'에서 방금 뽑은 카드
     winnerId: null,
     finalScores: null,
     lastActionMsg: '',
     eventSeq: 0,
-    lastEvent: null,        // { seq, type, actorId, cardId, value, color, count, penaltyCount, dangerId, caughtId, winnerId }
+    lastEvent: null,        // { seq, type, actorId, cardId, value, color, count, stackCount, drawnIds, dangerId, caughtId, winnerId }
     turnTimerSeq: 0,
     turnRemainingSec: TURN_SECONDS
   };
@@ -60,11 +61,15 @@ const ColorOneGame = (() => {
   let _lastNotifiedTurnKey = '';
   let _pendingActionLock = false;
 
-  // UI 로컬 상태 (색상 모달 & 드래그 슬라이드)
+  // UI 로컬 상태 (색상 모달 & 가운데 기준 Cover-Flow 드래그 슬라이드)
   let _pendingWildCardId = null;
   let _handDragged = false;
   let _lastHandDragMs = 0;
   let _dragInertiaRaf = 0;
+  let _snapRaf = 0;
+  let _scrollSnapTimer = null;
+  let _centerCardIdx = 0;
+  let _hasInitCentered = false;
   let _cleanupDragListeners = null;
   let _resizeObserver = null;
   let _resizeTimer = null;
@@ -152,6 +157,13 @@ const ColorOneGame = (() => {
     const card = _state.allCardsMap[cardId];
     const top = _getTopDiscard();
     if (!card || !top) return false;
+    if ((_state.drawStack || 0) > 0) {
+      if (card.value === 'wild4') return true;
+      if (card.value === 'draw2') {
+        return top.value === 'draw2' || card.color === _state.activeColor;
+      }
+      return false;
+    }
     if (card.color === 'wild') return true;
     if (card.color === _state.activeColor) return true;
     if (top.kind !== 'wild' && top.kind !== 'wild4' && card.value === top.value) return true;
@@ -228,6 +240,8 @@ const ColorOneGame = (() => {
     _pendingWildCardId = null;
     _handDragged = false;
     _lastHandDragMs = 0;
+    _centerCardIdx = 0;
+    _hasInitCentered = false;
     _playedEventSeq = 0;
     _lastReportedTurnId = null;
     _lastNotifiedTurnKey = '';
@@ -258,9 +272,14 @@ const ColorOneGame = (() => {
     _sfxTimeoutIds.forEach(id => clearTimeout(id));
     _sfxTimeoutIds = [];
     clearTimeout(_resizeTimer);
+    clearTimeout(_scrollSnapTimer);
     if (_dragInertiaRaf && typeof cancelAnimationFrame === 'function') {
       cancelAnimationFrame(_dragInertiaRaf);
       _dragInertiaRaf = 0;
+    }
+    if (_snapRaf && typeof cancelAnimationFrame === 'function') {
+      cancelAnimationFrame(_snapRaf);
+      _snapRaf = 0;
     }
     if (typeof _cleanupDragListeners === 'function') {
       try { _cleanupDragListeners(); } catch (_) {}
@@ -330,6 +349,7 @@ const ColorOneGame = (() => {
       direction: 1,
       currentTurnIdx: 0,
       phase: 'play',
+      drawStack: 0,
       drawnCardId: null,
       winnerId: null,
       finalScores: null,
@@ -406,7 +426,7 @@ const ColorOneGame = (() => {
         target.hand.push(...penalty);
         target.unoSafe = false;
         _state.eventSeq++;
-        _state.lastEvent = { seq: _state.eventSeq, type: 'uno_catch', actorId: actorPlayer.id, caughtId: target.id, count: penalty.length };
+        _state.lastEvent = { seq: _state.eventSeq, type: 'uno_catch', actorId: actorPlayer.id, caughtId: target.id, count: penalty.length, drawnIds: penalty };
         _syncAndRender();
       }
       return;
@@ -435,7 +455,22 @@ const ColorOneGame = (() => {
       return;
     }
 
-    // 5. 덱에서 1장 뽑기
+    // 5. 누적 스택(+2/+4) 받기 OR 일반 덱 뽑기
+    if ((act === 'accept_stack' || act === 'draw') && _state.phase === 'play' && (_state.drawStack || 0) > 0) {
+      clearInterval(_turnTimer);
+      clearTimeout(_botTimer);
+      const stackNeed = _state.drawStack;
+      const penalty = _drawCards(stackNeed);
+      curPlayer.hand.push(...penalty);
+      curPlayer.unoSafe = false;
+      _state.drawStack = 0;
+      _state.eventSeq++;
+      _state.lastEvent = { seq: _state.eventSeq, type: 'draw_penalty', actorId: curPlayer.id, count: penalty.length, drawnIds: penalty };
+      _advanceTurnFrom(_state.currentTurnIdx, 1);
+      return;
+    }
+
+    // 6. 일반 덱에서 1장 뽑기
     if (act === 'draw' && _state.phase === 'play') {
       clearInterval(_turnTimer);
       clearTimeout(_botTimer);
@@ -456,19 +491,19 @@ const ColorOneGame = (() => {
         _state.phase = 'drawn_playable';
         _state.drawnCardId = cardId;
         _state.eventSeq++;
-        _state.lastEvent = { seq: _state.eventSeq, type: 'draw', actorId: curPlayer.id, count: 1 };
+        _state.lastEvent = { seq: _state.eventSeq, type: 'draw', actorId: curPlayer.id, count: 1, drawnIds: [cardId] };
         _bumpTurnTimerFields(TURN_SECONDS);
         _syncAndRender();
         _startTurnTimer(TURN_SECONDS);
       } else {
         _state.eventSeq++;
-        _state.lastEvent = { seq: _state.eventSeq, type: 'draw', actorId: curPlayer.id, count: 1 };
+        _state.lastEvent = { seq: _state.eventSeq, type: 'draw', actorId: curPlayer.id, count: 1, drawnIds: [cardId] };
         _advanceTurnFrom(_state.currentTurnIdx, 1);
       }
       return;
     }
 
-    // 6. 뽑은 카드 안 내고 패스
+    // 7. 뽑은 카드 안 내고 패스
     if (act === 'pass_drawn' && _state.phase === 'drawn_playable') {
       clearInterval(_turnTimer);
       clearTimeout(_botTimer);
@@ -479,7 +514,7 @@ const ColorOneGame = (() => {
       return;
     }
 
-    // 7. 카드 내기 ('play' 또는 'drawn_playable' 상태에서 방금 뽑은 카드)
+    // 8. 카드 내기 ('play' 또는 'drawn_playable' 상태에서 방금 뽑은 카드)
     if (act === 'play_card' && (_state.phase === 'play' || _state.phase === 'drawn_playable')) {
       const cardId = String(payload.cardId || '');
       if (_state.phase === 'drawn_playable' && cardId !== _state.drawnCardId) return;
@@ -499,30 +534,32 @@ const ColorOneGame = (() => {
       _state.discardPile.push(cardId);
       _state.drawnCardId = null;
 
-      // 2장->1장 내려올 때 사전 선언이 없었으면 unoSafe = false (남은 패 != 1이면 초기화)
       if (curPlayer.hand.length !== 1) {
         curPlayer.unoSafe = false;
       }
 
-      // 0장 달성 -> 마지막 카드 효과(특히 draw2 / wild4)까지 점수 산정 반영 후 즉시 승리!
+      // 0장 달성 -> 누적 스택 및 마지막 +2/+4까지 다음 피해자에게 부과 후 승리!
       if (curPlayer.hand.length === 0) {
-        if (card.value === 'draw2' || card.value === 'wild4') {
+        let totalEndDraw = _state.drawStack || 0;
+        if (card.value === 'draw2') totalEndDraw += 2;
+        else if (card.value === 'wild4') totalEndDraw += 4;
+        if (totalEndDraw > 0) {
           const vicIdx = _nextAliveIdx(_state.currentTurnIdx, 1);
           const victim = _state.players[vicIdx];
           if (victim) {
-            const extra = _drawCards(card.value === 'wild4' ? 4 : 2);
+            const extra = _drawCards(totalEndDraw);
             victim.hand.push(...extra);
           }
+          _state.drawStack = 0;
         }
-        if (card.color === 'wild') _state.activeColor = payload.chosenColor;
-        else _state.activeColor = card.color;
+        _state.activeColor = card.color === 'wild' ? payload.chosenColor : card.color;
         _finishGame(curPlayer, cardId);
         return;
       }
 
       const dangerId = (curPlayer.hand.length === 1 && !curPlayer.unoSafe) ? curPlayer.id : null;
 
-      // 표준 우노 기본 룰 적용
+      // 하우스룰: +2 또는 +4 내면 drawStack 누적 후 다음 턴으로!
       if (card.kind === 'number') {
         _state.activeColor = card.color;
         _state.eventSeq++;
@@ -541,18 +578,10 @@ const ColorOneGame = (() => {
         _advanceTurnFrom(_state.currentTurnIdx, _alivePlayers().length === 2 ? 2 : 1);
       } else if (card.value === 'draw2') {
         _state.activeColor = card.color;
-        const victimIdx = _nextAliveIdx(_state.currentTurnIdx, 1);
-        const victim = _state.players[victimIdx];
-        let penaltyLen = 0;
-        if (victim) {
-          const penalty = _drawCards(2);
-          victim.hand.push(...penalty);
-          victim.unoSafe = false;
-          penaltyLen = penalty.length;
-        }
+        _state.drawStack = (_state.drawStack || 0) + 2;
         _state.eventSeq++;
-        _state.lastEvent = { seq: _state.eventSeq, type: 'play', actorId: curPlayer.id, cardId, value: card.value, penaltyCount: penaltyLen, dangerId };
-        _advanceTurnFrom(_state.currentTurnIdx, 2);
+        _state.lastEvent = { seq: _state.eventSeq, type: 'play', actorId: curPlayer.id, cardId, value: card.value, stackCount: _state.drawStack, dangerId };
+        _advanceTurnFrom(_state.currentTurnIdx, 1);
       } else if (card.value === 'wild') {
         _state.activeColor = payload.chosenColor;
         _state.eventSeq++;
@@ -560,18 +589,10 @@ const ColorOneGame = (() => {
         _advanceTurnFrom(_state.currentTurnIdx, 1);
       } else if (card.value === 'wild4') {
         _state.activeColor = payload.chosenColor;
-        const victimIdx = _nextAliveIdx(_state.currentTurnIdx, 1);
-        const victim = _state.players[victimIdx];
-        let penaltyLen = 0;
-        if (victim) {
-          const penalty = _drawCards(4);
-          victim.hand.push(...penalty);
-          victim.unoSafe = false;
-          penaltyLen = penalty.length;
-        }
+        _state.drawStack = (_state.drawStack || 0) + 4;
         _state.eventSeq++;
-        _state.lastEvent = { seq: _state.eventSeq, type: 'play', actorId: curPlayer.id, cardId, value: card.value, color: payload.chosenColor, penaltyCount: penaltyLen, dangerId };
-        _advanceTurnFrom(_state.currentTurnIdx, 2);
+        _state.lastEvent = { seq: _state.eventSeq, type: 'play', actorId: curPlayer.id, cardId, value: card.value, color: payload.chosenColor, stackCount: _state.drawStack, dangerId };
+        _advanceTurnFrom(_state.currentTurnIdx, 1);
       }
     }
   }
@@ -682,6 +703,8 @@ const ColorOneGame = (() => {
       _handleAction({ action: 'choose_start_color', color: _pickDominantColor(curPlayer.hand) }, curPlayer.id);
     } else if (_state.phase === 'drawn_playable') {
       _handleAction({ action: 'pass_drawn' }, curPlayer.id);
+    } else if ((_state.drawStack || 0) > 0) {
+      _handleAction({ action: 'accept_stack' }, curPlayer.id);
     } else {
       const drawn = _drawCards(1);
       if (drawn.length > 0) {
@@ -689,7 +712,7 @@ const ColorOneGame = (() => {
         curPlayer.unoSafe = false;
       }
       _state.eventSeq++;
-      _state.lastEvent = { seq: _state.eventSeq, type: 'draw', actorId: curPlayer.id, count: drawn.length };
+      _state.lastEvent = { seq: _state.eventSeq, type: 'draw', actorId: curPlayer.id, count: drawn.length, drawnIds: drawn };
       _advanceTurnFrom(_state.currentTurnIdx, 1);
     }
   }
@@ -748,10 +771,14 @@ const ColorOneGame = (() => {
       return;
     }
 
-    // 낼 수 있는 카드 목록 분석
+    // 낼 수 있는 카드 목록 분석 (누적 스택 방어 포함)
     const playable = bot.hand.filter(id => _canPlayCard(id));
     if (playable.length === 0) {
-      _handleAction({ action: 'draw' }, bot.id);
+      if ((_state.drawStack || 0) > 0) {
+        _handleAction({ action: 'accept_stack' }, bot.id);
+      } else {
+        _handleAction({ action: 'draw' }, bot.id);
+      }
       return;
     }
 
@@ -821,21 +848,17 @@ const ColorOneGame = (() => {
           <div class="co-center-felt" id="co-center-felt">
             <div class="co-table-status" id="co-table-status">
               <span class="co-active-color-pill" id="co-active-color-pill">빨강</span>
+              <span class="co-stack-badge hidden" id="co-stack-badge">+0</span>
             </div>
 
             <div class="co-piles-stage">
-              <button type="button" class="co-draw-pile" id="btn-co-draw" title="카드 1장 뽑기">
+              <button type="button" class="co-draw-pile" id="btn-co-draw" title="카드 뽑기">
                 <div class="co-card-back-stack">
                   <div class="co-card-back">
                     <span class="co-back-oval">COLOR<br/>ONE</span>
                   </div>
                 </div>
-                <span class="co-pile-caption" id="co-draw-caption">뽑기</span>
               </button>
-
-              <div class="co-direction-badge" id="co-dir-badge" title="진행 방향">
-                <i class="fa-solid fa-rotate-right" id="co-dir-icon"></i>
-              </div>
 
               <div class="co-discard-slot" id="co-discard-slot"></div>
             </div>
@@ -891,8 +914,8 @@ const ColorOneGame = (() => {
             </div>
             <div class="co-rules-body">
               <p><strong>1. 기본 룰 (108장)</strong>: 중앙 카드와 <strong>색상</strong> 또는 <strong>숫자/기호</strong>가 같거나 <strong>와일드</strong> 카드를 내어 손패 0장을 가장 먼저 달성하면 승리!</p>
-              <p><strong>2. 액션 카드</strong>: <strong>⊘ 스킵</strong>(다음 1명 건너뜀), <strong>⇄ 리버스</strong>(진행 방향 반전 · 2인전은 스킵), <strong>+2</strong>(다음 사람 2장 뽑고 스킵).</p>
-              <p><strong>3. 와일드 & 와일드 +4</strong>: 원하는 색상을 지정합니다. <strong>와일드 +4</strong>를 내면 다음 플레이어는 4장을 뽑고 턴을 건너뜁니다.</p>
+              <p><strong>2. 액션 카드</strong>: <strong>⊘ 스킵</strong>(다음 1명 건너뜀), <strong>⇄ 리버스</strong>(진행 방향 반전 · 2인전은 스킵), <strong>+2</strong>(다음 사람에게 +2 누적).</p>
+              <p><strong>3. +2 / +4 누적 스택 (하우스룰)</strong>: <strong>+2</strong>나 <strong>와일드 +4</strong>를 받으면 같은 +2(색 일치 또는 +2 위)나 +4를 이어 내어 벌칙 장수를 누적할 수 있습니다. 낼 수 없으면 누적된 카드를 모두 뽑습니다.</p>
               <p><strong>4. 뽑은 카드 바로 내기</strong>: 낼 카드가 없어 1장을 뽑았는데 그 카드가 바로 낼 수 있는 카드면 즉시 내거나 넘길 수 있습니다.</p>
               <p><strong>5. "원!" 선언 & 잡기</strong>: 남은 카드가 <strong>2장 → 1장</strong>이 될 때 <strong>원! 외치기</strong>를 눌러야 합니다. 선언하지 않은 플레이어는 다른 사람이 <strong>잡았다! (+2)</strong>로 벌칙을 줄 수 있습니다.</p>
             </div>
@@ -907,7 +930,7 @@ const ColorOneGame = (() => {
         if (!_isMyTurn() || _pendingActionLock || _state.phase !== 'play') return;
         if (window.Sound && typeof Sound.playCardSelect === 'function') Sound.playCardSelect();
         else if (window.Sound && typeof Sound.playTileDraw === 'function') Sound.playTileDraw();
-        _dispatchAction({ action: 'draw' });
+        _dispatchAction({ action: (_state.drawStack || 0) > 0 ? 'accept_stack' : 'draw' });
       });
     }
 
@@ -918,6 +941,8 @@ const ColorOneGame = (() => {
         if (!me || me.hand.length <= 1) return;
         if (window.Sound && typeof Sound.playCardSort === 'function') Sound.playCardSort();
         else if (window.Sound && typeof Sound.playTileSort === 'function') Sound.playTileSort();
+        const handRowEl = document.getElementById('co-hand-row');
+        _triggerClassAnim(handRowEl, 'is-anim-sort');
         if (_isHost) {
           _handleAction({ action: 'sort_hand' }, _myId);
         } else {
@@ -988,7 +1013,15 @@ const ColorOneGame = (() => {
       if (_resizeObserver) {
         try { _resizeObserver.disconnect(); } catch (_) {}
       }
-      _resizeObserver = new ResizeObserver(() => _updateDynamicHandLayout());
+      _resizeObserver = new ResizeObserver(() => {
+        const prevW = _cachedHandLayout ? _cachedHandLayout.boxW : 0;
+        const lay = _updateDynamicHandLayout();
+        if (lay && Math.abs(lay.boxW - prevW) > 2) {
+          _scrollCardToCenter(_centerCardIdx, false);
+        } else {
+          _applyHandCoverFlow(lay);
+        }
+      });
       if (handScrollEl) _resizeObserver.observe(handScrollEl);
     }
   }
@@ -1011,11 +1044,19 @@ const ColorOneGame = (() => {
         cancelAnimationFrame(_dragInertiaRaf);
         _dragInertiaRaf = 0;
       }
+      if (_snapRaf && typeof cancelAnimationFrame === 'function') {
+        cancelAnimationFrame(_snapRaf);
+        _snapRaf = 0;
+      }
+      clearTimeout(_scrollSnapTimer);
     };
 
     const startInertia = (vx) => {
       stopInertia();
-      if (typeof requestAnimationFrame !== 'function' || Math.abs(vx) < 0.08) return;
+      if (typeof requestAnimationFrame !== 'function' || Math.abs(vx) < 0.08) {
+        _snapToNearestCard();
+        return;
+      }
       let vel = Math.max(-2.4, Math.min(2.4, vx));
       let lastTs = Date.now();
       const step = () => {
@@ -1030,13 +1071,17 @@ const ColorOneGame = (() => {
         const nextLeft = (handScroll.scrollLeft || 0) - vel * dt;
         if (nextLeft <= 0 || nextLeft >= maxS) {
           handScroll.scrollLeft = Math.max(0, Math.min(maxS, nextLeft));
+          _applyHandCoverFlow();
           _dragInertiaRaf = 0;
+          _snapToNearestCard();
           return;
         }
         handScroll.scrollLeft = nextLeft;
+        _applyHandCoverFlow();
         vel *= Math.pow(0.92, dt / 16);
-        if (Math.abs(vel) < 0.05) {
+        if (Math.abs(vel) < 0.06) {
           _dragInertiaRaf = 0;
+          _snapToNearestCard();
           return;
         }
         _dragInertiaRaf = requestAnimationFrame(step);
@@ -1048,7 +1093,6 @@ const ColorOneGame = (() => {
       if (!e) return;
       stopInertia();
       _handDragged = false;
-      // 터치 스크롤은 네이티브 pan-x 관성 스와이프를 활용하고, 마우스/펜은 커스텀 드래그+관성 처리
       if (e.pointerType === 'touch') return;
       if (typeof e.button === 'number' && e.button !== 0) return;
       pointerDown = true;
@@ -1071,6 +1115,7 @@ const ColorOneGame = (() => {
       if (_handDragged && typeof handScroll.scrollLeft === 'number') {
         const maxS = Math.max(0, (handScroll.scrollWidth || 0) - (handScroll.clientWidth || 0));
         handScroll.scrollLeft = Math.max(0, Math.min(maxS, startScrollLeft - dx));
+        _applyHandCoverFlow();
         const now = Date.now();
         samples.push({ x, t: now });
         while (samples.length > 4 && now - samples[0].t > 90) samples.shift();
@@ -1083,20 +1128,28 @@ const ColorOneGame = (() => {
       pointerDown = false;
       pointerId = null;
       if (handScroll.classList) handScroll.classList.remove('is-dragging');
-      if (_handDragged && samples.length >= 2) {
-        const first = samples[0];
-        const last = samples[samples.length - 1];
-        const dt = Math.max(10, last.t - first.t);
-        if (Date.now() - last.t < 80) {
-          startInertia((last.x - first.x) / dt);
+      if (_handDragged) {
+        if (samples.length >= 2) {
+          const first = samples[0];
+          const last = samples[samples.length - 1];
+          const dt = Math.max(10, last.t - first.t);
+          if (Date.now() - last.t < 80) {
+            startInertia((last.x - first.x) / dt);
+            samples = [];
+            return;
+          }
         }
+        _snapToNearestCard();
       }
       samples = [];
     };
 
     let touchStartX = 0;
+    let touching = false;
     const onTouchStart = (e) => {
+      stopInertia();
       _handDragged = false;
+      touching = true;
       const t = e && e.touches && e.touches[0];
       if (t) touchStartX = t.clientX;
     };
@@ -1107,19 +1160,42 @@ const ColorOneGame = (() => {
         _lastHandDragMs = Date.now();
       }
     };
+    const onTouchEnd = () => {
+      touching = false;
+      clearTimeout(_scrollSnapTimer);
+      _scrollSnapTimer = setTimeout(() => {
+        if (!touching && !pointerDown && !_dragInertiaRaf) _snapToNearestCard();
+      }, 130);
+    };
+    const onNativeScroll = () => {
+      _applyHandCoverFlow();
+      if (!pointerDown && !_dragInertiaRaf && !_snapRaf) {
+        clearTimeout(_scrollSnapTimer);
+        _scrollSnapTimer = setTimeout(() => {
+          if (!touching && !pointerDown && !_dragInertiaRaf) _snapToNearestCard();
+        }, 140);
+      }
+    };
     const onWheel = (e) => {
       if (!e || typeof handScroll.scrollLeft !== 'number') return;
       const maxS = Math.max(0, (handScroll.scrollWidth || 0) - (handScroll.clientWidth || 0));
       if (maxS <= 0) return;
       if (Math.abs(e.deltaY || 0) > Math.abs(e.deltaX || 0) && e.deltaY !== 0) {
         if (typeof e.preventDefault === 'function') e.preventDefault();
+        stopInertia();
         handScroll.scrollLeft = Math.max(0, Math.min(maxS, handScroll.scrollLeft + e.deltaY * 0.9));
+        _applyHandCoverFlow();
+        clearTimeout(_scrollSnapTimer);
+        _scrollSnapTimer = setTimeout(() => _snapToNearestCard(), 160);
       }
     };
 
     handScroll.addEventListener('pointerdown', onPointerDown);
     handScroll.addEventListener('touchstart', onTouchStart, { passive: true });
     handScroll.addEventListener('touchmove', onTouchMove, { passive: true });
+    handScroll.addEventListener('touchend', onTouchEnd, { passive: true });
+    handScroll.addEventListener('touchcancel', onTouchEnd, { passive: true });
+    handScroll.addEventListener('scroll', onNativeScroll, { passive: true });
     handScroll.addEventListener('wheel', onWheel, { passive: false });
     if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
       window.addEventListener('pointermove', onPointerMove);
@@ -1132,6 +1208,9 @@ const ColorOneGame = (() => {
       handScroll.removeEventListener('pointerdown', onPointerDown);
       handScroll.removeEventListener('touchstart', onTouchStart);
       handScroll.removeEventListener('touchmove', onTouchMove);
+      handScroll.removeEventListener('touchend', onTouchEnd);
+      handScroll.removeEventListener('touchcancel', onTouchEnd);
+      handScroll.removeEventListener('scroll', onNativeScroll);
       handScroll.removeEventListener('wheel', onWheel);
       if (typeof window !== 'undefined' && typeof window.removeEventListener === 'function') {
         window.removeEventListener('pointermove', onPointerMove);
@@ -1144,7 +1223,10 @@ const ColorOneGame = (() => {
   function _onWindowResize() {
     clearTimeout(_resizeTimer);
     _resizeTimer = setTimeout(() => {
-      if (_container) _updateDynamicHandLayout();
+      if (_container) {
+        const lay = _updateDynamicHandLayout();
+        _applyHandCoverFlow(lay);
+      }
     }, 90);
   }
 
@@ -1189,10 +1271,17 @@ const ColorOneGame = (() => {
 
   function _syncAndRender() {
     if (!_container) return;
-    _renderOpponents();
-    _renderCenterTable();
-    _renderHand();
+    const isNewEv = _state.eventSeq > _playedEventSeq;
+    const activeEv = isNewEv ? _state.lastEvent : null;
+
+    _renderOpponents(activeEv);
+    _renderCenterTable(activeEv);
+    _renderHand(activeEv);
     _updateTurnHud();
+
+    if (activeEv) {
+      _triggerEventAnimations(activeEv);
+    }
 
     // 시작 카드 와일드인 경우 현재 턴 인간 플레이어에게 색상 선택 모달 자동 오픈
     if (_state.phase === 'choose_start_color' && _isMyTurn() && !_pendingActionLock) {
@@ -1202,7 +1291,6 @@ const ColorOneGame = (() => {
     }
 
     const curPlayer = _state.players[_state.currentTurnIdx];
-    const isNewEv = _state.eventSeq > _playedEventSeq;
     if (isNewEv) {
       _playSyncedSfx(_state.lastEvent);
     }
@@ -1247,6 +1335,41 @@ const ColorOneGame = (() => {
     _sfxTimeoutIds.push(id);
   }
 
+  function _triggerClassAnim(el, cls) {
+    if (!el || !el.classList) return;
+    el.classList.remove(cls);
+    try { void el.offsetWidth; } catch (_) {}
+    el.classList.add(cls);
+  }
+
+  function _triggerEventAnimations(ev) {
+    if (!ev) return;
+    if (ev.type === 'play') {
+      const discardCard = document.querySelector('#co-discard-slot .co-card.is-discard');
+      _triggerClassAnim(discardCard, 'is-anim-slam');
+      if (ev.value === 'draw2' || ev.value === 'wild4') {
+        _triggerClassAnim(document.getElementById('co-center-felt'), 'is-anim-impact');
+        _triggerClassAnim(document.getElementById('co-stack-badge'), 'is-anim-pop');
+      }
+      if (ev.value === 'reverse') {
+        _triggerClassAnim(document.getElementById('co-dir-pill'), 'is-anim-spin');
+      }
+      if (ev.color) {
+        _triggerClassAnim(document.getElementById('co-active-color-pill'), 'is-anim-pop');
+      }
+    } else if (ev.type === 'color') {
+      _triggerClassAnim(document.getElementById('co-active-color-pill'), 'is-anim-pop');
+    } else if (ev.type === 'draw' || ev.type === 'draw_penalty') {
+      _triggerClassAnim(document.getElementById('btn-co-draw'), 'is-anim-deck-pop');
+      if (ev.type === 'draw_penalty' && ev.actorId && String(ev.actorId) === _myId) {
+        _triggerClassAnim(document.getElementById('co-my-hand-card'), 'is-anim-impact');
+      }
+    } else if (ev.type === 'deal') {
+      _triggerClassAnim(document.getElementById('co-discard-slot'), 'is-anim-slam');
+      _triggerClassAnim(document.getElementById('co-hand-row'), 'is-anim-sort');
+    }
+  }
+
   function _playSyncedSfx(ev) {
     if (!ev || !window.Sound) return;
     const isRemote = ev.actorId && String(ev.actorId) !== _myId;
@@ -1257,9 +1380,8 @@ const ColorOneGame = (() => {
       if (typeof Sound.playCardPlay === 'function') Sound.playCardPlay(ev.value, isRemote);
       else if (typeof Sound.playTileDrop === 'function') Sound.playTileDrop(1, isRemote);
 
-      if ((ev.value === 'draw2' || ev.value === 'wild4') && typeof Sound.playCardPenalty === 'function') {
-        const cnt = ev.penaltyCount || (ev.value === 'wild4' ? 4 : 2);
-        _scheduleSfxTimeout(() => Sound.playCardPenalty(cnt), 115);
+      if ((ev.value === 'draw2' || ev.value === 'wild4') && typeof Sound.playStackBuild === 'function') {
+        _scheduleSfxTimeout(() => Sound.playStackBuild(ev.stackCount || 2), 95);
       }
       if (ev.color && typeof Sound.playColorPick === 'function') {
         _scheduleSfxTimeout(() => Sound.playColorPick(ev.color), 140);
@@ -1267,6 +1389,9 @@ const ColorOneGame = (() => {
       if (ev.dangerId && String(ev.dangerId) !== _myId && typeof Sound.playUnoDanger === 'function') {
         _scheduleSfxTimeout(() => Sound.playUnoDanger(), 240);
       }
+    } else if (ev.type === 'draw_penalty') {
+      if (typeof Sound.playCardPenalty === 'function') Sound.playCardPenalty(ev.count || 2);
+      else if (typeof Sound.playBomb === 'function') Sound.playBomb();
     } else if (ev.type === 'color') {
       if (typeof Sound.playColorPick === 'function') Sound.playColorPick(ev.color);
       else if (typeof Sound.playPop === 'function') Sound.playPop();
@@ -1292,7 +1417,7 @@ const ColorOneGame = (() => {
     }
   }
 
-  function _renderOpponents() {
+  function _renderOpponents(activeEv = null) {
     const grid = document.getElementById('co-opponents-grid');
     if (!grid) return;
 
@@ -1311,10 +1436,19 @@ const ColorOneGame = (() => {
     const curPlayer = _state.players[_state.currentTurnIdx];
 
     grid.innerHTML = ordered.map(p => {
-      const isTurn = _state.phase !== 'gameover' && curPlayer && String(curPlayer.id) === String(p.id);
-      const isWin = _state.phase === 'gameover' && _state.winnerId && String(_state.winnerId) === String(p.id);
+      const pid = String(p.id);
+      const isTurn = _state.phase !== 'gameover' && curPlayer && String(curPlayer.id) === pid;
+      const isWin = _state.phase === 'gameover' && _state.winnerId && String(_state.winnerId) === pid;
       const isUnoVuln = !p.eliminated && p.hand.length === 1 && !p.unoSafe;
       const isUnoSafe = !p.eliminated && p.hand.length === 1 && p.unoSafe;
+
+      let animCls = '';
+      if (activeEv) {
+        if (activeEv.type === 'play' && String(activeEv.actorId) === pid) animCls = 'is-anim-bounce';
+        else if (activeEv.type === 'draw_penalty' && String(activeEv.actorId) === pid) animCls = 'is-anim-shake';
+        else if (activeEv.type === 'uno_catch' && String(activeEv.caughtId) === pid) animCls = 'is-anim-shake';
+        else if (activeEv.type === 'uno_call' && String(activeEv.actorId) === pid) animCls = 'is-anim-uno';
+      }
 
       const miniBacks = Math.min(5, p.hand.length);
       let fansHtml = '';
@@ -1323,7 +1457,7 @@ const ColorOneGame = (() => {
       }
 
       return `
-        <div class="co-opp-seat ${isTurn ? 'is-turn' : ''} ${isWin ? 'is-win' : ''} ${p.eliminated ? 'is-out' : ''} ${isUnoVuln ? 'is-uno-vuln' : ''}">
+        <div class="co-opp-seat ${isTurn ? 'is-turn' : ''} ${isWin ? 'is-win' : ''} ${p.eliminated ? 'is-out' : ''} ${isUnoVuln ? 'is-uno-vuln' : ''} ${animCls}">
           <div class="co-opp-top">
             <span class="co-opp-name">${_escapeHtml(p.name)}</span>
             ${isUnoSafe ? '<span class="co-opp-uno-badge is-safe">원!</span>' : ''}
@@ -1339,13 +1473,12 @@ const ColorOneGame = (() => {
     }).join('');
   }
 
-  function _renderCenterTable() {
+  function _renderCenterTable(activeEv = null) {
     const felt = document.getElementById('co-center-felt');
     const colorPill = document.getElementById('co-active-color-pill');
+    const stackBadge = document.getElementById('co-stack-badge');
     const discardSlot = document.getElementById('co-discard-slot');
     const drawBtn = document.getElementById('btn-co-draw');
-    const drawCap = document.getElementById('co-draw-caption');
-    const dirIcon = document.getElementById('co-dir-icon');
     const actionBar = document.getElementById('co-action-bar');
     const goBar = document.getElementById('co-gameover-bar');
 
@@ -1357,13 +1490,16 @@ const ColorOneGame = (() => {
       colorPill.className = `co-active-color-pill is-${activeColor}`;
       colorPill.textContent = COLOR_NAMES[activeColor] || '빨강';
     }
-    if (dirIcon) {
-      dirIcon.className = _state.direction === 1 ? 'fa-solid fa-rotate-right' : 'fa-solid fa-rotate-left';
+    const drawStack = _state.drawStack || 0;
+    if (stackBadge) {
+      stackBadge.classList.toggle('hidden', drawStack <= 0);
+      stackBadge.textContent = `+${drawStack}`;
     }
 
     const top = _getTopDiscard();
     if (discardSlot) {
-      discardSlot.innerHTML = top ? _renderCardHtml(top, 'is-discard') : '';
+      const slamCls = (activeEv && (activeEv.type === 'play' || activeEv.type === 'deal')) ? 'is-anim-slam' : '';
+      discardSlot.innerHTML = top ? _renderCardHtml(top, `is-discard ${slamCls}`.trim()) : '';
     }
 
     const myTurn = _isMyTurn();
@@ -1374,14 +1510,20 @@ const ColorOneGame = (() => {
       drawBtn.disabled = !canClickDraw;
       drawBtn.classList.toggle('is-need-draw', canClickDraw && !myHasPlayable);
     }
-    if (drawCap) {
-      drawCap.textContent = (myTurn && _state.phase === 'play' && !myHasPlayable) ? '뽑기!' : `뽑기 (${_state.deck.length})`;
-    }
 
     if (actionBar) {
       const btns = [];
 
-      // 1) 뽑은 카드가 낼 수 있을 때 넘기기 버튼
+      // 1) 누적 스택(+2/+4) 받기 버튼 (스택 이어 낼 카드 없을 때 즉시 수락 가능)
+      if (drawStack > 0 && _state.phase === 'play' && myTurn) {
+        btns.push(`
+          <button type="button" class="co-act-btn is-danger" id="btn-co-accept-stack">
+            <i class="fa-solid fa-layer-group"></i> +${drawStack}장 받기
+          </button>
+        `);
+      }
+
+      // 2) 뽑은 카드가 낼 수 있을 때 넘기기 버튼
       if (_state.phase === 'drawn_playable' && myTurn) {
         btns.push(`
           <button type="button" class="co-act-btn is-neutral" id="btn-co-pass-drawn">
@@ -1390,7 +1532,7 @@ const ColorOneGame = (() => {
         `);
       }
 
-      // 2) 본인 "원!" 외치기 버튼 (손패 1장 미선언 OR 손패 2장 & 내 턴 낼 카드 있음)
+      // 3) 본인 "원!" 외치기 버튼
       if (me && !me.eliminated && _state.phase !== 'gameover') {
         const canShoutUno = (me.hand.length === 1 && !me.unoSafe) ||
                             (me.hand.length === 2 && myTurn && myHasPlayable && !me.unoSafe);
@@ -1403,7 +1545,7 @@ const ColorOneGame = (() => {
         }
       }
 
-      // 3) 다른 플레이어의 "원" 미선언 적발 버튼 (+2)
+      // 4) 다른 플레이어의 "원" 미선언 적발 버튼 (+2)
       const catchTarget = me
         ? _state.players.find(p => String(p.id) !== _myId && !p.eliminated && p.hand.length === 1 && !p.unoSafe)
         : null;
@@ -1416,6 +1558,13 @@ const ColorOneGame = (() => {
       }
 
       actionBar.innerHTML = btns.join('');
+
+      const acceptStackBtn = document.getElementById('btn-co-accept-stack');
+      if (acceptStackBtn) acceptStackBtn.addEventListener('click', () => {
+        if (_pendingActionLock) return;
+        if (window.Sound && typeof Sound.playCardSelect === 'function') Sound.playCardSelect();
+        _dispatchAction({ action: 'accept_stack' });
+      });
 
       const passBtn = document.getElementById('btn-co-pass-drawn');
       if (passBtn) passBtn.addEventListener('click', () => {
@@ -1455,14 +1604,12 @@ const ColorOneGame = (() => {
     }
   }
 
-  function _renderHand() {
+  function _renderHand(activeEv = null) {
     const handRow = document.getElementById('co-hand-row');
     const handScroll = document.getElementById('co-hand-scroll');
     const countEl = document.getElementById('co-my-count');
     const unoTag = document.getElementById('co-my-uno-tag');
     if (!handRow) return;
-
-    const prevScrollLeft = (handScroll && typeof handScroll.scrollLeft === 'number') ? handScroll.scrollLeft : 0;
 
     const me = _getMyPlayer();
     const handIds = me ? me.hand : [];
@@ -1474,9 +1621,17 @@ const ColorOneGame = (() => {
       return;
     }
 
+    const newlyDrawnSet = new Set();
+    if (activeEv && Array.isArray(activeEv.drawnIds)) {
+      const targetActor = activeEv.caughtId ? String(activeEv.caughtId) : String(activeEv.actorId || '');
+      if (targetActor === _myId) {
+        activeEv.drawnIds.forEach(id => newlyDrawnSet.add(id));
+      }
+    }
+
     const myTurn = _isMyTurn();
     const canChooseDrawnOnly = _state.phase === 'drawn_playable';
-    const html = handIds.map(cid => {
+    const html = handIds.map((cid, idx) => {
       const card = _state.allCardsMap[cid];
       if (!card) return '';
       let playable = false;
@@ -1488,42 +1643,78 @@ const ColorOneGame = (() => {
         }
       }
       const isDrawn = canChooseDrawnOnly && cid === _state.drawnCardId;
+      const isNewDraw = newlyDrawnSet.has(cid);
       const cls = [
         'is-hand',
         playable ? 'is-playable' : (myTurn ? 'is-dimmed' : ''),
-        isDrawn ? 'is-drawn-focus' : ''
+        isDrawn ? 'is-drawn-focus' : '',
+        isNewDraw ? 'is-newly-drawn' : ''
       ].filter(Boolean).join(' ');
       return _renderCardHtml(card, cls, true, cid);
     }).join('');
 
     handRow.innerHTML = html;
-    _updateDynamicHandLayout();
+    const layout = _updateDynamicHandLayout();
 
-    if (handScroll && typeof handScroll.scrollLeft === 'number') {
-      const maxScroll = Math.max(0, (handScroll.scrollWidth || 0) - (handScroll.clientWidth || 0));
-      handScroll.scrollLeft = Math.min(prevScrollLeft, maxScroll);
-      if (canChooseDrawnOnly && _state.drawnCardId && myTurn) {
-        const drawnEl = handRow.querySelector(`.co-card[data-cid="${_state.drawnCardId}"]`);
-        if (drawnEl && typeof drawnEl.scrollIntoView === 'function') {
-          drawnEl.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
-        }
+    if (handScroll && typeof handScroll.scrollLeft === 'number' && layout) {
+      let targetIdx = _centerCardIdx;
+      if (!_hasInitCentered || (activeEv && activeEv.type === 'deal')) {
+        targetIdx = Math.floor(Math.max(0, handIds.length - 1) / 2);
+        _hasInitCentered = true;
+      } else if (newlyDrawnSet.size > 0) {
+        const lastNewId = Array.from(newlyDrawnSet).pop();
+        const foundIdx = handIds.indexOf(lastNewId);
+        if (foundIdx >= 0) targetIdx = foundIdx;
+      } else {
+        targetIdx = Math.max(0, Math.min(handIds.length - 1, _centerCardIdx));
       }
+      _centerCardIdx = targetIdx;
+      const targetLeft = _getCardCenterScrollLeft(targetIdx, layout);
+      const maxS = Math.max(0, (handScroll.scrollWidth || 0) - (handScroll.clientWidth || 0));
+      handScroll.scrollLeft = Math.max(0, Math.min(maxS, targetLeft));
     }
 
-    handRow.querySelectorAll('.co-card[data-cid]').forEach(btn => {
+    _applyHandCoverFlow(layout);
+    if (typeof requestAnimationFrame === 'function') {
+      requestAnimationFrame(() => {
+        const freshLay = _updateDynamicHandLayout();
+        if (freshLay && layout && Math.abs(freshLay.boxW - layout.boxW) > 2) {
+          _scrollCardToCenter(_centerCardIdx, false);
+        } else {
+          _applyHandCoverFlow(freshLay);
+        }
+      });
+    }
+
+    handRow.querySelectorAll('.co-card[data-cid]').forEach((btn, idx) => {
       btn.addEventListener('click', () => {
         if (_handDragged || (Date.now() - _lastHandDragMs < 140)) {
           _handDragged = false;
           return;
         }
         const cid = btn.dataset.cid;
-        if (!myTurn || _pendingActionLock || (_state.phase !== 'play' && _state.phase !== 'drawn_playable')) return;
+        const lay = _updateDynamicHandLayout();
+        const cardDistRatio = lay ? _getCardDistanceCards(idx, lay) : 0;
+
+        // 가운데에서 멀리 양옆에 겹쳐진 카드를 누르면 먼저 부드럽게 가운데로 슬라이드해서 크게 보기!
+        if (Math.abs(cardDistRatio) > 0.92 && typeof requestAnimationFrame === 'function') {
+          _scrollCardToCenter(idx, true);
+          if (window.Sound && typeof Sound.playCardSelect === 'function') Sound.playCardSelect();
+          return;
+        }
+
+        if (!myTurn || _pendingActionLock || (_state.phase !== 'play' && _state.phase !== 'drawn_playable')) {
+          _scrollCardToCenter(idx, true);
+          return;
+        }
         if (canChooseDrawnOnly && cid !== _state.drawnCardId) return;
         if (!_canPlayCard(cid)) {
+          _triggerClassAnim(btn, 'is-invalid-shake');
           if (window.Sound && typeof Sound.playTileInvalid === 'function') Sound.playTileInvalid();
           return;
         }
 
+        _centerCardIdx = idx;
         const card = _state.allCardsMap[cid];
         if (card && (card.kind === 'wild' || card.kind === 'wild4')) {
           _pendingWildCardId = cid;
@@ -1537,8 +1728,125 @@ const ColorOneGame = (() => {
     });
   }
 
+  function _getCardCenterScrollLeft(idx, layout) {
+    if (!layout) return 0;
+    const step = layout.cardW + layout.overlap;
+    const cardLeftInRow = layout.padX + idx * step;
+    const cardCenterInRow = cardLeftInRow + layout.cardW / 2;
+    return Math.max(0, Math.round(cardCenterInRow - layout.boxW / 2));
+  }
+
+  function _getCardDistanceCards(idx, layout) {
+    const handScroll = document.getElementById('co-hand-scroll');
+    if (!handScroll || !layout) return 0;
+    const centerX = (handScroll.scrollLeft || 0) + layout.boxW / 2;
+    const step = layout.cardW + layout.overlap;
+    const cardCenterX = layout.padX + idx * step + layout.cardW / 2;
+    return step > 0 ? (cardCenterX - centerX) / step : 0;
+  }
+
+  function _applyHandCoverFlow(layoutOverride = null) {
+    const handScroll = document.getElementById('co-hand-scroll');
+    const handRow = document.getElementById('co-hand-row');
+    if (!handScroll || !handRow) return;
+    const cards = handRow.querySelectorAll('.co-card.is-hand');
+    if (!cards || cards.length === 0) return;
+
+    const layout = layoutOverride || _getLastHandLayout();
+    const boxW = handScroll.clientWidth || layout.boxW || 320;
+    const scrollLeft = handScroll.scrollLeft || 0;
+    const centerX = scrollLeft + boxW / 2;
+    const step = layout.cardW + layout.overlap;
+    const maxRange = Math.max(layout.cardW * 2.1, 140);
+
+    let closestIdx = 0;
+    let closestAbsDx = Infinity;
+
+    cards.forEach((cardEl, idx) => {
+      const cardCenter = (cardEl.offsetParent === handRow && cardEl.offsetWidth > 0)
+        ? (cardEl.offsetLeft + cardEl.offsetWidth / 2)
+        : (layout.padX + idx * step + layout.cardW / 2);
+
+      const dx = cardCenter - centerX;
+      const absDx = Math.abs(dx);
+      if (absDx < closestAbsDx) {
+        closestAbsDx = absDx;
+        closestIdx = idx;
+      }
+
+      const norm = Math.min(1, absDx / maxRange);
+      const focus = Math.pow(Math.cos((norm * Math.PI) / 2), 1.55);
+      const isPlayable = cardEl.classList && cardEl.classList.contains('is-playable');
+      const scale = 0.86 + 0.30 * focus;
+      const liftY = 1 - 12 * focus + (isPlayable ? -3 : 0);
+      const rot = Math.max(-6.0, Math.min(6.0, (dx / Math.max(36, layout.cardW)) * 2.3));
+      const zIdx = Math.round(12 + 38 * focus);
+
+      cardEl.style.setProperty('--cf-scale', scale.toFixed(3));
+      cardEl.style.setProperty('--cf-y', `${liftY.toFixed(1)}px`);
+      cardEl.style.setProperty('--cf-rot', `${rot.toFixed(2)}deg`);
+      cardEl.style.zIndex = String(zIdx);
+      if (cardEl.classList) {
+        cardEl.classList.toggle('is-center-card', focus > 0.72);
+      }
+    });
+
+    _centerCardIdx = closestIdx;
+  }
+
+  function _scrollCardToCenter(idx, smooth = true) {
+    const handScroll = document.getElementById('co-hand-scroll');
+    const layout = _getLastHandLayout();
+    if (!handScroll || !layout) return;
+    _centerCardIdx = idx;
+    const maxS = Math.max(0, (handScroll.scrollWidth || 0) - (handScroll.clientWidth || 0));
+    const targetLeft = Math.max(0, Math.min(maxS, _getCardCenterScrollLeft(idx, layout)));
+
+    if (!smooth || typeof requestAnimationFrame !== 'function') {
+      handScroll.scrollLeft = targetLeft;
+      _applyHandCoverFlow(layout);
+      return;
+    }
+
+    if (_snapRaf && typeof cancelAnimationFrame === 'function') {
+      cancelAnimationFrame(_snapRaf);
+    }
+    const startLeft = handScroll.scrollLeft || 0;
+    const startTs = Date.now();
+    const duration = 200;
+    const animate = () => {
+      if (!_container) { _snapRaf = 0; return; }
+      const p = Math.min(1, (Date.now() - startTs) / duration);
+      const ease = 1 - Math.pow(1 - p, 3);
+      handScroll.scrollLeft = startLeft + (targetLeft - startLeft) * ease;
+      _applyHandCoverFlow(layout);
+      if (p < 1) {
+        _snapRaf = requestAnimationFrame(animate);
+      } else {
+        _snapRaf = 0;
+      }
+    };
+    _snapRaf = requestAnimationFrame(animate);
+  }
+
+  function _snapToNearestCard() {
+    const handRow = document.getElementById('co-hand-row');
+    if (!handRow) return;
+    const cards = handRow.querySelectorAll('.co-card.is-hand');
+    if (!cards || cards.length === 0) return;
+    _applyHandCoverFlow();
+    _scrollCardToCenter(_centerCardIdx, true);
+  }
+
+  let _cachedHandLayout = null;
+  function _getLastHandLayout() {
+    return _cachedHandLayout || _updateDynamicHandLayout() || {
+      cardW: 76, cardH: 110, overlap: -16, padX: 100, boxW: 320, visibleStep: 60, isScrollable: false, needsTwoTap: false
+    };
+  }
+
   /**
-   * 넉넉한 카드 크기를 유지하고 트레이 폭 초과 시 자연스럽게 좌우 드래그 슬라이드 전환
+   * 트레이 가로 크기는 고정하고, 가운데 기준 슬라이드 + 양옆 자연스러운 겹침 레이아웃 계산
    */
   function _updateDynamicHandLayout() {
     const handRow = document.getElementById('co-hand-row');
@@ -1551,30 +1859,33 @@ const ColorOneGame = (() => {
     const winW = (typeof window !== 'undefined' && window.innerWidth) ? window.innerWidth : 1200;
     const isMob = winW <= 640;
 
-    const cardW = isMob ? (winW <= 375 ? 62 : 68) : 78;
-    const cardH = isMob ? (winW <= 375 ? 90 : 98) : 114;
-    const gap = isMob ? 7 : 9;
-    const avail = Math.max(200, boxW - 18);
-    const totalW = count > 0 ? (count * cardW + (count - 1) * gap) : 0;
-    const isScrollable = totalW > avail;
+    const cardW = isMob ? (winW <= 375 ? 60 : 66) : 78;
+    const cardH = isMob ? (winW <= 375 ? 88 : 96) : 114;
+    const overlap = count <= 1 ? 0 : (count <= 4 ? (isMob ? -10 : -8) : (isMob ? -20 : -18));
+    const padX = Math.max(12, Math.floor(boxW / 2 - cardW / 2));
+    const step = cardW + overlap;
+    const totalCardsW = count > 0 ? (cardW + Math.max(0, count - 1) * step) : 0;
+    const isScrollable = count > 1;
 
     handRow.style.setProperty('--co-card-w', `${cardW}px`);
     handRow.style.setProperty('--co-card-h', `${cardH}px`);
-    handRow.style.setProperty('--co-card-overlap', `${gap}px`);
-    handRow.style.setProperty('--co-card-fs', isMob ? '1.46rem' : '1.7rem');
-    if (handRow.classList) {
-      handRow.classList.toggle('is-scrollable', isScrollable);
-    }
+    handRow.style.setProperty('--co-card-overlap', `${overlap}px`);
+    handRow.style.setProperty('--co-pad-x', `${padX}px`);
+    handRow.style.setProperty('--co-card-fs', isMob ? '1.46rem' : '1.72rem');
 
-    return {
+    _cachedHandLayout = {
       cardW,
       cardH,
-      gap,
-      visibleStep: cardW + gap,
-      totalW,
+      overlap,
+      gap: overlap,
+      padX,
+      boxW,
+      visibleStep: step,
+      totalW: totalCardsW,
       isScrollable,
       needsTwoTap: false
     };
+    return _cachedHandLayout;
   }
 
   function _updateTurnHud(remMsOverride) {

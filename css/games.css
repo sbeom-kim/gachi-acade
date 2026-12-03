@@ -6579,7 +6579,17 @@
   .tr-rules-content,
   .game-hud-bar .turn-label.is-time-urgent,
   .co-draw-pile.is-need-draw,
-  .co-opp-seat.is-uno-vuln {
+  .co-opp-seat.is-uno-vuln,
+  .co-card.is-anim-slam,
+  .co-card.is-newly-drawn,
+  .co-center-felt.is-anim-impact,
+  .co-my-hand-card.is-anim-impact,
+  .co-draw-pile.is-anim-deck-pop,
+  .co-active-color-pill.is-anim-pop,
+  .co-stack-badge.is-anim-pop,
+  .co-opp-seat.is-anim-bounce,
+  .co-opp-seat.is-anim-shake,
+  .co-opp-seat.is-anim-uno {
     animation: none !important;
   }
 }
@@ -6587,6 +6597,11 @@
 /* ═══════════════════════════════════════════════════════════════════
    컬러원 (Color One — 2~6인 4색 액션 카드 배틀)
    ═══════════════════════════════════════════════════════════════════ */
+.game-main-layout.colorone-layout-mode .game-play-area,
+.game-main-layout:has(.colorone-wrap) .game-play-area {
+  min-width: 0;
+}
+
 .colorone-wrap {
   display: flex;
   flex-direction: column;
@@ -6774,12 +6789,24 @@
 .co-active-color-pill.is-green  { background: #16a34a; color: #ffffff; }
 .co-active-color-pill.is-blue   { background: #2563eb; color: #ffffff; }
 
+.co-stack-badge {
+  padding: 2px 10px;
+  border-radius: 999px;
+  border: 2px solid #111111;
+  background: #dc2626;
+  color: #ffffff;
+  font-size: 0.76rem;
+  font-weight: 950;
+  flex-shrink: 0;
+}
+.co-stack-badge.hidden { display: none !important; }
+
 .co-piles-stage {
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 16px;
-  padding: 2px 0;
+  gap: 20px;
+  padding: 4px 0;
 }
 
 .co-draw-pile {
@@ -6848,33 +6875,6 @@
   text-align: center;
   transform: rotate(-16deg);
 }
-
-.co-pile-caption {
-  font-size: 0.72rem;
-  font-weight: 900;
-  color: var(--t1);
-  background: var(--bg-card);
-  border: 1.5px solid var(--border-ink);
-  border-radius: 999px;
-  padding: 1px 8px;
-}
-.co-draw-pile.is-need-draw .co-pile-caption {
-  background: var(--yellow-tint);
-  color: #111111;
-}
-
-.co-direction-badge {
-  width: 34px;
-  height: 34px;
-  border-radius: 50%;
-  background: var(--bg-card);
-  border: 2px solid var(--border-ink);
-  box-shadow: none;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  color: var(--t1);
-  font-size: 0.95rem;}
 
 .co-discard-slot {
   display: flex;
@@ -7016,7 +7016,7 @@
   transform: rotate(12deg);
 }
 
-/* ── 내 손패 카드 테이블 (넓은 트레이 + 좌우 드래그 슬라이드) ── */
+/* ── 내 손패 카드 테이블 (가로 크기 고정 + 가운데 기준 Cover-Flow 겹침 슬라이드) ── */
 .co-my-hand-card {
   width: 100%;
   min-width: 0;
@@ -7028,8 +7028,8 @@
   padding: 12px 14px 12px;
   display: flex;
   flex-direction: column;
-  gap: 8px;
-  min-height: 178px;
+  gap: 6px;
+  min-height: 196px;
   overflow: hidden;
 }
 
@@ -7092,46 +7092,57 @@
 .co-hand-scroll.is-dragging {
   cursor: grabbing;
 }
-.co-hand-scroll.is-dragging .co-card {
+.co-hand-scroll.is-dragging .co-card.is-hand {
   transition: none !important;
 }
 .co-hand-scroll::-webkit-scrollbar { display: none; }
 
 .co-hand-row {
+  position: relative;
   display: inline-flex;
   align-items: flex-end;
-  justify-content: center;
+  justify-content: flex-start;
   min-width: 100%;
-  padding: 18px 12px 14px;
+  padding: 38px var(--co-pad-x, 96px) 20px;
   box-sizing: border-box;
 }
-.co-hand-row.is-scrollable {
-  justify-content: flex-start;
+
+.co-card.is-hand {
+  transform: translateY(var(--cf-y, 0px)) rotate(var(--cf-rot, 0deg)) scale(var(--cf-scale, 1));
+  transform-origin: center bottom;
+  transition: transform 0.16s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.16s ease, filter 0.16s ease, opacity 0.16s ease;
+  will-change: transform;
 }
 
 .co-card.is-hand + .co-card.is-hand {
-  margin-left: var(--co-card-overlap, 9px);
+  margin-left: var(--co-card-overlap, -18px);
 }
 
 .co-card.is-hand.is-playable {
   cursor: pointer;
-  transform: translateY(-5px);
 }
-.co-card.is-hand.is-playable:hover,
-.co-card.is-hand.is-focused {
-  transform: translateY(-11px) scale(1.05);
-  box-shadow: 0 8px 0 #09090b;
-  z-index: 8;
+.co-card.is-hand.is-center-card {
+  box-shadow: 0 9px 0 #09090b;
+}
+.co-card.is-hand.is-playable:hover {
+  transform: translateY(calc(var(--cf-y, 0px) - 5px)) rotate(var(--cf-rot, 0deg)) scale(calc(var(--cf-scale, 1) + 0.04));
 }
 .co-card.is-hand.is-drawn-focus {
   border-color: #facc15;
-  box-shadow: 0 6px 0 var(--green), 0 0 0 2.5px #facc15;
-  transform: translateY(-10px);
-  z-index: 6;
+  box-shadow: 0 8px 0 var(--green), 0 0 0 2.5px #facc15;
 }
 .co-card.is-hand.is-dimmed {
-  opacity: 0.56;
-  filter: saturate(0.75);
+  opacity: 1;
+  filter: brightness(0.84) saturate(0.68);
+}
+.co-card.is-hand.is-newly-drawn {
+  animation: coCardDrawIn 0.38s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.co-card.is-hand.is-invalid-shake {
+  animation: coCardInvalidShake 0.32s ease;
+}
+.co-hand-row.is-anim-sort .co-card.is-hand {
+  animation: coHandRipple 0.3s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .co-spectator-note {
@@ -7236,6 +7247,72 @@
   0%, 100% { box-shadow: 0 0 0 2px rgba(239, 68, 68, 0.35); }
   50%      { box-shadow: 0 0 0 4px rgba(239, 68, 68, 0.16); }
 }
+@keyframes coDiscardSlam {
+  0%   { transform: translateY(-22px) rotate(-10deg) scale(1.24); opacity: 0.4; }
+  65%  { transform: translateY(2px) rotate(2deg) scale(0.96); opacity: 1; }
+  100% { transform: translateY(0) rotate(0deg) scale(1); opacity: 1; }
+}
+@keyframes coFeltImpact {
+  0%, 100% { transform: translateX(0); }
+  20%      { transform: translateX(-5px) translateY(2px); }
+  45%      { transform: translateX(4px) translateY(-1px); }
+  70%      { transform: translateX(-2px); }
+}
+@keyframes coCardDrawIn {
+  0%   { transform: translateY(-34px) scale(0.8); opacity: 1; }
+  70%  { transform: translateY(3px) scale(1.04); opacity: 1; }
+  100% { transform: translateY(var(--cf-y, 0px)) rotate(var(--cf-rot, 0deg)) scale(var(--cf-scale, 1)); opacity: 1; }
+}
+@keyframes coCardInvalidShake {
+  0%, 100% { transform: translateY(var(--cf-y, 0px)) rotate(var(--cf-rot, 0deg)) scale(var(--cf-scale, 1)); }
+  25%      { transform: translate(-6px, var(--cf-y, 0px)) rotate(-6deg) scale(var(--cf-scale, 1)); }
+  65%      { transform: translate(6px, var(--cf-y, 0px)) rotate(6deg) scale(var(--cf-scale, 1)); }
+}
+@keyframes coHandRipple {
+  0%   { transform: translateY(10px) scale(0.9); opacity: 1; }
+  100% { transform: translateY(var(--cf-y, 0px)) rotate(var(--cf-rot, 0deg)) scale(var(--cf-scale, 1)); opacity: 1; }
+}
+@keyframes coDeckPop {
+  0%   { transform: scale(1); }
+  35%  { transform: scale(0.9) translateY(3px); }
+  70%  { transform: scale(1.08) translateY(-3px); }
+  100% { transform: scale(1); }
+}
+@keyframes coColorPop {
+  0%   { transform: scale(0.82); }
+  55%  { transform: scale(1.16); }
+  100% { transform: scale(1); }
+}
+@keyframes coDirSpin {
+  0%   { transform: rotate(0deg) scale(1); }
+  50%  { transform: scale(1.22); }
+  100% { transform: rotate(360deg) scale(1); }
+}
+@keyframes coSeatBounce {
+  0%, 100% { transform: translateY(0); }
+  45%      { transform: translateY(-4px); }
+}
+@keyframes coSeatPenaltyShake {
+  0%, 100% { transform: translateX(0); background: var(--bg-subtle); }
+  25%      { transform: translateX(-5px); background: rgba(239, 68, 68, 0.2); }
+  60%      { transform: translateX(5px); background: rgba(239, 68, 68, 0.2); }
+}
+@keyframes coUnoGlow {
+  0%   { box-shadow: 0 0 0 0 rgba(250, 204, 21, 0.8); }
+  60%  { box-shadow: 0 0 0 8px rgba(250, 204, 21, 0); }
+  100% { box-shadow: 0 0 0 0 rgba(250, 204, 21, 0); }
+}
+
+.co-card.is-discard.is-anim-slam { animation: coDiscardSlam 0.32s cubic-bezier(0.22, 1, 0.36, 1); }
+.co-center-felt.is-anim-impact,
+.co-my-hand-card.is-anim-impact { animation: coFeltImpact 0.34s ease; }
+.co-draw-pile.is-anim-deck-pop { animation: coDeckPop 0.3s cubic-bezier(0.22, 1, 0.36, 1); }
+.co-active-color-pill.is-anim-pop,
+.co-stack-badge.is-anim-pop { animation: coColorPop 0.32s cubic-bezier(0.22, 1, 0.36, 1); }
+.colorone-hud-bar #co-dir-pill.is-anim-spin i { animation: coDirSpin 0.42s cubic-bezier(0.22, 1, 0.36, 1); }
+.co-opp-seat.is-anim-bounce { animation: coSeatBounce 0.28s ease; }
+.co-opp-seat.is-anim-shake { animation: coSeatPenaltyShake 0.4s ease; }
+.co-opp-seat.is-anim-uno { animation: coUnoGlow 0.55s ease; }
 
 /* ── 다크모드 보정 ── */
 [data-theme="dark"] .colorone-board,
@@ -7275,19 +7352,18 @@
   .co-mini-back { width: 9px; height: 13px; }
 
   .co-center-felt { padding: 8px 8px; gap: 6px; border-radius: 14px; }
-  .co-piles-stage { gap: 14px; }
+  .co-piles-stage { gap: 16px; }
   .co-card-back { width: 54px; height: 78px; }
   .co-back-oval { width: 42px; height: 30px; font-size: 0.48rem; }
   .co-card.is-discard { width: 56px; height: 82px; }
-  .co-direction-badge { width: 30px; height: 30px; font-size: 0.85rem; }
   .co-action-bar { min-height: 30px; gap: 6px; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
   .co-action-bar::-webkit-scrollbar { display: none; }
   .co-act-btn { height: 30px; padding: 0 10px; font-size: 0.72rem; }
 
-  .co-my-hand-card { padding: 10px 10px 10px; gap: 6px; border-radius: 14px; min-height: 152px; }
+  .co-my-hand-card { padding: 10px 10px 10px; gap: 5px; border-radius: 14px; min-height: 176px; }
   .co-hand-title { font-size: 0.82rem; }
   .co-tool-btn { height: 28px; padding: 0 9px; font-size: 0.72rem; }
-  .co-hand-row { padding: 16px 10px 12px; }
+  .co-hand-row { padding: 34px var(--co-pad-x, 60px) 18px; }
   .co-corner { font-size: 0.7rem; }
   .co-corner.co-top { top: 4px; left: 5px; }
   .co-corner.co-bot { bottom: 4px; right: 5px; }
