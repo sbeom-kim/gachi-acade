@@ -1,10 +1,10 @@
 /**
- * colorone.js - 가치아케이드 컬러원 (Color One — 4색 액션 카드 배틀)
+ * colorone.js - 가치아케이드 컬러원 (Color One — 표준 108장 카드 게임)
  * 2~6인 실시간 P2P 멀티플레이 & 스마트 AI 봇
  * - 정통 108장 구성: 4색(빨강/노랑/초록/파랑) × 25장(0 1장, 1~9 각 2장, 스킵/리버스/+2 각 2장) + 와일드 4장 + 와일드+4 4장
- * - 2인전 리버스=스킵 규칙, 드로우 후 즉시 사용 가능 카드 플레이/패스, 와일드 +4 블러프 & 도전(Challenge),
- *   "원!" 선언 & 미선언(+2 벌칙) 잡기, 덱 소진 시 자동 리셔플 등 정통 룰 완비
- * - PC · 모바일(<= 640px) 최대 6인 레이아웃 및 손패 자동 간격 조절 최적화
+ * - 2인전 리버스=스킵 규칙, 드로우 후 즉시 사용 가능 카드 플레이/패스, 와일드 +4(+4 드로우 & 스킵),
+ *   "원!" 선언 & 미선언(+2 벌칙) 잡기, 덱 소진 시 자동 리셔플 등 정통 기본 룰
+ * - PC · 모바일(<= 640px) 넓은 카드 트레이 & 좌우 드래그 슬라이드 최적화
  */
 const ColorOneGame = (() => {
   'use strict';
@@ -35,14 +35,13 @@ const ColorOneGame = (() => {
     activeColor: 'red',
     direction: 1,           // 1: 시계, -1: 반시계
     currentTurnIdx: 0,
-    phase: 'play',          // 'play' | 'drawn_playable' | 'challenge_w4' | 'choose_start_color' | 'gameover'
+    phase: 'play',          // 'play' | 'drawn_playable' | 'choose_start_color' | 'gameover'
     drawnCardId: null,      // 'drawn_playable'에서 방금 뽑은 카드
-    pendingW4: null,        // { actorId, actorName, prevColor, hadMatchingColor, chosenColor }
     winnerId: null,
     finalScores: null,
-    lastActionMsg: '게임을 시작합니다!',
+    lastActionMsg: '',
     eventSeq: 0,
-    lastEvent: null,        // { seq, type, actorId, cardId, count, caughtId, winnerId }
+    lastEvent: null,        // { seq, type, actorId, cardId, value, color, count, penaltyCount, dangerId, caughtId, winnerId }
     turnTimerSeq: 0,
     turnRemainingSec: TURN_SECONDS
   };
@@ -51,6 +50,7 @@ const ColorOneGame = (() => {
   let _botTimer = null;
   let _endTimer = null;
   let _turnChimeTimer = null;
+  let _sfxTimeoutIds = [];
   let _turnTimeLeft = TURN_SECONDS;
   let _turnDeadlineMs = 0;
   let _lastSyncedTimerSeq = -1;
@@ -60,9 +60,12 @@ const ColorOneGame = (() => {
   let _lastNotifiedTurnKey = '';
   let _pendingActionLock = false;
 
-  // UI 로컬 상태
-  let _pendingWildCardId = null; // 손패에서 wild/wild4 선택 시 색상 피커 대기용
-  let _focusedCardId = null;     // 모바일 좁은 겹침에서 1차 탭 포커스 카드
+  // UI 로컬 상태 (색상 모달 & 드래그 슬라이드)
+  let _pendingWildCardId = null;
+  let _handDragged = false;
+  let _lastHandDragMs = 0;
+  let _dragInertiaRaf = 0;
+  let _cleanupDragListeners = null;
   let _resizeObserver = null;
   let _resizeTimer = null;
 
@@ -155,13 +158,6 @@ const ColorOneGame = (() => {
     return false;
   }
 
-  function _hasColorInHand(handIds, color) {
-    return (handIds || []).some(id => {
-      const c = _state.allCardsMap[id];
-      return c && c.color === color;
-    });
-  }
-
   function _replenishDeckIfNeeded() {
     if (_state.deck.length > 0) return;
     if (_state.discardPile.length <= 1) return;
@@ -203,16 +199,6 @@ const ColorOneGame = (() => {
     });
   }
 
-  function _getCardTextLabel(card) {
-    if (!card) return '';
-    if (card.kind === 'number') return `${COLOR_NAMES[card.color]} ${card.value}`;
-    if (card.value === 'skip') return `${COLOR_NAMES[card.color]} 스킵(⊘)`;
-    if (card.value === 'reverse') return `${COLOR_NAMES[card.color]} 리버스(⇄)`;
-    if (card.value === 'draw2') return `${COLOR_NAMES[card.color]} +2`;
-    if (card.value === 'wild') return '와일드(색 변경)';
-    return '와일드 +4';
-  }
-
   /* ═══════════════════════════════════════════════════════════════════
      2. 초기화 / 생명주기
      ═══════════════════════════════════════════════════════════════════ */
@@ -240,13 +226,16 @@ const ColorOneGame = (() => {
 
     _pendingActionLock = false;
     _pendingWildCardId = null;
-    _focusedCardId = null;
+    _handDragged = false;
+    _lastHandDragMs = 0;
     _playedEventSeq = 0;
     _lastReportedTurnId = null;
     _lastNotifiedTurnKey = '';
     _lastSyncedTimerSeq = -1;
     _lastWarnSec = -1;
     clearTimeout(_turnChimeTimer);
+    _sfxTimeoutIds.forEach(id => clearTimeout(id));
+    _sfxTimeoutIds = [];
 
     _toggleMobileLayoutClass(true);
     _renderShell();
@@ -266,7 +255,17 @@ const ColorOneGame = (() => {
     clearTimeout(_botTimer);
     clearTimeout(_endTimer);
     clearTimeout(_turnChimeTimer);
+    _sfxTimeoutIds.forEach(id => clearTimeout(id));
+    _sfxTimeoutIds = [];
     clearTimeout(_resizeTimer);
+    if (_dragInertiaRaf && typeof cancelAnimationFrame === 'function') {
+      cancelAnimationFrame(_dragInertiaRaf);
+      _dragInertiaRaf = 0;
+    }
+    if (typeof _cleanupDragListeners === 'function') {
+      try { _cleanupDragListeners(); } catch (_) {}
+      _cleanupDragListeners = null;
+    }
     if (_resizeObserver) {
       try { _resizeObserver.disconnect(); } catch (_) {}
       _resizeObserver = null;
@@ -279,7 +278,8 @@ const ColorOneGame = (() => {
     }
     _toggleMobileLayoutClass(false);
     _pendingWildCardId = null;
-    _focusedCardId = null;
+    _handDragged = false;
+    _lastHandDragMs = 0;
     _pendingActionLock = false;
     _lastReportedTurnId = null;
     _lastNotifiedTurnKey = '';
@@ -331,7 +331,6 @@ const ColorOneGame = (() => {
       currentTurnIdx: 0,
       phase: 'play',
       drawnCardId: null,
-      pendingW4: null,
       winnerId: null,
       finalScores: null,
       lastActionMsg: '',
@@ -344,11 +343,8 @@ const ColorOneGame = (() => {
     // 첫 카드 특수효과 정통 처리
     if (firstCard.color === 'wild') {
       _state.phase = 'choose_start_color';
-      _state.lastActionMsg = `첫 카드가 와일드입니다! ${players[0].name} 님이 시작 색상을 선택하세요.`;
     } else if (firstCard.value === 'skip') {
-      const skippedName = players[0].name;
       _state.currentTurnIdx = _nextAliveIdx(0, 1);
-      _state.lastActionMsg = `첫 카드 [스킵]! ${skippedName} 님을 건너뛰고 ${players[_state.currentTurnIdx].name} 님부터 시작합니다.`;
     } else if (firstCard.value === 'reverse') {
       _state.direction = -1;
       if (_alivePlayers().length === 2) {
@@ -356,15 +352,11 @@ const ColorOneGame = (() => {
       } else {
         _state.currentTurnIdx = _nextAliveIdx(0, 1, -1);
       }
-      _state.lastActionMsg = `첫 카드 [리버스]! 방향이 반전되어 ${players[_state.currentTurnIdx].name} 님부터 시작합니다.`;
     } else if (firstCard.value === 'draw2') {
       const drawn = _drawCards(2);
       players[0].hand.push(...drawn);
       players[0].unoSafe = false;
       _state.currentTurnIdx = _nextAliveIdx(0, 1);
-      _state.lastActionMsg = `첫 카드 [+2]! ${players[0].name} 님이 2장을 뽑고 ${players[_state.currentTurnIdx].name} 님부터 시작합니다.`;
-    } else {
-      _state.lastActionMsg = `첫 카드 [${_getCardTextLabel(firstCard)}]! ${players[0].name} 님의 턴으로 시작합니다.`;
     }
 
     _bumpTurnTimerFields(TURN_SECONDS);
@@ -397,7 +389,6 @@ const ColorOneGame = (() => {
     if (act === 'call_uno') {
       if (actorPlayer.hand.length <= 2 && actorPlayer.hand.length >= 1 && !actorPlayer.unoSafe) {
         actorPlayer.unoSafe = true;
-        _state.lastActionMsg = `🔥 ${actorPlayer.name} 님이 "원!" 을 외쳤습니다!`;
         _state.eventSeq++;
         _state.lastEvent = { seq: _state.eventSeq, type: 'uno_call', actorId: actorPlayer.id };
         _syncAndRender();
@@ -414,9 +405,8 @@ const ColorOneGame = (() => {
         const penalty = _drawCards(2);
         target.hand.push(...penalty);
         target.unoSafe = false;
-        _state.lastActionMsg = `🚨 ${actorPlayer.name} 님이 ${target.name} 님의 '원' 미선언을 잡아 2장 벌칙!`;
         _state.eventSeq++;
-        _state.lastEvent = { seq: _state.eventSeq, type: 'uno_catch', actorId: actorPlayer.id, caughtId: target.id };
+        _state.lastEvent = { seq: _state.eventSeq, type: 'uno_catch', actorId: actorPlayer.id, caughtId: target.id, count: penalty.length };
         _syncAndRender();
       }
       return;
@@ -430,9 +420,8 @@ const ColorOneGame = (() => {
       const col = COLORS.includes(payload.color) ? payload.color : COLORS[0];
       _state.activeColor = col;
       _state.phase = 'play';
-      _state.lastActionMsg = `${curPlayer.name} 님이 시작 색상으로 [${COLOR_NAMES[col]}]을(를) 선택했습니다.`;
       _state.eventSeq++;
-      _state.lastEvent = { seq: _state.eventSeq, type: 'color', actorId: curPlayer.id };
+      _state.lastEvent = { seq: _state.eventSeq, type: 'color', actorId: curPlayer.id, color: col };
       _bumpTurnTimerFields(TURN_SECONDS);
       _syncAndRender();
       _startTurnTimer(TURN_SECONDS);
@@ -446,64 +435,12 @@ const ColorOneGame = (() => {
       return;
     }
 
-    // 5. 와일드 +4 대응 (수락 vs 도전)
-    if (_state.phase === 'challenge_w4' && _state.pendingW4) {
-      if (act === 'accept_w4') {
-        clearInterval(_turnTimer);
-        clearTimeout(_botTimer);
-        const drawn = _drawCards(4);
-        curPlayer.hand.push(...drawn);
-        curPlayer.unoSafe = false;
-        _state.lastActionMsg = `${curPlayer.name} 님이 +4를 받아 4장을 뽑고 턴이 넘어갑니다.`;
-        _state.pendingW4 = null;
-        _state.eventSeq++;
-        _state.lastEvent = { seq: _state.eventSeq, type: 'draw_penalty', actorId: curPlayer.id, count: drawn.length };
-        _advanceTurnFrom(_state.currentTurnIdx, 1);
-        return;
-      }
-      if (act === 'challenge_w4') {
-        clearInterval(_turnTimer);
-        clearTimeout(_botTimer);
-        const info = _state.pendingW4;
-        const w4Actor = _state.players.find(p => String(p.id) === String(info.actorId));
-        _state.pendingW4 = null;
-
-        if (info.hadMatchingColor) {
-          // 도전 성공! 낸 사람에게 기존 색 카드가 있었음 -> 낸 사람이 4장, 도전자는 자기 턴 플레이!
-          const pen = (w4Actor && !w4Actor.eliminated) ? _drawCards(4) : [];
-          if (w4Actor && !w4Actor.eliminated) {
-            w4Actor.hand.push(...pen);
-            w4Actor.unoSafe = false;
-          }
-          _state.phase = 'play';
-          _state.lastActionMsg = `✅ 도전 성공! ${info.actorName} 님에게 [${COLOR_NAMES[info.prevColor]}] 카드가 있어 벌칙 처리 후 ${curPlayer.name} 님이 진행합니다.`;
-          _state.eventSeq++;
-          _state.lastEvent = { seq: _state.eventSeq, type: 'challenge_win', actorId: curPlayer.id, count: pen.length };
-          _bumpTurnTimerFields(TURN_SECONDS);
-          _syncAndRender();
-          _startTurnTimer(TURN_SECONDS);
-        } else {
-          // 도전 실패! 정말 없었음 -> 도전자가 6장 뽑고 턴 스킵
-          const pen = _drawCards(6);
-          curPlayer.hand.push(...pen);
-          curPlayer.unoSafe = false;
-          _state.lastActionMsg = `❌ 도전 실패! 블러프가 아니어서 ${curPlayer.name} 님이 6장을 뽑고 턴이 넘어갑니다.`;
-          _state.eventSeq++;
-          _state.lastEvent = { seq: _state.eventSeq, type: 'challenge_fail', actorId: curPlayer.id, count: pen.length };
-          _advanceTurnFrom(_state.currentTurnIdx, 1);
-        }
-        return;
-      }
-      return;
-    }
-
-    // 6. 덱에서 1장 뽑기
+    // 5. 덱에서 1장 뽑기
     if (act === 'draw' && _state.phase === 'play') {
       clearInterval(_turnTimer);
       clearTimeout(_botTimer);
       const drawn = _drawCards(1);
       if (drawn.length === 0) {
-        _state.lastActionMsg = `더미가 비어 ${curPlayer.name} 님이 턴을 넘깁니다.`;
         _state.eventSeq++;
         _state.lastEvent = { seq: _state.eventSeq, type: 'pass', actorId: curPlayer.id };
         _advanceTurnFrom(_state.currentTurnIdx, 1);
@@ -513,21 +450,17 @@ const ColorOneGame = (() => {
       const cardId = drawn[0];
       curPlayer.hand.push(cardId);
       curPlayer.unoSafe = false;
-      const cardMeta = _state.allCardsMap[cardId];
 
       if (_canPlayCard(cardId)) {
         // 뽑은 카드가 즉시 낼 수 있으면 '즉시 내기 / 넘기기' 선택 기회 부여!
         _state.phase = 'drawn_playable';
         _state.drawnCardId = cardId;
-        _state.lastActionMsg = `${curPlayer.name} 님이 1장을 뽑았습니다. 바로 내거나 넘길 수 있습니다.`;
         _state.eventSeq++;
         _state.lastEvent = { seq: _state.eventSeq, type: 'draw', actorId: curPlayer.id, count: 1 };
         _bumpTurnTimerFields(TURN_SECONDS);
         _syncAndRender();
         _startTurnTimer(TURN_SECONDS);
       } else {
-        _state.lastActionMsg = `${curPlayer.name} 님이 1장을 뽑고 턴을 마쳤습니다. (${cardMeta ? '' : ''})`;
-        _state.lastActionMsg = `${curPlayer.name} 님이 카드를 1장 뽑고 턴을 넘겼습니다.`;
         _state.eventSeq++;
         _state.lastEvent = { seq: _state.eventSeq, type: 'draw', actorId: curPlayer.id, count: 1 };
         _advanceTurnFrom(_state.currentTurnIdx, 1);
@@ -535,19 +468,18 @@ const ColorOneGame = (() => {
       return;
     }
 
-    // 7. 뽑은 카드 안 내고 패스
+    // 6. 뽑은 카드 안 내고 패스
     if (act === 'pass_drawn' && _state.phase === 'drawn_playable') {
       clearInterval(_turnTimer);
       clearTimeout(_botTimer);
       _state.drawnCardId = null;
-      _state.lastActionMsg = `${curPlayer.name} 님이 뽑은 카드를 들고 턴을 넘겼습니다.`;
       _state.eventSeq++;
       _state.lastEvent = { seq: _state.eventSeq, type: 'pass', actorId: curPlayer.id };
       _advanceTurnFrom(_state.currentTurnIdx, 1);
       return;
     }
 
-    // 8. 카드 내기 ('play' 또는 'drawn_playable' 상태에서 방금 뽑은 카드)
+    // 7. 카드 내기 ('play' 또는 'drawn_playable' 상태에서 방금 뽑은 카드)
     if (act === 'play_card' && (_state.phase === 'play' || _state.phase === 'drawn_playable')) {
       const cardId = String(payload.cardId || '');
       if (_state.phase === 'drawn_playable' && cardId !== _state.drawnCardId) return;
@@ -563,11 +495,6 @@ const ColorOneGame = (() => {
       clearInterval(_turnTimer);
       clearTimeout(_botTimer);
 
-      const prevColor = _state.activeColor;
-      // 낸 카드 외 손패로 이전 색 보유 여부 기록 (wild4 챌린지 검증용)
-      const remainingBeforePlay = curPlayer.hand.filter(id => id !== cardId);
-      const hadPrevColor = _hasColorInHand(remainingBeforePlay, prevColor);
-
       curPlayer.hand.splice(cardPos, 1);
       _state.discardPile.push(cardId);
       _state.drawnCardId = null;
@@ -577,7 +504,7 @@ const ColorOneGame = (() => {
         curPlayer.unoSafe = false;
       }
 
-      // 0장 달성 -> 마지막 카드 효과(특히 draw2 / wild4)까지 정통 점수 산정 반영 후 즉시 승리!
+      // 0장 달성 -> 마지막 카드 효과(특히 draw2 / wild4)까지 점수 산정 반영 후 즉시 승리!
       if (curPlayer.hand.length === 0) {
         if (card.value === 'draw2' || card.value === 'wild4') {
           const vicIdx = _nextAliveIdx(_state.currentTurnIdx, 1);
@@ -593,68 +520,64 @@ const ColorOneGame = (() => {
         return;
       }
 
-      // 일반/액션/와일드 효과 적용
-      _state.eventSeq++;
-      _state.lastEvent = { seq: _state.eventSeq, type: 'play', actorId: curPlayer.id, cardId, value: card.value };
+      const dangerId = (curPlayer.hand.length === 1 && !curPlayer.unoSafe) ? curPlayer.id : null;
 
+      // 표준 우노 기본 룰 적용
       if (card.kind === 'number') {
         _state.activeColor = card.color;
-        _state.lastActionMsg = `${curPlayer.name} 님이 [${_getCardTextLabel(card)}]을(를) 냈습니다.`;
+        _state.eventSeq++;
+        _state.lastEvent = { seq: _state.eventSeq, type: 'play', actorId: curPlayer.id, cardId, value: card.value, dangerId };
         _advanceTurnFrom(_state.currentTurnIdx, 1);
       } else if (card.value === 'skip') {
         _state.activeColor = card.color;
-        const skippedIdx = _nextAliveIdx(_state.currentTurnIdx, 1);
-        _state.lastActionMsg = `⛔ ${curPlayer.name} 님이 [${_getCardTextLabel(card)}] → ${_state.players[skippedIdx].name} 님 스킵!`;
+        _state.eventSeq++;
+        _state.lastEvent = { seq: _state.eventSeq, type: 'play', actorId: curPlayer.id, cardId, value: card.value, dangerId };
         _advanceTurnFrom(_state.currentTurnIdx, 2);
       } else if (card.value === 'reverse') {
         _state.activeColor = card.color;
         _state.direction *= -1;
-        const aliveCount = _alivePlayers().length;
-        if (aliveCount === 2) {
-          // 2인전 공식 룰: 리버스는 스킵과 동일 -> 본인 한 번 더!
-          _state.lastActionMsg = `🔄 ${curPlayer.name} 님이 [리버스]! 2인 규칙으로 한 번 더 진행합니다!`;
-          _advanceTurnFrom(_state.currentTurnIdx, 2);
-        } else {
-          _state.lastActionMsg = `🔄 ${curPlayer.name} 님이 [리버스]! 진행 방향이 반전되었습니다.`;
-          _advanceTurnFrom(_state.currentTurnIdx, 1);
-        }
+        _state.eventSeq++;
+        _state.lastEvent = { seq: _state.eventSeq, type: 'play', actorId: curPlayer.id, cardId, value: card.value, dangerId };
+        _advanceTurnFrom(_state.currentTurnIdx, _alivePlayers().length === 2 ? 2 : 1);
       } else if (card.value === 'draw2') {
         _state.activeColor = card.color;
         const victimIdx = _nextAliveIdx(_state.currentTurnIdx, 1);
         const victim = _state.players[victimIdx];
-        const penalty = _drawCards(2);
-        victim.hand.push(...penalty);
-        victim.unoSafe = false;
-        _state.lastActionMsg = `💥 ${curPlayer.name} 님이 [${COLOR_NAMES[card.color]} +2] → ${victim.name} 님이 2장 뽑고 스킵!`;
+        let penaltyLen = 0;
+        if (victim) {
+          const penalty = _drawCards(2);
+          victim.hand.push(...penalty);
+          victim.unoSafe = false;
+          penaltyLen = penalty.length;
+        }
+        _state.eventSeq++;
+        _state.lastEvent = { seq: _state.eventSeq, type: 'play', actorId: curPlayer.id, cardId, value: card.value, penaltyCount: penaltyLen, dangerId };
         _advanceTurnFrom(_state.currentTurnIdx, 2);
       } else if (card.value === 'wild') {
         _state.activeColor = payload.chosenColor;
-        _state.lastActionMsg = `🌈 ${curPlayer.name} 님이 와일드로 색상을 [${COLOR_NAMES[payload.chosenColor]}](으)로 변경!`;
+        _state.eventSeq++;
+        _state.lastEvent = { seq: _state.eventSeq, type: 'play', actorId: curPlayer.id, cardId, value: card.value, color: payload.chosenColor, dangerId };
         _advanceTurnFrom(_state.currentTurnIdx, 1);
       } else if (card.value === 'wild4') {
         _state.activeColor = payload.chosenColor;
         const victimIdx = _nextAliveIdx(_state.currentTurnIdx, 1);
         const victim = _state.players[victimIdx];
-        _state.currentTurnIdx = victimIdx;
-        _state.phase = 'challenge_w4';
-        _state.pendingW4 = {
-          actorId: curPlayer.id,
-          actorName: curPlayer.name,
-          prevColor,
-          hadMatchingColor: hadPrevColor,
-          chosenColor: payload.chosenColor
-        };
-        _state.lastActionMsg = `⚡ ${curPlayer.name} 님이 [와일드 +4] (${COLOR_NAMES[payload.chosenColor]})! ${victim.name} 님: +4 받기 또는 도전 선택`;
-        _bumpTurnTimerFields(TURN_SECONDS);
-        _syncAndRender();
-        _startTurnTimer(TURN_SECONDS);
+        let penaltyLen = 0;
+        if (victim) {
+          const penalty = _drawCards(4);
+          victim.hand.push(...penalty);
+          victim.unoSafe = false;
+          penaltyLen = penalty.length;
+        }
+        _state.eventSeq++;
+        _state.lastEvent = { seq: _state.eventSeq, type: 'play', actorId: curPlayer.id, cardId, value: card.value, color: payload.chosenColor, penaltyCount: penaltyLen, dangerId };
+        _advanceTurnFrom(_state.currentTurnIdx, 2);
       }
     }
   }
 
   function _advanceTurnFrom(fromIdx, steps = 1) {
     _state.drawnCardId = null;
-    _state.pendingW4 = null;
     _state.phase = 'play';
     _state.currentTurnIdx = _nextAliveIdx(fromIdx, steps);
     _bumpTurnTimerFields(TURN_SECONDS);
@@ -668,7 +591,6 @@ const ColorOneGame = (() => {
     _state.phase = 'gameover';
     _state.turnRemainingSec = 0;
     _state.drawnCardId = null;
-    _state.pendingW4 = null;
     _state.winnerId = winner ? winner.id : null;
 
     const scoreRows = _state.players.map(p => {
@@ -685,9 +607,7 @@ const ColorOneGame = (() => {
     scoreRows.sort((a, b) => (a.isWinner ? -1 : b.isWinner ? 1 : a.score - b.score || a.cardCount - b.cardCount));
     _state.finalScores = scoreRows;
 
-    _state.lastActionMsg = winner
-      ? `🎉 ${winner.name} 님이 모든 카드를 털고 승리했습니다!`
-      : '게임이 종료되었습니다.';
+    _state.lastActionMsg = '';
     _state.eventSeq++;
     _state.lastEvent = { seq: _state.eventSeq, type: 'gameover', winnerId: _state.winnerId, cardId: finalCardId };
 
@@ -760,8 +680,6 @@ const ColorOneGame = (() => {
     if (!_isHost || _state.phase === 'gameover' || !curPlayer) return;
     if (_state.phase === 'choose_start_color') {
       _handleAction({ action: 'choose_start_color', color: _pickDominantColor(curPlayer.hand) }, curPlayer.id);
-    } else if (_state.phase === 'challenge_w4') {
-      _handleAction({ action: 'accept_w4' }, curPlayer.id);
     } else if (_state.phase === 'drawn_playable') {
       _handleAction({ action: 'pass_drawn' }, curPlayer.id);
     } else {
@@ -770,7 +688,6 @@ const ColorOneGame = (() => {
         curPlayer.hand.push(drawn[0]);
         curPlayer.unoSafe = false;
       }
-      _state.lastActionMsg = `⏰ 시간 초과! ${curPlayer.name} 님이 1장 뽑고 턴이 넘어갑니다.`;
       _state.eventSeq++;
       _state.lastEvent = { seq: _state.eventSeq, type: 'draw', actorId: curPlayer.id, count: drawn.length };
       _advanceTurnFrom(_state.currentTurnIdx, 1);
@@ -819,12 +736,6 @@ const ColorOneGame = (() => {
       return;
     }
 
-    if (_state.phase === 'challenge_w4') {
-      const act = Math.random() < 0.28 ? 'challenge_w4' : 'accept_w4';
-      _handleAction({ action: act }, bot.id);
-      return;
-    }
-
     if (_state.phase === 'drawn_playable' && _state.drawnCardId) {
       const cMeta = _state.allCardsMap[_state.drawnCardId];
       const chosenColor = (cMeta && (cMeta.kind === 'wild' || cMeta.kind === 'wild4'))
@@ -851,9 +762,7 @@ const ColorOneGame = (() => {
       const c = _state.allCardsMap[id];
       let score = c.points;
       if (c.kind === 'wild4') {
-        // 기존 색 카드 없을 때 우선, 블러프는 가끔만
-        score = _hasColorInHand(bot.hand.filter(x => x !== id), _state.activeColor) ? 5 : 42;
-        if (threatLow) score += 25;
+        score = threatLow ? 70 : 12;
       } else if (c.kind === 'wild') {
         score = 18;
       } else if (threatLow && (c.value === 'draw2' || c.value === 'skip' || c.value === 'reverse')) {
@@ -896,7 +805,7 @@ const ColorOneGame = (() => {
           </div>
           <div class="game-hud-group">
             <span class="game-hud-pill is-neutral" id="co-deck-pill">덱 0</span>
-            <span class="game-hud-pill is-accent" id="co-dir-pill">↻ 시계</span>
+            <span class="game-hud-pill is-accent" id="co-dir-pill" title="진행 방향"><i class="fa-solid fa-rotate-right" aria-hidden="true"></i></span>
             <button type="button" class="btn-hud-action" id="btn-co-rules">
               <i class="fa-solid fa-book-open"></i> <span>규칙</span>
             </button>
@@ -908,11 +817,10 @@ const ColorOneGame = (() => {
           <!-- 최대 5명 상대방 시트 영역 (2~6인 자동 컴팩트 그리드) -->
           <div class="co-opponents-grid" id="co-opponents-grid"></div>
 
-          <!-- 중앙 테이블 (활성 색상 오라 + 뽑기 더미 + 버림 더미 + 액션 바) -->
+          <!-- 중앙 테이블 (활성 색상 배지 + 뽑기 더미 + 버림 더미 + 액션 바) -->
           <div class="co-center-felt" id="co-center-felt">
             <div class="co-table-status" id="co-table-status">
               <span class="co-active-color-pill" id="co-active-color-pill">빨강</span>
-              <span class="co-log-text" id="co-log-text">카드를 확인 중입니다...</span>
             </div>
 
             <div class="co-piles-stage">
@@ -962,7 +870,7 @@ const ColorOneGame = (() => {
         <div class="co-modal hidden" id="co-color-modal">
           <div class="co-modal-card card">
             <div class="co-modal-head">
-              <span id="co-color-modal-title">변경할 색상을 선택하세요</span>
+              <span id="co-color-modal-title">색상 선택</span>
               <button type="button" class="btn-icon sm" id="btn-close-co-color"><i class="fa-solid fa-xmark"></i></button>
             </div>
             <div class="co-color-grid">
@@ -984,7 +892,7 @@ const ColorOneGame = (() => {
             <div class="co-rules-body">
               <p><strong>1. 기본 룰 (108장)</strong>: 중앙 카드와 <strong>색상</strong> 또는 <strong>숫자/기호</strong>가 같거나 <strong>와일드</strong> 카드를 내어 손패 0장을 가장 먼저 달성하면 승리!</p>
               <p><strong>2. 액션 카드</strong>: <strong>⊘ 스킵</strong>(다음 1명 건너뜀), <strong>⇄ 리버스</strong>(진행 방향 반전 · 2인전은 스킵), <strong>+2</strong>(다음 사람 2장 뽑고 스킵).</p>
-              <p><strong>3. 와일드 & 와일드 +4</strong>: 색상을 지정합니다. <strong>와일드 +4</strong>를 당한 상대는 <strong>도전!</strong>할 수 있으며, 직전 낸 사람에게 기존 색 카드가 있었으면 낸 사람이 4장, 없었으면 도전자가 6장을 뽑습니다.</p>
+              <p><strong>3. 와일드 & 와일드 +4</strong>: 원하는 색상을 지정합니다. <strong>와일드 +4</strong>를 내면 다음 플레이어는 4장을 뽑고 턴을 건너뜁니다.</p>
               <p><strong>4. 뽑은 카드 바로 내기</strong>: 낼 카드가 없어 1장을 뽑았는데 그 카드가 바로 낼 수 있는 카드면 즉시 내거나 넘길 수 있습니다.</p>
               <p><strong>5. "원!" 선언 & 잡기</strong>: 남은 카드가 <strong>2장 → 1장</strong>이 될 때 <strong>원! 외치기</strong>를 눌러야 합니다. 선언하지 않은 플레이어는 다른 사람이 <strong>잡았다! (+2)</strong>로 벌칙을 줄 수 있습니다.</p>
             </div>
@@ -997,8 +905,8 @@ const ColorOneGame = (() => {
     if (drawBtn) {
       drawBtn.addEventListener('click', () => {
         if (!_isMyTurn() || _pendingActionLock || _state.phase !== 'play') return;
-        _focusedCardId = null;
-        if (window.Sound && typeof Sound.playTileDraw === 'function') Sound.playTileDraw();
+        if (window.Sound && typeof Sound.playCardSelect === 'function') Sound.playCardSelect();
+        else if (window.Sound && typeof Sound.playTileDraw === 'function') Sound.playTileDraw();
         _dispatchAction({ action: 'draw' });
       });
     }
@@ -1008,7 +916,8 @@ const ColorOneGame = (() => {
       sortBtn.addEventListener('click', () => {
         const me = _getMyPlayer();
         if (!me || me.hand.length <= 1) return;
-        if (window.Sound && typeof Sound.playTileSort === 'function') Sound.playTileSort();
+        if (window.Sound && typeof Sound.playCardSort === 'function') Sound.playCardSort();
+        else if (window.Sound && typeof Sound.playTileSort === 'function') Sound.playTileSort();
         if (_isHost) {
           _handleAction({ action: 'sort_hand' }, _myId);
         } else {
@@ -1026,7 +935,8 @@ const ColorOneGame = (() => {
         btn.addEventListener('click', () => {
           const chosenColor = btn.dataset.color;
           if (!COLORS.includes(chosenColor) || _pendingActionLock) return;
-          if (window.Sound && typeof Sound.playPop === 'function') Sound.playPop();
+          if (window.Sound && typeof Sound.playColorPick === 'function') Sound.playColorPick(chosenColor);
+          else if (window.Sound && typeof Sound.playPop === 'function') Sound.playPop();
 
           if (_state.phase === 'choose_start_color' && _isMyTurn()) {
             _closeColorModal();
@@ -1047,6 +957,7 @@ const ColorOneGame = (() => {
     if (closeColor) {
       closeColor.addEventListener('click', () => {
         if (_state.phase === 'choose_start_color') return;
+        if (window.Sound && typeof Sound.playClick === 'function') Sound.playClick();
         _closeColorModal();
       });
     }
@@ -1064,17 +975,170 @@ const ColorOneGame = (() => {
       });
     }
     if (closeRules && rulesModal) {
-      closeRules.addEventListener('click', () => rulesModal.classList.add('hidden'));
+      closeRules.addEventListener('click', () => {
+        if (window.Sound && typeof Sound.playClick === 'function') Sound.playClick();
+        rulesModal.classList.add('hidden');
+      });
     }
+
+    const handScrollEl = document.getElementById('co-hand-scroll');
+    _bindHandDragScroll(handScrollEl);
 
     if (typeof ResizeObserver !== 'undefined') {
       if (_resizeObserver) {
         try { _resizeObserver.disconnect(); } catch (_) {}
       }
       _resizeObserver = new ResizeObserver(() => _updateDynamicHandLayout());
-      const hScroll = document.getElementById('co-hand-scroll');
-      if (hScroll) _resizeObserver.observe(hScroll);
+      if (handScrollEl) _resizeObserver.observe(handScrollEl);
     }
+  }
+
+  function _bindHandDragScroll(handScroll) {
+    if (typeof _cleanupDragListeners === 'function') {
+      try { _cleanupDragListeners(); } catch (_) {}
+      _cleanupDragListeners = null;
+    }
+    if (!handScroll || typeof handScroll.addEventListener !== 'function') return;
+
+    let pointerDown = false;
+    let pointerId = null;
+    let startX = 0;
+    let startScrollLeft = 0;
+    let samples = [];
+
+    const stopInertia = () => {
+      if (_dragInertiaRaf && typeof cancelAnimationFrame === 'function') {
+        cancelAnimationFrame(_dragInertiaRaf);
+        _dragInertiaRaf = 0;
+      }
+    };
+
+    const startInertia = (vx) => {
+      stopInertia();
+      if (typeof requestAnimationFrame !== 'function' || Math.abs(vx) < 0.08) return;
+      let vel = Math.max(-2.4, Math.min(2.4, vx));
+      let lastTs = Date.now();
+      const step = () => {
+        if (!_container || pointerDown) {
+          _dragInertiaRaf = 0;
+          return;
+        }
+        const now = Date.now();
+        const dt = Math.min(40, Math.max(8, now - lastTs));
+        lastTs = now;
+        const maxS = Math.max(0, (handScroll.scrollWidth || 0) - (handScroll.clientWidth || 0));
+        const nextLeft = (handScroll.scrollLeft || 0) - vel * dt;
+        if (nextLeft <= 0 || nextLeft >= maxS) {
+          handScroll.scrollLeft = Math.max(0, Math.min(maxS, nextLeft));
+          _dragInertiaRaf = 0;
+          return;
+        }
+        handScroll.scrollLeft = nextLeft;
+        vel *= Math.pow(0.92, dt / 16);
+        if (Math.abs(vel) < 0.05) {
+          _dragInertiaRaf = 0;
+          return;
+        }
+        _dragInertiaRaf = requestAnimationFrame(step);
+      };
+      _dragInertiaRaf = requestAnimationFrame(step);
+    };
+
+    const onPointerDown = (e) => {
+      if (!e) return;
+      stopInertia();
+      _handDragged = false;
+      // 터치 스크롤은 네이티브 pan-x 관성 스와이프를 활용하고, 마우스/펜은 커스텀 드래그+관성 처리
+      if (e.pointerType === 'touch') return;
+      if (typeof e.button === 'number' && e.button !== 0) return;
+      pointerDown = true;
+      pointerId = e.pointerId !== undefined ? e.pointerId : null;
+      startX = e.clientX || 0;
+      startScrollLeft = handScroll.scrollLeft || 0;
+      samples = [{ x: startX, t: Date.now() }];
+    };
+
+    const onPointerMove = (e) => {
+      if (!pointerDown || !e) return;
+      if (pointerId !== null && e.pointerId !== undefined && e.pointerId !== pointerId) return;
+      const x = e.clientX || 0;
+      const dx = x - startX;
+      if (Math.abs(dx) >= 6) {
+        _handDragged = true;
+        _lastHandDragMs = Date.now();
+        if (handScroll.classList) handScroll.classList.add('is-dragging');
+      }
+      if (_handDragged && typeof handScroll.scrollLeft === 'number') {
+        const maxS = Math.max(0, (handScroll.scrollWidth || 0) - (handScroll.clientWidth || 0));
+        handScroll.scrollLeft = Math.max(0, Math.min(maxS, startScrollLeft - dx));
+        const now = Date.now();
+        samples.push({ x, t: now });
+        while (samples.length > 4 && now - samples[0].t > 90) samples.shift();
+      }
+    };
+
+    const onPointerUp = (e) => {
+      if (!pointerDown) return;
+      if (pointerId !== null && e && e.pointerId !== undefined && e.pointerId !== pointerId) return;
+      pointerDown = false;
+      pointerId = null;
+      if (handScroll.classList) handScroll.classList.remove('is-dragging');
+      if (_handDragged && samples.length >= 2) {
+        const first = samples[0];
+        const last = samples[samples.length - 1];
+        const dt = Math.max(10, last.t - first.t);
+        if (Date.now() - last.t < 80) {
+          startInertia((last.x - first.x) / dt);
+        }
+      }
+      samples = [];
+    };
+
+    let touchStartX = 0;
+    const onTouchStart = (e) => {
+      _handDragged = false;
+      const t = e && e.touches && e.touches[0];
+      if (t) touchStartX = t.clientX;
+    };
+    const onTouchMove = (e) => {
+      const t = e && e.touches && e.touches[0];
+      if (t && Math.abs(t.clientX - touchStartX) >= 8) {
+        _handDragged = true;
+        _lastHandDragMs = Date.now();
+      }
+    };
+    const onWheel = (e) => {
+      if (!e || typeof handScroll.scrollLeft !== 'number') return;
+      const maxS = Math.max(0, (handScroll.scrollWidth || 0) - (handScroll.clientWidth || 0));
+      if (maxS <= 0) return;
+      if (Math.abs(e.deltaY || 0) > Math.abs(e.deltaX || 0) && e.deltaY !== 0) {
+        if (typeof e.preventDefault === 'function') e.preventDefault();
+        handScroll.scrollLeft = Math.max(0, Math.min(maxS, handScroll.scrollLeft + e.deltaY * 0.9));
+      }
+    };
+
+    handScroll.addEventListener('pointerdown', onPointerDown);
+    handScroll.addEventListener('touchstart', onTouchStart, { passive: true });
+    handScroll.addEventListener('touchmove', onTouchMove, { passive: true });
+    handScroll.addEventListener('wheel', onWheel, { passive: false });
+    if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+      window.addEventListener('pointermove', onPointerMove);
+      window.addEventListener('pointerup', onPointerUp);
+      window.addEventListener('pointercancel', onPointerUp);
+    }
+
+    _cleanupDragListeners = () => {
+      stopInertia();
+      handScroll.removeEventListener('pointerdown', onPointerDown);
+      handScroll.removeEventListener('touchstart', onTouchStart);
+      handScroll.removeEventListener('touchmove', onTouchMove);
+      handScroll.removeEventListener('wheel', onWheel);
+      if (typeof window !== 'undefined' && typeof window.removeEventListener === 'function') {
+        window.removeEventListener('pointermove', onPointerMove);
+        window.removeEventListener('pointerup', onPointerUp);
+        window.removeEventListener('pointercancel', onPointerUp);
+      }
+    };
   }
 
   function _onWindowResize() {
@@ -1089,7 +1153,7 @@ const ColorOneGame = (() => {
     const titleEl = document.getElementById('co-color-modal-title');
     const closeBtn = document.getElementById('btn-close-co-color');
     if (!modal) return;
-    if (titleEl) titleEl.textContent = isStartChoice ? '첫 카드 와일드! 시작 색상을 선택하세요' : '변경할 색상을 선택하세요';
+    if (titleEl) titleEl.textContent = isStartChoice ? '시작 색상 선택' : '색상 선택';
     if (closeBtn) closeBtn.classList.toggle('hidden', !!isStartChoice);
     modal.classList.remove('hidden');
   }
@@ -1175,22 +1239,52 @@ const ColorOneGame = (() => {
     }
   }
 
+  function _scheduleSfxTimeout(fn, delayMs) {
+    const id = setTimeout(() => {
+      _sfxTimeoutIds = _sfxTimeoutIds.filter(x => x !== id);
+      if (_state.phase !== 'gameover') fn();
+    }, delayMs);
+    _sfxTimeoutIds.push(id);
+  }
+
   function _playSyncedSfx(ev) {
     if (!ev || !window.Sound) return;
     const isRemote = ev.actorId && String(ev.actorId) !== _myId;
     if (ev.type === 'deal') {
-      if (typeof Sound.playTileSort === 'function') Sound.playTileSort();
+      if (typeof Sound.playCardDeal === 'function') Sound.playCardDeal();
+      else if (typeof Sound.playTileSort === 'function') Sound.playTileSort();
     } else if (ev.type === 'play') {
       if (typeof Sound.playCardPlay === 'function') Sound.playCardPlay(ev.value, isRemote);
       else if (typeof Sound.playTileDrop === 'function') Sound.playTileDrop(1, isRemote);
+
+      if ((ev.value === 'draw2' || ev.value === 'wild4') && typeof Sound.playCardPenalty === 'function') {
+        const cnt = ev.penaltyCount || (ev.value === 'wild4' ? 4 : 2);
+        _scheduleSfxTimeout(() => Sound.playCardPenalty(cnt), 115);
+      }
+      if (ev.color && typeof Sound.playColorPick === 'function') {
+        _scheduleSfxTimeout(() => Sound.playColorPick(ev.color), 140);
+      }
+      if (ev.dangerId && String(ev.dangerId) !== _myId && typeof Sound.playUnoDanger === 'function') {
+        _scheduleSfxTimeout(() => Sound.playUnoDanger(), 240);
+      }
+    } else if (ev.type === 'color') {
+      if (typeof Sound.playColorPick === 'function') Sound.playColorPick(ev.color);
+      else if (typeof Sound.playPop === 'function') Sound.playPop();
+    } else if (ev.type === 'pass') {
+      if (typeof Sound.playCardPass === 'function') Sound.playCardPass();
+      else if (typeof Sound.playClick === 'function') Sound.playClick();
     } else if (ev.type === 'uno_call') {
       if (typeof Sound.playUnoShout === 'function') Sound.playUnoShout();
       else if (typeof Sound.playComboAnnouncement === 'function') Sound.playComboAnnouncement(2);
-    } else if (ev.type === 'uno_catch' || ev.type === 'challenge_win' || ev.type === 'challenge_fail' || ev.type === 'draw_penalty') {
-      if (typeof Sound.playBomb === 'function') Sound.playBomb();
-      else if (typeof Sound.playTileDraw === 'function') Sound.playTileDraw();
+    } else if (ev.type === 'uno_catch') {
+      if (typeof Sound.playUnoCatch === 'function') Sound.playUnoCatch();
+      else if (typeof Sound.playBomb === 'function') Sound.playBomb();
+      if (typeof Sound.playCardPenalty === 'function') {
+        _scheduleSfxTimeout(() => Sound.playCardPenalty(ev.count || 2), 140);
+      }
     } else if (ev.type === 'draw') {
-      if (typeof Sound.playTileDraw === 'function') Sound.playTileDraw();
+      if (typeof Sound.playCardDraw === 'function') Sound.playCardDraw(ev.count || 1);
+      else if (typeof Sound.playTileDraw === 'function') Sound.playTileDraw();
     } else if (ev.type === 'gameover') {
       const iWon = ev.winnerId && String(ev.winnerId) === _myId;
       if (iWon && typeof Sound.playWin === 'function') Sound.playWin();
@@ -1248,7 +1342,6 @@ const ColorOneGame = (() => {
   function _renderCenterTable() {
     const felt = document.getElementById('co-center-felt');
     const colorPill = document.getElementById('co-active-color-pill');
-    const logText = document.getElementById('co-log-text');
     const discardSlot = document.getElementById('co-discard-slot');
     const drawBtn = document.getElementById('btn-co-draw');
     const drawCap = document.getElementById('co-draw-caption');
@@ -1263,9 +1356,6 @@ const ColorOneGame = (() => {
     if (colorPill) {
       colorPill.className = `co-active-color-pill is-${activeColor}`;
       colorPill.textContent = COLOR_NAMES[activeColor] || '빨강';
-    }
-    if (logText) {
-      logText.textContent = _state.lastActionMsg || '';
     }
     if (dirIcon) {
       dirIcon.className = _state.direction === 1 ? 'fa-solid fa-rotate-right' : 'fa-solid fa-rotate-left';
@@ -1291,19 +1381,7 @@ const ColorOneGame = (() => {
     if (actionBar) {
       const btns = [];
 
-      // 1) 와일드 +4 도전 UI
-      if (_state.phase === 'challenge_w4' && myTurn && _state.pendingW4) {
-        btns.push(`
-          <button type="button" class="co-act-btn is-danger" id="btn-co-accept-w4">
-            <i class="fa-solid fa-plus"></i> 4장 받기
-          </button>
-          <button type="button" class="co-act-btn is-warn" id="btn-co-challenge-w4">
-            <i class="fa-solid fa-magnifying-glass"></i> 도전! (블러프 검사)
-          </button>
-        `);
-      }
-
-      // 2) 뽑은 카드가 낼 수 있을 때 넘기기 버튼
+      // 1) 뽑은 카드가 낼 수 있을 때 넘기기 버튼
       if (_state.phase === 'drawn_playable' && myTurn) {
         btns.push(`
           <button type="button" class="co-act-btn is-neutral" id="btn-co-pass-drawn">
@@ -1312,7 +1390,7 @@ const ColorOneGame = (() => {
         `);
       }
 
-      // 3) 본인 "원!" 외치기 버튼 (손패 1장 미선언 OR 손패 2장 & 내 턴 낼 카드 있음)
+      // 2) 본인 "원!" 외치기 버튼 (손패 1장 미선언 OR 손패 2장 & 내 턴 낼 카드 있음)
       if (me && !me.eliminated && _state.phase !== 'gameover') {
         const canShoutUno = (me.hand.length === 1 && !me.unoSafe) ||
                             (me.hand.length === 2 && myTurn && myHasPlayable && !me.unoSafe);
@@ -1325,7 +1403,7 @@ const ColorOneGame = (() => {
         }
       }
 
-      // 4) 다른 플레이어의 "원" 미선언 적발 버튼 (+2)
+      // 3) 다른 플레이어의 "원" 미선언 적발 버튼 (+2)
       const catchTarget = me
         ? _state.players.find(p => String(p.id) !== _myId && !p.eliminated && p.hand.length === 1 && !p.unoSafe)
         : null;
@@ -1339,24 +1417,11 @@ const ColorOneGame = (() => {
 
       actionBar.innerHTML = btns.join('');
 
-      const acceptW4 = document.getElementById('btn-co-accept-w4');
-      if (acceptW4) acceptW4.addEventListener('click', () => {
-        if (_pendingActionLock) return;
-        Sound && Sound.playClick && Sound.playClick();
-        _dispatchAction({ action: 'accept_w4' });
-      });
-
-      const chalW4 = document.getElementById('btn-co-challenge-w4');
-      if (chalW4) chalW4.addEventListener('click', () => {
-        if (_pendingActionLock) return;
-        Sound && Sound.playPop && Sound.playPop();
-        _dispatchAction({ action: 'challenge_w4' });
-      });
-
       const passBtn = document.getElementById('btn-co-pass-drawn');
       if (passBtn) passBtn.addEventListener('click', () => {
         if (_pendingActionLock) return;
-        Sound && Sound.playClick && Sound.playClick();
+        if (window.Sound && typeof Sound.playCardPass === 'function') Sound.playCardPass();
+        else if (window.Sound && typeof Sound.playClick === 'function') Sound.playClick();
         _dispatchAction({ action: 'pass_drawn' });
       });
 
@@ -1369,7 +1434,8 @@ const ColorOneGame = (() => {
 
       const catchBtn = document.getElementById('btn-co-catch-uno');
       if (catchBtn) catchBtn.addEventListener('click', () => {
-        Sound && Sound.playBomb && Sound.playBomb();
+        if (window.Sound && typeof Sound.playUnoCatch === 'function') Sound.playUnoCatch();
+        else if (window.Sound && typeof Sound.playBomb === 'function') Sound.playBomb();
         _dispatchAction({ action: 'catch_uno', targetId: catchBtn.dataset.tid });
       });
     }
@@ -1391,9 +1457,12 @@ const ColorOneGame = (() => {
 
   function _renderHand() {
     const handRow = document.getElementById('co-hand-row');
+    const handScroll = document.getElementById('co-hand-scroll');
     const countEl = document.getElementById('co-my-count');
     const unoTag = document.getElementById('co-my-uno-tag');
     if (!handRow) return;
+
+    const prevScrollLeft = (handScroll && typeof handScroll.scrollLeft === 'number') ? handScroll.scrollLeft : 0;
 
     const me = _getMyPlayer();
     const handIds = me ? me.hand : [];
@@ -1401,7 +1470,7 @@ const ColorOneGame = (() => {
     if (unoTag) unoTag.classList.toggle('hidden', !(me && me.unoSafe && handIds.length <= 2));
 
     if (!me) {
-      handRow.innerHTML = '<div class="co-spectator-note">실시간 관전 중입니다.</div>';
+      handRow.innerHTML = '<div class="co-spectator-note">관전 중</div>';
       return;
     }
 
@@ -1418,22 +1487,35 @@ const ColorOneGame = (() => {
           playable = _canPlayCard(cid);
         }
       }
-      const isFocused = _focusedCardId === cid;
       const isDrawn = canChooseDrawnOnly && cid === _state.drawnCardId;
       const cls = [
         'is-hand',
         playable ? 'is-playable' : (myTurn ? 'is-dimmed' : ''),
-        isFocused ? 'is-focused' : '',
         isDrawn ? 'is-drawn-focus' : ''
       ].filter(Boolean).join(' ');
       return _renderCardHtml(card, cls, true, cid);
     }).join('');
 
     handRow.innerHTML = html;
-    const step = _updateDynamicHandLayout();
+    _updateDynamicHandLayout();
+
+    if (handScroll && typeof handScroll.scrollLeft === 'number') {
+      const maxScroll = Math.max(0, (handScroll.scrollWidth || 0) - (handScroll.clientWidth || 0));
+      handScroll.scrollLeft = Math.min(prevScrollLeft, maxScroll);
+      if (canChooseDrawnOnly && _state.drawnCardId && myTurn) {
+        const drawnEl = handRow.querySelector(`.co-card[data-cid="${_state.drawnCardId}"]`);
+        if (drawnEl && typeof drawnEl.scrollIntoView === 'function') {
+          drawnEl.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
+        }
+      }
+    }
 
     handRow.querySelectorAll('.co-card[data-cid]').forEach(btn => {
       btn.addEventListener('click', () => {
+        if (_handDragged || (Date.now() - _lastHandDragMs < 140)) {
+          _handDragged = false;
+          return;
+        }
         const cid = btn.dataset.cid;
         if (!myTurn || _pendingActionLock || (_state.phase !== 'play' && _state.phase !== 'drawn_playable')) return;
         if (canChooseDrawnOnly && cid !== _state.drawnCardId) return;
@@ -1442,17 +1524,6 @@ const ColorOneGame = (() => {
           return;
         }
 
-        // 카드가 촘촘히 겹쳤을 때는 첫 터치로 카드 확대 포커스, 두 번째 터치로 즉시 내기
-        if (step && step.needsTwoTap && _focusedCardId !== cid) {
-          _focusedCardId = cid;
-          if (window.Sound && typeof Sound.playClick === 'function') Sound.playClick();
-          handRow.querySelectorAll('.co-card').forEach(el => {
-            el.classList.toggle('is-focused', el.dataset.cid === cid);
-          });
-          return;
-        }
-
-        _focusedCardId = null;
         const card = _state.allCardsMap[cid];
         if (card && (card.kind === 'wild' || card.kind === 'wild4')) {
           _pendingWildCardId = cid;
@@ -1467,7 +1538,7 @@ const ColorOneGame = (() => {
   }
 
   /**
-   * 손패 수와 화면 폭에 따라 카드 크기 및 겹침 간격을 자동 조절 (모바일/PC 공용)
+   * 넉넉한 카드 크기를 유지하고 트레이 폭 초과 시 자연스럽게 좌우 드래그 슬라이드 전환
    */
   function _updateDynamicHandLayout() {
     const handRow = document.getElementById('co-hand-row');
@@ -1480,36 +1551,29 @@ const ColorOneGame = (() => {
     const winW = (typeof window !== 'undefined' && window.innerWidth) ? window.innerWidth : 1200;
     const isMob = winW <= 640;
 
-    const baseW = isMob ? (winW <= 375 ? 46 : 52) : 64;
-    const baseH = isMob ? (winW <= 375 ? 66 : 74) : 92;
-    const minW = isMob ? 38 : 48;
-    const defaultGap = isMob ? 5 : 6;
-    const avail = Math.max(200, boxW - 14);
-
-    if (count <= 1 || count * baseW + (count - 1) * defaultGap <= avail) {
-      handRow.style.setProperty('--co-card-w', `${baseW}px`);
-      handRow.style.setProperty('--co-card-h', `${baseH}px`);
-      handRow.style.setProperty('--co-card-overlap', `${defaultGap}px`);
-      handRow.style.setProperty('--co-card-fs', isMob ? '1.15rem' : '1.4rem');
-      return { cardW: baseW, visibleStep: baseW + defaultGap, needsTwoTap: false };
-    }
-
-    // 카드가 많으면 폭을 약간 축소하고 자연스럽게 부채꼴 겹침 적용
-    const cardW = Math.max(minW, Math.min(baseW, Math.round(avail / Math.min(count, 10) + 12)));
-    const cardH = Math.round(cardW * (baseH / baseW));
-    const stepW = Math.max(20, (avail - cardW) / Math.max(1, count - 1));
-    const marginLeft = Math.min(defaultGap, Math.floor(stepW - cardW));
-    const visibleStep = cardW + marginLeft;
+    const cardW = isMob ? (winW <= 375 ? 62 : 68) : 78;
+    const cardH = isMob ? (winW <= 375 ? 90 : 98) : 114;
+    const gap = isMob ? 7 : 9;
+    const avail = Math.max(200, boxW - 18);
+    const totalW = count > 0 ? (count * cardW + (count - 1) * gap) : 0;
+    const isScrollable = totalW > avail;
 
     handRow.style.setProperty('--co-card-w', `${cardW}px`);
     handRow.style.setProperty('--co-card-h', `${cardH}px`);
-    handRow.style.setProperty('--co-card-overlap', `${marginLeft}px`);
-    handRow.style.setProperty('--co-card-fs', isMob ? (cardW < 42 ? '0.96rem' : '1.08rem') : '1.28rem');
+    handRow.style.setProperty('--co-card-overlap', `${gap}px`);
+    handRow.style.setProperty('--co-card-fs', isMob ? '1.46rem' : '1.7rem');
+    if (handRow.classList) {
+      handRow.classList.toggle('is-scrollable', isScrollable);
+    }
 
     return {
       cardW,
-      visibleStep,
-      needsTwoTap: isMob && visibleStep < 26
+      cardH,
+      gap,
+      visibleStep: cardW + gap,
+      totalW,
+      isScrollable,
+      needsTwoTap: false
     };
   }
 
@@ -1521,7 +1585,11 @@ const ColorOneGame = (() => {
     const timerFill = document.getElementById('co-timer-fill');
 
     if (deckPill) deckPill.textContent = `덱 ${_state.deck.length}`;
-    if (dirPill) dirPill.textContent = _state.direction === 1 ? '↻ 시계' : '↺ 반시계';
+    if (dirPill) {
+      dirPill.innerHTML = _state.direction === 1
+        ? '<i class="fa-solid fa-rotate-right" aria-hidden="true"></i>'
+        : '<i class="fa-solid fa-rotate-left" aria-hidden="true"></i>';
+    }
 
     if (!turnText) return;
     const curPlayer = _state.players[_state.currentTurnIdx];
@@ -1584,7 +1652,6 @@ const ColorOneGame = (() => {
       if (!_isHost && data.state) {
         _state = data.state;
         _pendingActionLock = false;
-        _focusedCardId = null;
         _syncAndRender();
         if (_state.phase === 'gameover') {
           clearInterval(_turnTimer);
@@ -1623,7 +1690,6 @@ const ColorOneGame = (() => {
       leaver.hand = [];
       _shuffle(_state.deck);
     }
-    _state.lastActionMsg = `${leaver.name} 님이 퇴장했습니다.`;
 
     if (_isHost) {
       const alive = _alivePlayers();
