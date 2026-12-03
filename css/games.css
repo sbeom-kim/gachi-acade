@@ -215,14 +215,14 @@
 .game-top-timer-fill {
   width: 100%;
   height: 100%;
-  background: var(--green, #16a34a);
+  background: var(--green, #10b981);
   border-radius: 0 3px 3px 0;
   transition: width 0.14s linear, background-color 0.2s ease;
   will-change: width;
 }
 .game-top-timer-fill.is-opp {
-  background: #3b82f6;
-  opacity: 0.82;
+  background: var(--green, #10b981);
+  opacity: 1;
 }
 .game-top-timer-fill.is-urgent,
 .game-top-timer-fill.is-opp.is-urgent {
@@ -6048,8 +6048,13 @@
   -webkit-overflow-scrolling: touch;
   overscroll-behavior: contain;
   touch-action: none;
-  scrollbar-width: thin;
-  scrollbar-color: rgba(255, 255, 255, 0.28) transparent;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+.tr-table-scroll::-webkit-scrollbar {
+  display: none;
+  width: 0;
+  height: 0;
 }
 
 .tr-table-grid {
@@ -6613,8 +6618,10 @@
   .tr-p-name { max-width: 68px; }
   .tr-table-zone { padding: 5px; }
   .tr-table-scroll {
-    height: clamp(200px, 36vh, 300px);
-    height: clamp(200px, 36dvh, 300px);
+    height: auto;
+    aspect-ratio: 16 / 8.8;
+    min-height: 170px;
+    max-height: 235px;
   }
   .tr-my-rack-card { padding: 6px 6px 7px; gap: 5px; }
   .tr-rack-toolbar { height: 34px; min-height: 34px; gap: 4px; }

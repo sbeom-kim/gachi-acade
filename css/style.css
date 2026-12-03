@@ -3354,20 +3354,20 @@ body {
 }
 .player-item.is-me {
   position: relative;
-  overflow: visible;
+  overflow: hidden;
   padding-left: 16px;
 }
 .player-item.is-me::before {
   content: '';
   position: absolute;
-  top: 0;
-  left: 0;
-  bottom: 0;
-  width: 8px;
-  background: linear-gradient(90deg, var(--green, #16a34a) 0 5px, transparent 5px);
+  top: -1px;
+  left: -1px;
+  bottom: -1px;
+  width: 6px;
+  background: var(--green, #16a34a);
   pointer-events: none;
   z-index: 2;
-  border-radius: calc(var(--radius) - 2px) 0 0 calc(var(--radius) - 2px);
+  border-radius: 0;
 }
 .player-item.is-me .player-name {
   font-weight: 800;
@@ -4280,19 +4280,20 @@ body {
 }
 .gsp-item.is-me {
   position: relative;
+  overflow: hidden !important;
   padding-left: 14px;
 }
 .gsp-item.is-me::before {
   content: '';
   position: absolute;
-  top: 0;
-  left: 0;
-  bottom: 0;
-  width: 8px;
-  background: linear-gradient(90deg, var(--green, #16a34a) 0 4.5px, transparent 4.5px);
+  top: -1px;
+  left: -1px;
+  bottom: -1px;
+  width: 6px;
+  background: var(--green, #16a34a);
   pointer-events: none;
   z-index: 2;
-  border-radius: 8px 0 0 8px;
+  border-radius: 0;
 }
 .gsp-item.is-me .gsp-name {
   font-weight: 800;
@@ -4300,19 +4301,20 @@ body {
 
 .gsp-item.gsp-spectator-item.is-me {
   position: relative;
+  overflow: hidden !important;
   padding-left: 14px;
 }
 .gsp-item.gsp-spectator-item.is-me::before {
   content: '';
   position: absolute;
-  top: 0;
-  left: 0;
-  bottom: 0;
-  width: 8px;
-  background: linear-gradient(90deg, var(--green, #16a34a) 0 4.5px, transparent 4.5px);
+  top: -1px;
+  left: -1px;
+  bottom: -1px;
+  width: 6px;
+  background: var(--green, #16a34a);
   pointer-events: none;
   z-index: 2;
-  border-radius: 8px 0 0 8px;
+  border-radius: 0;
 }
 .gsp-item.gsp-spectator-item.is-me .gsp-name {
   font-weight: 800;
@@ -5859,15 +5861,16 @@ html, body {
   }
   .player-item.is-me {
     position: relative !important;
+    overflow: hidden !important;
     padding-left: 14px !important;
   }
   .player-item.is-me::before {
-    top: 0 !important;
-    left: 0 !important;
-    bottom: 0 !important;
-    width: 10px !important;
-    background: linear-gradient(90deg, var(--green, #16a34a) 0 5px, transparent 5px) !important;
-    border-radius: 10px 0 0 10px !important;
+    top: -1px !important;
+    left: -1px !important;
+    bottom: -1px !important;
+    width: 6px !important;
+    background: var(--green, #16a34a) !important;
+    border-radius: 0 !important;
   }
   .player-item.ready:not([class*="pcard-theme-"]) {
     border-color: var(--border-ink) !important;
@@ -6740,16 +6743,17 @@ html, body {
   .game-left-panel .gsp-item.is-me,
   .game-left-panel .gsp-item.gsp-spectator-item.is-me {
     position: relative !important;
+    overflow: hidden !important;
     padding-left: 14px !important;
   }
   .game-left-panel .gsp-item.is-me::before,
   .game-left-panel .gsp-item.gsp-spectator-item.is-me::before {
-    top: 0 !important;
-    left: 0 !important;
-    bottom: 0 !important;
-    width: 10px !important;
-    background: linear-gradient(90deg, var(--green, #16a34a) 0 5px, transparent 5px) !important;
-    border-radius: 10px 0 0 10px !important;
+    top: -1px !important;
+    left: -1px !important;
+    bottom: -1px !important;
+    width: 6px !important;
+    background: var(--green, #16a34a) !important;
+    border-radius: 0 !important;
   }
   .gsp-item:not([class*="pcard-theme-"]) {
     background: var(--bg-card) !important;
@@ -6759,13 +6763,13 @@ html, body {
   .gsp-item.is-current-turn:not([class*="pcard-theme-"]) {
     border: 2.5px solid var(--green) !important;
     background: var(--green-tint) !important;
-    box-shadow: 0 0 0 1.5px var(--green-tint), 2.5px 2.5px 0 var(--green) !important;
+    box-shadow: 3px 3px 0 var(--green) !important;
     animation: none !important;
   }
   .gsp-item[class*="pcard-theme-"].is-turn-active,
   .gsp-item[class*="pcard-theme-"].is-current-turn {
     border: 2.5px solid var(--green) !important;
-    box-shadow: 0 0 0 1.5px var(--green-tint), 2.5px 2.5px 0 var(--green) !important;
+    box-shadow: 3px 3px 0 var(--green) !important;
     animation: none !important;
   }
   .game-left-panel .gsp-avatar {
@@ -14402,12 +14406,12 @@ html, body {
   [data-theme="dark"] .gsp-item.is-current-turn:not([class*="pcard-theme-"]) {
     border: 2.5px solid var(--green) !important;
     background: var(--green-tint) !important;
-    box-shadow: 0 0 0 1.5px var(--green-tint), 2.5px 2.5px 0 var(--green) !important;
+    box-shadow: 3px 3px 0 var(--green) !important;
   }
   [data-theme="dark"] .gsp-item[class*="pcard-theme-"].is-turn-active,
   [data-theme="dark"] .gsp-item[class*="pcard-theme-"].is-current-turn {
     border: 2.5px solid var(--green) !important;
-    box-shadow: 0 0 0 1.5px var(--green-tint), 2.5px 2.5px 0 var(--green) !important;
+    box-shadow: 3px 3px 0 var(--green) !important;
   }
   [data-theme="dark"] .player-slot-empty {
     border: 2px dashed #09090b !important;
@@ -15826,5 +15830,12 @@ html, body {
 [data-theme="dark"] .gsp-item.is-current-turn,
 [data-theme="dark"] .gsp-item[class*="pcard-theme-"].is-current-turn {
   border: 2.5px solid var(--green) !important;
-  box-shadow: 0 0 0 1.5px var(--green-tint), 2.5px 2.5px 0 var(--green) !important;
+  box-shadow: 3px 3px 0 var(--green) !important;
+}
+.gsp-item.is-current-turn:hover,
+.gsp-item[class*="pcard-theme-"].is-current-turn:hover,
+[data-theme="dark"] .gsp-item.is-current-turn:hover,
+[data-theme="dark"] .gsp-item[class*="pcard-theme-"].is-current-turn:hover {
+  transform: translate(-1.5px, -1.5px);
+  box-shadow: 4px 4px 0 var(--green) !important;
 }

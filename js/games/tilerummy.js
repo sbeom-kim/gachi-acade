@@ -524,14 +524,177 @@ const TileRummyGame = (() => {
   }
 
   /**
+   * 이미 테이블에 완성된 카드덱 옆/위에 다른 완성된 카드덱을 놓으려 할 때
+   * 두 덱이 합쳐지지 않도록 최소 1칸의 빈 여백을 두고 자동 배치한다.
+   */
+  function _placeCompleteDeckOnRow(rowArr, maxCols, startC, tileIds, lockedSet, map) {
+    const L = tileIds.length;
+    if (L === 0 || L > maxCols || !map) return undefined;
+
+    const segs = [];
+    let c = 0;
+    while (c < maxCols) {
+      if (!rowArr[c]) {
+        c++;
+        continue;
+      }
+      const sStart = c;
+      const tiles = [];
+      while (c < maxCols && rowArr[c]) {
+        tiles.push(rowArr[c]);
+        c++;
+      }
+      const sEnd = c - 1;
+      const isComplete = tiles.length >= 3 && _validateMeld(tiles, map, true).valid;
+      const isLocked = lockedSet ? tiles.some(tid => lockedSet.has(tid)) : false;
+      segs.push({ startC: sStart, endC: sEnd, tiles, isComplete, isLocked });
+    }
+
+    if (!segs.some(s => s.isComplete)) return undefined;
+
+    const canPlaceCleanWithoutMoving = (candC) => {
+      if (candC < 0 || candC + L > maxCols) return false;
+      for (let i = 0; i < L; i++) {
+        if (rowArr[candC + i]) return false;
+      }
+      const leftSeg = candC > 0 ? segs.find(s => s.endC === candC - 1) : null;
+      const rightSeg = (candC + L < maxCols) ? segs.find(s => s.startC === candC + L) : null;
+      if (leftSeg && (leftSeg.isComplete || (lockedSet && lockedSet.size > 0 && leftSeg.isLocked))) return false;
+      if (rightSeg && (rightSeg.isComplete || (lockedSet && lockedSet.size > 0 && rightSeg.isLocked))) return false;
+      return true;
+    };
+
+    if (canPlaceCleanWithoutMoving(startC)) {
+      const arr = [...rowArr];
+      for (let i = 0; i < L; i++) arr[startC + i] = tileIds[i];
+      return { arr, startC };
+    }
+
+    for (const d of [1, -1]) {
+      const candC = startC + d;
+      if (canPlaceCleanWithoutMoving(candC)) {
+        const arr = [...rowArr];
+        for (let i = 0; i < L; i++) arr[candC + i] = tileIds[i];
+        return { arr, startC: candC };
+      }
+    }
+
+    const lockedSegs = segs.filter(s => s.isLocked);
+    const unlockedSegs = segs.filter(s => !s.isLocked);
+
+    const overlapsLockedWithGap = (s, e) => {
+      for (const ls of lockedSegs) {
+        if (!(e < ls.startC - 1 || s > ls.endC + 1)) return ls;
+      }
+      return null;
+    };
+
+    const fitsUnlocked = (candC, leftSegs, rightSegs) => {
+      if (candC < 0 || candC + L > maxCols) return null;
+      if (overlapsLockedWithGap(candC, candC + L - 1)) return null;
+
+      const placements = [];
+      let totalCost = Math.abs(candC - startC) * 2;
+
+      let cursorRight = candC - 2;
+      for (let i = leftSegs.length - 1; i >= 0; i--) {
+        const s = leftSegs[i];
+        const w = s.tiles.length;
+        let pos = Math.min(s.startC, cursorRight - w + 1);
+        while (pos >= 0) {
+          const hit = overlapsLockedWithGap(pos, pos + w - 1);
+          if (!hit) break;
+          pos = Math.min(cursorRight - w + 1, hit.startC - 1 - w);
+        }
+        if (pos < 0) return null;
+        placements.push({ startC: pos, tiles: s.tiles });
+        totalCost += Math.abs(pos - s.startC);
+        cursorRight = pos - 2;
+      }
+
+      let cursorLeft = candC + L + 1;
+      for (let i = 0; i < rightSegs.length; i++) {
+        const s = rightSegs[i];
+        const w = s.tiles.length;
+        let pos = Math.max(s.startC, cursorLeft);
+        while (pos + w <= maxCols) {
+          const hit = overlapsLockedWithGap(pos, pos + w - 1);
+          if (!hit) break;
+          pos = Math.max(cursorLeft, hit.endC + 2);
+        }
+        if (pos + w > maxCols) return null;
+        placements.push({ startC: pos, tiles: s.tiles });
+        totalCost += Math.abs(pos - s.startC);
+        cursorLeft = pos + w + 1;
+      }
+
+      return { candC, placements, totalCost };
+    };
+
+    let best = null;
+    for (let dist = 0; dist <= maxCols; dist++) {
+      const cands = dist === 0 ? [startC] : [startC + dist, startC - dist];
+      for (const candC of cands) {
+        if (candC < 0 || candC + L > maxCols) continue;
+        for (let splitIdx = 0; splitIdx <= unlockedSegs.length; splitIdx++) {
+          const res = fitsUnlocked(
+            candC,
+            unlockedSegs.slice(0, splitIdx),
+            unlockedSegs.slice(splitIdx)
+          );
+          if (res && (!best || res.totalCost < best.totalCost)) {
+            best = res;
+          }
+        }
+      }
+      if (best && best.totalCost <= dist * 2) break;
+    }
+
+    if (!best) return null;
+
+    const arr = new Array(maxCols).fill(null);
+    for (const ls of lockedSegs) {
+      for (let i = 0; i < ls.tiles.length; i++) {
+        arr[ls.startC + i] = ls.tiles[i];
+      }
+    }
+    for (const p of best.placements) {
+      for (let i = 0; i < p.tiles.length; i++) {
+        arr[p.startC + i] = p.tiles[i];
+      }
+    }
+    for (let i = 0; i < L; i++) {
+      arr[best.candC + i] = tileIds[i];
+    }
+    return { arr, startC: best.candC };
+  }
+
+  /**
    * 2D 그리드의 지정 좌표에 타일 블록 배치 (필요 시 같은 행 인접 타일을 좌/우로 부드럽게 밀어 삽입)
    */
-  function _placeBlockOnGrid(grid, maxRows, maxCols, targetR, targetC, tileIds, lockedSet = null, allowSwapSingle = false, origSingleCell = null) {
+  function _placeBlockOnGrid(grid, maxRows, maxCols, targetR, targetC, tileIds, lockedSet = null, allowSwapSingle = false, origSingleCell = null, tileMapForCompleteSep = null) {
     const L = tileIds.length;
     if (L === 0 || targetR < 0 || targetR >= maxRows || L > maxCols) return null;
 
     const startC = Math.max(0, Math.min(maxCols - L, targetC));
     const next = _cloneGrid(grid);
+
+    // 완성된 카드덱(3장 이상 유효) 배치 시 기존 완성된 덱 옆에 1칸 띄워 합쳐지지 않게 배치
+    if (tileMapForCompleteSep && L >= 3 && _validateMeld(tileIds, tileMapForCompleteSep, true).valid) {
+      const rowArrSep = [];
+      for (let c = 0; c < maxCols; c++) {
+        rowArrSep.push(next[_cellKey(targetR, c)] || null);
+      }
+      const sepRes = _placeCompleteDeckOnRow(rowArrSep, maxCols, startC, tileIds, lockedSet, tileMapForCompleteSep);
+      if (sepRes === null) return null;
+      if (sepRes && sepRes.arr) {
+        for (let c = 0; c < maxCols; c++) {
+          if (sepRes.arr[c]) next[_cellKey(targetR, c)] = sepRes.arr[c];
+          else delete next[_cellKey(targetR, c)];
+        }
+        return { grid: next, startC: sepRes.startC };
+      }
+    }
 
     // 최초 등록 전에는 잠긴(기존 테이블) 타일 바로 옆에 붙이는 것도 차단
     if (lockedSet && lockedSet.size > 0) {
@@ -550,9 +713,49 @@ const TileRummyGame = (() => {
         break;
       }
     }
+    const nudgeOutward = (rowNow, edgeC, step) => {
+      let emptyC = edgeC;
+      while (emptyC >= 0 && emptyC < maxCols && rowNow[emptyC]) {
+        if (lockedSet && lockedSet.has(rowNow[emptyC])) return false;
+        emptyC += step;
+      }
+      if (emptyC < 0 || emptyC >= maxCols) return false;
+      for (let c = emptyC; c !== edgeC; c -= step) {
+        rowNow[c] = rowNow[c - step];
+      }
+      rowNow[edgeC] = null;
+      return true;
+    };
+
     if (allEmpty) {
       for (let i = 0; i < L; i++) {
         next[_cellKey(targetR, startC + i)] = tileIds[i];
+      }
+      // 빈 틈(1칸)을 메워 좌/우 완성된 카드덱 두 개가 합쳐지려 할 때 한쪽 덱을 1칸 띄워 분리
+      if (tileMapForCompleteSep && startC > 0 && startC + L < maxCols) {
+        const rowNow = [];
+        for (let c = 0; c < maxCols; c++) rowNow.push(next[_cellKey(targetR, c)] || null);
+        if (rowNow[startC - 1] && rowNow[startC + L]) {
+          const leftTiles = [];
+          for (let c = startC - 1; c >= 0 && rowNow[c]; c--) leftTiles.unshift(rowNow[c]);
+          const rightTiles = [];
+          for (let c = startC + L; c < maxCols && rowNow[c]; c++) rightTiles.push(rowNow[c]);
+          const leftComp = leftTiles.length >= 3 && _validateMeld(leftTiles, tileMapForCompleteSep, true).valid;
+          const rightComp = rightTiles.length >= 3 && _validateMeld(rightTiles, tileMapForCompleteSep, true).valid;
+          if ((leftComp || rightComp) && !_validateMeld([...leftTiles, ...tileIds, ...rightTiles], tileMapForCompleteSep, true).valid) {
+            const attachLeft = _validateMeld([...leftTiles, ...tileIds], tileMapForCompleteSep, true).valid;
+            const attachRight = _validateMeld([...tileIds, ...rightTiles], tileMapForCompleteSep, true).valid;
+            let shifted = false;
+            if (attachLeft && !attachRight) shifted = nudgeOutward(rowNow, startC + L, 1);
+            else if (attachRight && !attachLeft) shifted = nudgeOutward(rowNow, startC - 1, -1);
+            if (shifted) {
+              for (let c = 0; c < maxCols; c++) {
+                if (rowNow[c]) next[_cellKey(targetR, c)] = rowNow[c];
+                else delete next[_cellKey(targetR, c)];
+              }
+            }
+          }
+        }
       }
       return { grid: next, startC };
     }
@@ -1542,6 +1745,90 @@ const TileRummyGame = (() => {
   /* ═══════════════════════════════════════════════════════════════════
      6. 내 턴 Undo / Reset & 포인터 드래그 + 320ms 꾹 누르기 묶음 들기
      ═══════════════════════════════════════════════════════════════════ */
+  function _reconcileRackWithActiveDrag(handIds, forceSortRack = false) {
+    if (!_pointerState) {
+      _syncRackWithHand(handIds, forceSortRack);
+      return;
+    }
+
+    const ps = _pointerState;
+    if (_state.phase === 'gameover' || forceSortRack) {
+      _cleanupPointerDrag();
+      _syncRackWithHand(handIds, forceSortRack);
+      return;
+    }
+
+    if (ps.dragging) {
+      if (ps.source !== 'rack') {
+        _cleanupPointerDrag();
+        _syncRackWithHand(handIds, forceSortRack);
+        return;
+      }
+
+      const handSet = new Set(handIds || []);
+      if (!ps.liftedIds.every(tid => handSet.has(tid))) {
+        _cleanupPointerDrag();
+        _syncRackWithHand(handIds, forceSortRack);
+        return;
+      }
+
+      // 드래그 시작 당시 랙 배치를 복원해 들고 있는 카드가 중복 복구되지 않게 동기화
+      if (ps.savedRack) {
+        _rackGrid = _cloneGrid(ps.savedRack);
+      }
+      _syncRackWithHand(handIds, false);
+
+      ps.savedTable = _cloneGrid(_state.tableGrid);
+      ps.savedRack = _cloneGrid(_rackGrid);
+      ps.lastHoverCellKey = '';
+
+      const liftedSet = new Set(ps.liftedIds);
+      const nextCells = [];
+      for (const tid of ps.liftedIds) {
+        let foundKey = null;
+        for (const k of Object.keys(_rackGrid)) {
+          if (_rackGrid[k] === tid) {
+            foundKey = k;
+            break;
+          }
+        }
+        if (foundKey) {
+          const [rr, cc] = foundKey.split(',').map(Number);
+          nextCells.push({ r: rr, c: cc, id: tid });
+          delete _rackGrid[foundKey];
+        }
+      }
+      if (nextCells.length !== liftedSet.size) {
+        _rackGrid = ps.savedRack;
+        _cleanupPointerDrag();
+        return;
+      }
+      ps.liftedCells = nextCells;
+      return;
+    }
+
+    _syncRackWithHand(handIds, forceSortRack);
+    if (ps.source === 'rack') {
+      if (_rackGrid[_cellKey(ps.r, ps.c)] !== ps.tileId) {
+        let relocated = false;
+        for (const k of Object.keys(_rackGrid)) {
+          if (_rackGrid[k] === ps.tileId) {
+            const [rr, cc] = k.split(',').map(Number);
+            ps.r = rr;
+            ps.c = cc;
+            relocated = true;
+            break;
+          }
+        }
+        if (!relocated) _cleanupPointerDrag();
+      }
+    } else if (ps.source === 'table') {
+      if (!_isMyTurn() || _state.tableGrid[_cellKey(ps.r, ps.c)] !== ps.tileId) {
+        _cleanupPointerDrag();
+      }
+    }
+  }
+
   function _ensureTurnDraftBase(forceSortRack = false) {
     const me = _getMyPlayer();
     if (!me) return;
@@ -1552,10 +1839,10 @@ const TileRummyGame = (() => {
       _turnStartGridIds = new Set(_getGridTileIds(_state.turnStartGrid));
       _undoStack = [];
       _tapSelected = null;
-      _syncRackWithHand(me.tiles, forceSortRack);
+      _reconcileRackWithActiveDrag(me.tiles, forceSortRack);
     } else if (!_isMyTurn()) {
       // 상대 턴이어도 내 랙의 타일 수 변경(드로우 등)만 동기화하며 사용자 수동 배치는 유지!
-      _syncRackWithHand(me.tiles, false);
+      _reconcileRackWithActiveDrag(me.tiles, false);
     }
   }
 
@@ -1852,10 +2139,34 @@ const TileRummyGame = (() => {
       ps.longPressTimer = null;
     }
 
+    if (ps.source === 'table' && (!_isMyTurn() || _state.phase !== 'playing')) {
+      _cleanupPointerDrag();
+      return;
+    }
+
     const me = _getMyPlayer();
     const lockedSet = (ps.source === 'table' && me && !me.hasMelded) ? _turnStartGridIds : null;
     const grid = ps.source === 'table' ? _state.tableGrid : _rackGrid;
     const maxCols = ps.source === 'table' ? GRID_COLS : _rackCols;
+
+    if (grid[_cellKey(ps.r, ps.c)] !== ps.tileId) {
+      let found = false;
+      if (ps.source === 'rack') {
+        for (const k of Object.keys(grid)) {
+          if (grid[k] === ps.tileId) {
+            const [rr, cc] = k.split(',').map(Number);
+            ps.r = rr;
+            ps.c = cc;
+            found = true;
+            break;
+          }
+        }
+      }
+      if (!found) {
+        _cleanupPointerDrag();
+        return;
+      }
+    }
 
     let cells = [{ r: ps.r, c: ps.c, id: ps.tileId }];
     let anchorOffset = 0;
@@ -1967,24 +2278,28 @@ const TileRummyGame = (() => {
     });
   }
 
-  function _canDropAtHit(hit, ps) {
-    if (!hit) return false;
+  function _resolveDropAtHit(hit, ps) {
+    if (!hit) return null;
     const myTurn = _isMyTurn();
     const me = _getMyPlayer();
 
     if (hit.zone === 'table') {
-      if (!myTurn) return false;
+      if (!myTurn) return null;
       const lockedSet = (me && !me.hasMelded) ? _turnStartGridIds : null;
-      return !!_placeBlockOnGrid(_state.tableGrid, GRID_ROWS, GRID_COLS, hit.r, hit.c, ps.liftedIds, lockedSet, false, null);
+      return _placeBlockOnGrid(_state.tableGrid, GRID_ROWS, GRID_COLS, hit.r, hit.c, ps.liftedIds, lockedSet, false, null, _state.allTilesMap);
     }
 
     if (hit.zone === 'rack') {
       // 기존 테이블 타일(이번 턴 시작부터 있던 타일)은 내 랙으로 가져갈 수 없음
-      if (ps.liftedIds.some(tid => _turnStartGridIds.has(tid))) return false;
+      if (ps.liftedIds.some(tid => _turnStartGridIds.has(tid))) return null;
       const origSingle = (ps.source === 'rack' && ps.liftedIds.length === 1) ? ps.liftedCells[0] : null;
-      return !!_placeBlockOnGrid(_rackGrid, RACK_ROWS, _rackCols, hit.r, hit.c, ps.liftedIds, null, true, origSingle);
+      return _placeBlockOnGrid(_rackGrid, RACK_ROWS, _rackCols, hit.r, hit.c, ps.liftedIds, null, true, origSingle, null);
     }
-    return false;
+    return null;
+  }
+
+  function _canDropAtHit(hit, ps) {
+    return !!_resolveDropAtHit(hit, ps);
   }
 
   function _onWindowPointerMove(e) {
@@ -2071,17 +2386,19 @@ const TileRummyGame = (() => {
       _clearDropPreviewClasses();
 
       if (hit) {
-        const ok = _canDropAtHit(hit, ps);
+        const resolved = _resolveDropAtHit(hit, ps);
+        const ok = !!resolved;
+        const previewC = resolved ? resolved.startC : hit.c;
         const gridEl = document.getElementById(hit.zone === 'table' ? 'tr-table-grid' : 'tr-rack-grid');
         if (gridEl) {
           for (let i = 0; i < ps.liftedIds.length; i++) {
-            const cellEl = gridEl.querySelector(`[data-rc="${hit.r},${hit.c + i}"]`);
+            const cellEl = gridEl.querySelector(`[data-rc="${hit.r},${previewC + i}"]`);
             if (cellEl) cellEl.classList.add(ok ? 'is-drop-ok' : 'is-drop-bad');
           }
         }
         if (window.Sound && typeof Sound.playTileSlide === 'function') Sound.playTileSlide();
         if (hit.zone === 'table' && _isMyTurn()) {
-          _broadcastLiveHover(ps.liftedIds, hit.r, hit.c);
+          _broadcastLiveHover(ps.liftedIds, hit.r, previewC);
         } else if (_isMyTurn()) {
           _broadcastLiveHover(null);
         }
@@ -2121,36 +2438,27 @@ const TileRummyGame = (() => {
 
     const hitPt = _getDragHitPoint(ps, e.clientX, e.clientY);
     const hit = _hitTestGridUnderPoint(hitPt.x, hitPt.y, ps.anchorOffset, ps.liftedIds.length, ps.isTouch);
-    const ok = _canDropAtHit(hit, ps);
+    const placed = _resolveDropAtHit(hit, ps);
     const myTurn = _isMyTurn();
-    const me = _getMyPlayer();
 
     if (myTurn) _broadcastLiveHover(null);
 
-    if (ok && hit) {
+    if (placed && hit) {
       if (hit.zone === 'table') {
-        const lockedSet = (me && !me.hasMelded) ? _turnStartGridIds : null;
-        const placed = _placeBlockOnGrid(_state.tableGrid, GRID_ROWS, GRID_COLS, hit.r, hit.c, ps.liftedIds, lockedSet, false, null);
-        if (placed) {
+        _undoStack.push({ tableGrid: ps.savedTable, rackGrid: ps.savedRack });
+        if (_undoStack.length > 50) _undoStack.shift();
+        _state.tableGrid = placed.grid;
+        _markRecentMoved(ps.liftedIds);
+        if (window.Sound && typeof Sound.playTileDrop === 'function') Sound.playTileDrop(ps.liftedIds.length, false);
+        _broadcastLiveTable('drop', ps.liftedIds);
+      } else {
+        if (ps.source === 'table' && myTurn) {
           _undoStack.push({ tableGrid: ps.savedTable, rackGrid: ps.savedRack });
           if (_undoStack.length > 50) _undoStack.shift();
-          _state.tableGrid = placed.grid;
-          _markRecentMoved(ps.liftedIds);
-          if (window.Sound && typeof Sound.playTileDrop === 'function') Sound.playTileDrop(ps.liftedIds.length, false);
-          _broadcastLiveTable('drop', ps.liftedIds);
+          _broadcastLiveTable('drop', []);
         }
-      } else {
-        const origSingle = (ps.source === 'rack' && ps.liftedIds.length === 1) ? ps.liftedCells[0] : null;
-        const placed = _placeBlockOnGrid(_rackGrid, RACK_ROWS, _rackCols, hit.r, hit.c, ps.liftedIds, null, true, origSingle);
-        if (placed) {
-          if (ps.source === 'table' && myTurn) {
-            _undoStack.push({ tableGrid: ps.savedTable, rackGrid: ps.savedRack });
-            if (_undoStack.length > 50) _undoStack.shift();
-            _broadcastLiveTable('drop', []);
-          }
-          _rackGrid = placed.grid;
-          if (window.Sound && typeof Sound.playTileDrop === 'function') Sound.playTileDrop(ps.liftedIds.length, false);
-        }
+        _rackGrid = placed.grid;
+        if (window.Sound && typeof Sound.playTileDrop === 'function') Sound.playTileDrop(ps.liftedIds.length, false);
       }
     } else {
       // 원위치 복귀
@@ -2236,7 +2544,7 @@ const TileRummyGame = (() => {
     let placed = null;
     if (zone === 'table') {
       const lockedSet = (me && !me.hasMelded) ? _turnStartGridIds : null;
-      placed = _placeBlockOnGrid(_state.tableGrid, GRID_ROWS, GRID_COLS, r, c, sel.tileIds, lockedSet, false, null);
+      placed = _placeBlockOnGrid(_state.tableGrid, GRID_ROWS, GRID_COLS, r, c, sel.tileIds, lockedSet, false, null, _state.allTilesMap);
       if (placed) {
         _undoStack.push({ tableGrid: savedTable, rackGrid: savedRack });
         _state.tableGrid = placed.grid;
@@ -2460,6 +2768,9 @@ const TileRummyGame = (() => {
     const savedScroll = gameScreen ? gameScreen.scrollTop : 0;
 
     _ensureTurnDraftBase(forceSortRack);
+    if (_state.phase === 'playing' && _isMyTurn()) {
+      _remoteHover = null;
+    }
     if (_state.eventSeq > _playedEventSeq && _state.lastPlayedTileIds && _state.lastPlayedTileIds.length > 0) {
       _markRecentMoved(_state.lastPlayedTileIds);
     }
@@ -2533,6 +2844,13 @@ const TileRummyGame = (() => {
   }
 
   function _renderAllBoards() {
+    if (typeof document !== 'undefined' && document.body && typeof document.querySelectorAll === 'function') {
+      document.querySelectorAll('.tr-drag-ghost').forEach(el => {
+        if ((!_pointerState || !_pointerState.dragging || el !== _dragGhostEl) && el.parentNode) {
+          el.parentNode.removeChild(el);
+        }
+      });
+    }
     _renderPlayersBar();
     _renderTableGrid();
     _renderRackGrid();
@@ -2622,9 +2940,9 @@ const TileRummyGame = (() => {
     const winW = (typeof window !== 'undefined' && window.innerWidth) ? window.innerWidth : 1200;
     let baseW = 46, baseH = 56, baseFs = 1.18, colGap = 2, rowGap = 3, minW = 24, minH = 33;
     if (winW <= 375) {
-      baseW = 31; baseH = 43; baseFs = 0.94; colGap = 1.5; rowGap = 2; minW = 18; minH = 26;
+      baseW = 31; baseH = 43; baseFs = 0.94; colGap = 1.5; rowGap = 2; minW = 18; minH = 22;
     } else if (winW <= 640) {
-      baseW = 34; baseH = 46; baseFs = 0.98; colGap = 2; rowGap = 3; minW = 19; minH = 27;
+      baseW = 34; baseH = 46; baseFs = 0.98; colGap = 2; rowGap = 3; minW = 18; minH = 23;
     }
 
     const availW = Math.max(120, boxW - 6);
