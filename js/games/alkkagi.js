@@ -1349,7 +1349,6 @@ const AlkkagiGame = (() => {
 
   function _drawPieces() {
     const isHan = (mySide === 'han');
-    const shOff = isHan ? -2.2 : 2.2;
 
     for (let i = 0; i < pieces.length; i++) {
       const p = pieces[i];
@@ -1363,12 +1362,6 @@ const AlkkagiGame = (() => {
         ctx.scale(scale, scale);
         ctx.rotate(p.rotation);
         ctx.globalAlpha = Math.max(0, 1.0 - p.fallProgress);
-      } else {
-        // 모바일 GPU 부하 주범인 ctx.shadowColor 대신 초경량 단색 원형 드롭 섀도우 사용
-        ctx.fillStyle = 'rgba(17, 17, 17, 0.28)';
-        ctx.beginPath();
-        ctx.arc(shOff, shOff, p.radius * 0.96, 0, Math.PI * 2);
-        ctx.fill();
       }
 
       if (isHan) {
