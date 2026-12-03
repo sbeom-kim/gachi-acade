@@ -143,8 +143,8 @@ const ChessGame = (() => {
           <div class="clock-digital" id="chess-opp-clock-time">08:00</div>
         </div>
 
-        <!-- 체스판 메인 카드 -->
-        <div class="chess-card card">
+        <!-- 체스판 (외곽 카드 제거 · 상단/시계 바와 가로폭 일치) -->
+        <div class="chess-card">
           <div class="chess-board-container">
             <div class="chess-board" id="chess-board"></div>
           </div>

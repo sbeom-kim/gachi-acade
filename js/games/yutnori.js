@@ -837,6 +837,7 @@ const YutnoriGame = (() => {
     if (!_container) return;
 
     _container.innerHTML = [
+      '<div class="yut-game-container">',
       '<div class="yut-header-bar game-hud-bar">',
       '  <div class="turn-indicator" id="yut-turn-indicator">',
       '    <span class="turn-label" id="yut-turn-label">',
@@ -1130,11 +1131,17 @@ const YutnoriGame = (() => {
       });
     }
 
-    // 6. 원형 윷패 토큰 렌더링
+    // 6. 원형 윷패 토큰 렌더링 (고정 높이 보관함 · 개수 초과 시 자동 축소)
     const tokensBarEl = document.getElementById('yut-queue-tokens-bar');
     if (tokensBarEl) {
       tokensBarEl.innerHTML = '';
-      if (state.yutQueue.length > 0) {
+      const qCount = state.yutQueue.length;
+      const densityCls = qCount >= 7 ? ' is-dense-xs' : (qCount >= 5 ? ' is-dense-sm' : (qCount >= 4 ? ' is-dense-md' : ''));
+      tokensBarEl.className = 'yut-queue-tokens-bar' + densityCls;
+      if (tokensBarEl.style && typeof tokensBarEl.style.setProperty === 'function') {
+        tokensBarEl.style.setProperty('--yut-count', String(Math.max(1, qCount)));
+      }
+      if (qCount > 0) {
         state.yutQueue.forEach((yKey) => {
           const yDef = YUT_DEFINITIONS[yKey];
           if (!yDef) return;
@@ -1176,13 +1183,10 @@ const YutnoriGame = (() => {
             pEl.innerHTML = '<i class="' + avatarIcon + '"></i>';
 
             if (canSelect) {
-              const handleTouchOrClick = (e) => {
-                if (e.cancelable) e.preventDefault();
+              pEl.addEventListener('click', (e) => {
                 e.stopPropagation();
                 _onPieceSelect(p.id);
-              };
-              pEl.addEventListener('pointerdown', handleTouchOrClick);
-              pEl.addEventListener('click', handleTouchOrClick);
+              });
             }
             waitingListEl.appendChild(pEl);
           });
@@ -1230,13 +1234,10 @@ const YutnoriGame = (() => {
             }
             nodeEl.setAttribute('data-yut-label', destItem.yutName);
 
-            const handleMoveTrigger = (e) => {
-              e.preventDefault();
+            nodeEl.onclick = (e) => {
               e.stopPropagation();
               _onDestinationNodeClick(destItem);
             };
-            nodeEl.onpointerdown = handleMoveTrigger;
-            nodeEl.onclick = handleMoveTrigger;
           }
         }
       });
@@ -1281,13 +1282,10 @@ const YutnoriGame = (() => {
             (piece.stacked > 1 ? ('<span class="ybp-stack-badge">' + piece.stacked + '</span>') : '');
 
           if (canSelect) {
-            const handlePieceTouch = (e) => {
-              if (e.cancelable) e.preventDefault();
+            pEl.addEventListener('click', (e) => {
               e.stopPropagation();
               _onPieceSelect(piece.id);
-            };
-            pEl.addEventListener('pointerdown', handlePieceTouch);
-            pEl.addEventListener('click', handlePieceTouch);
+            });
           }
 
           piecesLayer.appendChild(pEl);

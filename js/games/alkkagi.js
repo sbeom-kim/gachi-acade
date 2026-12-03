@@ -1,10 +1,10 @@
 /**
  * alkkagi.js - 2인 실시간 WebRTC P2P 정통 알까기 (Alkkagi / Korean Stone Flicking)
- * 1. 기물 중심 대형 가이드 원 + 당긴 만큼 중심에서부터 차오르는 반투명 흰색 원형 파워 게이지
- * 2. 콤팩트하고 세련된 소형 조준 화살표
- * 3. 둔탁하고 묵직한 목각 선택 효과음 (playAlkkagiSelect)
- * 4. 상대방이 조준 중인 기물 & 드래그 방향 실시간 P2P 가시화 (ALKKAGI_AIM_MOVE)
- * 5. 낙장불입 (한번 선택한 기물은 다른 기물로 변경 불가, 반드시 해당 기물로 발사)
+ * 1. 고정 타임스텝(60Hz x 4 서브스텝) 결정론적 물리 엔진 + 핑/지터 무관 제로-스냅 P2P 동기화
+ * 2. 오프스크린 원목판 캐시 · DPR 2x 상한 · 플랫 그림자 · 온디맨드 rAF로 모바일 렉 최소화
+ * 3. 원목판 폭 = 정보바 폭 100% 일치 + 사방 48px 투명 오버행 캔버스로 판 가장자리에 걸린 알 잘림 원천 차단
+ * 4. 상단 정보바 '내 턴' / '플레이어 턴' 통일 표기
+ * 5. 낙장불입(선택 고정) · 상대방 실시간 조준 가시화(ALKKAGI_AIM_MOVE)
  */
 const AlkkagiGame = (() => {
   'use strict';
@@ -13,17 +13,36 @@ const AlkkagiGame = (() => {
   let _onResult = null;
   let _context = null;
 
-  // 캔버스 및 렌더링
+  // 캔버스 및 오프스크린 원목판 캐시
   let canvas = null;
   let ctx = null;
+  let boardCacheCanvas = null;
+  let boardCacheCtx = null;
+  let boardCacheValid = false;
+  let canvasPixelW = 0;
+  let canvasPixelH = 0;
   let animId = null;
+  let _resizeObs = null;
+  let _wrapEl = null;
 
-  // 논리 좌표계: 원목판(420 x 470) + 사방 50px 외곽 여백 = 전체 520 x 570
+  // 논리 좌표계: 원목판(420 x 470) + 사방 50px 물리 외곽 여백 = 전체 520 x 570 (P2P 좌표 불변)
+  // 표시 기준 박스(정보바와 폭 일치): VIEW(436 x 486, 원목 프레임 포함)
+  // 실제 캔버스 렌더 범위: VIEW 사방으로 RENDER_BLEED(48) 확장 -> 판 끝에 0.1px만 걸친 왕 기물도 절대 잘리지 않음
   const BOARD_MARGIN = 50;
   const BOARD_WIDTH = 420;
   const BOARD_HEIGHT = 470;
   const CANVAS_WIDTH = BOARD_WIDTH + BOARD_MARGIN * 2;   // 520
   const CANVAS_HEIGHT = BOARD_HEIGHT + BOARD_MARGIN * 2; // 570
+  const VIEW_PAD = 8;
+  const VIEW_X = BOARD_MARGIN - VIEW_PAD;                // 42
+  const VIEW_Y = BOARD_MARGIN - VIEW_PAD;                // 42
+  const VIEW_W = BOARD_WIDTH + VIEW_PAD * 2;             // 436
+  const VIEW_H = BOARD_HEIGHT + VIEW_PAD * 2;            // 486
+  const RENDER_BLEED = 48;
+  const RENDER_X = VIEW_X - RENDER_BLEED;                // -6
+  const RENDER_Y = VIEW_Y - RENDER_BLEED;                // -6
+  const RENDER_W = VIEW_W + RENDER_BLEED * 2;            // 532
+  const RENDER_H = VIEW_H + RENDER_BLEED * 2;            // 582
 
   // 원목 대국판 실제 영역
   const BOARD_RECT = {
@@ -34,13 +53,24 @@ const AlkkagiGame = (() => {
   };
 
   // 🌟 접이식 장기판 쇠경첩 장애물 (알까기 충돌체)
-  // Left: cx = 50 + 94.375 = 144.375, Right: cx = 50 + 325.625 = 375.625, cy = 50 + 235 = 285
   const HINGES = [
     { cx: 144.375, cy: 285, hw: 21, hh: 4.5, r: 4.5 },
     { cx: 375.625, cy: 285, hw: 21, hh: 4.5, r: 4.5 }
   ];
 
-  // 진영: 'cho' (초, 楚, 청색, 선공), 'han' (한, 漢, 적색, 후공)
+  // 🌟 고정 타임스텝 결정론적 물리 상수 (PC 144Hz · 모바일 30~60Hz 비트 단위 완전 일치)
+  const FIXED_DT = 1 / 60;
+  const SUB_STEPS = 4;
+  const STEP_MUL = 1 / SUB_STEPS;                  // 0.25 (정확한 이진 부동소수점)
+  const STEP_DT = FIXED_DT * STEP_MUL;             // 1 / 240
+  const STEP_FRICTION = Math.pow(0.88, STEP_MUL);  // 사전 계산 (프레임당 Math.pow 제거)
+  const STEP_DRAG = 0.35 * STEP_MUL;               // 0.0875
+  const STOP_SPEED = 0.22;
+  const FALL_PROGRESS_STEP = 3.5 * STEP_DT;
+  const FALL_ROT_STEP = 9.0 * STEP_DT;
+  const MAX_SIM_TICKS = 240;                       // 4초 결정론적 상한 (기기별 타이머 오차 제거)
+
+  // 진영: 'cho' (초, 선공), 'han' (한, 후공)
   let mySide = 'cho';
   let currentTurn = 'cho';
   let isHost = false;
@@ -48,8 +78,17 @@ const AlkkagiGame = (() => {
   let players = [];
   let isGameOver = false;
   let isSimulating = false;
-  let _isCurrentShotLocal = false; // 🌟 턴 종료 패킷 권한: 내가 직접 쏜 샷일 때만 ALKKAGI_TURN_END 전송
+  let _isCurrentShotLocal = false;
+  let simTicks = 0;
+  let physicsAccum = 0;
+  let lastLoopTime = 0;
+  let shotSeq = 0;
+  let activeShotId = 0;
+  let pendingTurnEnd = null;
+  let activeReconcile = null;
   let simSafetyTimer = null;
+  let remoteTurnWaitTimer = null;
+  let isDirty = true;
 
   // 기물 목록: [{ id, side, type, x, y, vx, vy, radius, mass, isDead, isFalling, fallProgress, rotation }]
   let pieces = [];
@@ -62,16 +101,18 @@ const AlkkagiGame = (() => {
   ];
 
   // 🌟 드래그 조준 및 낙장불입(선택 고정) 상태
-  let lockedPiece = null;       // 한번 선택되어 고정된 내 기물
+  let lockedPiece = null;
   let isDragging = false;
   let currentDragPos = null;
   const MAX_DRAG_DIST = 110;
-  const GAUGE_MAX_RADIUS = 54;  // 기물 중심 대형 가이드 원 반경
+  const GAUGE_MAX_RADIUS = 54;
 
   // 🌟 상대방 실시간 조준 동기화 상태
   let oppAimPieceId = null;
   let oppDragPos = null;
   let lastAimSendTime = 0;
+  let lastAimSentX = NaN;
+  let lastAimSentY = NaN;
 
   // 사운드 쓰로틀링
   let lastHitSoundTime = 0;
@@ -85,7 +126,7 @@ const AlkkagiGame = (() => {
     _context = context || {};
 
     isHost = P2P.isHost();
-    myId = String(P2P.getMyId() || '');
+    myId = String(P2P.getMyId() || _context.myId || '');
     players = (_context.players && _context.players.length > 0)
       ? _context.players
       : [{ id: myId, name: _context.myNickname || '플레이어', isHost: true }];
@@ -100,19 +141,29 @@ const AlkkagiGame = (() => {
     currentTurn = 'cho';
     isSimulating = false;
     _isCurrentShotLocal = false;
-    if (simSafetyTimer) {
-      clearTimeout(simSafetyTimer);
-      simSafetyTimer = null;
-    }
+    simTicks = 0;
+    physicsAccum = 0;
+    shotSeq = 0;
+    activeShotId = 0;
+    pendingTurnEnd = null;
+    activeReconcile = null;
+    _clearTimers();
+
     lockedPiece = null;
     isDragging = false;
     currentDragPos = null;
     oppAimPieceId = null;
     oppDragPos = null;
+    lastAimSendTime = 0;
+    lastAimSentX = NaN;
+    lastAimSentY = NaN;
+    boardCacheValid = false;
+    isDirty = true;
 
     _preloadImages();
     _initPieces();
     _renderLayout();
+    _updateTurnUI();
     _initCanvas();
 
     P2P.offMessage(_onMessage);
@@ -121,10 +172,22 @@ const AlkkagiGame = (() => {
     if (typeof Sound !== 'undefined' && Sound.playStart) Sound.playStart();
   }
 
+  function _clearTimers() {
+    if (simSafetyTimer) {
+      clearTimeout(simSafetyTimer);
+      simSafetyTimer = null;
+    }
+    if (remoteTurnWaitTimer) {
+      clearTimeout(remoteTurnWaitTimer);
+      remoteTurnWaitTimer = null;
+    }
+  }
+
   function _preloadImages() {
     IMAGE_NAMES.forEach(name => {
       if (!pieceImages[name]) {
         const img = new Image();
+        img.onload = () => _requestRender();
         img.src = `assets/janggi/${name}.png`;
         pieceImages[name] = img;
       }
@@ -151,7 +214,6 @@ const AlkkagiGame = (() => {
       y: BOARD_MARGIN + 25 + r * 46.67
     });
 
-    // 1. 한(漢, 상단) 16개
     const hanPlacements = [
       { r: 0, c: 0, type: 'cha' }, { r: 0, c: 1, type: 'ma' }, { r: 0, c: 2, type: 'sang' },
       { r: 0, c: 3, type: 'sa' }, { r: 0, c: 5, type: 'sa' }, { r: 0, c: 6, type: 'sang' },
@@ -182,7 +244,6 @@ const AlkkagiGame = (() => {
       });
     });
 
-    // 2. 초(楚, 하단) 16개
     const choPlacements = [
       { r: 9, c: 0, type: 'cha' }, { r: 9, c: 1, type: 'ma' }, { r: 9, c: 2, type: 'sang' },
       { r: 9, c: 3, type: 'sa' }, { r: 9, c: 5, type: 'sa' }, { r: 9, c: 6, type: 'sang' },
@@ -217,20 +278,30 @@ const AlkkagiGame = (() => {
   /* ═══════════════════════════════════════════════════════════════
      DOM 레이아웃 렌더링
      ═══════════════════════════════════════════════════════════════ */
+  function _getTurnDisplayInfo() {
+    const turnIdx = (currentTurn === 'cho') ? 0 : 1;
+    const turnPlayer = players[turnIdx] || null;
+    const oppPlayer = players.find(p => String(p.id) !== String(myId)) || null;
+    const isSpectator = !!(_context && _context.isSpectator);
+    const isMySideTurn = !isSpectator && (currentTurn === mySide);
+    const labelText = isMySideTurn
+      ? '내 턴'
+      : `${(turnPlayer && turnPlayer.name) || (oppPlayer && oppPlayer.name) || '상대방'} 턴`;
+    return { isMySideTurn, labelText, turnIdx };
+  }
+
   function _renderLayout() {
-    const oppName = (players.length >= 2)
-      ? (players.find(p => String(p.id) !== String(myId))?.name || '상대방')
-      : '상대방';
+    const { isMySideTurn, labelText } = _getTurnDisplayInfo();
 
     _container.innerHTML = `
-      <div class="alkkagi-wrap">
+      <div class="alkkagi-wrap" id="alkkagi-wrap">
         
         <!-- 상단 HUD 바: 턴 알림 + 안내 + 우측 기권 버튼 (통일 규격) -->
         <div class="alkkagi-header-area game-hud-bar">
           <div class="turn-indicator">
-            <span class="turn-label my-turn" id="ak-turn-label">
+            <span class="turn-label ${isMySideTurn ? 'my-turn' : 'opp-turn'}" id="ak-turn-label">
               <i class="fa-solid fa-chess-board"></i>
-              <span id="ak-turn-text">${currentTurn === mySide ? '내 턴' : `${oppName} 턴`}</span>
+              <span id="ak-turn-text">${labelText}</span>
             </span>
           </div>
 
@@ -243,9 +314,9 @@ const AlkkagiGame = (() => {
           </div>
         </div>
 
-        <!-- 🌟 원목 대국판 + 흰색 매끄러운 여백 캔버스 (520 : 570) -->
-        <div class="alkkagi-arena-card">
-          <canvas id="ak-canvas" width="520" height="570"></canvas>
+        <!-- 🌟 원목 대국판 (보이는 원목판 폭 = 정보바 폭 100% 일치 · 436 : 486, 캔버스는 사방 오버행으로 걸친 알 잘림 방지) -->
+        <div class="alkkagi-arena-card" id="ak-arena-card">
+          <canvas id="ak-canvas" width="532" height="582"></canvas>
         </div>
 
       </div>
@@ -275,54 +346,92 @@ const AlkkagiGame = (() => {
   }
 
   /* ═══════════════════════════════════════════════════════════════
-     캔버스 및 마우스/터치 인터랙션 (낙장불입 & 둔탁한 터치음)
+     캔버스 및 마우스/터치 인터랙션 (낙장불입 & 오버행 영역 클릭 지원)
      ═══════════════════════════════════════════════════════════════ */
   function _initCanvas() {
     canvas = document.getElementById('ak-canvas');
+    _wrapEl = document.getElementById('alkkagi-wrap') || (canvas ? canvas.parentElement : null);
     if (!canvas) return;
-    ctx = canvas.getContext('2d');
+    ctx = canvas.getContext('2d', { alpha: true });
 
     _adjustCanvasSize();
     window.addEventListener('resize', _adjustCanvasSize);
+    if (_resizeObs) { try { _resizeObs.disconnect(); } catch (_) {} _resizeObs = null; }
+    if (typeof ResizeObserver !== 'undefined' && canvas.parentElement) {
+      _resizeObs = new ResizeObserver(_adjustCanvasSize);
+      _resizeObs.observe(canvas.parentElement);
+    }
 
-    // 마우스 이벤트
-    canvas.addEventListener('mousedown', _onPointerDown);
+    // 캔버스는 pointer-events:none (헤더 클릭 차단 방지 & 상단 오버행 노출) -> _wrapEl에서 통합 포인터 수신
+    const hitTarget = _wrapEl || canvas;
+    hitTarget.addEventListener('mousedown', _onPointerDown);
     window.addEventListener('mousemove', _onPointerMove, { passive: false });
     window.addEventListener('mouseup', _onPointerUp);
 
-    // 터치 이벤트
-    canvas.addEventListener('touchstart', _onTouchStart, { passive: false });
+    hitTarget.addEventListener('touchstart', _onTouchStart, { passive: false });
     window.addEventListener('touchmove', _onTouchMove, { passive: false });
     window.addEventListener('touchend', _onTouchEnd);
+    window.addEventListener('touchcancel', _onTouchEnd);
 
-    _startPhysicsLoop();
+    _requestRender();
   }
 
   function _adjustCanvasSize() {
     if (!canvas) return;
-    const card = canvas.parentElement;
-    if (!card) return;
-    const rect = card.getBoundingClientRect();
-    const dpr = window.devicePixelRatio || 1;
-    
-    canvas.width = Math.round(rect.width * dpr);
-    canvas.height = Math.round(rect.height * dpr);
-    
-    const scaleX = canvas.width / CANVAS_WIDTH;
-    const scaleY = canvas.height / CANVAS_HEIGHT;
-    ctx.setTransform(scaleX, 0, 0, scaleY, 0, 0);
+    const rect = canvas.getBoundingClientRect();
+    if (!rect.width || !rect.height) return;
+    // 모바일 고배율(3x~3.5x) 픽셀 과부하 방지: DPR 최대 2x 제한으로 선명도 유지 + 렌더링 부하 2~3배 절감
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const nextW = Math.max(1, Math.round(rect.width * dpr));
+    const nextH = Math.max(1, Math.round(rect.height * dpr));
+
+    if (canvasPixelW !== nextW || canvasPixelH !== nextH) {
+      canvasPixelW = nextW;
+      canvasPixelH = nextH;
+      canvas.width = nextW;
+      canvas.height = nextH;
+      boardCacheValid = false;
+    }
+
+    _requestRender();
+  }
+
+  function _rebuildBoardCache() {
+    if (!canvasPixelW || !canvasPixelH || typeof document === 'undefined') return;
+    if (!boardCacheCanvas) {
+      boardCacheCanvas = document.createElement('canvas');
+      boardCacheCtx = boardCacheCanvas.getContext('2d', { alpha: true });
+    }
+    if (!boardCacheCtx) return;
+    boardCacheCanvas.width = canvasPixelW;
+    boardCacheCanvas.height = canvasPixelH;
+
+    const scaleX = canvasPixelW / RENDER_W;
+    const scaleY = canvasPixelH / RENDER_H;
+    boardCacheCtx.setTransform(scaleX, 0, 0, scaleY, -RENDER_X * scaleX, -RENDER_Y * scaleY);
+    boardCacheCtx.clearRect(RENDER_X, RENDER_Y, RENDER_W, RENDER_H);
+
+    boardCacheCtx.save();
+    if (mySide === 'han') {
+      boardCacheCtx.translate(CANVAS_WIDTH, CANVAS_HEIGHT);
+      boardCacheCtx.rotate(Math.PI);
+    }
+    _drawWoodenBoard(boardCacheCtx);
+    boardCacheCtx.restore();
+    boardCacheValid = true;
   }
 
   function _getLogicalCoords(e) {
     const rect = canvas.getBoundingClientRect();
-    const clientX = e.touches ? e.touches[0].clientX : e.clientX;
-    const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+    const touch = (e.touches && e.touches[0]) || (e.changedTouches && e.changedTouches[0]);
+    const clientX = touch ? touch.clientX : e.clientX;
+    const clientY = touch ? touch.clientY : e.clientY;
 
-    const scaleX = CANVAS_WIDTH / rect.width;
-    const scaleY = CANVAS_HEIGHT / rect.height;
+    const scaleX = RENDER_W / (rect.width || 1);
+    const scaleY = RENDER_H / (rect.height || 1);
 
-    let lx = (clientX - rect.left) * scaleX;
-    let ly = (clientY - rect.top) * scaleY;
+    let lx = RENDER_X + (clientX - rect.left) * scaleX;
+    let ly = RENDER_Y + (clientY - rect.top) * scaleY;
 
     if (mySide === 'han') {
       lx = CANVAS_WIDTH - lx;
@@ -333,38 +442,42 @@ const AlkkagiGame = (() => {
   }
 
   function _onPointerDown(e) {
+    if (e.target && e.target.closest && e.target.closest('.alkkagi-header-area')) return;
     if (!_isMyTurn() || isGameOver || isSimulating) return;
+    if (e.type === 'mousedown' && e.button !== undefined && e.button !== 0) return;
 
     const pos = _getLogicalCoords(e);
     const isDev = !!(_context && _context.isDevMode);
     const activeSide = isDev ? currentTurn : mySide;
-    
+
     // 🌟 이미 선택된 기물이 있는 경우 (낙장불입) -> 어디를 클릭하든 해당 기물의 조준 시작
     if (lockedPiece) {
-      e.preventDefault();
+      if (e.cancelable) e.preventDefault();
       e.stopPropagation();
       isDragging = true;
       currentDragPos = { x: pos.x, y: pos.y };
+      _requestRender();
       return;
     }
 
-    // 새로운 내 기물 클릭 탐색 (개발자 모드 시 현재 턴 기물 탐색)
+    // 새로운 내 기물 클릭 탐색 (판 가장자리에 걸린 기물도 오버행 좌표로 정확히 선택)
     const clicked = pieces.find(p => {
       if (p.side !== activeSide || p.isDead || p.isFalling) return false;
-      const d = Math.hypot(p.x - pos.x, p.y - pos.y);
-      return d <= (p.radius + 6);
+      const dx = p.x - pos.x;
+      const dy = p.y - pos.y;
+      const hitR = p.radius + 7;
+      return (dx * dx + dy * dy) <= hitR * hitR;
     });
 
     if (clicked) {
-      e.preventDefault();
+      if (e.cancelable) e.preventDefault();
       e.stopPropagation();
-      
-      // 🌟 낙장불입: 한번 선택하면 발사할 때까지 변경 불가!
+
       lockedPiece = clicked;
       isDragging = true;
       currentDragPos = { x: pos.x, y: pos.y };
+      _requestRender();
 
-      // 🌟 둔탁한 목각 선택 효과음 (playAlkkagiSelect)
       if (typeof Sound !== 'undefined' && Sound.playAlkkagiSelect) {
         Sound.playAlkkagiSelect();
       }
@@ -373,20 +486,26 @@ const AlkkagiGame = (() => {
 
   function _onPointerMove(e) {
     if (!lockedPiece || !isDragging || isSimulating) return;
-    e.preventDefault();
+    if (e.cancelable) e.preventDefault();
     e.stopPropagation();
     currentDragPos = _getLogicalCoords(e);
+    _requestRender();
 
-    // 🌟 상대방에게 내 실시간 드래그 좌표 전송 (60ms 쓰로틀링으로 패킷 지연 및 버퍼 밀림 방지)
+    // 🌟 상대방에게 내 실시간 드래그 좌표 전송 (75ms 쓰로틀 + 미세 중복 좌표 생략)
     const now = performance.now();
-    if (now - lastAimSendTime > 60) {
-      lastAimSendTime = now;
-      P2P.send({
-        type: 'ALKKAGI_AIM_MOVE',
-        pieceId: lockedPiece.id,
-        dragX: currentDragPos.x,
-        dragY: currentDragPos.y
-      });
+    if (now - lastAimSendTime > 75) {
+      const moved = isNaN(lastAimSentX) || Math.hypot(currentDragPos.x - lastAimSentX, currentDragPos.y - lastAimSentY) >= 1.5;
+      if (moved) {
+        lastAimSendTime = now;
+        lastAimSentX = currentDragPos.x;
+        lastAimSentY = currentDragPos.y;
+        P2P.send({
+          type: 'ALKKAGI_AIM_MOVE',
+          pieceId: lockedPiece.id,
+          dragX: currentDragPos.x,
+          dragY: currentDragPos.y
+        });
+      }
     }
   }
 
@@ -398,18 +517,20 @@ const AlkkagiGame = (() => {
 
     isDragging = false;
 
-    if (!currentDragPos) return;
+    if (!currentDragPos) {
+      _requestRender();
+      return;
+    }
 
     const dx = lockedPiece.x - currentDragPos.x;
     const dy = lockedPiece.y - currentDragPos.y;
-    const dist = Math.hypot(dx, dy);
+    const dist = Math.sqrt(dx * dx + dy * dy);
 
-    // 🌟 거리가 8 이상 당겨졌을 때만 발사 (8 미만이면 고정된 상태 유지하여 다시 당길 수 있음)
+    // 🌟 거리가 8 이상 당겨졌을 때만 발사 (8 미만이면 선택 고정 상태 유지)
     if (dist >= 8) {
       const powerRatio = Math.min(1.0, dist / MAX_DRAG_DIST);
       const angle = Math.atan2(dy, dx);
 
-      // 질량 비례 발사 파워 (왕: 44.0, 중기물: 40.0, 쫄병: 38.5)
       let maxLaunchSpeed = 38.5;
       if (lockedPiece.type === 'king') {
         maxLaunchSpeed = 44.0;
@@ -425,7 +546,9 @@ const AlkkagiGame = (() => {
       lockedPiece = null;
       currentDragPos = null;
 
-      _shoot(shootPieceId, vx, vy, powerRatio, true);
+      _shoot(shootPieceId, vx, vy, powerRatio, true, null);
+    } else {
+      _requestRender();
     }
   }
 
@@ -437,43 +560,93 @@ const AlkkagiGame = (() => {
     _onPointerMove(e);
   }
 
-  function _onTouchEnd(e) {
+  function _onTouchEnd() {
     _onPointerUp();
   }
 
   /* ═══════════════════════════════════════════════════════════════
-     발사 및 물리 시뮬레이션 엔진
+     발사 및 고정 타임스텝 결정론적 물리 시뮬레이션 엔진
      ═══════════════════════════════════════════════════════════════ */
-  function _shoot(pieceId, vx, vy, powerRatio, isLocal) {
+  function _packPieceCoords() {
+    return pieces.map(p => [p.id, p.x, p.y, p.isDead ? 1 : 0]);
+  }
+
+  function _applyInitCoords(initPos) {
+    if (!Array.isArray(initPos)) return;
+    for (let i = 0; i < initPos.length; i++) {
+      const row = initPos[i];
+      if (!row || row.length < 4) continue;
+      const lp = pieces.find(p => p.id === row[0]);
+      if (lp) {
+        lp.x = row[1];
+        lp.y = row[2];
+        lp.vx = 0;
+        lp.vy = 0;
+        lp.isDead = !!row[3];
+        lp.isFalling = false;
+        lp.fallProgress = 0;
+        lp.rotation = 0;
+      }
+    }
+  }
+
+  function _shoot(pieceId, vx, vy, powerRatio, isLocal, remoteMeta) {
+    _clearTimers();
+    pendingTurnEnd = null;
+    activeReconcile = null;
+
+    if (!isLocal && remoteMeta && Array.isArray(remoteMeta.initPos)) {
+      // 발사 시점 초기 좌표를 발사자와 비트 단위로 일치시켜 고정 타임스텝 궤적 드리프트 원천 차단
+      _applyInitCoords(remoteMeta.initPos);
+    }
+
     const piece = pieces.find(p => p.id === pieceId);
-    if (!piece) return;
+    if (!piece || piece.isDead) return;
 
     oppAimPieceId = null;
     oppDragPos = null;
 
+    const myShotId = isLocal
+      ? (++shotSeq)
+      : ((remoteMeta && typeof remoteMeta.shotId === 'number') ? remoteMeta.shotId : (++shotSeq));
+    if (myShotId > shotSeq) shotSeq = myShotId;
+    activeShotId = myShotId;
+
+    const initPos = isLocal ? _packPieceCoords() : null;
+
     piece.vx = vx;
     piece.vy = vy;
+    piece.isFalling = false;
+    piece.fallProgress = 0;
     isSimulating = true;
     _isCurrentShotLocal = isLocal;
+    simTicks = 0;
+    physicsAccum = 0;
 
-    if (simSafetyTimer) clearTimeout(simSafetyTimer);
+    // 백그라운드 탭 rAF 중지 등 극단 상황 대비 안전 타이머 (정상 주행은 MAX_SIM_TICKS로 결정론 종료)
     if (isLocal) {
       simSafetyTimer = setTimeout(() => {
-        if (isSimulating) {
-          _forceStopAndEndTurn();
+        if (isSimulating && activeShotId === myShotId) {
+          _fastForwardToRestAndEndTurn();
         }
-      }, 2500);
+      }, 5200);
     } else {
-      // 상대방 샷 수신 시 패킷 유실 대비 3.2초 백업 안전 타이머
       simSafetyTimer = setTimeout(() => {
-        if (isSimulating || currentTurn !== mySide) {
+        if ((isSimulating || currentTurn !== mySide) && activeShotId === myShotId) {
+          _fastForwardRemainingTicks();
           isSimulating = false;
           _isCurrentShotLocal = false;
-          pieces.forEach(p => { p.vx = 0; p.vy = 0; if (p.isFalling) { p.isDead = true; p.isFalling = false; } });
-          currentTurn = (currentTurn === 'cho') ? 'han' : 'cho';
-          _updateTurnUI();
+          if (pendingTurnEnd) {
+            const pte = pendingTurnEnd;
+            pendingTurnEnd = null;
+            _applyTurnEndData(pte);
+          } else {
+            currentTurn = (currentTurn === 'cho') ? 'han' : 'cho';
+            _updateTurnUI();
+            _requestRender();
+          }
         }
-      }, 3200);
+      }, 5600);
     }
 
     if (typeof Sound !== 'undefined' && Sound.playAlkkagiFlick) {
@@ -483,79 +656,69 @@ const AlkkagiGame = (() => {
     if (isLocal) {
       P2P.send({
         type: 'ALKKAGI_SHOOT',
+        shotId: myShotId,
         pieceId: pieceId,
         vx: vx,
         vy: vy,
-        powerRatio: powerRatio
+        powerRatio: powerRatio,
+        initPos: initPos
       });
     }
 
     _updateTurnUI();
+    _requestRender();
   }
 
-  function _startPhysicsLoop() {
-    let lastTime = performance.now();
-
-    function loop(currentTime) {
-      const dt = Math.min((currentTime - lastTime) / 1000, 0.033);
-      lastTime = currentTime;
-
-      _updatePhysics(dt);
-      _renderCanvas();
-
-      animId = requestAnimationFrame(loop);
-    }
-
-    animId = requestAnimationFrame(loop);
-  }
-
-  function _updatePhysics(dt) {
-    if (!isSimulating && pieces.every(p => !p.isFalling)) return;
-
-    const SUB_STEPS = 5;
-    const subDt = dt / SUB_STEPS;
-
-    const FRICTION = 0.88;
-    const LINEAR_DRAG = 0.35;
-
+  // 🌟 단일 60Hz 고정 프레임(내부 4서브스텝) 결정론적 물리 스텝 — 모든 기기에서 동일한 결과 산출
+  function _stepFixedTick(emitSound) {
+    const n = pieces.length;
     let stillMoving = false;
+    let hasFalling = false;
 
     for (let step = 0; step < SUB_STEPS; step++) {
       // 1. 위치 및 감속 갱신
-      pieces.forEach(p => {
-        if (p.isDead) return;
+      for (let i = 0; i < n; i++) {
+        const p = pieces[i];
+        if (p.isDead) continue;
 
         if (p.isFalling) {
-          p.fallProgress += subDt * 3.5;
-          p.rotation += subDt * 9.0;
+          p.fallProgress += FALL_PROGRESS_STEP;
+          p.rotation += FALL_ROT_STEP;
           if (p.fallProgress >= 1.0) {
             p.isDead = true;
             p.isFalling = false;
+            p.fallProgress = 1.0;
+          } else {
+            hasFalling = true;
           }
-          return;
+          continue;
         }
 
-        p.x += p.vx * subDt * 60;
-        p.y += p.vy * subDt * 60;
+        if (p.vx !== 0 || p.vy !== 0) {
+          p.x += p.vx * STEP_MUL;
+          p.y += p.vy * STEP_MUL;
 
-        p.vx *= Math.pow(FRICTION, subDt * 60);
-        p.vy *= Math.pow(FRICTION, subDt * 60);
+          p.vx *= STEP_FRICTION;
+          p.vy *= STEP_FRICTION;
 
-        const curSpd = Math.hypot(p.vx, p.vy);
-        if (curSpd > 0) {
-          const drop = Math.min(curSpd, LINEAR_DRAG * subDt * 60);
-          p.vx -= (p.vx / curSpd) * drop;
-          p.vy -= (p.vy / curSpd) * drop;
+          const curSpd = Math.sqrt(p.vx * p.vx + p.vy * p.vy);
+          if (curSpd > 0) {
+            const drop = curSpd < STEP_DRAG ? curSpd : STEP_DRAG;
+            const scale = (curSpd - drop) / curSpd;
+            p.vx *= scale;
+            p.vy *= scale;
+          }
+
+          const postSpd = Math.sqrt(p.vx * p.vx + p.vy * p.vy);
+          if (postSpd < STOP_SPEED) {
+            p.vx = 0;
+            p.vy = 0;
+          } else {
+            stillMoving = true;
+          }
         }
 
-        if (Math.hypot(p.vx, p.vy) < 0.22) {
-          p.vx = 0;
-          p.vy = 0;
-        } else {
-          stillMoving = true;
-        }
-
-        // 🌟 원목 대국판 턱을 완전히 벗어났을 때 낙하 판정
+        // 원목 대국판 턱을 완전히 벗어났을 때 낙하 판정 (조금이라도 판에 걸쳐 있으면 생존)
         const isOffWoodBoard = (
           p.x + p.radius < BOARD_RECT.minX ||
           p.x - p.radius > BOARD_RECT.maxX ||
@@ -568,28 +731,30 @@ const AlkkagiGame = (() => {
           p.fallProgress = 0;
           p.vx *= 0.25;
           p.vy *= 0.25;
+          hasFalling = true;
 
-          if (typeof Sound !== 'undefined' && Sound.playAlkkagiFall) {
+          if (emitSound && typeof Sound !== 'undefined' && Sound.playAlkkagiFall) {
             Sound.playAlkkagiFall();
           }
         }
-      });
+      }
 
-      // 2. 2D 탄성 충돌 & 비스듬한 굴절 반사 (Approaching Check)
-      for (let i = 0; i < pieces.length; i++) {
+      // 2. 2D 탄성 충돌 & 비스듬한 굴절 반사
+      for (let i = 0; i < n; i++) {
         const p1 = pieces[i];
         if (p1.isDead || p1.isFalling) continue;
 
-        for (let j = i + 1; j < pieces.length; j++) {
+        for (let j = i + 1; j < n; j++) {
           const p2 = pieces[j];
           if (p2.isDead || p2.isFalling) continue;
 
           const dx = p2.x - p1.x;
           const dy = p2.y - p1.y;
-          const dist = Math.hypot(dx, dy);
           const minDist = p1.radius + p2.radius;
+          const distSq = dx * dx + dy * dy;
 
-          if (dist < minDist && dist > 0.0001) {
+          if (distSq < minDist * minDist && distSq > 1e-8) {
+            const dist = Math.sqrt(distSq);
             const nx = dx / dist;
             const ny = dy / dist;
 
@@ -598,7 +763,7 @@ const AlkkagiGame = (() => {
             const relVelAlongNormal = kx * nx + ky * ny;
 
             if (relVelAlongNormal > 0) {
-              const overlap = (minDist - dist);
+              const overlap = minDist - dist;
               p1.x -= nx * overlap * 0.5;
               p1.y -= ny * overlap * 0.5;
               p2.x += nx * overlap * 0.5;
@@ -614,11 +779,13 @@ const AlkkagiGame = (() => {
 
               stillMoving = true;
 
-              const now = performance.now();
-              if (relVelAlongNormal > 0.35 && (now - lastHitSoundTime > 40)) {
-                lastHitSoundTime = now;
-                if (typeof Sound !== 'undefined' && Sound.playAlkkagiHit) {
-                  Sound.playAlkkagiHit(relVelAlongNormal * 0.1);
+              if (emitSound && relVelAlongNormal > 0.35) {
+                const now = performance.now();
+                if (now - lastHitSoundTime > 40) {
+                  lastHitSoundTime = now;
+                  if (typeof Sound !== 'undefined' && Sound.playAlkkagiHit) {
+                    Sound.playAlkkagiHit(relVelAlongNormal * 0.1);
+                  }
                 }
               }
             }
@@ -626,23 +793,25 @@ const AlkkagiGame = (() => {
         }
       }
 
-      // 3. 🌟 접이식 장기판 중앙 쇠경첩(Hinges) 장애물 탄성 충돌 및 반사
-      pieces.forEach(p => {
-        if (p.isDead || p.isFalling) return;
+      // 3. 접이식 장기판 중앙 쇠경첩 장애물 탄성 충돌
+      for (let i = 0; i < n; i++) {
+        const p = pieces[i];
+        if (p.isDead || p.isFalling) continue;
 
-        HINGES.forEach(h => {
-          // 캡슐 형태: 선분 (h.cx - (h.hw - h.r), h.cy) ~ (h.cx + (h.hw - h.r), h.cy)
+        for (let hi = 0; hi < HINGES.length; hi++) {
+          const h = HINGES[hi];
           const segMinX = h.cx - (h.hw - h.r);
           const segMaxX = h.cx + (h.hw - h.r);
-          const closestX = Math.max(segMinX, Math.min(segMaxX, p.x));
+          const closestX = p.x < segMinX ? segMinX : (p.x > segMaxX ? segMaxX : p.x);
           const closestY = h.cy;
 
           const dx = p.x - closestX;
           const dy = p.y - closestY;
-          const dist = Math.hypot(dx, dy);
           const minDist = p.radius + h.r;
+          const distSq = dx * dx + dy * dy;
 
-          if (dist < minDist) {
+          if (distSq < minDist * minDist) {
+            const dist = Math.sqrt(distSq);
             let nx = 0;
             let ny = 0;
             if (dist > 0.0001) {
@@ -656,67 +825,166 @@ const AlkkagiGame = (() => {
             p.x += nx * overlap;
             p.y += ny * overlap;
 
-            // 법선 방향 속도 성분
             const vn = p.vx * nx + p.vy * ny;
             if (vn < 0) {
-              const HINGE_RESTITUTION = 0.88; // 묵직한 메탈 탄성 반발
+              const HINGE_RESTITUTION = 0.88;
               p.vx -= (1 + HINGE_RESTITUTION) * vn * nx;
               p.vy -= (1 + HINGE_RESTITUTION) * vn * ny;
               stillMoving = true;
 
-              const now = performance.now();
-              if (Math.abs(vn) > 0.3 && (now - lastHitSoundTime > 40)) {
-                lastHitSoundTime = now;
-                if (typeof Sound !== 'undefined' && Sound.playAlkkagiHit) {
-                  Sound.playAlkkagiHit(Math.abs(vn) * 0.12);
+              if (emitSound && Math.abs(vn) > 0.3) {
+                const now = performance.now();
+                if (now - lastHitSoundTime > 40) {
+                  lastHitSoundTime = now;
+                  if (typeof Sound !== 'undefined' && Sound.playAlkkagiHit) {
+                    Sound.playAlkkagiHit(Math.abs(vn) * 0.12);
+                  }
                 }
               }
             }
           }
-        });
-      });
+        }
+      }
     }
 
-    const hasFalling = pieces.some(p => p.isFalling);
-
-    if (!stillMoving && !hasFalling && isSimulating) {
-      if (_isCurrentShotLocal) {
-        _finishSimulationAndSwitchTurn();
-      } else {
-        // 상대방이 쏜 샷인 경우: 내 로컬 시뮬레이션 정지 후 턴 전환 대기
-        isSimulating = false;
-        pieces.forEach(p => { p.vx = 0; p.vy = 0; });
-        // 상대방 패킷 지연 대비 0.8초 백업 턴 전환
-        setTimeout(() => {
-          if (currentTurn !== mySide && !isSimulating) {
-            const nextTurn = (currentTurn === 'cho') ? 'han' : 'cho';
-            currentTurn = nextTurn;
-            _updateTurnUI();
-          }
-        }, 800);
+    simTicks++;
+    if (simTicks >= MAX_SIM_TICKS) {
+      for (let i = 0; i < n; i++) {
+        const p = pieces[i];
+        p.vx = 0;
+        p.vy = 0;
+        if (p.isFalling) {
+          p.isDead = true;
+          p.isFalling = false;
+          p.fallProgress = 1.0;
+        }
       }
+      return { stillMoving: false, hasFalling: false };
+    }
+
+    return { stillMoving, hasFalling };
+  }
+
+  function _fastForwardRemainingTicks() {
+    while (simTicks < MAX_SIM_TICKS) {
+      const res = _stepFixedTick(false);
+      if (!res.stillMoving && !res.hasFalling) break;
     }
   }
 
-  function _forceStopAndEndTurn() {
-    if (simSafetyTimer) clearTimeout(simSafetyTimer);
-    simSafetyTimer = null;
-
-    pieces.forEach(p => {
-      p.vx = 0;
-      p.vy = 0;
-      if (p.isFalling) {
-        p.isDead = true;
-        p.isFalling = false;
-      }
-    });
-
+  function _fastForwardToRestAndEndTurn() {
+    _fastForwardRemainingTicks();
     _finishSimulationAndSwitchTurn();
   }
 
+  function _needsActiveLoop() {
+    if (isSimulating || activeReconcile || isDragging || !!oppAimPieceId) return true;
+    for (let i = 0; i < pieces.length; i++) {
+      if (pieces[i].isFalling) return true;
+    }
+    return false;
+  }
+
+  function _requestRender() {
+    isDirty = true;
+    if (animId !== null || isGameOver) return;
+    lastLoopTime = performance.now();
+    animId = requestAnimationFrame(_frameLoop);
+  }
+
+  function _frameLoop(now) {
+    animId = null;
+    const rawDt = Math.max(0, (now - lastLoopTime) / 1000);
+    lastLoopTime = now;
+
+    // 1. 고정 타임스텝 누적 시뮬레이션
+    const hasFallingBefore = pieces.some(p => p.isFalling);
+    if (isSimulating || hasFallingBefore) {
+      // 상대방 턴 종료 패킷이 먼저 도착해 대기 중이면 미세하게 빠르게(1.25x) 따라잡아 체감 지연 제거
+      const catchupScale = (!(_isCurrentShotLocal) && pendingTurnEnd) ? 1.25 : 1.0;
+      physicsAccum += Math.min(rawDt * catchupScale, 0.08);
+      let stepsThisFrame = 0;
+      let lastRes = { stillMoving: true, hasFalling: hasFallingBefore };
+
+      while (physicsAccum >= FIXED_DT && stepsThisFrame < 5) {
+        physicsAccum -= FIXED_DT;
+        lastRes = _stepFixedTick(true);
+        stepsThisFrame++;
+        isDirty = true;
+        if (!lastRes.stillMoving && !lastRes.hasFalling) {
+          physicsAccum = 0;
+          break;
+        }
+      }
+
+      if (stepsThisFrame > 0 && !lastRes.stillMoving && !lastRes.hasFalling && isSimulating) {
+        _onLocalSimSettled();
+      }
+    }
+
+    // 2. 미세 오차(패킷 복구 등 극히 예외 상황) 부드러운 보간 (정상 결정론 주행 시 0px로 미발동)
+    if (activeReconcile) {
+      const elapsed = now - activeReconcile.startTime;
+      const t = Math.min(1, elapsed / activeReconcile.duration);
+      const ease = 1 - Math.pow(1 - t, 3);
+      for (let i = 0; i < activeReconcile.items.length; i++) {
+        const it = activeReconcile.items[i];
+        it.piece.x = it.fromX + (it.toX - it.fromX) * ease;
+        it.piece.y = it.fromY + (it.toY - it.fromY) * ease;
+      }
+      isDirty = true;
+      if (t >= 1) {
+        activeReconcile = null;
+      }
+    }
+
+    // 3. 필요할 때만 캔버스 렌더링 (유휴 시 0% GPU/CPU 사용)
+    if (isDirty) {
+      _renderCanvas();
+      isDirty = false;
+    }
+
+    if (!isGameOver && _needsActiveLoop()) {
+      animId = requestAnimationFrame(_frameLoop);
+    }
+  }
+
+  function _onLocalSimSettled() {
+    if (_isCurrentShotLocal) {
+      _finishSimulationAndSwitchTurn();
+      return;
+    }
+
+    // 상대방 샷 시뮬레이션 완료
+    isSimulating = false;
+    for (let i = 0; i < pieces.length; i++) {
+      pieces[i].vx = 0;
+      pieces[i].vy = 0;
+    }
+
+    // 이미 도착해 대기 중이던 ALKKAGI_TURN_END가 있으면 즉시 이음새 없이 적용
+    if (pendingTurnEnd) {
+      const pte = pendingTurnEnd;
+      pendingTurnEnd = null;
+      _applyTurnEndData(pte);
+      return;
+    }
+
+    // 상대방 턴 종료 패킷 지연/유실 대비 백업 타이머 (정리 가능하도록 핸들 보관)
+    const waitedShotId = activeShotId;
+    if (remoteTurnWaitTimer) clearTimeout(remoteTurnWaitTimer);
+    remoteTurnWaitTimer = setTimeout(() => {
+      remoteTurnWaitTimer = null;
+      if (activeShotId === waitedShotId && currentTurn !== mySide && !isSimulating && !isGameOver) {
+        currentTurn = (currentTurn === 'cho') ? 'han' : 'cho';
+        _updateTurnUI();
+        _requestRender();
+      }
+    }, 1200);
+  }
+
   function _finishSimulationAndSwitchTurn() {
-    if (simSafetyTimer) clearTimeout(simSafetyTimer);
-    simSafetyTimer = null;
+    _clearTimers();
 
     isSimulating = false;
     _isCurrentShotLocal = false;
@@ -725,21 +993,29 @@ const AlkkagiGame = (() => {
     oppAimPieceId = null;
     oppDragPos = null;
 
-    pieces.forEach(p => {
-      p.vx = 0;
-      p.vy = 0;
-    });
+    for (let i = 0; i < pieces.length; i++) {
+      pieces[i].vx = 0;
+      pieces[i].vy = 0;
+    }
 
     const choCount = pieces.filter(p => p.side === 'cho' && !p.isDead).length;
     const hanCount = pieces.filter(p => p.side === 'han' && !p.isDead).length;
 
+    const packedPieces = pieces.map(p => ({
+      id: p.id, side: p.side, type: p.type,
+      x: p.x, y: p.y, isDead: p.isDead
+    }));
+
     if (hanCount === 0 && choCount > 0) {
+      P2P.send({ type: 'ALKKAGI_TURN_END', shotId: activeShotId, nextTurn: currentTurn, pieces: packedPieces });
       _finishGame(mySide === 'cho', '한(漢)의 모든 기물을 떨어뜨려 초(楚) 승리!');
       return;
     } else if (choCount === 0 && hanCount > 0) {
+      P2P.send({ type: 'ALKKAGI_TURN_END', shotId: activeShotId, nextTurn: currentTurn, pieces: packedPieces });
       _finishGame(mySide === 'han', '초(楚)의 모든 기물을 떨어뜨려 한(漢) 승리!');
       return;
     } else if (choCount === 0 && hanCount === 0) {
+      P2P.send({ type: 'ALKKAGI_TURN_END', shotId: activeShotId, nextTurn: currentTurn, pieces: packedPieces });
       _finishGame(false, '모든 기물이 떨어져 무승부입니다!');
       return;
     }
@@ -749,14 +1025,70 @@ const AlkkagiGame = (() => {
 
     P2P.send({
       type: 'ALKKAGI_TURN_END',
+      shotId: activeShotId,
       nextTurn: nextTurn,
-      pieces: pieces.map(p => ({
-        id: p.id, side: p.side, type: p.type,
-        x: p.x, y: p.y, isDead: p.isDead
-      }))
+      pieces: packedPieces
     });
 
     _updateTurnUI();
+    _requestRender();
+  }
+
+  function _applyTurnEndData(data) {
+    _clearTimers();
+    isSimulating = false;
+    _isCurrentShotLocal = false;
+    lockedPiece = null;
+    oppAimPieceId = null;
+    oppDragPos = null;
+
+    if (Array.isArray(data.pieces)) {
+      const reconcileItems = [];
+      for (let i = 0; i < data.pieces.length; i++) {
+        const dp = data.pieces[i];
+        const lp = pieces.find(p => p.id === dp.id);
+        if (!lp) continue;
+        lp.vx = 0;
+        lp.vy = 0;
+        lp.isDead = !!dp.isDead;
+        lp.isFalling = false;
+        lp.fallProgress = lp.isDead ? 1 : 0;
+
+        const diff = Math.hypot(dp.x - lp.x, dp.y - lp.y);
+        if (diff > 0.08 && diff < 60 && !lp.isDead) {
+          // 극히 드문 부동소수점·패킷 오차 시에도 순간이동 없이 110ms 부드러운 보간
+          reconcileItems.push({ piece: lp, fromX: lp.x, fromY: lp.y, toX: dp.x, toY: dp.y });
+        } else {
+          lp.x = dp.x;
+          lp.y = dp.y;
+        }
+      }
+      if (reconcileItems.length > 0) {
+        activeReconcile = {
+          startTime: performance.now(),
+          duration: 110,
+          items: reconcileItems
+        };
+      }
+    }
+
+    const choRemains = pieces.filter(p => p.side === 'cho' && !p.isDead).length;
+    const hanRemains = pieces.filter(p => p.side === 'han' && !p.isDead).length;
+
+    if (hanRemains === 0 && choRemains > 0) {
+      _finishGame(mySide === 'cho', '한(漢)의 모든 기물을 떨어뜨려 초(楚) 승리!');
+      return;
+    } else if (choRemains === 0 && hanRemains > 0) {
+      _finishGame(mySide === 'han', '초(楚)의 모든 기물을 떨어뜨려 한(漢) 승리!');
+      return;
+    } else if (choRemains === 0 && hanRemains === 0) {
+      _finishGame(false, '모든 기물이 떨어져 무승부입니다!');
+      return;
+    }
+
+    if (data.nextTurn) currentTurn = data.nextTurn;
+    _updateTurnUI();
+    _requestRender();
   }
 
   function _resign(isLocal) {
@@ -772,7 +1104,8 @@ const AlkkagiGame = (() => {
   function _finishGame(iWon, reason) {
     if (isGameOver) return;
     isGameOver = true;
-    if (simSafetyTimer) clearTimeout(simSafetyTimer);
+    _clearTimers();
+    _renderCanvas();
 
     if (typeof Sound !== 'undefined') {
       if (iWon && Sound.playWin) Sound.playWin();
@@ -786,35 +1119,42 @@ const AlkkagiGame = (() => {
 
   function _updateTurnUI() {
     const turnLabel = document.getElementById('ak-turn-label');
-    const turnText  = document.getElementById('ak-turn-text');
-    const isDev = !!(_context && _context.isDevMode);
-    const isMine = _isMyTurn();
-    const oppName = (players.length >= 2)
-      ? (players.find(p => String(p.id) !== String(myId))?.name || '상대방')
-      : '상대방';
-
-    const currentTurnName = (currentTurn === 'cho') ? '초(楚, 청)' : '한(漢, 홍)';
+    const turnText = document.getElementById('ak-turn-text');
+    const { isMySideTurn, labelText, turnIdx } = _getTurnDisplayInfo();
 
     if (turnLabel) {
-      turnLabel.className = 'turn-label ' + (isMine ? 'my-turn' : 'opp-turn');
+      turnLabel.className = 'turn-label ' + (isMySideTurn ? 'my-turn' : 'opp-turn');
     }
     if (turnText) {
-      turnText.textContent = isDev ? `${currentTurnName} 턴` : (isMine ? '내 턴' : `${oppName} 턴`);
+      turnText.textContent = labelText;
     }
 
     if (window.App && typeof window.App.updateInGameTurn === 'function') {
-      const turnIdx = (currentTurn === 'cho') ? 0 : 1;
       window.App.updateInGameTurn(turnIdx);
     }
   }
 
   /* ═══════════════════════════════════════════════════════════════
-     캔버스 렌더링 엔진 (실시간 상대방 조준 & 신규 게이지 비주얼)
+     캔버스 렌더링 엔진 (오프스크린 보드 캐시 + 플랫 그림자 + 오버행 렌더링)
      ═══════════════════════════════════════════════════════════════ */
   function _renderCanvas() {
-    if (!ctx) return;
+    if (!ctx || !canvasPixelW || !canvasPixelH) return;
 
-    ctx.clearRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
+    if (!boardCacheValid) {
+      _rebuildBoardCache();
+    }
+
+    // 1. 정적 원목판 오프스크린 캐시 1회 복사 (모바일 렌더링 비용 극소화)
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.clearRect(0, 0, canvasPixelW, canvasPixelH);
+    if (boardCacheCanvas && boardCacheValid) {
+      ctx.drawImage(boardCacheCanvas, 0, 0);
+    }
+
+    // 2. 논리 좌표 변환 적용
+    const scaleX = canvasPixelW / RENDER_W;
+    const scaleY = canvasPixelH / RENDER_H;
+    ctx.setTransform(scaleX, 0, 0, scaleY, -RENDER_X * scaleX, -RENDER_Y * scaleY);
 
     ctx.save();
 
@@ -823,89 +1163,89 @@ const AlkkagiGame = (() => {
       ctx.rotate(Math.PI);
     }
 
-    // 2. 도톰한 3D 입체 원목 대국판
-    _drawWoodenBoard();
+    if (!boardCacheValid) {
+      _drawWoodenBoard(ctx);
+    }
 
-    // 3. 기물 렌더링
+    // 3. 기물 렌더링 (판 가장자리에 걸쳐 있어도 오버행 영역까지 온전히 표시)
     _drawPieces();
 
-    // 4. 🌟 내 조준 상태 렌더링
+    // 4. 내 조준 상태 렌더링
     if (lockedPiece) {
       if (isDragging && currentDragPos) {
-        _drawAimingIndicator(lockedPiece, currentDragPos, false);
+        _drawAimingIndicator(lockedPiece, currentDragPos);
       } else {
-        // 선택되었으나 아직 안 당겼을 때: 중심 가이드 원 표시
         _drawSelectedPieceGuide(lockedPiece);
       }
     }
 
-    // 5. 🌟 상대방 실시간 조준 상태 렌더링
+    // 5. 상대방 실시간 조준 상태 렌더링
     if (oppAimPieceId && oppDragPos && currentTurn !== mySide) {
       const oppPiece = pieces.find(p => p.id === oppAimPieceId);
       if (oppPiece && !oppPiece.isDead) {
-        _drawAimingIndicator(oppPiece, oppDragPos, true);
+        _drawAimingIndicator(oppPiece, oppDragPos);
       }
     }
 
     ctx.restore();
   }
 
-  function _drawWoodenBoard() {
+  function _drawWoodenBoard(targetCtx) {
     const bx = BOARD_RECT.minX;
     const by = BOARD_RECT.minY;
     const bw = BOARD_WIDTH;
     const bh = BOARD_HEIGHT;
 
-    ctx.save();
+    targetCtx.save();
 
-    // 보드 프레임 & 캔버스 외곽 하드 잉크 보더
-    ctx.fillStyle = '#111111';
-    _fillRoundedRect(ctx, bx - 4, by - 4, bw + 12, bh + 12, 10);
+    // 보드 프레임 & 외곽 하드 잉크 보더
+    targetCtx.fillStyle = '#111111';
+    _fillRoundedRect(targetCtx, bx - 4, by - 4, bw + 12, bh + 12, 10);
 
-    ctx.fillStyle = '#c99a61';
-    _fillRoundedRect(ctx, bx - 6, by - 6, bw + 12, bh + 12, 10);
+    targetCtx.fillStyle = '#c99a61';
+    _fillRoundedRect(targetCtx, bx - 6, by - 6, bw + 12, bh + 12, 10);
 
-    ctx.strokeStyle = '#111111';
-    ctx.lineWidth = 2.5;
-    _strokeRoundedRect(ctx, bx - 6, by - 6, bw + 12, bh + 12, 10);
+    targetCtx.strokeStyle = '#111111';
+    targetCtx.lineWidth = 2.5;
+    _strokeRoundedRect(targetCtx, bx - 6, by - 6, bw + 12, bh + 12, 10);
 
-    ctx.restore();
+    targetCtx.restore();
 
-    ctx.fillStyle = '#f5d88c';
-    _fillRoundedRect(ctx, bx, by, bw, bh, 6);
+    targetCtx.fillStyle = '#f5d88c';
+    _fillRoundedRect(targetCtx, bx, by, bw, bh, 6);
 
-    ctx.strokeStyle = '#111111';
-    ctx.lineWidth = 1.25;
-    ctx.beginPath();
+    targetCtx.strokeStyle = '#111111';
+    targetCtx.lineWidth = 1.25;
+    targetCtx.beginPath();
 
     for (let r = 0; r < 10; r++) {
       const y = by + 25 + r * 46.67;
-      ctx.moveTo(bx + 25, y);
-      ctx.lineTo(bx + 395, y);
+      targetCtx.moveTo(bx + 25, y);
+      targetCtx.lineTo(bx + 395, y);
     }
 
     for (let c = 0; c < 9; c++) {
       const x = bx + 25 + c * 46.25;
-      ctx.moveTo(x, by + 25);
-      ctx.lineTo(x, by + 445);
+      targetCtx.moveTo(x, by + 25);
+      targetCtx.lineTo(x, by + 445);
     }
 
     // 한 궁성 X선
-    ctx.moveTo(bx + 25 + 3 * 46.25, by + 25);
-    ctx.lineTo(bx + 25 + 5 * 46.25, by + 25 + 2 * 46.67);
-    ctx.moveTo(bx + 25 + 5 * 46.25, by + 25);
-    ctx.lineTo(bx + 25 + 3 * 46.25, by + 25 + 2 * 46.67);
+    targetCtx.moveTo(bx + 25 + 3 * 46.25, by + 25);
+    targetCtx.lineTo(bx + 25 + 5 * 46.25, by + 25 + 2 * 46.67);
+    targetCtx.moveTo(bx + 25 + 5 * 46.25, by + 25);
+    targetCtx.lineTo(bx + 25 + 3 * 46.25, by + 25 + 2 * 46.67);
 
     // 초 궁성 X선
-    ctx.moveTo(bx + 25 + 3 * 46.25, by + 25 + 7 * 46.67);
-    ctx.lineTo(bx + 25 + 5 * 46.25, by + 445);
-    ctx.moveTo(bx + 25 + 5 * 46.25, by + 25 + 7 * 46.67);
-    ctx.lineTo(bx + 25 + 3 * 46.25, by + 445);
+    targetCtx.moveTo(bx + 25 + 3 * 46.25, by + 25 + 7 * 46.67);
+    targetCtx.lineTo(bx + 25 + 5 * 46.25, by + 445);
+    targetCtx.moveTo(bx + 25 + 5 * 46.25, by + 25 + 7 * 46.67);
+    targetCtx.lineTo(bx + 25 + 3 * 46.25, by + 445);
 
-    ctx.stroke();
+    targetCtx.stroke();
 
-    ctx.lineWidth = 2.5;
-    ctx.strokeRect(bx + 25, by + 25, 370, 420);
+    targetCtx.lineWidth = 2.5;
+    targetCtx.strokeRect(bx + 25, by + 25, 370, 420);
 
     const starPoints = [
       { r: 2, c: 1 }, { r: 2, c: 7 },
@@ -914,47 +1254,46 @@ const AlkkagiGame = (() => {
       { r: 7, c: 1 }, { r: 7, c: 7 }
     ];
 
-    ctx.lineWidth = 1.6;
+    targetCtx.lineWidth = 1.6;
     starPoints.forEach(p => {
       const sx = bx + 25 + p.c * 46.25;
       const sy = by + 25 + p.r * 46.67;
-      ctx.beginPath();
-      ctx.moveTo(sx - 4, sy);
-      ctx.lineTo(sx + 4, sy);
-      ctx.moveTo(sx, sy - 4);
-      ctx.lineTo(sx, sy + 4);
-      ctx.stroke();
+      targetCtx.beginPath();
+      targetCtx.moveTo(sx - 4, sy);
+      targetCtx.lineTo(sx + 4, sy);
+      targetCtx.moveTo(sx, sy - 4);
+      targetCtx.lineTo(sx, sy + 4);
+      targetCtx.stroke();
     });
 
-    // 접이식 장기판 중앙 접힌 자국 (단색 선)
+    // 접이식 장기판 중앙 접힌 자국
     const cy = by + 235;
-    ctx.fillStyle = '#d4a65a';
-    ctx.fillRect(bx, cy - 2, bw, 4);
+    targetCtx.fillStyle = '#d4a65a';
+    targetCtx.fillRect(bx, cy - 2, bw, 4);
 
-    ctx.beginPath();
-    ctx.moveTo(bx, cy);
-    ctx.lineTo(bx + bw, cy);
-    ctx.strokeStyle = '#111111';
-    ctx.lineWidth = 1.4;
-    ctx.stroke();
+    targetCtx.beginPath();
+    targetCtx.moveTo(bx, cy);
+    targetCtx.lineTo(bx + bw, cy);
+    targetCtx.strokeStyle = '#111111';
+    targetCtx.lineWidth = 1.4;
+    targetCtx.stroke();
 
-    ctx.beginPath();
-    ctx.moveTo(bx, cy + 1.5);
-    ctx.lineTo(bx + bw, cy + 1.5);
-    ctx.strokeStyle = '#fef3c7';
-    ctx.lineWidth = 0.9;
-    ctx.stroke();
+    targetCtx.beginPath();
+    targetCtx.moveTo(bx, cy + 1.5);
+    targetCtx.lineTo(bx + bw, cy + 1.5);
+    targetCtx.strokeStyle = '#fef3c7';
+    targetCtx.lineWidth = 0.9;
+    targetCtx.stroke();
 
-    // 좌우 2번째 칸 중앙 쇠클립 / 경첩 렌더링
+    // 좌우 2번째 칸 중앙 쇠경첩 렌더링
     HINGES.forEach(h => {
-      _drawMetalHinge(ctx, h.cx, h.cy, h.hw, h.hh, h.r);
+      _drawMetalHinge(targetCtx, h.cx, h.cy, h.hw, h.hh, h.r);
     });
   }
 
   function _drawMetalHinge(context, cx, cy, hw, hh, r) {
     context.save();
 
-    // 하드 잉크 그림자 + 단색 경첩
     context.fillStyle = '#111111';
     _fillRoundedRect(context, cx - hw + 1.5, cy - hh + 1.5, hw * 2, hh * 2, r);
 
@@ -1009,8 +1348,12 @@ const AlkkagiGame = (() => {
   }
 
   function _drawPieces() {
-    pieces.forEach(p => {
-      if (p.isDead) return;
+    const isHan = (mySide === 'han');
+    const shOff = isHan ? -2.2 : 2.2;
+
+    for (let i = 0; i < pieces.length; i++) {
+      const p = pieces[i];
+      if (p.isDead) continue;
 
       ctx.save();
       ctx.translate(p.x, p.y);
@@ -1021,13 +1364,14 @@ const AlkkagiGame = (() => {
         ctx.rotate(p.rotation);
         ctx.globalAlpha = Math.max(0, 1.0 - p.fallProgress);
       } else {
-        ctx.shadowColor = 'rgba(17, 17, 17, 0.35)';
-        ctx.shadowBlur = 0;
-        ctx.shadowOffsetX = 2;
-        ctx.shadowOffsetY = 2;
+        // 모바일 GPU 부하 주범인 ctx.shadowColor 대신 초경량 단색 원형 드롭 섀도우 사용
+        ctx.fillStyle = 'rgba(17, 17, 17, 0.28)';
+        ctx.beginPath();
+        ctx.arc(shOff, shOff, p.radius * 0.96, 0, Math.PI * 2);
+        ctx.fill();
       }
 
-      if (mySide === 'han') {
+      if (isHan) {
         ctx.rotate(Math.PI);
       }
 
@@ -1049,10 +1393,9 @@ const AlkkagiGame = (() => {
       }
 
       ctx.restore();
-    });
+    }
   }
 
-  /* 🌟 선택된 기물 기본 가이드 링 (아직 당기기 전) */
   function _drawSelectedPieceGuide(p) {
     ctx.save();
     ctx.beginPath();
@@ -1063,11 +1406,10 @@ const AlkkagiGame = (() => {
     ctx.restore();
   }
 
-  /* 🌟 조준 시 당긴 만큼 점점 커지는 깔끔한 고리 (흰색 반투명 채움 X) + 방향 화살표 */
-  function _drawAimingIndicator(p, dragPos, isOpponent) {
+  function _drawAimingIndicator(p, dragPos) {
     const dx = p.x - dragPos.x;
     const dy = p.y - dragPos.y;
-    const dist = Math.hypot(dx, dy);
+    const dist = Math.sqrt(dx * dx + dy * dy);
 
     if (dist < 4) {
       _drawSelectedPieceGuide(p);
@@ -1075,11 +1417,10 @@ const AlkkagiGame = (() => {
     }
 
     const powerRatio = Math.min(1.0, dist / MAX_DRAG_DIST);
-    const angle = Math.atan2(dy, dx); // 발사 방향 각도
+    const angle = Math.atan2(dy, dx);
 
     ctx.save();
 
-    // 1. 최대 파워 외곽 기준선 (점선 가이드 링)
     ctx.beginPath();
     ctx.arc(p.x, p.y, GAUGE_MAX_RADIUS, 0, Math.PI * 2);
     ctx.strokeStyle = 'rgba(17, 17, 17, 0.35)';
@@ -1088,7 +1429,6 @@ const AlkkagiGame = (() => {
     ctx.stroke();
     ctx.setLineDash([]);
 
-    // 2. 🌟 당기는 힘(powerRatio)에 따라 기물 둘레에서부터 점점 커지는 깔끔한 고리
     const ringRadius = (p.radius + 4) + (GAUGE_MAX_RADIUS - (p.radius + 4)) * powerRatio;
     ctx.beginPath();
     ctx.arc(p.x, p.y, ringRadius, 0, Math.PI * 2);
@@ -1096,7 +1436,6 @@ const AlkkagiGame = (() => {
     ctx.lineWidth = 2.6;
     ctx.stroke();
 
-    // 3. 조준 반대 방향 슬링샷 당김 점선
     ctx.beginPath();
     ctx.moveTo(p.x, p.y);
     ctx.lineTo(dragPos.x, dragPos.y);
@@ -1106,7 +1445,6 @@ const AlkkagiGame = (() => {
     ctx.stroke();
     ctx.setLineDash([]);
 
-    // 4. 🌟 콤팩트한 벡터 조준 화살표
     const arrowStartDist = GAUGE_MAX_RADIUS + 4;
     const arrowLen = 14 + powerRatio * 22;
     const arrowColor = (p.side === 'cho') ? '#0070f3' : '#e53e3e';
@@ -1124,7 +1462,6 @@ const AlkkagiGame = (() => {
     ctx.lineTo(arrowStartDist + arrowLen, 0);
     ctx.stroke();
 
-    // 콤팩트 화살촉 삼각형
     const tipX = arrowStartDist + arrowLen;
     const headSize = 7 + powerRatio * 3;
     ctx.beginPath();
@@ -1135,7 +1472,6 @@ const AlkkagiGame = (() => {
     ctx.fill();
 
     ctx.restore();
-
     ctx.restore();
   }
 
@@ -1155,23 +1491,33 @@ const AlkkagiGame = (() => {
       case 'ALKKAGI_AIM_MOVE':
         oppAimPieceId = data.pieceId;
         oppDragPos = { x: data.dragX, y: data.dragY };
+        _requestRender();
         break;
 
       case 'ALKKAGI_SHOOT':
         oppAimPieceId = null;
         oppDragPos = null;
-        _shoot(data.pieceId, data.vx, data.vy, data.powerRatio, false);
+        _shoot(data.pieceId, data.vx, data.vy, data.powerRatio, false, {
+          shotId: data.shotId,
+          initPos: data.initPos
+        });
         break;
 
       case 'ALKKAGI_TURN_END':
-        if (simSafetyTimer) clearTimeout(simSafetyTimer);
-        simSafetyTimer = null;
-        isSimulating = false;
-        _isCurrentShotLocal = false;
-        lockedPiece = null;
-        oppAimPieceId = null;
-        oppDragPos = null;
+        // 이미 지난 오래된 샷의 지연 패킷은 무시
+        if (typeof data.shotId === 'number' && activeShotId > 0 && data.shotId < activeShotId) {
+          break;
+        }
+        // 아직 로컬 결정론 시뮬레이션이 진행 중이면 강제 중단/순간이동하지 않고 종료 직후 자연 적용
+        if (isSimulating && !_isCurrentShotLocal) {
+          pendingTurnEnd = data;
+          _requestRender();
+          break;
+        }
+        _applyTurnEndData(data);
+        break;
 
+      case 'ALKKAGI_SYNC':
         if (data.pieces) {
           data.pieces.forEach(dp => {
             const lp = pieces.find(p => p.id === dp.id);
@@ -1185,41 +1531,9 @@ const AlkkagiGame = (() => {
             }
           });
         }
-
-        // 승패 판정
-        const choRemains = pieces.filter(p => p.side === 'cho' && !p.isDead).length;
-        const hanRemains = pieces.filter(p => p.side === 'han' && !p.isDead).length;
-
-        if (hanRemains === 0 && choRemains > 0) {
-          _finishGame(mySide === 'cho', '한(漢)의 모든 기물을 떨어뜨려 초(楚) 승리!');
-          return;
-        } else if (choRemains === 0 && hanRemains > 0) {
-          _finishGame(mySide === 'han', '초(楚)의 모든 기물을 떨어뜨려 한(漢) 승리!');
-          return;
-        } else if (choRemains === 0 && hanRemains === 0) {
-          _finishGame(false, '모든 기물이 떨어져 무승부입니다!');
-          return;
-        }
-
-        if (data.nextTurn) currentTurn = data.nextTurn;
-        _updateTurnUI();
-        break;
-
-      case 'ALKKAGI_SYNC':
-        if (data.pieces) {
-          data.pieces.forEach(dp => {
-            const lp = pieces.find(p => p.id === dp.id);
-            if (lp) {
-              lp.x = dp.x;
-              lp.y = dp.y;
-              lp.vx = 0;
-              lp.vy = 0;
-              lp.isDead = dp.isDead;
-            }
-          });
-        }
         if (data.currentTurn) currentTurn = data.currentTurn;
         _updateTurnUI();
+        _requestRender();
         break;
 
       case 'ALKKAGI_RESIGN':
@@ -1230,6 +1544,7 @@ const AlkkagiGame = (() => {
         if (data.pieces) pieces = data.pieces;
         if (data.currentTurn) currentTurn = data.currentTurn;
         _updateTurnUI();
+        _requestRender();
         break;
     }
   }
@@ -1250,23 +1565,54 @@ const AlkkagiGame = (() => {
   }
 
   function destroy() {
-    if (animId) {
+    if (animId !== null) {
       cancelAnimationFrame(animId);
       animId = null;
     }
-    if (simSafetyTimer) {
-      clearTimeout(simSafetyTimer);
-      simSafetyTimer = null;
+    _clearTimers();
+    if (_resizeObs) {
+      try { _resizeObs.disconnect(); } catch (_) {}
+      _resizeObs = null;
+    }
+    if (_wrapEl) {
+      _wrapEl.removeEventListener('mousedown', _onPointerDown);
+      _wrapEl.removeEventListener('touchstart', _onTouchStart);
+      _wrapEl = null;
     }
     window.removeEventListener('resize', _adjustCanvasSize);
     window.removeEventListener('mousemove', _onPointerMove);
     window.removeEventListener('mouseup', _onPointerUp);
     window.removeEventListener('touchmove', _onTouchMove);
     window.removeEventListener('touchend', _onTouchEnd);
+    window.removeEventListener('touchcancel', _onTouchEnd);
+
+    boardCacheCanvas = null;
+    boardCacheCtx = null;
+    boardCacheValid = false;
 
     P2P.offMessage(_onMessage);
     isGameOver = true;
   }
 
-  return { init, destroy, sendSnapshotTo };
+  return {
+    init,
+    destroy,
+    sendSnapshotTo,
+    // 테스트 전용 결정론/좌표 검증 훅
+    _debug: {
+      CONSTANTS: {
+        BOARD_MARGIN, BOARD_WIDTH, BOARD_HEIGHT,
+        CANVAS_WIDTH, CANVAS_HEIGHT,
+        VIEW_X, VIEW_Y, VIEW_W, VIEW_H,
+        RENDER_BLEED, RENDER_X, RENDER_Y, RENDER_W, RENDER_H,
+        BOARD_RECT, FIXED_DT, SUB_STEPS, MAX_SIM_TICKS
+      },
+      getPieces: () => pieces,
+      getState: () => ({ currentTurn, mySide, isSimulating, simTicks, activeShotId, hasPendingTurnEnd: !!pendingTurnEnd, hasActiveReconcile: !!activeReconcile }),
+      stepFixedTick: (emitSound) => _stepFixedTick(emitSound),
+      shoot: (id, vx, vy, pr, isLocal, meta) => _shoot(id, vx, vy, pr, isLocal, meta),
+      forceLocalSettle: () => { _fastForwardRemainingTicks(); _onLocalSimSettled(); },
+      renderNow: () => { _adjustCanvasSize(); _renderCanvas(); }
+    }
+  };
 })();

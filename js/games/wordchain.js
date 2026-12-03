@@ -39,6 +39,7 @@ const WordchainGame = (() => {
   let timerInterval = null;
   let lastTickTime = 0;
   let isValidating = false;
+  let isRoundEnding = false;
 
   let currentRound = 1;
   let roundWins    = {}; // { [playerId]: winCount }
@@ -66,6 +67,7 @@ const WordchainGame = (() => {
     gameOver = false;
     currentTurnIndex = 0;
     isValidating = false;
+    isRoundEnding = false;
     totalTimeLeft = TOTAL_GAME_TIME;
     currentRound = 1;
 
@@ -122,13 +124,13 @@ const WordchainGame = (() => {
           <div class="wordchain-chain" id="wc-chain"></div>
         </div>
 
-        <!-- 🌟 하단 내가 입력할 독립 텍스트 필드 -->
-        <div class="wc-bottom-input-bar card hidden" id="wc-bottom-input-bar">
+        <!-- 🌟 하단 입력 텍스트 필드 (내 턴: 단어 제출 / 다른 사람 턴: 미리 입력 & 전송 시 채팅 발송) -->
+        <div class="wc-bottom-input-bar card" id="wc-bottom-input-bar">
           <div class="wc-input-inner">
             <input type="text" id="wc-input" class="wc-user-input"
               placeholder="단어를 입력하세요..."
-              autocomplete="off" spellcheck="false" disabled />
-            <button type="button" class="btn btn-primary" id="wc-submit" disabled>
+              autocomplete="off" spellcheck="false" />
+            <button type="button" class="btn btn-primary" id="wc-submit">
               <i class="fa-solid fa-paper-plane"></i>
               <span>전송</span>
             </button>
@@ -141,11 +143,14 @@ const WordchainGame = (() => {
     const submit = container.querySelector('#wc-submit');
 
     submit.addEventListener('click', _handleSubmit);
-    input.addEventListener('keydown', e => { if (e.key === 'Enter') _handleSubmit(); });
+    input.addEventListener('keydown', e => {
+      if (e.key === 'Enter' && !e.isComposing) _handleSubmit();
+    });
 
     _renderChain();
     _updateStageDisplay();
     _updateTurnUI();
+    _updateSidebarWins();
 
     if (typeof Sound !== 'undefined') {
       Sound.startBgm('wordchain');
@@ -173,12 +178,37 @@ const WordchainGame = (() => {
   }
 
   async function _handleSubmit() {
-    if (!_isMyTurn() || gameOver || isValidating) return;
+    if (gameOver || isValidating) return;
     const input = document.getElementById('wc-input');
     const submit = document.getElementById('wc-submit');
     if (!input) return;
     const rawVal = input.value.trim();
     if (!rawVal) return;
+
+    // 내 턴이 아니거나 라운드 전환 대기 중일 때 전송하면 인게임 채팅으로 발송 (단어 판정 X)
+    if (!_isMyTurn() || isRoundEnding) {
+      let sent = false;
+      if (window.App && typeof window.App.sendGameChatText === 'function') {
+        sent = window.App.sendGameChatText(rawVal) !== false;
+      } else if (typeof P2P !== 'undefined' && typeof P2P.send === 'function') {
+        const now = new Date();
+        const timeStr = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+        P2P.send({
+          type: 'chat_msg',
+          senderId: P2P.getMyId ? P2P.getMyId() : (_context.myId || 'me'),
+          senderName: _context.myNickname || '나',
+          isHost: P2P.isHost ? P2P.isHost() : false,
+          text: rawVal,
+          time: timeStr
+        });
+        sent = true;
+      }
+      if (sent) {
+        input.value = '';
+        input.focus();
+      }
+      return;
+    }
 
     const lastChar = lastWord[lastWord.length - 1];
     const dueumChar = DUEUM_MAP[lastChar];
@@ -418,20 +448,21 @@ const WordchainGame = (() => {
     if (text)  text.textContent = isMine ? '내 턴' : `${curPlayer ? curPlayer.name : '상대'} 턴`;
 
     if (inputBar) {
-      inputBar.classList.toggle('hidden', !isMine || gameOver);
+      inputBar.classList.toggle('hidden', gameOver);
+      inputBar.classList.toggle('is-chat-mode', !isMine && !gameOver);
     }
 
     if (input) {
-      input.disabled = !isMine || gameOver;
-      input.placeholder = '단어를 입력하세요...';
-      if (isMine && !gameOver) {
+      input.disabled = gameOver;
+      input.placeholder = isMine ? '단어를 입력하세요...' : '채팅 입력 또는 다음 단어 미리 입력...';
+      if (gameOver) {
         input.value = '';
-        setTimeout(() => input.focus(), 80);
-      } else {
-        input.value = '';
+      } else if (isMine) {
+        // 미리 입력해 둔 텍스트를 유지한 채 포커스만 이동
+        setTimeout(() => input.focus(), 60);
       }
     }
-    if (submit) submit.disabled = !isMine || gameOver;
+    if (submit) submit.disabled = gameOver || (isMine && isValidating);
   }
 
   /* ── 실시간 턴 타이머 ── */
@@ -621,6 +652,7 @@ const WordchainGame = (() => {
   /* ── 라운드 종료 처리 ── */
   function _handleRoundEnd(iWon, winnerId, loserName) {
     _stopTimer();
+    isRoundEnding = true;
     const myId     = _context.myId || '';
     const myName   = _context.myNickname || '나';
 
@@ -657,9 +689,15 @@ const WordchainGame = (() => {
     const inputBar = document.getElementById('wc-bottom-input-bar');
     const input    = document.getElementById('wc-input');
     const submit   = document.getElementById('wc-submit');
-    if (inputBar) inputBar.classList.add('hidden');
-    if (input)  input.disabled  = true;
-    if (submit) submit.disabled = true;
+    if (inputBar) {
+      inputBar.classList.remove('hidden');
+      inputBar.classList.add('is-chat-mode');
+    }
+    if (input)  {
+      input.disabled = false;
+      input.placeholder = '채팅 입력...';
+    }
+    if (submit) submit.disabled = false;
 
     // 호스트가 다음 라운드 또는 최종 결과 발행
     if (P2P.isHost()) {
@@ -708,6 +746,7 @@ const WordchainGame = (() => {
     currentTurnIndex = 0;
     totalTimeLeft    = TOTAL_GAME_TIME;
     isValidating     = false;
+    isRoundEnding    = false;
 
     const initialWord = startWord || START_WORDS[Math.floor(Math.random() * START_WORDS.length)];
     usedWords.add(initialWord);
@@ -721,14 +760,6 @@ const WordchainGame = (() => {
     _updateRoundBadge();
     _clearStageNotice(); // 🌟 이전 라운드 알림판 완벽 제거!
 
-    const isMine = _isMyTurn();
-    const inputBar = document.getElementById('wc-bottom-input-bar');
-    const input    = document.getElementById('wc-input');
-    const submit   = document.getElementById('wc-submit');
-    if (inputBar) inputBar.classList.toggle('hidden', !isMine || gameOver);
-    if (input)  { input.disabled  = !isMine; input.value = ''; }
-    if (submit) submit.disabled = !isMine;
-
     if (typeof Sound !== 'undefined') Sound.startBgm('wordchain');
     _startTurnTimer();
   }
@@ -739,21 +770,12 @@ const WordchainGame = (() => {
   }
 
   function _updateSidebarWins() {
+    // 프로필 카드 점수 배지 표시 제거
     playersList.forEach((p, idx) => {
       const item = document.getElementById(`gsp-item-${idx}`);
       if (!item) return;
-      const wins = roundWins[p.id] || 0;
-      const score = playerScores[p.id] || 0;
-      let badge = item.querySelector('.gsp-win-count-badge');
-      if (!badge) {
-        badge = document.createElement('span');
-        badge.className = 'gsp-win-count-badge';
-        const meta = item.querySelector('.gsp-meta');
-        if (meta) meta.appendChild(badge);
-      }
-      // 🌟 점수와 승리 수 함께 표시
-      badge.innerHTML = `<i class="fa-solid fa-star"></i> ${score}점${wins > 0 ? ` &nbsp;<i class="fa-solid fa-trophy"></i> ${wins}승` : ''}`;
-      badge.style.display = '';
+      const badge = item.querySelector('.gsp-win-count-badge');
+      if (badge) badge.remove();
     });
   }
 

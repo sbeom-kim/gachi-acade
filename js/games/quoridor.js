@@ -127,8 +127,8 @@ const QuoridorGame = (() => {
           </button>
         </div>
 
-        <!-- 9x9 메인 쿼리도 보드 카드 -->
-        <div class="quoridor-card card">
+        <!-- 9x9 메인 쿼리도 보드 (외곽 카드 제거 · 툴바/정보바와 가로폭 일치) -->
+        <div class="quoridor-card">
           <div class="quoridor-board-container" id="quoridor-board-container">
             <div class="quoridor-cells-grid" id="quoridor-cells-grid"></div>
             <div class="quoridor-walls-layer" id="quoridor-walls-layer"></div>

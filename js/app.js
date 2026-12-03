@@ -7411,11 +7411,9 @@
   let _lastChatTime = 0;
   const CHAT_COOLDOWN = 1000; // 1초 쿨타임
 
-  function _sendChatMessage(inputElId) {
-    const inputEl = $(inputElId);
-    if (!inputEl) return;
-    const text = inputEl.value.trim();
-    if (!text) return;
+  function _sendChatText(rawText) {
+    const text = String(rawText || '').trim();
+    if (!text) return false;
 
     // 1. 도배 제한 (1초 쿨타임 검사)
     const nowTs = Date.now();
@@ -7423,7 +7421,7 @@
       if (typeof showToast === 'function') {
         showToast('메시지를 너무 빠르게 보낼 수 없습니다.', 'warn');
       }
-      return;
+      return false;
     }
 
     // 2. 욕설 검열 (*로 치환)
@@ -7459,10 +7457,17 @@
 
     // P2P 전송
     P2P.send(msgObj);
+    return true;
+  }
 
-    // 입력창 비우기 및 포커스 유지
-    inputEl.value = '';
-    inputEl.focus();
+  function _sendChatMessage(inputElId) {
+    const inputEl = $(inputElId);
+    if (!inputEl) return;
+    if (_sendChatText(inputEl.value)) {
+      // 입력창 비우기 및 포커스 유지
+      inputEl.value = '';
+      inputEl.focus();
+    }
   }
 
   function _appendChatMessage(data, isMe) {
@@ -9517,6 +9522,7 @@
 
   window.App = {
     updateInGameTurn,
-    openPlayerStatsModal: _openPlayerStatsModal
+    openPlayerStatsModal: _openPlayerStatsModal,
+    sendGameChatText: _sendChatText
   };
 })();

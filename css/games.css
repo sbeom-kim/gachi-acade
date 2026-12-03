@@ -793,7 +793,7 @@
   40%, 60% { transform: translate3d(6px, 0, 0); }
 }
 
-/* 🌟 끝말잇기 이전 입력 기록 타임라인 칩 리뉴얼 (단일 가로줄 · 좌측 최신 누적) 🌟 */
+/* 🌟 끝말잇기 이전 입력 기록 타임라인 칩 리뉴얼 (단일 가로줄 · 좌측 최신 누적 · 우측 페이드 제거) 🌟 */
 .wordchain-chain {
   width: 100%;
   min-height: 54px;
@@ -810,8 +810,6 @@
   gap: 8px;
   overflow: hidden;
   box-sizing: border-box;
-  -webkit-mask-image: linear-gradient(to right, #000 0%, #000 84%, transparent 100%);
-  mask-image: linear-gradient(to right, #000 0%, #000 84%, transparent 100%);
 }
 
 .wc-history-chip {
@@ -908,6 +906,15 @@
 
 .wc-bottom-input-bar.hidden {
   display: none !important;
+}
+
+.wc-bottom-input-bar.is-chat-mode {
+  background: var(--bg-subtle);
+}
+
+.wc-bottom-input-bar.is-chat-mode #wc-submit {
+  background: var(--bg-card);
+  color: var(--t1);
 }
 
 .wc-input-inner {
@@ -1624,9 +1631,9 @@
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 10px;
+  gap: 12px;
   width: 100%;
-  max-width: 480px;
+  max-width: 520px;
   margin: 0 auto;
 }
 
@@ -1720,31 +1727,34 @@
   color: var(--coral) !important;
 }
 
-/* 체스판 메인 카드 */
+/* 체스판 래퍼 (외곽 카드 제거 · 정보바/시계 바와 가로폭 100% 일치) */
 .chess-card {
   width: 100%;
   display: flex;
   flex-direction: column;
   align-items: center;
-  padding: 12px;
+  padding: 0;
   box-sizing: border-box;
-  background: var(--bg-card);
-  border: 2.5px solid var(--border-ink);
-  border-radius: var(--radius-xl);
-  box-shadow: var(--shadow-clean-card);
-  position: relative;}
+  background: transparent;
+  border: none;
+  border-radius: 0;
+  box-shadow: none;
+  position: relative;
+}
 
 .chess-board-container {
-  width: min(84vw, 420px);
-  height: min(84vw, 420px);
+  width: 100%;
+  max-width: 100%;
+  height: auto;
   aspect-ratio: 1 / 1;
   padding: 6px;
   background: #533824; /* 클래식 딥 우드 테두리 */
   border: 3px solid var(--border-ink);
-  border-radius: var(--radius);
+  border-radius: var(--radius-lg);
   box-shadow: var(--shadow-clean-card);
   box-sizing: border-box;
-  margin: 0 auto;}
+  margin: 0 auto;
+}
 
 .chess-board {
   width: 100%;
@@ -1941,7 +1951,7 @@
   align-items: center;
   gap: 12px;
   width: 100%;
-  max-width: 480px;
+  max-width: 540px;
   margin: 0 auto;
 }
 
@@ -2020,22 +2030,24 @@
   display: inline-block;
 }
 
-/* 쿼리도 보드 메인 카드 */
+/* 쿼리도 보드 래퍼 (외곽 카드 제거 · 정보바/툴바와 가로폭 100% 일치) */
 .quoridor-card {
   width: 100%;
   display: flex;
   flex-direction: column;
   align-items: center;
-  padding: 12px;
+  padding: 0;
   box-sizing: border-box;
-  background: var(--bg-card);
-  border: 2.5px solid var(--border-ink);
-  border-radius: var(--radius-xl);
-  box-shadow: var(--shadow-clean-card);}
+  background: transparent;
+  border: none;
+  border-radius: 0;
+  box-shadow: none;
+}
 
 .quoridor-board-container {
-  width: min(86vw, 430px);
-  height: min(86vw, 430px);
+  width: 100%;
+  max-width: 100%;
+  height: auto;
   aspect-ratio: 1 / 1;
   padding: 12px;
   background: #5c3a21; /* 앤티크 딥 우드 보드 베이스 */
@@ -2044,7 +2056,8 @@
   box-shadow: var(--shadow-clean-card);
   box-sizing: border-box;
   position: relative;
-  overflow: hidden;}
+  overflow: hidden;
+}
 
 /* 9x9 셀 그리드 */
 .quoridor-cells-grid {
@@ -2200,25 +2213,34 @@
    반응형 (모바일 뷰 중앙 정렬 & 가로 넘침 원천 차단)
    ===================================================================== */
 @media (max-width: 900px) {
-  /* 1. 오목 모바일 */
+  /* 1. 오목 모바일 (외곽 카드 제거 · 정보바와 가로폭 100% 일치 대형 바둑판) */
   .gomoku-wrap {
     width: 100%;
     max-width: 100%;
     margin: 0 auto;
+    gap: 10px;
     display: flex;
     flex-direction: column;
     align-items: center;
   }
+  .gomoku-header-area {
+    width: 100% !important;
+    max-width: 100% !important;
+  }
   .gomoku-canvas-wrap {
-    width: min(86vw, 420px) !important;
-    height: min(86vw, 420px) !important;
-    max-width: 100%;
+    width: 100% !important;
+    max-width: 100% !important;
+    height: auto !important;
+    aspect-ratio: 1 / 1 !important;
+    box-sizing: border-box !important;
     margin: 0 auto;
   }
   .gomoku-info-card {
-    padding: 8px 16px;
+    width: 100%;
+    max-width: 100%;
+    padding: 8px 14px;
     font-size: 0.82rem;
-    gap: 12px;
+    gap: 10px;
   }
 
   /* 2. 사과게임 모바일 (10x17 세로형 대형 그리드 + 콤팩트 HUD) */
@@ -2410,31 +2432,52 @@
     width: 100% !important;
     max-width: 100% !important;
     box-sizing: border-box !important;
-    padding: 6px 4px !important;
+    padding: 0 !important;
     margin: 0 auto !important;
+    background: transparent !important;
+    border: none !important;
+    box-shadow: none !important;
     display: flex !important;
     flex-direction: column !important;
     align-items: center !important;
   }
   .chess-board-container {
     width: 100% !important;
-    max-width: min(100%, 340px, calc(100dvh - 360px)) !important;
+    max-width: 100% !important;
     aspect-ratio: 1 / 1 !important;
     height: auto !important;
-    max-height: min(100%, 340px, calc(100dvh - 360px)) !important;
+    max-height: none !important;
     margin: 0 auto !important;
-    padding: 4px !important;
+    padding: 5px !important;
     box-sizing: border-box !important;
   }
 
-  /* 7. 쿼리도 모바일 */
+  /* 7. 쿼리도 모바일 (외곽 카드 제거 · 정보바/툴바와 가로폭 100% 일치) */
   .quoridor-wrap {
-    width: 100%;
-    max-width: 100%;
+    width: 100% !important;
+    max-width: 100% !important;
+    gap: 8px !important;
+  }
+  .quoridor-card {
+    width: 100% !important;
+    max-width: 100% !important;
+    padding: 0 !important;
+    background: transparent !important;
+    border: none !important;
+    box-shadow: none !important;
   }
   .quoridor-board-container {
-    width: min(88vw, 380px) !important;
-    height: min(88vw, 380px) !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    height: auto !important;
+    aspect-ratio: 1 / 1 !important;
+    padding: 10px !important;
+  }
+  .quoridor-walls-layer {
+    top: 10px;
+    left: 10px;
+    right: 10px;
+    bottom: 10px;
   }
 }
 
@@ -2445,14 +2488,16 @@
   .game-hud-pill.is-timer .timer-text { font-size: 0.84rem; }
   .chess-board-container {
     width: 100% !important;
-    max-width: min(100%, 320px, calc(100dvh - 360px)) !important;
+    max-width: 100% !important;
     aspect-ratio: 1 / 1 !important;
     height: auto !important;
-    max-height: min(100%, 320px, calc(100dvh - 360px)) !important;
+    max-height: none !important;
   }
   .quoridor-board-container {
-    width: min(92vw, 340px) !important;
-    height: min(92vw, 340px) !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    height: auto !important;
+    aspect-ratio: 1 / 1 !important;
   }
   .qd-tool-btn {
     padding: 8px 6px;
@@ -6776,9 +6821,22 @@
   .game-main-layout.codebreaker-layout-mode .game-play-area,
   .game-main-layout:has(.codebreaker-wrap) .game-play-area,
   .game-main-layout.colorone-layout-mode .game-play-area,
-  .game-main-layout:has(.colorone-wrap) .game-play-area {
+  .game-main-layout:has(.colorone-wrap) .game-play-area,
+  .game-main-layout:has(.quoridor-wrap) .game-play-area,
+  .game-main-layout:has(.gomoku-wrap) .game-play-area,
+  .game-main-layout:has(.janggi-wrap) .game-play-area,
+  .game-main-layout:has(.chess-wrap) .game-play-area,
+  .game-main-layout:has(.yut-game-container) .game-play-area,
+  .game-main-layout:has(.alkkagi-wrap) .game-play-area,
+  [data-theme="dark"] .game-main-layout:has(.quoridor-wrap) .game-play-area,
+  [data-theme="dark"] .game-main-layout:has(.gomoku-wrap) .game-play-area,
+  [data-theme="dark"] .game-main-layout:has(.janggi-wrap) .game-play-area,
+  [data-theme="dark"] .game-main-layout:has(.chess-wrap) .game-play-area,
+  [data-theme="dark"] .game-main-layout:has(.yut-game-container) .game-play-area,
+  [data-theme="dark"] .game-main-layout:has(.alkkagi-wrap) .game-play-area {
     padding: 0 !important;
     border: none !important;
+    border-radius: 0 !important;
     background: transparent !important;
     box-shadow: none !important;
     overflow: visible !important;

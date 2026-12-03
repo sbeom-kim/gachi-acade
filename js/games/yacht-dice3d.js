@@ -1,31 +1,52 @@
 /**
- * yacht-dice3d.js - 요트 다이스 리얼 3D 물리 엔진 & 바구니 연출 렌더러
+ * yacht-dice3d.js - 요트 다이스 리얼 3D 물리 엔진 & 프리미엄 카지노 테이블 렌더러 (v3.5.0)
  * - Three.js (r128) WebGL + Rapier3D WASM(@dimforge/rapier3d-compat) 기반 (미로드/오프라인 시 3D 강체 폴백)
- * - 4단계 물리 시퀀스: 바구니 대기 -> 드래그 쉐이킹 -> 드래그 해제 시 바구니 이탈 및 바닥 쏟아짐 -> 정지 후 정렬된 상태로 카메라 근접 쇼케이스
+ * - 완전 탑뷰 대형 펠트 테이블 + 하단 일체형 5칸 원목 3D 주사위 보관함
+ * - 바구니 내부 활발한 난수 교반 물리 + 상단 투명 뚜껑/원통 강제 구속(탈출 0%)
+ * - 듀얼 패스(Perspective 물리 무대 + Orthographic 정면 쇼케이스/보관함)로 정렬 시 100% 윗면만 노출 & 3D 주사위 쏙 보관 애니메이션
  */
 const YachtDice3D = (() => {
   'use strict';
 
-  const TRAY_W = 7.4;
-  const TRAY_D = 5.4;
-  const TRAY_HALF_W = TRAY_W / 2;
-  const TRAY_HALF_D = TRAY_D / 2;
-  const DIE_SIZE = 0.74;
-  const DIE_HALF = DIE_SIZE / 2;
-  const DIE_CORNER_R = 0.072;
+  // 테이블 뷰포트 (PC·모바일 동일 1.04 : 1 비율 · 펠트가 화면 대부분을 채우고 원목 테두리는 끝부분만 노출)
+  const STAGE_ASPECT = 1.04;
+  const VIEW_HALF_H = 4.24;
+  const VIEW_HALF_W = VIEW_HALF_H * STAGE_ASPECT; // ~4.41
 
-  // 바구니 규격 (주사위가 내부에서 넉넉히 구르고 절대 이탈하지 않도록 물리·시각 일치)
-  const CUP_TOP_R = 1.98;
-  const CUP_BOT_R = 1.62;
-  const CUP_H = 1.38;
-  const CUP_INNER_R = 1.46;
+  // 상단 카지노 펠트 플레이 영역 (약 75% 높이)
+  const FELT_HALF_W = 4.16;
+  const FELT_W = FELT_HALF_W * 2;        // 8.32
+  const FELT_MIN_Z = -4.02;
+  const FELT_MAX_Z = 2.04;
+  const FELT_D = FELT_MAX_Z - FELT_MIN_Z; // 6.06
+  const FELT_CENTER_Z = (FELT_MIN_Z + FELT_MAX_Z) / 2; // -0.99
+
+  // 하단 3D 5칸 원목 보관함 도크 (약 25% 높이)
+  const DOCK_DIVIDER_Z = 2.19;
+  const DOCK_Z = 3.24;
+  const DOCK_SLOT_STEP = 1.62;
+  const DOCK_SLOT_SIZE = 1.36;
+
+  // 주사위 & 바구니 규격
+  const DIE_SIZE = 0.76;
+  const DIE_HALF = DIE_SIZE / 2;
+  const DIE_CORNER_R = 0.074;
+
+  const CUP_TOP_R = 2.04;
+  const CUP_BOT_R = 1.66;
+  const CUP_H = 1.50;
+  const CUP_INNER_R = 1.50;
   const CUP_MAX_DIE_R = CUP_INNER_R - DIE_HALF * 1.15;
-  const CUP_FLOOR_OFFSET = -0.64;
-  const CUP_CEIL_OFFSET = 0.72;
-  const CUP_SHAKE_Y = 1.28;
+  const CUP_FLOOR_OFFSET = -0.68;
+  const CUP_CEIL_OFFSET = 0.94; // 내부 점프·구르기 여유 공간 + 상단 투명 뚜껑 구속
+  const CUP_SHAKE_Y = 1.42;
+
+  // 레거시/테스트 호환용 트레이 절반 폭·깊이 상수
+  const TRAY_HALF_W = FELT_HALF_W;
+  const TRAY_HALF_D = FELT_D / 2;
 
   // 완전한 탑뷰 카메라 (+X: 우측, -Z: 화면 상단)
-  const CAM_POS = { x: 0, y: 10.6, z: 0.001 };
+  const CAM_POS = { x: 0, y: 12.8, z: 0.001 };
   const CAM_TARGET = { x: 0, y: 0, z: 0 };
 
   // Three.js BoxGeometry materials 순서: [+X(0), -X(1), +Y(2), -Y(3), +Z(4), -Z(5)]
@@ -49,8 +70,36 @@ const YachtDice3D = (() => {
   };
 
   /* ═══════════════════════════════════════════════════════════════
-     순수 수학 유틸 (테스트 및 물리-렌더 공용)
+     고품질 난수 & 3D 회전 수학 유틸
      ═══════════════════════════════════════════════════════════════ */
+  const _rngBuf = (typeof Uint32Array !== 'undefined') ? new Uint32Array(1) : null;
+  function _rand() {
+    if (_rngBuf && typeof globalThis !== 'undefined' && globalThis.crypto && typeof globalThis.crypto.getRandomValues === 'function') {
+      globalThis.crypto.getRandomValues(_rngBuf);
+      return _rngBuf[0] / 4294967296;
+    }
+    return Math.random();
+  }
+
+  function _randRange(min, max) {
+    return min + _rand() * (max - min);
+  }
+
+  // Shoemake 방식 균일 분포 SO(3) 단위 쿼터니언 생성 (초기 면 편향 원천 제거)
+  function _randomUniformQuat() {
+    const u1 = _rand();
+    const u2 = _rand() * Math.PI * 2;
+    const u3 = _rand() * Math.PI * 2;
+    const sq1 = Math.sqrt(1 - u1);
+    const sq2 = Math.sqrt(u1);
+    return {
+      x: sq1 * Math.sin(u2),
+      y: sq1 * Math.cos(u2),
+      z: sq2 * Math.sin(u3),
+      w: sq2 * Math.cos(u3)
+    };
+  }
+
   function _normalizeVec3(v) {
     const len = Math.hypot(v[0], v[1], v[2]) || 1;
     return [v[0] / len, v[1] / len, v[2] / len];
@@ -161,7 +210,6 @@ const YachtDice3D = (() => {
     const ly = spec.up;
     const lx = _normalizeVec3(_crossVec3(ly, lz));
 
-    // 모든 주사위가 카메라 평면과 완전히 평행하게 일직선 정렬 (방사형 기울임 제거)
     const camDir = _normalizeVec3([
       camPos.x - camTarget.x,
       camPos.y - camTarget.y,
@@ -180,7 +228,6 @@ const YachtDice3D = (() => {
     const wx = _normalizeVec3(_crossVec3(wy, camDir));
     const wz = camDir;
 
-    // R = W * L^T (columns of W multiplied by rows of L^T = columns of L)
     const m00 = wx[0] * lx[0] + wy[0] * ly[0] + wz[0] * lz[0];
     const m01 = wx[0] * lx[1] + wy[0] * ly[1] + wz[0] * lz[1];
     const m02 = wx[0] * lx[2] + wy[0] * ly[2] + wz[0] * lz[2];
@@ -193,59 +240,84 @@ const YachtDice3D = (() => {
     return _quatFromMat3(m00, m01, m02, m10, m11, m12, m20, m21, m22);
   }
 
+  function _clampSpeed(vx, vy, vz, maxSpd) {
+    const s = Math.hypot(vx, vy, vz);
+    if (s > maxSpd && s > 1e-4) {
+      const k = maxSpd / s;
+      return [vx * k, vy * k, vz * k];
+    }
+    return [vx, vy, vz];
+  }
+
   /* ═══════════════════════════════════════════════════════════════
      순수 JS 3D 강체 물리 폴백 (Rapier3D 미로드·오프라인·테스트 환경용)
      ═══════════════════════════════════════════════════════════════ */
   class _FallbackPhysicsWorld {
     constructor(diceIndices, initStates) {
       this.bodies = {};
-      this.cup = { x: 0, y: CUP_SHAKE_Y, z: 0, vx: 0, vz: 0, active: true };
+      this.cup = { x: 0, y: CUP_SHAKE_Y, z: FELT_CENTER_Z, vx: 0, vz: 0, prevVx: 0, prevVz: 0, ax: 0, az: 0, active: true };
       diceIndices.forEach((idx, rank) => {
         const st = initStates && initStates[idx];
-        const ang = (rank / Math.max(1, diceIndices.length)) * Math.PI * 2;
-        const rad = diceIndices.length > 1 ? 0.52 : 0;
+        const ang = (rank / Math.max(1, diceIndices.length)) * Math.PI * 2 + _rand() * 0.5;
+        const rad = diceIndices.length > 1 ? 0.58 : 0;
+        const rq = _randomUniformQuat();
         this.bodies[idx] = {
           x: st ? st.x : Math.cos(ang) * rad,
-          y: st ? st.y : CUP_SHAKE_Y + CUP_FLOOR_OFFSET + DIE_HALF + 0.08 + rank * 0.06,
-          z: st ? st.z : Math.sin(ang) * rad,
-          qx: st ? st.qx : 0,
-          qy: st ? st.qy : 0,
-          qz: st ? st.qz : 0,
-          qw: st ? st.qw : 1,
-          vx: st ? st.vx : (Math.random() - 0.5) * 1.8,
-          vy: st ? st.vy : 0,
-          vz: st ? st.vz : (Math.random() - 0.5) * 1.8,
-          wx: st ? st.wx : (Math.random() - 0.5) * 7,
-          wy: st ? st.wy : (Math.random() - 0.5) * 7,
-          wz: st ? st.wz : (Math.random() - 0.5) * 7
+          y: st ? st.y : CUP_SHAKE_Y + CUP_FLOOR_OFFSET + DIE_HALF + 0.10 + (rank % 2) * 0.20,
+          z: st ? st.z : FELT_CENTER_Z + Math.sin(ang) * rad,
+          qx: st ? st.qx : rq.x,
+          qy: st ? st.qy : rq.y,
+          qz: st ? st.qz : rq.z,
+          qw: st ? st.qw : rq.w,
+          vx: st ? st.vx : _randRange(-2.6, 2.6),
+          vy: st ? st.vy : _randRange(0.4, 1.8),
+          vz: st ? st.vz : _randRange(-2.6, 2.6),
+          wx: st ? st.wx : _randRange(-14, 14),
+          wy: st ? st.wy : _randRange(-14, 14),
+          wz: st ? st.wz : _randRange(-14, 14)
         };
       });
     }
 
     setCup(x, y, z, vx, vz, active) {
+      const nvx = vx || 0;
+      const nvz = vz || 0;
+      this.cup.ax = Math.max(-180, Math.min(180, (nvx - this.cup.vx) * 60));
+      this.cup.az = Math.max(-180, Math.min(180, (nvz - this.cup.vz) * 60));
       this.cup.x = x;
       this.cup.y = y;
       this.cup.z = z;
-      this.cup.vx = vx || 0;
-      this.cup.vz = vz || 0;
+      this.cup.vx = nvx;
+      this.cup.vz = nvz;
       this.cup.active = active !== false;
     }
 
     _clampInsideCup(b, cupFloorY, cupCeilY, hits, recordHits) {
       const half = DIE_HALF;
+      const cupSpd = Math.hypot(this.cup.vx, this.cup.vz);
+      const cupAcc = Math.hypot(this.cup.ax, this.cup.az);
+      const agitate = Math.min(1.5, cupSpd / 10 + cupAcc / 90);
+
       if (b.y - half < cupFloorY) {
         const imp = Math.abs(b.vy);
         b.y = cupFloorY + half;
-        b.vy = Math.abs(b.vy) * 0.28 + Math.min(2.2, Math.hypot(this.cup.vx, this.cup.vz) * 0.12);
-        b.vx += this.cup.vx * 0.26 + (Math.random() - 0.5) * 1.2;
-        b.vz += this.cup.vz * 0.26 + (Math.random() - 0.5) * 1.2;
-        b.wx += (b.vz - this.cup.vz) * 0.65 + (Math.random() - 0.5) * 4.5;
-        b.wy += (Math.random() - 0.5) * 4.0;
-        b.wz += -(b.vx - this.cup.vx) * 0.65 + (Math.random() - 0.5) * 4.5;
-        if (recordHits && imp > 1.6) hits.push({ vel: Math.min(1, imp / 10), surface: 'wood' });
+        // 바구니 흔듦 강도에 비례해 바닥에서 활발히 튀어오르며 구르도록 교반
+        const hop = 1.1 + agitate * 2.4 + _rand() * (1.2 + agitate * 1.4);
+        b.vy = Math.max(Math.abs(b.vy) * 0.56, hop);
+        b.vx += (this.cup.vx - b.vx) * 0.28 + _randRange(-2.4, 2.4) * (0.4 + agitate);
+        b.vz += (this.cup.vz - b.vz) * 0.28 + _randRange(-2.4, 2.4) * (0.4 + agitate);
+        b.wx += (b.vz - this.cup.vz) * 1.15 + _randRange(-10, 10) * (0.5 + agitate * 0.6);
+        b.wy += _randRange(-9, 9) * (0.5 + agitate * 0.5);
+        b.wz += -(b.vx - this.cup.vx) * 1.15 + _randRange(-10, 10) * (0.5 + agitate * 0.6);
+        if (recordHits && (imp > 1.5 || agitate > 0.35)) {
+          hits.push({ vel: Math.min(1, Math.max(imp / 9, agitate * 0.55)), surface: 'wood' });
+        }
       } else if (b.y + half > cupCeilY) {
+        // 상단 투명 막 반발 (바구니 위로 절대 튀어나가지 않음)
         b.y = cupCeilY - half;
-        b.vy = -Math.abs(b.vy) * 0.25;
+        b.vy = -Math.max(1.2, Math.abs(b.vy) * 0.52);
+        b.wx += _randRange(-8, 8);
+        b.wz += _randRange(-8, 8);
       }
 
       const dx = b.x - this.cup.x;
@@ -257,13 +329,22 @@ const YachtDice3D = (() => {
         b.z = this.cup.z + nz * CUP_MAX_DIE_R;
         const vn = (b.vx - this.cup.vx) * nx + (b.vz - this.cup.vz) * nz;
         if (vn > 0) {
-          b.vx -= 1.42 * vn * nx;
-          b.vz -= 1.42 * vn * nz;
-          b.wx += nz * vn * 1.4;
-          b.wz -= nx * vn * 1.4;
-          if (recordHits && vn > 1.2) hits.push({ vel: Math.min(1, vn / 9), surface: 'wood' });
+          b.vx -= 1.58 * vn * nx;
+          b.vz -= 1.58 * vn * nz;
+          // 둥근 내벽을 타고 회전하며 소용돌이치는 구르기 토크
+          const tx = -nz, tz = nx;
+          b.vx += tx * (0.6 + agitate * 1.3) * (_rand() > 0.5 ? 1 : -1);
+          b.vz += tz * (0.6 + agitate * 1.3) * (_rand() > 0.5 ? 1 : -1);
+          b.vy += Math.min(2.6, vn * 0.25 + 0.5);
+          b.wx += nz * vn * 2.1 + _randRange(-6, 6);
+          b.wz -= nx * vn * 2.1 + _randRange(-6, 6);
+          if (recordHits && vn > 1.1) hits.push({ vel: Math.min(1, vn / 8), surface: 'wood' });
         }
       }
+      const cl = _clampSpeed(b.vx, b.vy, b.vz, 15.5);
+      b.vx = cl[0]; b.vy = cl[1]; b.vz = cl[2];
+      const cw = _clampSpeed(b.wx, b.wy, b.wz, 28);
+      b.wx = cw[0]; b.wy = cw[1]; b.wz = cw[2];
     }
 
     step(dt = 1 / 60) {
@@ -276,6 +357,13 @@ const YachtDice3D = (() => {
       for (let k = 0; k < keys.length; k++) {
         const b = this.bodies[keys[k]];
         b.vy -= 26.0 * dt;
+
+        // 흔드는 동안 관성 가속도(바구니 급선회) 반영
+        if (this.cup.active) {
+          b.vx -= this.cup.ax * 0.055 * dt;
+          b.vz -= this.cup.az * 0.055 * dt;
+        }
+
         b.x += b.vx * dt;
         b.y += b.vy * dt;
         b.z += b.vz * dt;
@@ -297,19 +385,18 @@ const YachtDice3D = (() => {
         if (this.cup.active) {
           this._clampInsideCup(b, cupFloorY, cupCeilY, hits, true);
         } else {
-          // 트레이 펠트 바닥 충돌 + 부드러운 바닥 안착 토크
+          // 펠트 바닥 충돌 + 자연스러운 구르기 안착 토크
           if (b.y - half < 0) {
             const impactSpd = Math.abs(b.vy);
             b.y = half;
-            b.vy = impactSpd > 0.9 ? impactSpd * 0.26 : 0;
-            b.vx *= 0.74;
-            b.vz *= 0.74;
-            b.wx = b.vz * 1.15 + b.wx * 0.68;
-            b.wz = -b.vx * 1.15 + b.wz * 0.68;
-            b.wy *= 0.72;
+            b.vy = impactSpd > 0.85 ? impactSpd * 0.28 : 0;
+            b.vx *= 0.78;
+            b.vz *= 0.78;
+            b.wx = b.vz * 1.2 + b.wx * 0.74;
+            b.wz = -b.vx * 1.2 + b.wz * 0.74;
+            b.wy *= 0.75;
             if (impactSpd > 1.2) hits.push({ vel: Math.min(1, impactSpd / 12), surface: 'felt' });
           }
-          // 구르기 정면 토크 (정육면체 모서리 기울어짐 해소)
           if (b.y <= half + 0.06) {
             const { val, dot } = readTopFaceFromQuat(b.qx, b.qy, b.qz, b.qw);
             if (dot < 0.996) {
@@ -321,47 +408,49 @@ const YachtDice3D = (() => {
               b.wy += torqueAxis[1] * settleStrength * dt * 10;
               b.wz += torqueAxis[2] * settleStrength * dt * 10;
             }
-            b.vx *= 0.925;
-            b.vz *= 0.925;
-            b.wx *= 0.85;
-            b.wy *= 0.84;
-            b.wz *= 0.85;
+            b.vx *= 0.935;
+            b.vz *= 0.935;
+            b.wx *= 0.86;
+            b.wy *= 0.85;
+            b.wz *= 0.86;
           }
 
-          // 트레이 4면 원목 벽 반발
-          const limX = TRAY_HALF_W - half - 0.08;
-          const limZ = TRAY_HALF_D - half - 0.08;
-          if (b.x > limX) {
+          // 펠트 외곽 4면 원목 벽 반발 (하단 보관함 영역 침범 불가)
+          const minX = -FELT_HALF_W + half + 0.08;
+          const maxX = FELT_HALF_W - half - 0.08;
+          const minZ = FELT_MIN_Z + half + 0.08;
+          const maxZ = FELT_MAX_Z - half - 0.08;
+          if (b.x > maxX) {
             const s = Math.abs(b.vx);
-            b.x = limX;
-            b.vx = -Math.abs(b.vx) * 0.38;
-            b.wz += s * 0.8;
-            if (s > 1.2) hits.push({ vel: Math.min(1, s / 10), surface: 'wood' });
-          } else if (b.x < -limX) {
+            b.x = maxX;
+            b.vx = -s * 0.42;
+            b.wz += s * 0.9;
+            if (s > 1.1) hits.push({ vel: Math.min(1, s / 10), surface: 'wood' });
+          } else if (b.x < minX) {
             const s = Math.abs(b.vx);
-            b.x = -limX;
-            b.vx = Math.abs(b.vx) * 0.38;
-            b.wz -= s * 0.8;
-            if (s > 1.2) hits.push({ vel: Math.min(1, s / 10), surface: 'wood' });
+            b.x = minX;
+            b.vx = s * 0.42;
+            b.wz -= s * 0.9;
+            if (s > 1.1) hits.push({ vel: Math.min(1, s / 10), surface: 'wood' });
           }
-          if (b.z > limZ) {
+          if (b.z > maxZ) {
             const s = Math.abs(b.vz);
-            b.z = limZ;
-            b.vz = -Math.abs(b.vz) * 0.38;
-            b.wx -= s * 0.8;
-            if (s > 1.2) hits.push({ vel: Math.min(1, s / 10), surface: 'wood' });
-          } else if (b.z < -limZ) {
+            b.z = maxZ;
+            b.vz = -s * 0.42;
+            b.wx -= s * 0.9;
+            if (s > 1.1) hits.push({ vel: Math.min(1, s / 10), surface: 'wood' });
+          } else if (b.z < minZ) {
             const s = Math.abs(b.vz);
-            b.z = -limZ;
-            b.vz = Math.abs(b.vz) * 0.38;
-            b.wx += s * 0.8;
-            if (s > 1.2) hits.push({ vel: Math.min(1, s / 10), surface: 'wood' });
+            b.z = minZ;
+            b.vz = s * 0.42;
+            b.wx += s * 0.9;
+            if (s > 1.1) hits.push({ vel: Math.min(1, s / 10), surface: 'wood' });
           }
         }
       }
 
-      // 주사위 간 3D 구체/박스 탄성 충돌
-      const minDist = DIE_SIZE * 1.08;
+      // 주사위 간 3D 탄성 충돌
+      const minDist = DIE_SIZE * 1.06;
       for (let i = 0; i < keys.length; i++) {
         for (let j = i + 1; j < keys.length; j++) {
           const a = this.bodies[keys[i]];
@@ -376,18 +465,21 @@ const YachtDice3D = (() => {
             const rvx = b.vx - a.vx, rvy = b.vy - a.vy, rvz = b.vz - a.vz;
             const vn = rvx * nx + rvy * ny + rvz * nz;
             if (vn < 0) {
-              const jImp = -(1.32) * vn * 0.5;
+              const jImp = -(this.cup.active ? 1.52 : 1.32) * vn * 0.5;
               a.vx -= jImp * nx; a.vy -= jImp * ny; a.vz -= jImp * nz;
               b.vx += jImp * nx; b.vy += jImp * ny; b.vz += jImp * nz;
-              a.wx += (Math.random() - 0.5) * 3.5;
-              b.wz += (Math.random() - 0.5) * 3.5;
-              if (-vn > 1.4) hits.push({ vel: Math.min(1, -vn / 10), surface: 'dice' });
+              const spinBoost = this.cup.active ? 9.5 : 4.2;
+              a.wx += _randRange(-spinBoost, spinBoost);
+              a.wz += _randRange(-spinBoost, spinBoost);
+              b.wx += _randRange(-spinBoost, spinBoost);
+              b.wz += _randRange(-spinBoost, spinBoost);
+              if (-vn > 1.3) hits.push({ vel: Math.min(1, -vn / 10), surface: 'dice' });
             }
           }
         }
       }
 
-      // 주사위 간 충돌 분리 후에도 바구니 밖으로 절대 밀려나가지 않도록 최종 구속
+      // 주사위 간 충돌 분리 후에도 바구니 내부 강제 구속 (탈출 원천 차단)
       if (this.cup.active) {
         for (let k = 0; k < keys.length; k++) {
           this._clampInsideCup(this.bodies[keys[k]], cupFloorY, cupCeilY, hits, false);
@@ -407,7 +499,7 @@ const YachtDice3D = (() => {
         const b = this.bodies[keys[k]];
         const lin = Math.hypot(b.vx, b.vy, b.vz);
         const ang = Math.hypot(b.wx, b.wy, b.wz);
-        if (b.y > DIE_HALF + 0.08 || lin > 0.14 || ang > 0.25) return false;
+        if (b.y > DIE_HALF + 0.08 || lin > 0.16 || ang > 0.28) return false;
       }
       return true;
     }
@@ -419,15 +511,15 @@ const YachtDice3D = (() => {
         const { dot } = readTopFaceFromQuat(b.qx, b.qy, b.qz, b.qw);
         if (dot < 0.96) {
           b.vy += 2.2;
-          b.wx += (Math.random() - 0.5) * 9;
-          b.wz += (Math.random() - 0.5) * 9;
+          b.wx += _randRange(-9, 9);
+          b.wz += _randRange(-9, 9);
         }
       });
     }
   }
 
   /* ═══════════════════════════════════════════════════════════════
-     Three.js  procedural 텍스처 & 라운드 주사위 / 바구니 지오메트리
+     프리미엄 카지노 텍스처 & 라운드 주사위 지오메트리
      ═══════════════════════════════════════════════════════════════ */
   function _createFaceTexture(THREE, val) {
     const canvas = document.createElement('canvas');
@@ -435,43 +527,55 @@ const YachtDice3D = (() => {
     canvas.height = 256;
     const ctx = canvas.getContext('2d');
 
-    // 따뜻한 아이보리 레진 베이스
-    const bgGrad = ctx.createRadialGradient(128, 128, 30, 128, 128, 165);
-    bgGrad.addColorStop(0, '#ffffff');
-    bgGrad.addColorStop(0.75, '#f8f5ec');
-    bgGrad.addColorStop(1, '#e8e2d3');
+    // 고급 아이보리 레진 베이스 + 은은한 표면 입체 음영
+    const bgGrad = ctx.createRadialGradient(118, 116, 22, 128, 128, 176);
+    bgGrad.addColorStop(0, '#fffefb');
+    bgGrad.addColorStop(0.72, '#faf5ea');
+    bgGrad.addColorStop(1, '#dfd4be');
     ctx.fillStyle = bgGrad;
     ctx.fillRect(0, 0, 256, 256);
 
-    // 은은한 모서리 테두리 깊이감
-    ctx.strokeStyle = 'rgba(17, 24, 39, 0.12)';
-    ctx.lineWidth = 8;
-    ctx.strokeRect(4, 4, 248, 248);
+    // 모서리 라운드 인셋 베벨 음영
+    ctx.strokeStyle = 'rgba(64, 46, 26, 0.16)';
+    ctx.lineWidth = 10;
+    ctx.strokeRect(5, 5, 246, 246);
 
     const drawPip = (cx, cy, r, color) => {
       ctx.save();
+      // 음각 홈 테두리 하이라이트
       ctx.beginPath();
-      ctx.arc(cx, cy + 2, r + 1.5, 0, Math.PI * 2);
-      ctx.fillStyle = 'rgba(0, 0, 0, 0.14)';
+      ctx.arc(cx, cy + 2.2, r + 2.2, 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.65)';
       ctx.fill();
 
+      // 깊은 홈 그림자
+      ctx.beginPath();
+      ctx.arc(cx, cy - 1, r + 1.5, 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.25)';
+      ctx.fill();
+
+      // 메인 눈금 도색
+      const pg = ctx.createRadialGradient(cx + r * 0.18, cy + r * 0.18, r * 0.08, cx, cy, r);
+      pg.addColorStop(0, color === '#cf1b22' ? '#ef4444' : '#1f2937');
+      pg.addColorStop(1, color);
       ctx.beginPath();
       ctx.arc(cx, cy, r, 0, Math.PI * 2);
-      ctx.fillStyle = color;
+      ctx.fillStyle = pg;
       ctx.fill();
 
+      // 미세 광택 하이라이트
       ctx.beginPath();
-      ctx.arc(cx - r * 0.28, cy - r * 0.28, Math.max(2, r * 0.22), 0, Math.PI * 2);
-      ctx.fillStyle = 'rgba(255, 255, 255, 0.28)';
+      ctx.arc(cx - r * 0.3, cy - r * 0.3, Math.max(2.5, r * 0.22), 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.30)';
       ctx.fill();
       ctx.restore();
     };
 
-    const p = [68, 128, 188];
-    const r = 21;
-    const ink = '#111827';
+    const p = [66, 128, 190];
+    const r = 22.0;
+    const ink = '#0d1117';
     if (val === 1) {
-      drawPip(128, 128, 34, '#dc2626');
+      drawPip(128, 128, 36, '#cf1b22');
     } else if (val === 2) {
       drawPip(p[0], p[0], r, ink);
       drawPip(p[2], p[2], r, ink);
@@ -505,55 +609,330 @@ const YachtDice3D = (() => {
     return tex;
   }
 
-  function _createFeltTexture(THREE) {
+  // 프리미엄 512x512 딥 에메랄드 카지노 울 베이지 펠트 텍스처 + 범프맵
+  function _createCasinoFeltTextures(THREE) {
+    const c = document.createElement('canvas');
+    c.width = 512;
+    c.height = 512;
+    const ctx = c.getContext('2d');
+
+    // 1. 고급 에메랄드 중앙 스포트라이트 + 가장자리 깊은 음영 그라데이션
+    const rad = ctx.createRadialGradient(256, 244, 24, 256, 256, 365);
+    rad.addColorStop(0, '#166a48');
+    rad.addColorStop(0.54, '#0f4e35');
+    rad.addColorStop(0.86, '#093725');
+    rad.addColorStop(1, '#052216');
+    ctx.fillStyle = rad;
+    ctx.fillRect(0, 0, 512, 512);
+
+    // 2. 미세 울 베이지 직조 결 (대각선 트윌 위브)
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.028)';
+    ctx.lineWidth = 1;
+    for (let i = -512; i < 1024; i += 5) {
+      ctx.beginPath();
+      ctx.moveTo(i, 0);
+      ctx.lineTo(i + 512, 512);
+      ctx.stroke();
+    }
+    ctx.strokeStyle = 'rgba(0, 0, 0, 0.05)';
+    for (let i = -512; i < 1024; i += 7) {
+      ctx.beginPath();
+      ctx.moveTo(i + 512, 0);
+      ctx.lineTo(i, 512);
+      ctx.stroke();
+    }
+
+    // 3. 유기적 펠트 보풀 텍스처 (결정론적 패턴으로 깔끔하게 밀도 표현)
+    let seed = 1337;
+    const nextN = () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; };
+    for (let i = 0; i < 16000; i++) {
+      const x = nextN() * 512;
+      const y = nextN() * 512;
+      const bright = nextN() > 0.48;
+      ctx.fillStyle = bright ? 'rgba(180, 255, 224, 0.035)' : 'rgba(0, 12, 8, 0.075)';
+      ctx.fillRect(x, y, 1.5, 1.5);
+    }
+
+    // 4. 카지노 테이블 인셋 골드 핀스트라이프 + 모서리 장식
+    ctx.strokeStyle = 'rgba(222, 184, 102, 0.34)';
+    ctx.lineWidth = 2.5;
+    ctx.strokeRect(18, 18, 476, 476);
+    ctx.strokeStyle = 'rgba(222, 184, 102, 0.16)';
+    ctx.lineWidth = 1.2;
+    ctx.strokeRect(25, 25, 462, 462);
+
+    // 5. 원목 테두리 바로 안쪽 앰비언트 오클루전(깊이감 그림자)
+    const drawEdgeAO = (x0, y0, x1, y1, rx, ry, rw, rh) => {
+      const g = ctx.createLinearGradient(x0, y0, x1, y1);
+      g.addColorStop(0, 'rgba(0, 10, 6, 0.56)');
+      g.addColorStop(0.5, 'rgba(0, 10, 6, 0.16)');
+      g.addColorStop(1, 'rgba(0, 10, 6, 0)');
+      ctx.fillStyle = g;
+      ctx.fillRect(rx, ry, rw, rh);
+    };
+    drawEdgeAO(0, 0, 0, 34, 0, 0, 512, 34);
+    drawEdgeAO(0, 512, 0, 478, 0, 478, 512, 34);
+    drawEdgeAO(0, 0, 34, 0, 0, 0, 34, 512);
+    drawEdgeAO(512, 0, 478, 0, 478, 0, 34, 512);
+
+    const mapTex = new THREE.CanvasTexture(c);
+    mapTex.anisotropy = 4;
+    if (THREE.sRGBEncoding) mapTex.encoding = THREE.sRGBEncoding;
+
+    // 미세 펠트 범프맵
+    const bc = document.createElement('canvas');
+    bc.width = 256;
+    bc.height = 256;
+    const bctx = bc.getContext('2d');
+    bctx.fillStyle = '#808080';
+    bctx.fillRect(0, 0, 256, 256);
+    for (let i = 0; i < 6500; i++) {
+      const x = nextN() * 256;
+      const y = nextN() * 256;
+      const v = Math.floor(105 + nextN() * 52);
+      bctx.fillStyle = `rgb(${v},${v},${v})`;
+      bctx.fillRect(x, y, 2, 2);
+    }
+    const bumpTex = new THREE.CanvasTexture(bc);
+    bumpTex.wrapS = THREE.RepeatWrapping;
+    bumpTex.wrapT = THREE.RepeatWrapping;
+    bumpTex.repeat.set(4, 3);
+
+    return { mapTex, bumpTex };
+  }
+
+  // 프리미엄 512x512 월넛/마호가니 원목 나뭇결 텍스처 + 범프맵
+  function _createWalnutWoodTextures(THREE) {
+    const c = document.createElement('canvas');
+    c.width = 512;
+    c.height = 512;
+    const ctx = c.getContext('2d');
+
+    const bc = document.createElement('canvas');
+    bc.width = 512;
+    bc.height = 512;
+    const bctx = bc.getContext('2d');
+
+    // 깊은 오일드 아메리칸 월넛 베이스 그라데이션
+    const base = ctx.createLinearGradient(0, 0, 512, 0);
+    base.addColorStop(0, '#3a1b0b');
+    base.addColorStop(0.35, '#4e2611');
+    base.addColorStop(0.68, '#3f1e0d');
+    base.addColorStop(1, '#311608');
+    ctx.fillStyle = base;
+    ctx.fillRect(0, 0, 512, 512);
+
+    bctx.fillStyle = '#808080';
+    bctx.fillRect(0, 0, 512, 512);
+
+    // 자연스러운 사인파 왜곡 나이테 나뭇결 레이어
+    let seed = 4242;
+    const nextN = () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; };
+    for (let y = 0; y < 512; y += 2) {
+      const wave = Math.sin(y * 0.045) * 14 + Math.sin(y * 0.13) * 4;
+      const ring = Math.sin((y + wave) * 0.24);
+      const alpha = 0.10 + Math.abs(ring) * 0.22;
+      ctx.strokeStyle = ring > 0 ? `rgba(128, 68, 30, ${alpha})` : `rgba(18, 7, 2, ${alpha + 0.14})`;
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      for (let x = 0; x <= 512; x += 32) {
+        const dy = Math.sin(x * 0.015 + y * 0.02) * 3.5 + Math.cos(x * 0.04 - y * 0.01) * 1.6;
+        if (x === 0) ctx.moveTo(x, y + dy);
+        else ctx.lineTo(x, y + dy);
+      }
+      ctx.stroke();
+
+      const bv = Math.floor(128 + ring * 30);
+      bctx.strokeStyle = `rgb(${bv},${bv},${bv})`;
+      bctx.lineWidth = 2;
+      bctx.beginPath();
+      for (let x = 0; x <= 512; x += 32) {
+        const dy = Math.sin(x * 0.015 + y * 0.02) * 3.5;
+        if (x === 0) bctx.moveTo(x, y + dy);
+        else bctx.lineTo(x, y + dy);
+      }
+      bctx.stroke();
+    }
+
+    // 미세 목재 도관(기공) 스트로크
+    for (let i = 0; i < 1100; i++) {
+      const x = nextN() * 512;
+      const y = nextN() * 512;
+      const len = 10 + nextN() * 34;
+      ctx.fillStyle = nextN() > 0.30 ? 'rgba(14, 5, 1, 0.34)' : 'rgba(156, 94, 46, 0.16)';
+      ctx.fillRect(x, y, len, 1.3);
+      bctx.fillStyle = 'rgba(64,64,64,0.48)';
+      bctx.fillRect(x, y, len, 1.3);
+    }
+
+    // 은은한 오일 바니시 깊이 음영 (번들거리는 흰 하이라이트 제거)
+    const gloss = ctx.createLinearGradient(0, 0, 0, 512);
+    gloss.addColorStop(0, 'rgba(210, 148, 92, 0.05)');
+    gloss.addColorStop(0.5, 'rgba(0, 0, 0, 0.02)');
+    gloss.addColorStop(1, 'rgba(0, 0, 0, 0.22)');
+    ctx.fillStyle = gloss;
+    ctx.fillRect(0, 0, 512, 512);
+
+    const mapTex = new THREE.CanvasTexture(c);
+    mapTex.wrapS = THREE.RepeatWrapping;
+    mapTex.wrapT = THREE.RepeatWrapping;
+    mapTex.anisotropy = 4;
+    if (THREE.sRGBEncoding) mapTex.encoding = THREE.sRGBEncoding;
+
+    const bumpTex = new THREE.CanvasTexture(bc);
+    bumpTex.wrapS = THREE.RepeatWrapping;
+    bumpTex.wrapT = THREE.RepeatWrapping;
+
+    return { mapTex, bumpTex };
+  }
+
+  // 프리미엄 512x256 새들 가죽 스티치 다이스 컵 텍스처
+  function _createBasketTexture(THREE) {
+    const c = document.createElement('canvas');
+    c.width = 512;
+    c.height = 256;
+    const ctx = c.getContext('2d');
+
+    const grad = ctx.createLinearGradient(0, 0, 0, 256);
+    grad.addColorStop(0, '#5a2d15');
+    grad.addColorStop(0.2, '#6f381b');
+    grad.addColorStop(0.75, '#4c230f');
+    grad.addColorStop(1, '#311508');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, 512, 256);
+
+    // 가죽 페블 텍스처
+    let seed = 9182;
+    const nextN = () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; };
+    for (let i = 0; i < 4200; i++) {
+      const x = nextN() * 512;
+      const y = nextN() * 256;
+      ctx.fillStyle = nextN() > 0.5 ? 'rgba(255,214,168,0.055)' : 'rgba(18,7,2,0.12)';
+      ctx.fillRect(x, y, 2.5, 2.5);
+    }
+
+    // 상·하단 고급 새들 스티치 라인
+    ctx.strokeStyle = 'rgba(234, 198, 128, 0.72)';
+    ctx.lineWidth = 3;
+    ctx.setLineDash([9, 7]);
+    ctx.beginPath(); ctx.moveTo(0, 26); ctx.lineTo(512, 26); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(0, 224); ctx.lineTo(512, 224); ctx.stroke();
+    ctx.setLineDash([]);
+
+    // 세로 가죽 절개선
+    for (let x = 0; x < 512; x += 128) {
+      ctx.fillStyle = 'rgba(18, 7, 2, 0.32)';
+      ctx.fillRect(x, 0, 3, 256);
+      ctx.fillStyle = 'rgba(255, 210, 155, 0.12)';
+      ctx.fillRect(x + 3, 0, 2, 256);
+    }
+
+    const tex = new THREE.CanvasTexture(c);
+    tex.wrapS = THREE.RepeatWrapping;
+    tex.wrapT = THREE.ClampToEdgeWrapping;
+    tex.repeat.set(2, 1);
+    tex.anisotropy = 4;
+    if (THREE.sRGBEncoding) tex.encoding = THREE.sRGBEncoding;
+    return tex;
+  }
+
+  // 프리미엄 256x256 다이스 컵 내부 딥 포레스트 벨벳 스웨이드 텍스처 (sRGB 정교 보정)
+  function _createCupInteriorTexture(THREE) {
     const c = document.createElement('canvas');
     c.width = 256;
     c.height = 256;
     const ctx = c.getContext('2d');
-    ctx.fillStyle = '#18362e';
+    const g = ctx.createRadialGradient(128, 128, 18, 128, 128, 128);
+    g.addColorStop(0, '#104430');
+    g.addColorStop(0.62, '#0a3021');
+    g.addColorStop(0.90, '#061f15');
+    g.addColorStop(1, '#03120c');
+    ctx.fillStyle = g;
     ctx.fillRect(0, 0, 256, 256);
-    for (let i = 0; i < 3600; i++) {
-      const x = Math.random() * 256;
-      const y = Math.random() * 256;
-      ctx.fillStyle = Math.random() > 0.5 ? 'rgba(255,255,255,0.03)' : 'rgba(0,0,0,0.06)';
-      ctx.fillRect(x, y, 2, 2);
+
+    let seed = 7731;
+    const nextN = () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; };
+    for (let i = 0; i < 4200; i++) {
+      const x = nextN() * 256;
+      const y = nextN() * 256;
+      ctx.fillStyle = nextN() > 0.5 ? 'rgba(170, 245, 210, 0.032)' : 'rgba(0, 8, 5, 0.08)';
+      ctx.fillRect(x, y, 1.6, 1.6);
     }
+
+    // 컵 내부 바닥 미세 원형 스티치 링
+    ctx.strokeStyle = 'rgba(212, 174, 98, 0.16)';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(128, 128, 96, 0, Math.PI * 2);
+    ctx.stroke();
+
     const tex = new THREE.CanvasTexture(c);
-    tex.wrapS = THREE.RepeatWrapping;
-    tex.wrapT = THREE.RepeatWrapping;
-    tex.repeat.set(3, 2);
+    tex.anisotropy = 4;
+    if (THREE.sRGBEncoding) tex.encoding = THREE.sRGBEncoding;
     return tex;
   }
 
-  function _createBasketTexture(THREE) {
+  // 프리미엄 256x256 하단 3D 원목 보관함 음각 벨벳 포켓 텍스처 (sRGB 정교 보정)
+  function _createSlotPadTexture(THREE) {
     const c = document.createElement('canvas');
     c.width = 256;
+    c.height = 256;
+    const ctx = c.getContext('2d');
+    const g = ctx.createRadialGradient(128, 128, 12, 128, 128, 165);
+    g.addColorStop(0, '#0f3f2c');
+    g.addColorStop(0.70, '#092c1e');
+    g.addColorStop(1, '#04170f');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, 256, 256);
+
+    let seed = 5519;
+    const nextN = () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; };
+    for (let i = 0; i < 3200; i++) {
+      const x = nextN() * 256;
+      const y = nextN() * 256;
+      ctx.fillStyle = nextN() > 0.5 ? 'rgba(160, 240, 200, 0.03)' : 'rgba(0, 8, 5, 0.08)';
+      ctx.fillRect(x, y, 1.5, 1.5);
+    }
+
+    // 음각 포켓 깊은 내측 그림자 베벨 (4면)
+    const drawInShadow = (x0, y0, x1, y1, rx, ry, rw, rh) => {
+      const sg = ctx.createLinearGradient(x0, y0, x1, y1);
+      sg.addColorStop(0, 'rgba(0, 0, 0, 0.68)');
+      sg.addColorStop(0.55, 'rgba(0, 0, 0, 0.22)');
+      sg.addColorStop(1, 'rgba(0, 0, 0, 0)');
+      ctx.fillStyle = sg;
+      ctx.fillRect(rx, ry, rw, rh);
+    };
+    drawInShadow(0, 0, 0, 34, 0, 0, 256, 34);
+    drawInShadow(0, 256, 0, 224, 0, 224, 256, 32);
+    drawInShadow(0, 0, 32, 0, 0, 0, 32, 256);
+    drawInShadow(256, 0, 224, 0, 224, 0, 32, 256);
+
+    const tex = new THREE.CanvasTexture(c);
+    tex.anisotropy = 4;
+    if (THREE.sRGBEncoding) tex.encoding = THREE.sRGBEncoding;
+    return tex;
+  }
+
+  // 부드러운 원형 그림자 디스크 텍스처 (Orthographic 쇼케이스 & 보관함 3D 입체감용)
+  function _createSoftShadowTexture(THREE) {
+    const c = document.createElement('canvas');
+    c.width = 128;
     c.height = 128;
     const ctx = c.getContext('2d');
-    ctx.fillStyle = '#6c3515';
-    ctx.fillRect(0, 0, 256, 128);
-    // 따뜻한 우븐 라탄 + 가죽 스티치 질감
-    for (let y = 0; y < 128; y += 16) {
-      ctx.fillStyle = y % 32 === 0 ? '#7d401b' : '#58290f';
-      ctx.fillRect(0, y, 256, 13);
-      for (let x = (y % 32 === 0 ? 0 : 12); x < 256; x += 24) {
-        ctx.fillStyle = '#8b4a22';
-        ctx.fillRect(x, y + 2, 18, 9);
-        ctx.fillStyle = 'rgba(0,0,0,0.22)';
-        ctx.fillRect(x + 18, y + 2, 6, 9);
-      }
-    }
-    ctx.fillStyle = 'rgba(255,230,190,0.16)';
-    ctx.fillRect(0, 0, 256, 8);
+    const g = ctx.createRadialGradient(64, 64, 14, 64, 64, 62);
+    g.addColorStop(0, 'rgba(0, 8, 5, 0.52)');
+    g.addColorStop(0.55, 'rgba(0, 8, 5, 0.28)');
+    g.addColorStop(1, 'rgba(0, 8, 5, 0)');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, 128, 128);
     const tex = new THREE.CanvasTexture(c);
-    tex.wrapS = THREE.RepeatWrapping;
-    tex.wrapT = THREE.ClampToEdgeWrapping;
-    tex.repeat.set(3, 1);
     return tex;
   }
 
   function _createRoundedDiceGeometry(THREE) {
-    const geo = new THREE.BoxGeometry(DIE_SIZE, DIE_SIZE, DIE_SIZE, 6, 6, 6);
+    const segs = 5;
+    const geo = new THREE.BoxGeometry(DIE_SIZE, DIE_SIZE, DIE_SIZE, segs, segs, segs);
     const pos = geo.attributes.position;
     const norm = geo.attributes.normal;
     const inner = DIE_HALF - DIE_CORNER_R;
@@ -585,28 +964,33 @@ const YachtDice3D = (() => {
   /* ═══════════════════════════════════════════════════════════════
      3D 물리 시뮬레이터 생성 (Rapier3D WASM 우선 -> _FallbackPhysicsWorld)
      ═══════════════════════════════════════════════════════════════ */
-  function _createSimWorld(diceIndices, initStates) {
+  function _createSimWorld(diceIndices, initStates, isPourMode) {
     const R = (typeof window !== 'undefined') ? window.RAPIER : null;
     if (R && typeof R.World === 'function') {
       try {
         const world = new R.World({ x: 0, y: -26.0, z: 0 });
-        const floorBody = world.createRigidBody(R.RigidBodyDesc.fixed().setTranslation(0, -0.4, 0));
-        world.createCollider(R.ColliderDesc.cuboid(TRAY_HALF_W + 1.5, 0.4, TRAY_HALF_D + 1.5).setFriction(0.78).setRestitution(0.22), floorBody);
+        const floorBody = world.createRigidBody(R.RigidBodyDesc.fixed().setTranslation(0, -0.4, FELT_CENTER_Z));
+        world.createCollider(
+          R.ColliderDesc.cuboid(FELT_HALF_W + 1.5, 0.4, FELT_D / 2 + 1.5)
+            .setFriction(0.74)
+            .setRestitution(0.26),
+          floorBody
+        );
 
-        // 트레이 외곽 4벽
-        const wallH = 2.8;
+        // 펠트 외곽 4벽 (하단 3D 원목 보관함 영역과 완벽 분리)
+        const wallH = 3.0;
         const wallT = 0.5;
         const addWall = (tx, ty, tz, hx, hy, hz) => {
           const b = world.createRigidBody(R.RigidBodyDesc.fixed().setTranslation(tx, ty, tz));
-          world.createCollider(R.ColliderDesc.cuboid(hx, hy, hz).setFriction(0.35).setRestitution(0.34), b);
+          world.createCollider(R.ColliderDesc.cuboid(hx, hy, hz).setFriction(0.32).setRestitution(0.38), b);
         };
-        addWall(TRAY_HALF_W + wallT, wallH * 0.5, 0, wallT, wallH * 0.5, TRAY_HALF_D + 0.6);
-        addWall(-TRAY_HALF_W - wallT, wallH * 0.5, 0, wallT, wallH * 0.5, TRAY_HALF_D + 0.6);
-        addWall(0, wallH * 0.5, TRAY_HALF_D + wallT, TRAY_HALF_W + 0.6, wallH * 0.5, wallT);
-        addWall(0, wallH * 0.5, -TRAY_HALF_D - wallT, TRAY_HALF_W + 0.6, wallH * 0.5, wallT);
+        addWall(FELT_HALF_W + wallT, wallH * 0.5, FELT_CENTER_Z, wallT, wallH * 0.5, FELT_D / 2 + 0.6);
+        addWall(-FELT_HALF_W - wallT, wallH * 0.5, FELT_CENTER_Z, wallT, wallH * 0.5, FELT_D / 2 + 0.6);
+        addWall(0, wallH * 0.5, FELT_MAX_Z + wallT, FELT_HALF_W + 0.6, wallH * 0.5, wallT);
+        addWall(0, wallH * 0.5, FELT_MIN_Z - wallT, FELT_HALF_W + 0.6, wallH * 0.5, wallT);
 
-        // 바구니 Kinematic 강체 (두꺼운 바닥 + 12각 중첩 내벽 + 상단 투명 캡)
-        const cupState = { x: 0, y: CUP_SHAKE_Y, z: 0, vx: 0, vz: 0 };
+        // 바구니 Kinematic 강체 (두꺼운 바닥 + 12각 중첩 내벽 + 상단 투명 뚜껑)
+        const cupState = { x: 0, y: CUP_SHAKE_Y, z: FELT_CENTER_Z, vx: 0, vz: 0, ax: 0, az: 0 };
         const cupBody = world.createRigidBody(
           R.RigidBodyDesc.kinematicPositionBased().setTranslation(cupState.x, cupState.y, cupState.z)
         );
@@ -616,10 +1000,10 @@ const YachtDice3D = (() => {
           cupColliders.push(col);
           return col;
         };
-        addCupCol(R.ColliderDesc.cuboid(1.75, 0.25, 1.75).setTranslation(0, CUP_FLOOR_OFFSET - 0.25, 0).setRestitution(0.30).setFriction(0.42));
-        const ceilCol = addCupCol(R.ColliderDesc.cuboid(1.75, 0.25, 1.75).setTranslation(0, CUP_CEIL_OFFSET + 0.25, 0).setRestitution(0.22));
+        addCupCol(R.ColliderDesc.cuboid(1.80, 0.25, 1.80).setTranslation(0, CUP_FLOOR_OFFSET - 0.25, 0).setRestitution(0.54).setFriction(0.22));
+        const ceilCol = addCupCol(R.ColliderDesc.cuboid(1.85, 0.28, 1.85).setTranslation(0, CUP_CEIL_OFFSET + 0.28, 0).setRestitution(0.42).setFriction(0.15));
         const segs = 12;
-        const wallThickHalf = 0.30;
+        const wallThickHalf = 0.32;
         const ringR = CUP_INNER_R + wallThickHalf;
         for (let s = 0; s < segs; s++) {
           const ang = (s / segs) * Math.PI * 2;
@@ -627,56 +1011,74 @@ const YachtDice3D = (() => {
           const wz = Math.sin(ang) * ringR;
           const q = _quatFromEulerXYZ(0, -ang, 0);
           addCupCol(
-            R.ColliderDesc.cuboid(wallThickHalf, 1.15, 0.62)
-              .setTranslation(wx, 0.08, wz)
+            R.ColliderDesc.cuboid(wallThickHalf, 1.25, 0.66)
+              .setTranslation(wx, 0.14, wz)
               .setRotation(q)
-              .setRestitution(0.34)
-              .setFriction(0.28)
+              .setRestitution(0.55)
+              .setFriction(0.20)
           );
         }
 
         const dieBodies = {};
         const lastVel = {};
+        const linDamp = isPourMode ? 0.34 : 0.08;
+        const angDamp = isPourMode ? 0.42 : 0.06;
+        const dieRest = isPourMode ? 0.28 : 0.56;
+        const dieFric = isPourMode ? 0.54 : 0.24;
+
         diceIndices.forEach((idx, rank) => {
           const st = initStates && initStates[idx];
-          const ang = (rank / Math.max(1, diceIndices.length)) * Math.PI * 2;
-          const rad = diceIndices.length > 1 ? 0.52 : 0;
+          const ang = (rank / Math.max(1, diceIndices.length)) * Math.PI * 2 + _rand() * 0.5;
+          const rad = diceIndices.length > 1 ? 0.58 : 0;
+          const rq = _randomUniformQuat();
           const bd = R.RigidBodyDesc.dynamic()
             .setTranslation(
               st ? st.x : Math.cos(ang) * rad,
-              st ? st.y : CUP_SHAKE_Y + CUP_FLOOR_OFFSET + DIE_HALF + 0.08 + rank * 0.06,
-              st ? st.z : Math.sin(ang) * rad
+              st ? st.y : CUP_SHAKE_Y + CUP_FLOOR_OFFSET + DIE_HALF + 0.10 + (rank % 2) * 0.20,
+              st ? st.z : FELT_CENTER_Z + Math.sin(ang) * rad
             )
-            .setLinearDamping(0.44)
-            .setAngularDamping(0.54)
+            .setLinearDamping(linDamp)
+            .setAngularDamping(angDamp)
             .setCcdEnabled(true);
-          if (st) bd.setRotation({ x: st.qx, y: st.qy, z: st.qz, w: st.qw });
+          bd.setRotation(st ? { x: st.qx, y: st.qy, z: st.qz, w: st.qw } : rq);
           const body = world.createRigidBody(bd);
           if (st) {
             body.setLinvel({ x: st.vx || 0, y: st.vy || 0, z: st.vz || 0 }, true);
             body.setAngvel({ x: st.wx || 0, y: st.wy || 0, z: st.wz || 0 }, true);
+          } else {
+            body.setLinvel({ x: _randRange(-2.5, 2.5), y: _randRange(0.5, 1.8), z: _randRange(-2.5, 2.5) }, true);
+            body.setAngvel({ x: _randRange(-14, 14), y: _randRange(-14, 14), z: _randRange(-14, 14) }, true);
           }
           world.createCollider(
-            R.ColliderDesc.cuboid(DIE_HALF, DIE_HALF, DIE_HALF).setFriction(0.56).setRestitution(0.26).setDensity(1.35),
+            R.ColliderDesc.cuboid(DIE_HALF, DIE_HALF, DIE_HALF).setFriction(dieFric).setRestitution(dieRest).setDensity(1.35),
             body
           );
           dieBodies[idx] = body;
           lastVel[idx] = { x: 0, y: 0, z: 0 };
         });
 
-        let cupActive = true;
+        let cupActive = !isPourMode;
+        if (isPourMode) {
+          cupColliders.forEach(c => c.setSensor(true));
+          cupBody.setNextKinematicTranslation({ x: -18, y: 18, z: -18 });
+        }
+
         return {
           isRapier: true,
           setCup(x, y, z, vx, vz, active) {
+            const nvx = vx || 0;
+            const nvz = vz || 0;
+            cupState.ax = Math.max(-180, Math.min(180, (nvx - cupState.vx) * 60));
+            cupState.az = Math.max(-180, Math.min(180, (nvz - cupState.vz) * 60));
             cupState.x = x;
             cupState.y = y;
             cupState.z = z;
-            cupState.vx = vx || 0;
-            cupState.vz = vz || 0;
+            cupState.vx = nvx;
+            cupState.vz = nvz;
             if (active === false && cupActive) {
               cupActive = false;
               cupColliders.forEach(c => c.setSensor(true));
-              cupBody.setNextKinematicTranslation({ x: -16, y: 16, z: -16 });
+              cupBody.setNextKinematicTranslation({ x: -18, y: 18, z: -18 });
               return;
             }
             if (active !== false && !cupActive) {
@@ -690,43 +1092,81 @@ const YachtDice3D = (() => {
           },
           applyPourImpulse(throwVx, throwVz) {
             const keys = Object.keys(dieBodies);
-            // 얌전히 붓는 형식: 과도한 던지기 속도 억제 & 부드러운 바닥 굴림 부여
-            const baseVx = Math.max(-2.4, Math.min(2.4, (throwVx || 0) * 0.28));
-            const baseVz = Math.max(-2.0, Math.min(2.2, (throwVz || 0) * 0.28));
+            // 얌전히 붓되, 충분한 회전(랜덤성)을 부여해 바닥에서 2~3바퀴 자연스럽게 굴러 안착
+            const baseVx = Math.max(-2.6, Math.min(2.6, (throwVx || 0) * 0.30));
+            const baseVz = Math.max(-2.2, Math.min(2.4, (throwVz || 0) * 0.30));
             const speed = Math.hypot(baseVx, baseVz);
-            const pourVx = speed < 0.8 ? baseVx + 0.55 : baseVx;
-            const pourVz = speed < 0.8 ? baseVz + 1.35 : baseVz;
+            const randAng = _rand() * Math.PI * 2;
+            const pourVx = speed < 0.7 ? baseVx + Math.cos(randAng) * 1.45 : baseVx + _randRange(-0.45, 0.45);
+            const pourVz = speed < 0.7 ? baseVz + Math.sin(randAng) * 1.25 + 0.55 : baseVz + _randRange(-0.45, 0.45);
 
             keys.forEach((k, rank) => {
               const b = dieBodies[k];
-              const spread = (rank - (keys.length - 1) / 2) * 0.48;
+              const spread = (rank - (keys.length - 1) / 2) * 0.56;
               const lv = b.linvel();
+              const av = b.angvel();
               b.setLinvel({
-                x: lv.x * 0.22 + pourVx + spread + (Math.random() - 0.5) * 0.65,
-                y: Math.max(-1.6, Math.min(-0.55, lv.y * 0.2 - 0.85 - Math.random() * 0.45)),
-                z: lv.z * 0.22 + pourVz + (Math.random() - 0.5) * 0.7
+                x: lv.x * 0.25 + pourVx + spread + _randRange(-0.85, 0.85),
+                y: Math.max(-1.4, Math.min(-0.35, lv.y * 0.15 - 0.65 - _rand() * 0.45)),
+                z: lv.z * 0.25 + pourVz + _randRange(-0.85, 0.85)
               }, true);
               b.setAngvel({
-                x: (Math.random() - 0.5) * 12 + (pourVz >= 0 ? 4.5 : -4.5),
-                y: (Math.random() - 0.5) * 9,
-                z: (Math.random() - 0.5) * 12 - spread * 1.4
+                x: av.x * 0.45 + _randRange(-20, 20) + (pourVz >= 0 ? 7.5 : -7.5),
+                y: av.y * 0.45 + _randRange(-15, 15),
+                z: av.z * 0.45 + _randRange(-20, 20) - spread * 2.2
               }, true);
             });
           },
           step() {
-            world.step();
-            const hits = [];
             const keys = Object.keys(dieBodies);
             const minY = cupState.y + CUP_FLOOR_OFFSET + DIE_HALF;
             const maxY = cupState.y + CUP_CEIL_OFFSET - DIE_HALF;
 
+            // 흔드는 동안 활발한 3D 교반(튀어오름·소용돌이·회전) 부여
+            if (cupActive) {
+              const cupSpd = Math.hypot(cupState.vx, cupState.vz);
+              const cupAcc = Math.hypot(cupState.ax, cupState.az);
+              const agitate = Math.min(1.6, cupSpd / 9.5 + cupAcc / 85);
+
+              for (let i = 0; i < keys.length; i++) {
+                const b = dieBodies[keys[i]];
+                const t = b.translation();
+                const v = b.linvel();
+                const av = b.angvel();
+
+                let nvx = v.x - cupState.ax * 0.0011;
+                let nvy = v.y;
+                let nvz = v.z - cupState.az * 0.0011;
+                let awx = av.x, awy = av.y, awz = av.z;
+
+                // 바닥 근처에 가라앉은 주사위는 바구니 움직임에 맞춰 톡톡 튀어 구르게 교반
+                if (t.y <= minY + 0.14 && (agitate > 0.12 || _rand() < 0.28)) {
+                  const kick = 1.6 + agitate * 3.1 + _rand() * (1.5 + agitate * 1.6);
+                  nvy = Math.max(nvy, kick);
+                  nvx += (cupState.vx - v.x) * 0.25 + _randRange(-2.6, 2.6) * (0.45 + agitate * 0.7);
+                  nvz += (cupState.vz - v.z) * 0.25 + _randRange(-2.6, 2.6) * (0.45 + agitate * 0.7);
+                  awx += _randRange(-14, 14) * (0.6 + agitate * 0.6);
+                  awy += _randRange(-12, 12) * (0.5 + agitate * 0.5);
+                  awz += _randRange(-14, 14) * (0.6 + agitate * 0.6);
+                }
+
+                const cl = _clampSpeed(nvx, nvy, nvz, 15.5);
+                const cw = _clampSpeed(awx, awy, awz, 28);
+                b.setLinvel({ x: cl[0], y: cl[1], z: cl[2] }, true);
+                b.setAngvel({ x: cw[0], y: cw[1], z: cw[2] }, true);
+              }
+            }
+
+            world.step();
+
+            const hits = [];
             for (let i = 0; i < keys.length; i++) {
               const k = keys[i];
               const b = dieBodies[k];
               let t = b.translation();
               let v = b.linvel();
 
-              // 흔드는 동안 주사위가 바구니 밖으로 절대 탈출하지 못하도록 강제 구속 가드
+              // 흔드는 동안 상단 투명 막 + 원통 벽 강제 구속 (바구니 밖 탈출 0%)
               if (cupActive) {
                 let tx = t.x, ty = t.y, tz = t.z;
                 let vx = v.x, vy = v.y, vz = v.z;
@@ -741,34 +1181,39 @@ const YachtDice3D = (() => {
                   tz = cupState.z + nz * CUP_MAX_DIE_R;
                   const vn = (vx - cupState.vx) * nx + (vz - cupState.vz) * nz;
                   if (vn > 0) {
-                    vx -= 1.38 * vn * nx;
-                    vz -= 1.38 * vn * nz;
+                    vx -= 1.52 * vn * nx;
+                    vz -= 1.52 * vn * nz;
                     const av = b.angvel();
-                    b.setAngvel({ x: av.x + nz * vn * 1.2, y: av.y, z: av.z - nx * vn * 1.2 }, true);
+                    b.setAngvel({
+                      x: av.x + nz * vn * 1.8 + _randRange(-5, 5),
+                      y: av.y + _randRange(-4, 4),
+                      z: av.z - nx * vn * 1.8 + _randRange(-5, 5)
+                    }, true);
                   }
                   clamped = true;
                 }
                 if (ty < minY) {
                   ty = minY;
-                  vy = Math.abs(vy) * 0.22;
+                  vy = Math.max(Math.abs(vy) * 0.45, 0.9);
                   clamped = true;
                 } else if (ty > maxY) {
                   ty = maxY;
-                  vy = -Math.abs(vy) * 0.22;
+                  vy = -Math.max(1.0, Math.abs(vy) * 0.45);
                   clamped = true;
                 }
                 if (clamped) {
                   b.setTranslation({ x: tx, y: ty, z: tz }, true);
-                  b.setLinvel({ x: vx, y: vy, z: vz }, true);
+                  const cl = _clampSpeed(vx, vy, vz, 15.5);
+                  b.setLinvel({ x: cl[0], y: cl[1], z: cl[2] }, true);
                   t = { x: tx, y: ty, z: tz };
-                  v = { x: vx, y: vy, z: vz };
+                  v = { x: cl[0], y: cl[1], z: cl[2] };
                 }
               }
 
               const pv = lastVel[k];
               const dv = Math.hypot(v.x - pv.x, v.y - pv.y, v.z - pv.z);
               if (dv > 2.2) {
-                const nearWall = Math.abs(t.x) > TRAY_HALF_W - 0.85 || Math.abs(t.z) > TRAY_HALF_D - 0.85;
+                const nearWall = Math.abs(t.x) > FELT_HALF_W - 0.85 || t.z < FELT_MIN_Z + 0.85 || t.z > FELT_MAX_Z - 0.85;
                 const surf = cupActive ? 'wood' : (nearWall ? 'wood' : (t.y <= DIE_HALF + 0.14 ? 'felt' : 'dice'));
                 hits.push({ vel: Math.min(1, dv / 13), surface: surf });
               }
@@ -799,7 +1244,7 @@ const YachtDice3D = (() => {
               const av = b.angvel();
               const lin = Math.hypot(lv.x, lv.y, lv.z);
               const ang = Math.hypot(av.x, av.y, av.z);
-              if (t.y > DIE_HALF + 0.08 || lin > 0.22 || ang > 0.32) return false;
+              if (t.y > DIE_HALF + 0.08 || lin > 0.22 || ang > 0.34) return false;
             }
             return true;
           },
@@ -809,8 +1254,8 @@ const YachtDice3D = (() => {
               const r = b.rotation();
               const { dot } = readTopFaceFromQuat(r.x, r.y, r.z, r.w);
               if (dot < 0.96) {
-                b.setLinvel({ x: (Math.random() - 0.5) * 2, y: 2.8, z: (Math.random() - 0.5) * 2 }, true);
-                b.setAngvel({ x: (Math.random() - 0.5) * 10, y: 0, z: (Math.random() - 0.5) * 10 }, true);
+                b.setLinvel({ x: _randRange(-1.2, 1.2), y: 2.6, z: _randRange(-1.2, 1.2) }, true);
+                b.setAngvel({ x: _randRange(-10, 10), y: 0, z: _randRange(-10, 10) }, true);
               }
             });
           },
@@ -824,26 +1269,28 @@ const YachtDice3D = (() => {
     }
 
     const fb = new _FallbackPhysicsWorld(diceIndices, initStates);
+    if (isPourMode) fb.setCup(0, 6, FELT_CENTER_Z, 0, 0, false);
     return {
       isRapier: false,
       setCup(x, y, z, vx, vz, active) { fb.setCup(x, y, z, vx, vz, active); },
       applyPourImpulse(throwVx, throwVz) {
         const keys = Object.keys(fb.bodies);
-        const baseVx = Math.max(-2.4, Math.min(2.4, (throwVx || 0) * 0.28));
-        const baseVz = Math.max(-2.0, Math.min(2.2, (throwVz || 0) * 0.28));
+        const baseVx = Math.max(-2.6, Math.min(2.6, (throwVx || 0) * 0.30));
+        const baseVz = Math.max(-2.2, Math.min(2.4, (throwVz || 0) * 0.30));
         const speed = Math.hypot(baseVx, baseVz);
-        const pourVx = speed < 0.8 ? baseVx + 0.55 : baseVx;
-        const pourVz = speed < 0.8 ? baseVz + 1.35 : baseVz;
+        const randAng = _rand() * Math.PI * 2;
+        const pourVx = speed < 0.7 ? baseVx + Math.cos(randAng) * 1.45 : baseVx + _randRange(-0.45, 0.45);
+        const pourVz = speed < 0.7 ? baseVz + Math.sin(randAng) * 1.25 + 0.55 : baseVz + _randRange(-0.45, 0.45);
 
         keys.forEach((k, rank) => {
           const b = fb.bodies[k];
-          const spread = (rank - (keys.length - 1) / 2) * 0.48;
-          b.vx = b.vx * 0.22 + pourVx + spread + (Math.random() - 0.5) * 0.65;
-          b.vy = Math.max(-1.6, Math.min(-0.55, b.vy * 0.2 - 0.85 - Math.random() * 0.45));
-          b.vz = b.vz * 0.22 + pourVz + (Math.random() - 0.5) * 0.7;
-          b.wx = (Math.random() - 0.5) * 12 + (pourVz >= 0 ? 4.5 : -4.5);
-          b.wy = (Math.random() - 0.5) * 9;
-          b.wz = (Math.random() - 0.5) * 12 - spread * 1.4;
+          const spread = (rank - (keys.length - 1) / 2) * 0.56;
+          b.vx = b.vx * 0.25 + pourVx + spread + _randRange(-0.85, 0.85);
+          b.vy = Math.max(-1.4, Math.min(-0.35, b.vy * 0.15 - 0.65 - _rand() * 0.45));
+          b.vz = b.vz * 0.25 + pourVz + _randRange(-0.85, 0.85);
+          b.wx = b.wx * 0.45 + _randRange(-20, 20) + (pourVz >= 0 ? 7.5 : -7.5);
+          b.wy = b.wy * 0.45 + _randRange(-15, 15);
+          b.wz = b.wz * 0.45 + _randRange(-20, 20) - spread * 2.2;
         });
       },
       step() { return fb.step(1 / 60); },
@@ -855,7 +1302,7 @@ const YachtDice3D = (() => {
   }
 
   /* ═══════════════════════════════════════════════════════════════
-     메인 3D 무대 컨트롤러 (createInstance)
+     메인 3D 무대 컨트롤러 (createStage)
      ═══════════════════════════════════════════════════════════════ */
   function createStage(canvasEl) {
     const THREE = (typeof window !== 'undefined') ? window.THREE : null;
@@ -877,80 +1324,197 @@ const YachtDice3D = (() => {
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.autoClear = false;
     if (THREE.sRGBEncoding) renderer.outputEncoding = THREE.sRGBEncoding;
 
+    // ── Pass 1: 원근감 3D 테이블·바구니·물리 굴림 씬 ──
     const scene = new THREE.Scene();
-    scene.background = new THREE.Color('#132923');
+    scene.background = new THREE.Color('#221007').convertSRGBToLinear();
 
-    const camera = new THREE.PerspectiveCamera(38, 1.4, 0.1, 60);
-    camera.up.set(0, 0, -1);
-    camera.position.set(CAM_POS.x, CAM_POS.y, CAM_POS.z);
-    camera.lookAt(CAM_TARGET.x, CAM_TARGET.y, CAM_TARGET.z);
+    const perspCam = new THREE.PerspectiveCamera(36.5, STAGE_ASPECT, 0.1, 60);
+    perspCam.up.set(0, 0, -1);
+    perspCam.position.set(CAM_POS.x, CAM_POS.y, CAM_POS.z);
+    perspCam.lookAt(CAM_TARGET.x, CAM_TARGET.y, CAM_TARGET.z);
 
-    // 조명 세팅 (탑뷰에서 바구니 내부까지 고르게 밝고 주사위 정면 눈금 반사 번짐은 억제)
-    scene.add(new THREE.AmbientLight('#f8fafc', 0.62));
-    scene.add(new THREE.HemisphereLight('#ffffff', '#1e3a2f', 0.46));
+    // ── Pass 2: 직교 투영(Orthographic) 윗면 전용 쇼케이스 & 3D 원목 보관함 씬 ──
+    const overlayScene = new THREE.Scene();
+    const orthoCam = new THREE.OrthographicCamera(
+      -VIEW_HALF_W, VIEW_HALF_W,
+      VIEW_HALF_H, -VIEW_HALF_H,
+      0.1, 40
+    );
+    orthoCam.up.set(0, 0, -1);
+    orthoCam.position.set(0, 12.8, 0);
+    orthoCam.lookAt(0, 0, 0);
 
-    const dirLight = new THREE.DirectionalLight('#fffdf8', 0.82);
-    dirLight.position.set(2.4, 14.5, 2.8);
+    // Pass 1 조명 (카지노 테이블 따뜻한 상단 스포트 + 깊은 음영 대비, 플라스틱 글레어 억제)
+    scene.add(new THREE.AmbientLight('#f8fafc', 0.48));
+    scene.add(new THREE.HemisphereLight('#fff8ea', '#071b13', 0.40));
+
+    const dirLight = new THREE.DirectionalLight('#fffaf0', 0.88);
+    dirLight.position.set(2.4, 15.0, 2.8);
     dirLight.castShadow = true;
     dirLight.shadow.mapSize.width = 1024;
     dirLight.shadow.mapSize.height = 1024;
     dirLight.shadow.camera.near = 2;
-    dirLight.shadow.camera.far = 26;
+    dirLight.shadow.camera.far = 28;
     dirLight.shadow.camera.left = -5.5;
     dirLight.shadow.camera.right = 5.5;
-    dirLight.shadow.camera.top = 5.0;
-    dirLight.shadow.camera.bottom = -5.0;
+    dirLight.shadow.camera.top = 5.5;
+    dirLight.shadow.camera.bottom = -5.5;
     dirLight.shadow.bias = -0.0008;
     scene.add(dirLight);
 
-    const rimLight = new THREE.DirectionalLight('#bae6fd', 0.22);
-    rimLight.position.set(-4.0, 7.5, -3.5);
+    const rimLight = new THREE.DirectionalLight('#fde68a', 0.16);
+    rimLight.position.set(-4.5, 8.0, -4.0);
     scene.add(rimLight);
 
-    // 1. 펠트 바닥 & 원목 테두리 트레이
+    // Pass 2 (직교 쇼케이스/보관함) 조명 (눈금 반사 번짐 없이 선명한 윗면 대비)
+    overlayScene.add(new THREE.AmbientLight('#ffffff', 0.84));
+    const ovLight = new THREE.DirectionalLight('#fffef8', 0.34);
+    ovLight.position.set(1.2, 14.0, 1.8);
+    overlayScene.add(ovLight);
+
     const disposables = [];
-    const feltTex = _createFeltTexture(THREE);
-    disposables.push(feltTex);
-    const feltGeo = new THREE.PlaneGeometry(TRAY_W + 0.4, TRAY_D + 0.4);
-    const feltMat = new THREE.MeshStandardMaterial({ map: feltTex, roughness: 0.92, metalness: 0.0 });
+
+    // 1. 프리미엄 카지노 에메랄드 펠트 바닥
+    const { mapTex: feltTex, bumpTex: feltBump } = _createCasinoFeltTextures(THREE);
+    disposables.push(feltTex, feltBump);
+    const feltGeo = new THREE.PlaneGeometry(FELT_W + 0.12, FELT_D + 0.12);
+    const feltMat = new THREE.MeshStandardMaterial({
+      map: feltTex,
+      bumpMap: feltBump,
+      bumpScale: 0.028,
+      roughness: 0.96,
+      metalness: 0.0
+    });
     const feltMesh = new THREE.Mesh(feltGeo, feltMat);
     feltMesh.rotation.x = -Math.PI / 2;
+    feltMesh.position.set(0, 0, FELT_CENTER_Z);
     feltMesh.receiveShadow = true;
     scene.add(feltMesh);
     disposables.push(feltGeo, feltMat);
 
-    const woodMat = new THREE.MeshStandardMaterial({ color: '#5c2a0e', roughness: 0.55, metalness: 0.05 });
-    disposables.push(woodMat);
-    const addRimMesh = (w, h, d, px, py, pz) => {
+    // 2. 고급 오일드 월넛 원목 외곽 테두리 (끝부분만 슬림하게 보이도록 배치) + 황동 인레이 트림
+    const { mapTex: woodTex, bumpTex: woodBump } = _createWalnutWoodTextures(THREE);
+    disposables.push(woodTex, woodBump);
+    const woodMat = new THREE.MeshStandardMaterial({
+      map: woodTex,
+      bumpMap: woodBump,
+      bumpScale: 0.042,
+      roughness: 0.62,
+      metalness: 0.03
+    });
+    const darkWoodMat = new THREE.MeshStandardMaterial({
+      map: woodTex,
+      bumpMap: woodBump,
+      bumpScale: 0.038,
+      color: new THREE.Color('#c8a78e').convertSRGBToLinear(),
+      roughness: 0.66,
+      metalness: 0.02
+    });
+    const brassMat = new THREE.MeshStandardMaterial({
+      color: new THREE.Color('#c89c48').convertSRGBToLinear(),
+      roughness: 0.36,
+      metalness: 0.58
+    });
+    disposables.push(woodMat, darkWoodMat, brassMat);
+
+    const addBox = (w, h, d, px, py, pz, mat, castShadow = true) => {
       const g = new THREE.BoxGeometry(w, h, d);
-      const m = new THREE.Mesh(g, woodMat);
+      const m = new THREE.Mesh(g, mat);
       m.position.set(px, py, pz);
-      m.castShadow = true;
+      m.castShadow = castShadow;
       m.receiveShadow = true;
       scene.add(m);
       disposables.push(g);
+      return m;
     };
-    const rimH = 1.05;
-    const rimT = 0.6;
-    addRimMesh(TRAY_W + rimT * 2, rimH, rimT, 0, rimH * 0.45, -TRAY_HALF_D - rimT * 0.5);
-    addRimMesh(TRAY_W + rimT * 2, rimH, rimT, 0, rimH * 0.45, TRAY_HALF_D + rimT * 0.5);
-    addRimMesh(rimT, rimH, TRAY_D + 0.2, -TRAY_HALF_W - rimT * 0.5, rimH * 0.45, 0);
-    addRimMesh(rimT, rimH, TRAY_D + 0.2, TRAY_HALF_W + rimT * 0.5, rimH * 0.45, 0);
 
-    // 2. 5개 라운드 주사위 메시
+    const rimH = 0.72;
+    const rimT = 0.70;
+    // 상·좌·우 슬림 원목 테두리 (안쪽 끝부분만 화면 가장자리에 깔끔히 노출)
+    addBox(FELT_W + rimT * 2, rimH, rimT, 0, rimH * 0.42, FELT_MIN_Z - rimT * 0.5, woodMat);
+    addBox(rimT, rimH, FELT_D + 2.6, -FELT_HALF_W - rimT * 0.5, rimH * 0.42, 0.2, woodMat);
+    addBox(rimT, rimH, FELT_D + 2.6, FELT_HALF_W + rimT * 0.5, rimH * 0.42, 0.2, woodMat);
+
+    // 펠트 ↔ 하단 5칸 보관함 구분 원목 레일 & 황동 인레이 라인
+    addBox(FELT_W + 0.1, 0.46, 0.30, 0, 0.20, DOCK_DIVIDER_Z, woodMat);
+    addBox(FELT_W + 0.02, 0.05, 0.06, 0, 0.435, FELT_MAX_Z + 0.03, brassMat, false);
+    addBox(FELT_W + 0.02, 0.05, 0.06, 0, 0.435, FELT_MIN_Z - 0.02, brassMat, false);
+    addBox(0.06, 0.05, FELT_D + 0.06, -FELT_HALF_W - 0.02, 0.435, FELT_CENTER_Z, brassMat, false);
+    addBox(0.06, 0.05, FELT_D + 0.06, FELT_HALF_W + 0.02, 0.435, FELT_CENTER_Z, brassMat, false);
+
+    // 3. 하단 일체형 3D 5칸 원목 주사위 보관함 도크
+    addBox(FELT_W + rimT * 2, 0.34, 2.35, 0, 0.14, DOCK_Z + 0.14, darkWoodMat, false);
+    // 하단 마감 원목 립
+    addBox(FELT_W + rimT * 2, 0.48, 0.34, 0, 0.22, 4.26, woodMat, false);
+
+    const slotPadTex = _createSlotPadTexture(THREE);
+    const slotInnerMat = new THREE.MeshStandardMaterial({
+      map: slotPadTex,
+      roughness: 0.96,
+      metalness: 0.0
+    });
+    const slotRecessMat = new THREE.MeshStandardMaterial({
+      color: new THREE.Color('#1d0c05').convertSRGBToLinear(),
+      roughness: 0.72,
+      metalness: 0.04
+    });
+    disposables.push(slotPadTex, slotInnerMat, slotRecessMat);
+
+    const slotRimMeshes = [];
+    const slotRimMats = [];
+    for (let s = 0; s < 5; s++) {
+      const sx = (s - 2) * DOCK_SLOT_STEP;
+      // 어두운 음각 크래들 외곽
+      addBox(DOCK_SLOT_SIZE + 0.14, 0.06, DOCK_SLOT_SIZE + 0.14, sx, 0.315, DOCK_Z, slotRecessMat, false);
+      // 슬롯 안쪽 딥 에메랄드 벨벳 음각 포켓 패드
+      addBox(DOCK_SLOT_SIZE - 0.02, 0.04, DOCK_SLOT_SIZE - 0.02, sx, 0.33, DOCK_Z, slotInnerMat, false);
+
+      // 슬롯 활성화(보관 중) 시 은은하게 빛나는 골드 테두리
+      const rimMat = new THREE.MeshBasicMaterial({
+        color: new THREE.Color('#78552d').convertSRGBToLinear(),
+        transparent: true,
+        opacity: 0.55
+      });
+      disposables.push(rimMat);
+      slotRimMats.push(rimMat);
+
+      const rimGroup = new THREE.Group();
+      const halfS = DOCK_SLOT_SIZE * 0.5 + 0.01;
+      const barT = 0.055;
+      const gH = new THREE.PlaneGeometry(DOCK_SLOT_SIZE + 0.08, barT);
+      const gV = new THREE.PlaneGeometry(barT, DOCK_SLOT_SIZE + 0.08);
+      disposables.push(gH, gV);
+      const topB = new THREE.Mesh(gH, rimMat); topB.rotation.x = -Math.PI / 2; topB.position.set(0, 0.36, -halfS);
+      const botB = new THREE.Mesh(gH, rimMat); botB.rotation.x = -Math.PI / 2; botB.position.set(0, 0.36, halfS);
+      const lftB = new THREE.Mesh(gV, rimMat); lftB.rotation.x = -Math.PI / 2; lftB.position.set(-halfS, 0.36, 0);
+      const rgtB = new THREE.Mesh(gV, rimMat); rgtB.rotation.x = -Math.PI / 2; rgtB.position.set(halfS, 0.36, 0);
+      rimGroup.add(topB, botB, lftB, rgtB);
+      rimGroup.position.set(sx, 0, DOCK_Z);
+      scene.add(rimGroup);
+      slotRimMeshes.push(rimGroup);
+    }
+
+    // 4. 라운드 주사위 공유 지오메트리 & 6면 머티리얼 (물리 씬 + 직교 오버레이 씬 공용)
     const dieGeo = _createRoundedDiceGeometry(THREE);
     disposables.push(dieGeo);
     const faceOrderForMaterials = [3, 4, 1, 6, 2, 5]; // +X,-X,+Y,-Y,+Z,-Z
     const diceMats = faceOrderForMaterials.map(v => {
       const tex = _createFaceTexture(THREE, v);
-      const mat = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.44, metalness: 0.02 });
+      const mat = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.42, metalness: 0.02 });
       disposables.push(tex, mat);
       return mat;
     });
 
     const diceMeshes = [];
+    const overlayDiceMeshes = [];
+    const overlayShadows = [];
+    const softShadowTex = _createSoftShadowTexture(THREE);
+    const softShadowGeo = new THREE.PlaneGeometry(1.18, 1.18);
+    disposables.push(softShadowTex, softShadowGeo);
+
     for (let i = 0; i < 5; i++) {
       const mesh = new THREE.Mesh(dieGeo, diceMats);
       mesh.castShadow = true;
@@ -958,69 +1522,105 @@ const YachtDice3D = (() => {
       mesh.userData = { dieIndex: i };
       scene.add(mesh);
       diceMeshes.push(mesh);
+
+      const ovMesh = new THREE.Mesh(dieGeo, diceMats);
+      ovMesh.visible = false;
+      ovMesh.userData = { dieIndex: i };
+      overlayScene.add(ovMesh);
+      overlayDiceMeshes.push(ovMesh);
+
+      const shMat = new THREE.MeshBasicMaterial({ map: softShadowTex, transparent: true, opacity: 0.72, depthWrite: false });
+      disposables.push(shMat);
+      const shMesh = new THREE.Mesh(softShadowGeo, shMat);
+      shMesh.rotation.x = -Math.PI / 2;
+      shMesh.visible = false;
+      overlayScene.add(shMesh);
+      overlayShadows.push(shMesh);
     }
 
-    // 3. 3D 다이스 바구니 (주사위가 내부에서 여유롭게 구르는 큰 우븐/원목 오픈형 바구니)
+    // 5. 프리미엄 가죽 스티치 & 황동 3D 다이스 바구니
     const cupGroup = new THREE.Group();
     const cupTex = _createBasketTexture(THREE);
-    disposables.push(cupTex);
+    const cupInnerTex = _createCupInteriorTexture(THREE);
+    disposables.push(cupTex, cupInnerTex);
 
-    const outerCupGeo = new THREE.CylinderGeometry(CUP_TOP_R, CUP_BOT_R, CUP_H, 32, 1, true);
+    const outerCupGeo = new THREE.CylinderGeometry(CUP_TOP_R, CUP_BOT_R, CUP_H, 36, 1, true);
     const outerCupMat = new THREE.MeshStandardMaterial({ map: cupTex, roughness: 0.56, metalness: 0.05 });
     const outerCupMesh = new THREE.Mesh(outerCupGeo, outerCupMat);
     outerCupMesh.castShadow = true;
     outerCupMesh.receiveShadow = true;
     cupGroup.add(outerCupMesh);
 
-    const innerCupGeo = new THREE.CylinderGeometry(CUP_TOP_R - 0.07, CUP_BOT_R - 0.06, CUP_H - 0.04, 32, 1, true);
-    const innerCupMat = new THREE.MeshStandardMaterial({ color: '#2b4f41', roughness: 0.88, side: THREE.BackSide });
+    const innerCupGeo = new THREE.CylinderGeometry(CUP_TOP_R - 0.08, CUP_BOT_R - 0.07, CUP_H - 0.04, 36, 1, true);
+    const innerCupMat = new THREE.MeshStandardMaterial({
+      color: new THREE.Color('#09291c').convertSRGBToLinear(),
+      roughness: 0.96,
+      metalness: 0.0,
+      side: THREE.BackSide
+    });
     const innerCupMesh = new THREE.Mesh(innerCupGeo, innerCupMat);
     cupGroup.add(innerCupMesh);
 
-    const botInnerGeo = new THREE.CircleGeometry(CUP_BOT_R - 0.05, 28);
-    const botInnerMat = new THREE.MeshStandardMaterial({ color: '#33614f', roughness: 0.9 });
+    const botInnerGeo = new THREE.CircleGeometry(CUP_BOT_R - 0.06, 32);
+    const botInnerMat = new THREE.MeshStandardMaterial({
+      map: cupInnerTex,
+      roughness: 0.96,
+      metalness: 0.0
+    });
     const botInnerMesh = new THREE.Mesh(botInnerGeo, botInnerMat);
     botInnerMesh.rotation.x = -Math.PI / 2;
     botInnerMesh.position.y = CUP_FLOOR_OFFSET;
     botInnerMesh.receiveShadow = true;
     cupGroup.add(botInnerMesh);
 
-    const botOuterGeo = new THREE.CircleGeometry(CUP_BOT_R, 28);
+    const botOuterGeo = new THREE.CircleGeometry(CUP_BOT_R, 32);
     const botOuterMesh = new THREE.Mesh(botOuterGeo, outerCupMat);
     botOuterMesh.rotation.x = Math.PI / 2;
     botOuterMesh.position.y = -CUP_H * 0.5;
     cupGroup.add(botOuterMesh);
 
-    const rimTorusGeo = new THREE.TorusGeometry(CUP_TOP_R - 0.02, 0.11, 12, 32);
-    const rimTorusMat = new THREE.MeshStandardMaterial({ color: '#4c210a', roughness: 0.44 });
+    // 상단 두툼한 월넛 가죽 림 + 황동 장식 링
+    const rimTorusGeo = new THREE.TorusGeometry(CUP_TOP_R - 0.03, 0.11, 14, 36);
+    const rimTorusMat = new THREE.MeshStandardMaterial({ map: woodTex, roughness: 0.54, metalness: 0.05 });
     const rimTorus = new THREE.Mesh(rimTorusGeo, rimTorusMat);
     rimTorus.rotation.x = Math.PI / 2;
     rimTorus.position.y = CUP_H * 0.5;
     rimTorus.castShadow = true;
     cupGroup.add(rimTorus);
 
-    const bandGeo = new THREE.TorusGeometry(CUP_BOT_R + 0.06, 0.055, 8, 32);
-    const bandMat = new THREE.MeshStandardMaterial({ color: '#d97706', roughness: 0.35, metalness: 0.25 });
-    const bandMesh = new THREE.Mesh(bandGeo, bandMat);
-    bandMesh.rotation.x = Math.PI / 2;
-    bandMesh.position.y = -CUP_H * 0.42;
-    cupGroup.add(bandMesh);
+    const topBrassGeo = new THREE.TorusGeometry(CUP_TOP_R + 0.01, 0.035, 10, 36);
+    const topBrass = new THREE.Mesh(topBrassGeo, brassMat);
+    topBrass.rotation.x = Math.PI / 2;
+    topBrass.position.y = CUP_H * 0.5 - 0.11;
+    cupGroup.add(topBrass);
 
-    disposables.push(outerCupGeo, outerCupMat, innerCupGeo, innerCupMat, botInnerGeo, botInnerMat, botOuterGeo, rimTorusGeo, rimTorusMat, bandGeo, bandMat);
+    const botBrassGeo = new THREE.TorusGeometry(CUP_BOT_R + 0.05, 0.045, 10, 36);
+    const botBrass = new THREE.Mesh(botBrassGeo, brassMat);
+    botBrass.rotation.x = Math.PI / 2;
+    botBrass.position.y = -CUP_H * 0.42;
+    cupGroup.add(botBrass);
+
+    disposables.push(
+      outerCupGeo, outerCupMat, innerCupGeo, innerCupMat,
+      botInnerGeo, botInnerMat, botOuterGeo, rimTorusGeo, rimTorusMat,
+      topBrassGeo, botBrassGeo
+    );
     scene.add(cupGroup);
 
     // ── 상태 변수 ──
     let phase = 'IDLE_IN_CUP'; // IDLE_IN_CUP | SHAKING | POURING | SHOWCASE
     let keptMask = [false, false, false, false, false];
+    let keeperSlots = [null, null, null, null, null];
     let currentValues = [1, 2, 3, 4, 5];
 
     let shakeSim = null;
-    let cupTarget = { x: 0, z: 0, vx: 0, vz: 0 };
-    let cupCurrent = { x: 0, y: CUP_SHAKE_Y, z: 0, rotX: 0, rotZ: 0 };
+    let cupTarget = { x: 0, z: FELT_CENTER_Z, vx: 0, vz: 0 };
+    let cupCurrent = { x: 0, y: CUP_SHAKE_Y, z: FELT_CENTER_Z, rotX: 0, rotZ: 0 };
 
-    // POURING 재생 상태
     let pourAnim = null;
-    let showcaseState = null;
+    // 각 주사위(0..4) 독립 3D 오버레이 트윈 (쇼케이스 진입·보관함 쏙 들어가기·꺼내기 모두 부드럽게 동시 처리)
+    let dieTweens = [null, null, null, null, null];
+    let showcaseReadyCb = null;
 
     let rafId = null;
     let lastFrameMs = performance.now();
@@ -1028,6 +1628,15 @@ const YachtDice3D = (() => {
 
     let lastW = 0;
     let lastH = 0;
+    let currentOrthoHalfW = VIEW_HALF_W;
+    let currentOrthoHalfH = VIEW_HALF_H;
+
+    const _renderFrame = () => {
+      renderer.clear();
+      renderer.render(scene, perspCam);
+      renderer.clearDepth();
+      renderer.render(overlayScene, orthoCam);
+    };
 
     const resize = () => {
       if (isDestroyed || !canvasEl.parentElement) return;
@@ -1039,12 +1648,24 @@ const YachtDice3D = (() => {
         lastH = h;
         renderer.setSize(w, h, false);
         const aspect = w / h;
-        camera.aspect = aspect;
-        // 탑뷰에서 PC/모바일 어떤 종횡비에서도 트레이 외곽과 5개 일직선 주사위가 여백 있게 들어가도록 시야각 계산
-        const reqTanHalf = Math.max(0.34, 0.445 / Math.max(0.75, aspect));
-        camera.fov = Math.max(38, Math.min(56, (2 * Math.atan(reqTanHalf) * 180) / Math.PI));
-        camera.updateProjectionMatrix();
-        renderer.render(scene, camera);
+
+        // PC/모바일 어떤 종횡비에서도 y=0 평면에서 perspCam과 orthoCam이 1:1 정확히 일치하도록 계산
+        const reqHalfH = Math.max(VIEW_HALF_H, VIEW_HALF_W / Math.max(0.65, aspect));
+        const reqHalfW = reqHalfH * aspect;
+        currentOrthoHalfH = reqHalfH;
+        currentOrthoHalfW = reqHalfW;
+
+        perspCam.aspect = aspect;
+        perspCam.fov = (2 * Math.atan(reqHalfH / CAM_POS.y) * 180) / Math.PI;
+        perspCam.updateProjectionMatrix();
+
+        orthoCam.left = -reqHalfW;
+        orthoCam.right = reqHalfW;
+        orthoCam.top = reqHalfH;
+        orthoCam.bottom = -reqHalfH;
+        orthoCam.updateProjectionMatrix();
+
+        _renderFrame();
       }
     };
 
@@ -1055,48 +1676,56 @@ const YachtDice3D = (() => {
     window.addEventListener('resize', resize);
     resize();
 
-    function _applyDiePose(idx, st) {
-      const m = diceMeshes[idx];
-      if (!m || !st) return;
-      m.position.set(st.x, st.y, st.z);
-      m.quaternion.set(st.qx, st.qy, st.qz, st.qw);
+    function _syncKeeperSlotGlow() {
+      for (let s = 0; s < 5; s++) {
+        let occupied = false;
+        for (let i = 0; i < 5; i++) {
+          if (keptMask[i] && keeperSlots[i] === s) { occupied = true; break; }
+        }
+        if (slotRimMats[s]) {
+          slotRimMats[s].color.set(occupied ? '#f5b82e' : '#78552d').convertSRGBToLinear();
+          slotRimMats[s].opacity = occupied ? 0.96 : 0.48;
+        }
+      }
     }
 
-    function _layoutIdleCup(kept, values) {
-      keptMask = [...kept];
-      currentValues = [...values];
-      const active = [];
-      for (let i = 0; i < 5; i++) {
-        diceMeshes[i].visible = !keptMask[i];
-        if (!keptMask[i]) active.push(i);
+    function _resolveSlotIndex(dieIdx, providedSlots) {
+      if (Array.isArray(providedSlots) && typeof providedSlots[dieIdx] === 'number') {
+        return providedSlots[dieIdx];
       }
+      if (typeof keeperSlots[dieIdx] === 'number') {
+        return keeperSlots[dieIdx];
+      }
+      const used = new Set();
+      for (let i = 0; i < 5; i++) {
+        if (keptMask[i] && typeof keeperSlots[i] === 'number') used.add(keeperSlots[i]);
+      }
+      for (let s = 0; s < 5; s++) {
+        if (!used.has(s)) return s;
+      }
+      return dieIdx;
+    }
 
-      cupGroup.visible = true;
-      cupCurrent = { x: 0, y: CUP_SHAKE_Y, z: 0, rotX: 0, rotZ: 0 };
-      cupGroup.position.set(cupCurrent.x, cupCurrent.y, cupCurrent.z);
-      cupGroup.rotation.set(cupCurrent.rotX, 0, cupCurrent.rotZ);
-      cupGroup.scale.set(1, 1, 1);
+    function _syncKeeperSlotsArray(kept, providedSlots) {
+      keptMask = [...kept];
+      if (Array.isArray(providedSlots)) {
+        keeperSlots = providedSlots.map(v => (typeof v === 'number' ? v : null));
+      } else {
+        for (let i = 0; i < 5; i++) {
+          if (!keptMask[i]) keeperSlots[i] = null;
+          else if (typeof keeperSlots[i] !== 'number') keeperSlots[i] = _resolveSlotIndex(i, null);
+        }
+      }
+      _syncKeeperSlotGlow();
+    }
 
-      // 큰 바구니 바닥 안에 작은 주사위 5개가 여유롭게 보이도록 배치
-      const offsets = [
-        [-0.66, -0.44],
-        [0.62, -0.46],
-        [0.0, 0.02],
-        [-0.62, 0.56],
-        [0.64, 0.52]
-      ];
-      const floorY = cupCurrent.y + CUP_FLOOR_OFFSET + DIE_HALF + 0.01;
-      active.forEach((idx, rank) => {
-        const off = offsets[rank % offsets.length];
-        const q = getRestQuatForFace(currentValues[idx] || (idx + 1), (rank - 2) * 0.32);
-        diceMeshes[idx].position.set(
-          cupCurrent.x + off[0],
-          floorY,
-          cupCurrent.z + off[1]
-        );
-        diceMeshes[idx].quaternion.set(q.x, q.y, q.z, q.w);
-        diceMeshes[idx].scale.set(1, 1, 1);
-      });
+    function _getDockTargetForSlot(slotIdx, faceVal) {
+      const sx = (slotIdx - 2) * DOCK_SLOT_STEP;
+      return {
+        pos: { x: sx, y: 1.8, z: DOCK_Z },
+        q: getShowcaseQuatForFace(faceVal || 1, CAM_POS, CAM_TARGET),
+        scale: 1.56
+      };
     }
 
     function _computeShowcaseTargets(kept, values) {
@@ -1107,67 +1736,222 @@ const YachtDice3D = (() => {
       active.sort((a, b) => (values[a] - values[b]) || (a - b));
 
       const count = active.length;
-      const spreadX = Math.min(1.12, 5.15 / Math.max(1, count));
+      // 넓은 펠트 폭(8.32) 중앙에 큼직하고 간격 여유 있게 가로 일직선 정렬
+      const spreadX = Math.min(1.56, 7.35 / Math.max(1, count));
       const targets = {};
-
-      // 탑뷰 화면 중앙(z=0) 앞쪽(y=3.9)에 완벽한 가로 일직선 정렬
-      const showcaseY = 3.9;
-      const showcaseZ = 0;
 
       active.forEach((dieIdx, rank) => {
         const pos = {
           x: (rank - (count - 1) / 2) * spreadX,
-          y: showcaseY,
-          z: showcaseZ
+          y: 3.2,
+          z: FELT_CENTER_Z
         };
-        // 모든 주사위가 카메라 평면과 완전히 평행한 동일 정면 각도 유지
         const q = getShowcaseQuatForFace(values[dieIdx] || 1, CAM_POS, CAM_TARGET);
-        targets[dieIdx] = { pos, q, rank };
+        targets[dieIdx] = { pos, q, scale: 1.54, rank };
       });
       return { active, targets };
     }
 
-    function _beginShowcase(kept, values, onShowcaseReady) {
-      phase = 'SHOWCASE';
-      cupGroup.visible = false;
-      keptMask = [...kept];
-      currentValues = [...values];
-      for (let i = 0; i < 5; i++) {
-        diceMeshes[i].visible = !keptMask[i];
+    function _placeOverlayDieImmediate(idx, pos, q, scale) {
+      const m = overlayDiceMeshes[idx];
+      const sh = overlayShadows[idx];
+      m.visible = true;
+      m.position.set(pos.x, pos.y, pos.z);
+      m.quaternion.set(q.x, q.y, q.z, q.w);
+      m.scale.setScalar(scale);
+      if (sh) {
+        sh.visible = true;
+        const elev = Math.max(0, pos.y - 1.5);
+        sh.position.set(pos.x + 0.08 + elev * 0.04, 0.2, pos.z + 0.10 + elev * 0.05);
+        sh.scale.setScalar(scale * (0.95 + elev * 0.05));
+        sh.material.opacity = Math.max(0.32, 0.62 - elev * 0.06);
       }
+    }
 
-      const { active, targets } = _computeShowcaseTargets(keptMask, currentValues);
-      const startMap = {};
-      active.forEach((idx) => {
-        const m = diceMeshes[idx];
-        m.visible = true;
-        startMap[idx] = {
-          pos: { x: m.position.x, y: m.position.y, z: m.position.z },
-          q: { x: m.quaternion.x, y: m.quaternion.y, z: m.quaternion.z, w: m.quaternion.w },
-          soundPlayed: false
-        };
-      });
+    function _startOverlayTween(idx, target, durationMs, delayMs, arcLift, soundOrder) {
+      const m = overlayDiceMeshes[idx];
+      const startPos = m.visible
+        ? { x: m.position.x, y: m.position.y, z: m.position.z }
+        : { x: target.pos.x, y: target.pos.y, z: target.pos.z };
+      const startQ = m.visible
+        ? { x: m.quaternion.x, y: m.quaternion.y, z: m.quaternion.z, w: m.quaternion.w }
+        : { ...target.q };
+      const startScale = m.visible ? m.scale.x : target.scale;
 
-      showcaseState = {
+      m.visible = true;
+      if (overlayShadows[idx]) overlayShadows[idx].visible = true;
+
+      dieTweens[idx] = {
         startTime: performance.now(),
-        durationMs: 520,
-        staggerMs: 48,
-        active,
-        startMap,
-        targets,
-        readyFired: false,
-        onReady: onShowcaseReady
+        delayMs: delayMs || 0,
+        durationMs: durationMs || 320,
+        arcLift: arcLift || 0.35,
+        startPos,
+        startQ,
+        startScale,
+        targetPos: target.pos,
+        targetQ: target.q,
+        targetScale: target.scale,
+        soundOrder: (typeof soundOrder === 'number') ? soundOrder : -1,
+        soundPlayed: false,
+        done: false
       };
     }
 
-    function _playPourSequence(frames, impacts, kept, values, cupStartPose, onComplete, pourDir) {
-      phase = 'POURING';
-      keptMask = [...kept];
-      currentValues = [...values];
+    function _applyDiePose(idx, st) {
+      const m = diceMeshes[idx];
+      if (!m || !st) return;
+      m.position.set(st.x, st.y, st.z);
+      m.quaternion.set(st.qx, st.qy, st.qz, st.qw);
+    }
+
+    function _syncKeptDiceOnDock(animate) {
       for (let i = 0; i < 5; i++) {
-        diceMeshes[i].visible = !keptMask[i];
-        diceMeshes[i].scale.set(1, 1, 1);
+        if (keptMask[i]) {
+          diceMeshes[i].visible = false;
+          const sIdx = _resolveSlotIndex(i, keeperSlots);
+          keeperSlots[i] = sIdx;
+          const dockT = _getDockTargetForSlot(sIdx, currentValues[i]);
+          if (animate && overlayDiceMeshes[i].visible) {
+            _startOverlayTween(i, dockT, 310, 0, 0.42, -1);
+          } else {
+            dieTweens[i] = null;
+            _placeOverlayDieImmediate(i, dockT.pos, dockT.q, dockT.scale);
+          }
+        }
       }
+      _syncKeeperSlotGlow();
+    }
+
+    function _layoutIdleCup(kept, values, providedSlots) {
+      currentValues = [...values];
+      _syncKeeperSlotsArray(kept, providedSlots);
+
+      const active = [];
+      for (let i = 0; i < 5; i++) {
+        if (keptMask[i]) {
+          diceMeshes[i].visible = false;
+        } else {
+          active.push(i);
+          diceMeshes[i].visible = true;
+          overlayDiceMeshes[i].visible = false;
+          if (overlayShadows[i]) overlayShadows[i].visible = false;
+          dieTweens[i] = null;
+        }
+      }
+      _syncKeptDiceOnDock(false);
+
+      cupGroup.visible = true;
+      cupCurrent = { x: 0, y: CUP_SHAKE_Y, z: FELT_CENTER_Z, rotX: 0, rotZ: 0 };
+      cupGroup.position.set(cupCurrent.x, cupCurrent.y, cupCurrent.z);
+      cupGroup.rotation.set(0, 0, 0);
+      cupGroup.scale.set(1, 1, 1);
+
+      const offsets = [
+        [-0.68, -0.46],
+        [0.64, -0.48],
+        [0.0, 0.04],
+        [-0.64, 0.56],
+        [0.66, 0.52]
+      ];
+      const floorY = cupCurrent.y + CUP_FLOOR_OFFSET + DIE_HALF + 0.01;
+      active.forEach((idx, rank) => {
+        const off = offsets[rank % offsets.length];
+        const q = getRestQuatForFace(currentValues[idx] || (idx + 1), (rank - 2) * 0.36);
+        diceMeshes[idx].position.set(
+          cupCurrent.x + off[0],
+          floorY,
+          cupCurrent.z + off[1]
+        );
+        diceMeshes[idx].quaternion.set(q.x, q.y, q.z, q.w);
+        diceMeshes[idx].scale.set(1, 1, 1);
+      });
+    }
+
+    const _projV = new THREE.Vector3();
+    function _beginShowcase(kept, values, onShowcaseReady, fromPour, providedSlots) {
+      phase = 'SHOWCASE';
+      cupGroup.visible = false;
+      currentValues = [...values];
+      _syncKeeperSlotsArray(kept, providedSlots);
+
+      const { active, targets } = _computeShowcaseTargets(keptMask, currentValues);
+
+      // 1) 미보관 주사위 -> Orthographic 윗면 전용 레이어로 부드럽게 인계 & 가로 일직선 정렬
+      active.forEach((idx, order) => {
+        const physMesh = diceMeshes[idx];
+        const ovMesh = overlayDiceMeshes[idx];
+
+        if (fromPour && physMesh.visible) {
+          // 원근 씬의 안착 픽셀 좌표를 직교 씬 좌표로 정확히 투영해 끊김 0으로 전환
+          _projV.copy(physMesh.position).project(perspCam);
+          const ox = _projV.x * currentOrthoHalfW;
+          const oz = -_projV.y * currentOrthoHalfH;
+          const q = { x: physMesh.quaternion.x, y: physMesh.quaternion.y, z: physMesh.quaternion.z, w: physMesh.quaternion.w };
+          _placeOverlayDieImmediate(idx, { x: ox, y: 1.0, z: oz }, q, 1.02);
+        } else if (!ovMesh.visible) {
+          _placeOverlayDieImmediate(idx, targets[idx].pos, targets[idx].q, targets[idx].scale);
+        }
+        physMesh.visible = false;
+        _startOverlayTween(
+          idx,
+          targets[idx],
+          fromPour ? 480 : 300,
+          fromPour ? order * 42 : 0,
+          fromPour ? 0.50 : 0.25,
+          fromPour ? order : -1
+        );
+      });
+
+      // 2) 보관된 주사위 -> 하단 3D 원목 슬롯으로 쏙 들어가는 애니메이션 (이미 슬롯에 있으면 유지)
+      for (let i = 0; i < 5; i++) {
+        if (!keptMask[i]) continue;
+        diceMeshes[i].visible = false;
+        const sIdx = _resolveSlotIndex(i, keeperSlots);
+        keeperSlots[i] = sIdx;
+        const dockT = _getDockTargetForSlot(sIdx, currentValues[i]);
+        if (overlayDiceMeshes[i].visible) {
+          const curM = overlayDiceMeshes[i];
+          const dist = Math.hypot(curM.position.x - dockT.pos.x, curM.position.z - dockT.pos.z);
+          if (dist > 0.04) {
+            _startOverlayTween(i, dockT, 310, 0, 0.48, -1);
+          } else {
+            dieTweens[i] = null;
+            _placeOverlayDieImmediate(i, dockT.pos, dockT.q, dockT.scale);
+          }
+        } else {
+          dieTweens[i] = null;
+          _placeOverlayDieImmediate(i, dockT.pos, dockT.q, dockT.scale);
+        }
+      }
+      _syncKeeperSlotGlow();
+
+      showcaseReadyCb = typeof onShowcaseReady === 'function' ? onShowcaseReady : null;
+      if (showcaseReadyCb && active.length === 0) {
+        const cb = showcaseReadyCb;
+        showcaseReadyCb = null;
+        cb();
+      }
+    }
+
+    function _playPourSequence(frames, impacts, kept, values, cupStartPose, onComplete, pourDir, providedSlots) {
+      phase = 'POURING';
+      currentValues = [...values];
+      _syncKeeperSlotsArray(kept, providedSlots);
+
+      for (let i = 0; i < 5; i++) {
+        if (keptMask[i]) {
+          diceMeshes[i].visible = false;
+        } else {
+          diceMeshes[i].visible = true;
+          diceMeshes[i].scale.set(1, 1, 1);
+          overlayDiceMeshes[i].visible = false;
+          if (overlayShadows[i]) overlayShadows[i].visible = false;
+          dieTweens[i] = null;
+        }
+      }
+      _syncKeptDiceOnDock(false);
+
       cupGroup.visible = true;
       const pdx = pourDir && typeof pourDir.x === 'number' ? pourDir.x : 0.35;
       const pdz = pourDir && typeof pourDir.z === 'number' ? pourDir.z : 0.94;
@@ -1177,8 +1961,8 @@ const YachtDice3D = (() => {
         frames,
         impacts,
         nextImpactIdx: 0,
-        durationMs: Math.max(550, (frames.length - 1) * (1000 / 30)),
-        settleHoldMs: 220,
+        durationMs: Math.max(580, (frames.length - 1) * (1000 / 30)),
+        settleHoldMs: 200,
         cupStart: cupStartPose || { ...cupCurrent },
         pourDir: { x: pdx / plen, z: pdz / plen },
         transitionStarted: false,
@@ -1206,20 +1990,20 @@ const YachtDice3D = (() => {
       if (phase === 'SHAKING' && shakeSim) {
         const prevX = cupCurrent.x;
         const prevZ = cupCurrent.z;
-        // 프레임당 최대 이동량을 제한해 고속 드래그 시에도 바구니 벽 터널링 원천 차단
-        const rawDx = (cupTarget.x - cupCurrent.x) * Math.min(1, dt * 16);
-        const rawDz = (cupTarget.z - cupCurrent.z) * Math.min(1, dt * 16);
+        // 빠르고 경쾌한 바구니 추종 + 터널링 방지 안전 상한
+        const rawDx = (cupTarget.x - cupCurrent.x) * Math.min(1, dt * 22);
+        const rawDz = (cupTarget.z - cupCurrent.z) * Math.min(1, dt * 22);
         const stepLen = Math.hypot(rawDx, rawDz);
-        const maxStep = 0.42;
+        const maxStep = 0.56;
         const stepScale = stepLen > maxStep ? (maxStep / stepLen) : 1;
-        cupCurrent.x = Math.max(-1.65, Math.min(1.65, cupCurrent.x + rawDx * stepScale));
-        cupCurrent.z = Math.max(-0.95, Math.min(0.95, cupCurrent.z + rawDz * stepScale));
+        cupCurrent.x = Math.max(-2.05, Math.min(2.05, cupCurrent.x + rawDx * stepScale));
+        cupCurrent.z = Math.max(FELT_MIN_Z + 2.02, Math.min(FELT_MAX_Z - 2.02, cupCurrent.z + rawDz * stepScale));
         cupCurrent.y += (CUP_SHAKE_Y - cupCurrent.y) * Math.min(1, dt * 14);
         const vx = (cupCurrent.x - prevX) / dt;
         const vz = (cupCurrent.z - prevZ) / dt;
-        // 탑뷰에서 내부 주사위가 그대로 보이도록 바구니 기울기는 미세하게만 반응
-        cupCurrent.rotZ = Math.max(-0.14, Math.min(0.14, -vx * 0.014));
-        cupCurrent.rotX = Math.max(-0.14, Math.min(0.14, vz * 0.014));
+
+        cupCurrent.rotZ = Math.max(-0.15, Math.min(0.15, -vx * 0.012));
+        cupCurrent.rotX = Math.max(-0.15, Math.min(0.15, vz * 0.012));
 
         cupGroup.visible = true;
         cupGroup.position.set(cupCurrent.x, cupCurrent.y, cupCurrent.z);
@@ -1229,7 +2013,7 @@ const YachtDice3D = (() => {
         shakeSim.setCup(cupCurrent.x, cupCurrent.y, cupCurrent.z, vx, vz, true);
         const hits = shakeSim.step();
         if (hits.length > 0 && typeof Sound !== 'undefined' && Sound.playDiceRattle) {
-          const speedRatio = Math.min(1, Math.hypot(vx, vz) / 16 + 0.32);
+          const speedRatio = Math.min(1, Math.hypot(vx, vz) / 14 + 0.35);
           Sound.playDiceRattle(speedRatio);
         }
 
@@ -1253,27 +2037,27 @@ const YachtDice3D = (() => {
           cupGroup.scale.set(1, 1, 1);
           if (elapsed <= tiltDuration) {
             const p = elapsed / tiltDuration;
-            const s = p * p * (3 - 2 * p); // smoothstep
+            const s = p * p * (3 - 2 * p);
             cupGroup.position.set(
               cs.x - pd.x * 0.55 * s,
               cs.y + 0.16 * s,
               cs.z - pd.z * 0.55 * s
             );
             cupGroup.rotation.set(
-              cs.rotX + pd.z * 1.12 * s,
+              cs.rotX + pd.z * 1.10 * s,
               0,
-              cs.rotZ - pd.x * 1.12 * s
+              cs.rotZ - pd.x * 1.10 * s
             );
           } else {
             const p = Math.min(1, (elapsed - tiltDuration) / exitDuration);
             const easeInOut = p < 0.5 ? 2 * p * p : 1 - Math.pow(-2 * p + 2, 2) / 2;
-            const glide = 0.55 + easeInOut * 6.4;
+            const glide = 0.55 + easeInOut * 7.2;
             cupGroup.position.set(
               cs.x - pd.x * glide,
-              cs.y + 0.16 + easeInOut * 1.15,
+              cs.y + 0.16 + easeInOut * 1.25,
               cs.z - pd.z * glide
             );
-            const tiltBack = 1.12 * (1 - easeInOut * 0.35);
+            const tiltBack = 1.10 * (1 - easeInOut * 0.35);
             cupGroup.rotation.set(
               cs.rotX + pd.z * tiltBack,
               0,
@@ -1296,9 +2080,9 @@ const YachtDice3D = (() => {
           }
         }
 
-        // 3) 30fps 물리 키프레임 -> 부드러운 Slerp 보간
+        // 3) 30fps 물리 키프레임 -> Slerp 보간
         const frames = pourAnim.frames;
-        const floatIdx = Math.min(frames.length - 1, (elapsedSec * 30));
+        const floatIdx = Math.min(frames.length - 1, elapsedSec * 30);
         const f0 = Math.floor(floatIdx);
         const f1 = Math.min(frames.length - 1, f0 + 1);
         const alpha = floatIdx - f0;
@@ -1320,60 +2104,62 @@ const YachtDice3D = (() => {
           diceMeshes[idx].quaternion.copy(qA);
         });
 
-        // 4) 다 멈춘 후 잠깐의 정적(220ms) -> 화면 앞으로 정렬 쇼케이스
+        // 4) 정지 후 Orthographic 윗면 전용 가로 일직선 쇼케이스로 전환
         if (!pourAnim.transitionStarted && elapsed >= pourAnim.durationMs + pourAnim.settleHoldMs) {
           pourAnim.transitionStarted = true;
           const cb = pourAnim.onComplete;
           pourAnim = null;
-          _beginShowcase(keptMask, currentValues, cb);
-        }
-      } else if (phase === 'SHOWCASE' && showcaseState) {
-        const elapsed = Math.max(0, now - showcaseState.startTime);
-        let allDone = true;
-
-        showcaseState.active.forEach((idx, order) => {
-          const stDelay = order * showcaseState.staggerMs;
-          const rawT = Math.max(0, Math.min(1, (elapsed - stDelay) / showcaseState.durationMs));
-          const ease = 1 - Math.pow(1 - rawT, 3);
-          const s = showcaseState.startMap[idx];
-          const t = showcaseState.targets[idx];
-          if (!s || !t) return;
-
-          if (rawT > 0.05 && !s.soundPlayed) {
-            s.soundPlayed = true;
-            if (typeof Sound !== 'undefined' && Sound.playDiceAlign) {
-              Sound.playDiceAlign(order);
-            }
-          }
-
-          vA.set(s.pos.x, s.pos.y, s.pos.z);
-          vB.set(t.pos.x, t.pos.y, t.pos.z);
-          vA.lerp(vB, ease);
-          // 탑뷰 화면 앞으로 부드럽게 떠올라 가로 일직선 정렬
-          vA.y += Math.sin(rawT * Math.PI) * 0.45;
-
-          qA.set(s.q.x, s.q.y, s.q.z, s.q.w);
-          qB.set(t.q.x, t.q.y, t.q.z, t.q.w);
-          qA.slerp(qB, ease);
-
-          const m = diceMeshes[idx];
-          m.position.copy(vA);
-          m.quaternion.copy(qA);
-          const scale = 1 + ease * 0.12;
-          m.scale.setScalar(scale);
-
-          if (rawT < 1) allDone = false;
-        });
-
-        if (allDone && !showcaseState.readyFired) {
-          showcaseState.readyFired = true;
-          const cb = showcaseState.onReady;
-          showcaseState.onReady = null;
-          if (typeof cb === 'function') cb();
+          _beginShowcase(keptMask, currentValues, cb, true, keeperSlots);
         }
       }
 
-      renderer.render(scene, camera);
+      // ── 직교 오버레이 3D 주사위 트윈 업데이트 (쇼케이스 정렬 + 3D 보관함 쏙 들어가기/꺼내기) ──
+      let anyShowcaseTweenRunning = false;
+      for (let i = 0; i < 5; i++) {
+        const tw = dieTweens[i];
+        if (!tw || tw.done) continue;
+        const elapsed = Math.max(0, now - tw.startTime);
+        const rawT = Math.max(0, Math.min(1, (elapsed - tw.delayMs) / tw.durationMs));
+
+        if (rawT > 0.05 && tw.soundOrder >= 0 && !tw.soundPlayed) {
+          tw.soundPlayed = true;
+          if (typeof Sound !== 'undefined' && Sound.playDiceAlign) {
+            Sound.playDiceAlign(tw.soundOrder);
+          }
+        }
+
+        // 부드러운 cubic ease-out + 살짝 탄성 있는 쏙 안착 스케일
+        const ease = 1 - Math.pow(1 - rawT, 3);
+        vA.set(tw.startPos.x, tw.startPos.y, tw.startPos.z);
+        vB.set(tw.targetPos.x, tw.targetPos.y, tw.targetPos.z);
+        vA.lerp(vB, ease);
+        const arc = Math.sin(rawT * Math.PI) * tw.arcLift;
+        vA.y += arc;
+
+        qA.set(tw.startQ.x, tw.startQ.y, tw.startQ.z, tw.startQ.w);
+        qB.set(tw.targetQ.x, tw.targetQ.y, tw.targetQ.z, tw.targetQ.w);
+        qA.slerp(qB, ease);
+
+        const baseScale = tw.startScale + (tw.targetScale - tw.startScale) * ease;
+        const popScale = baseScale + Math.sin(rawT * Math.PI) * 0.14;
+
+        _placeOverlayDieImmediate(i, { x: vA.x, y: vA.y, z: vA.z }, { x: qA.x, y: qA.y, z: qA.z, w: qA.w }, popScale);
+
+        if (rawT < 1) {
+          if (!keptMask[i]) anyShowcaseTweenRunning = true;
+        } else {
+          tw.done = true;
+          _placeOverlayDieImmediate(i, tw.targetPos, tw.targetQ, tw.targetScale);
+        }
+      }
+
+      if (phase === 'SHOWCASE' && showcaseReadyCb && !anyShowcaseTweenRunning) {
+        const cb = showcaseReadyCb;
+        showcaseReadyCb = null;
+        cb();
+      }
+
+      _renderFrame();
     };
 
     rafId = requestAnimationFrame(tick);
@@ -1382,62 +2168,71 @@ const YachtDice3D = (() => {
     return {
       getPhase() { return phase; },
 
-      setTurnStart(kept, values) {
+      setTurnStart(kept, values, providedSlots) {
         if (shakeSim) { shakeSim.free(); shakeSim = null; }
         pourAnim = null;
-        showcaseState = null;
+        showcaseReadyCb = null;
+        dieTweens = [null, null, null, null, null];
         phase = 'IDLE_IN_CUP';
-        _layoutIdleCup(kept, values);
+        _layoutIdleCup(kept, values, providedSlots);
       },
 
-      startShake(kept, values) {
+      startShake(kept, values, providedSlots) {
         if (shakeSim) { shakeSim.free(); shakeSim = null; }
         pourAnim = null;
-        showcaseState = null;
+        showcaseReadyCb = null;
         phase = 'SHAKING';
-        keptMask = [...kept];
         currentValues = [...(values || currentValues)];
-        cupTarget = { x: 0, z: 0, vx: 0, vz: 0 };
-        cupCurrent = { x: 0, y: CUP_SHAKE_Y, z: 0, rotX: 0, rotZ: 0 };
+        _syncKeeperSlotsArray(kept, providedSlots);
+
+        cupTarget = { x: 0, z: FELT_CENTER_Z, vx: 0, vz: 0 };
+        cupCurrent = { x: 0, y: CUP_SHAKE_Y, z: FELT_CENTER_Z, rotX: 0, rotZ: 0 };
 
         const activeIndices = [];
         const initStates = {};
-        const floorY = CUP_SHAKE_Y + CUP_FLOOR_OFFSET + DIE_HALF + 0.05;
+        const floorY = CUP_SHAKE_Y + CUP_FLOOR_OFFSET + DIE_HALF + 0.08;
         for (let i = 0; i < 5; i++) {
-          diceMeshes[i].visible = !keptMask[i];
-          diceMeshes[i].scale.set(1, 1, 1);
-          if (!keptMask[i]) {
+          if (keptMask[i]) {
+            diceMeshes[i].visible = false;
+          } else {
+            diceMeshes[i].visible = true;
+            diceMeshes[i].scale.set(1, 1, 1);
+            overlayDiceMeshes[i].visible = false;
+            if (overlayShadows[i]) overlayShadows[i].visible = false;
+            dieTweens[i] = null;
+
             activeIndices.push(i);
             const rank = activeIndices.length - 1;
-            const ang = (rank / Math.max(1, 5)) * Math.PI * 2;
-            const q = _quatFromEulerXYZ(Math.random() * 6, Math.random() * 6, Math.random() * 6);
+            const ang = (rank / Math.max(1, 5)) * Math.PI * 2 + _rand() * 0.6;
+            const rq = _randomUniformQuat();
             initStates[i] = {
-              x: Math.cos(ang) * 0.62,
-              y: floorY + (rank % 2) * 0.14,
-              z: Math.sin(ang) * 0.62,
-              qx: q.x, qy: q.y, qz: q.z, qw: q.w,
-              vx: (Math.random() - 0.5) * 2.2,
-              vy: 0.3,
-              vz: (Math.random() - 0.5) * 2.2,
-              wx: (Math.random() - 0.5) * 11,
-              wy: (Math.random() - 0.5) * 11,
-              wz: (Math.random() - 0.5) * 11
+              x: Math.cos(ang) * 0.64,
+              y: floorY + (rank % 2) * 0.22,
+              z: FELT_CENTER_Z + Math.sin(ang) * 0.64,
+              qx: rq.x, qy: rq.y, qz: rq.z, qw: rq.w,
+              vx: _randRange(-3.2, 3.2),
+              vy: _randRange(0.8, 2.2),
+              vz: _randRange(-3.2, 3.2),
+              wx: _randRange(-16, 16),
+              wy: _randRange(-16, 16),
+              wz: _randRange(-16, 16)
             };
           }
         }
-        shakeSim = _createSimWorld(activeIndices, initStates);
+        _syncKeptDiceOnDock(false);
+        shakeSim = _createSimWorld(activeIndices, initStates, false);
       },
 
       setCupDragTarget(nx, nz, vx, vz) {
-        // nx, nz ∈ [-1, 1] 정규화 좌표를 큰 바구니가 트레이 벽과 겹치지 않는 안전 반경으로 매핑
-        cupTarget.x = Math.max(-1.65, Math.min(1.65, (nx || 0) * 1.55));
-        cupTarget.z = Math.max(-0.95, Math.min(0.95, (nz || 0) * 0.90));
-        cupTarget.vx = Math.max(-16, Math.min(16, vx || 0));
-        cupTarget.vz = Math.max(-16, Math.min(16, vz || 0));
+        // nx, nz ∈ [-1, 1] -> 펠트 플레이 영역 내 넓은 반경으로 경쾌하게 흔들기
+        cupTarget.x = Math.max(-2.05, Math.min(2.05, (nx || 0) * 1.95));
+        cupTarget.z = Math.max(FELT_MIN_Z + 2.02, Math.min(FELT_MAX_Z - 2.02, FELT_CENTER_Z + (nz || 0) * 1.02));
+        cupTarget.vx = Math.max(-22, Math.min(22, vx || 0));
+        cupTarget.vz = Math.max(-22, Math.min(22, vz || 0));
       },
 
-      releaseAndSimulatePour(kept, throwVx, throwVz, onComplete) {
-        keptMask = [...kept];
+      releaseAndSimulatePour(kept, throwVx, throwVz, onComplete, providedSlots) {
+        _syncKeeperSlotsArray(kept, providedSlots);
         const activeIndices = [];
         const snapStates = {};
         for (let i = 0; i < 5; i++) {
@@ -1447,32 +2242,35 @@ const YachtDice3D = (() => {
             if (st) {
               snapStates[i] = st;
             } else {
+              const rq = _randomUniformQuat();
               const m = diceMeshes[i];
               snapStates[i] = {
-                x: m.position.x, y: Math.max(CUP_SHAKE_Y + CUP_FLOOR_OFFSET + DIE_HALF, m.position.y), z: m.position.z,
-                qx: m.quaternion.x, qy: m.quaternion.y, qz: m.quaternion.z, qw: m.quaternion.w,
-                vx: 0, vy: 0, vz: 0, wx: 6, wy: 5, wz: 6
+                x: m.position.x,
+                y: Math.max(CUP_SHAKE_Y + CUP_FLOOR_OFFSET + DIE_HALF + 0.15, m.position.y),
+                z: Math.min(FELT_MAX_Z - 0.8, Math.max(FELT_MIN_Z + 0.8, m.position.z)),
+                qx: rq.x, qy: rq.y, qz: rq.z, qw: rq.w,
+                vx: _randRange(-1.5, 1.5), vy: 0, vz: _randRange(-1.5, 1.5),
+                wx: _randRange(-14, 14), wy: _randRange(-12, 12), wz: _randRange(-14, 14)
               };
             }
           }
         }
         if (shakeSim) { shakeSim.free(); shakeSim = null; }
 
-        const sim = _createSimWorld(activeIndices, snapStates);
-        sim.setCup(cupCurrent.x, cupCurrent.y, cupCurrent.z, 0, 0, false);
+        const sim = _createSimWorld(activeIndices, snapStates, true);
         const clampedVx = Math.max(-8, Math.min(8, throwVx || 0));
         const clampedVz = Math.max(-8, Math.min(8, throwVz || 0));
         sim.applyPourImpulse(clampedVx, clampedVz);
 
         const pSpeed = Math.hypot(clampedVx, clampedVz);
-        const pourDir = pSpeed > 1.2
+        const pourDir = pSpeed > 1.0
           ? { x: clampedVx / pSpeed, z: clampedVz / pSpeed }
           : { x: 0.35, z: 0.94 };
 
         const frames = [];
         const impacts = [];
         let sleepStreak = 0;
-        const maxSteps = 150;
+        const maxSteps = 160;
 
         for (let step = 0; step < maxSteps; step++) {
           const hits = sim.step();
@@ -1500,18 +2298,17 @@ const YachtDice3D = (() => {
             frames.push(framePose);
           }
 
-          if (step > 25 && sim.isAllSleeping()) {
+          if (step > 28 && sim.isAllSleeping()) {
             sleepStreak++;
             if (sleepStreak >= 5) break;
           } else {
             sleepStreak = 0;
           }
-          if (step === 105) {
+          if (step === 110) {
             sim.nudgeCockedDice();
           }
         }
 
-        // 최종 정지 쿼터니언에서 실제 위를 향한 주사위 눈(1~6) 정밀 판독
         const finalFrame = frames[frames.length - 1] || {};
         const settledMap = {};
         activeIndices.forEach((idx) => {
@@ -1520,7 +2317,6 @@ const YachtDice3D = (() => {
             const { val, dot } = readTopFaceFromQuat(st.qx, st.qy, st.qz, st.qw);
             settledMap[idx] = val;
             if (dot < 0.96) {
-              // 미세 기울어짐 시 정지 프레임만 평평하게 안착 보정
               const flatQ = getRestQuatForFace(val, Math.atan2(st.qy, st.qw) * 2);
               finalFrame[idx] = [
                 Math.round(st.x * 1000) / 1000,
@@ -1541,7 +2337,7 @@ const YachtDice3D = (() => {
           mergedValues[Number(k)] = settledMap[k];
         });
 
-        _playPourSequence(frames, impacts, keptMask, mergedValues, { ...cupCurrent }, onComplete, pourDir);
+        _playPourSequence(frames, impacts, keptMask, mergedValues, { ...cupCurrent }, onComplete, pourDir, keeperSlots);
 
         return {
           settledMap,
@@ -1551,8 +2347,9 @@ const YachtDice3D = (() => {
         };
       },
 
-      playRemotePour(kept, values, payload, onComplete) {
+      playRemotePour(kept, values, payload, onComplete, providedSlots) {
         if (shakeSim) { shakeSim.free(); shakeSim = null; }
+        const slots = providedSlots || (payload && payload.keeperSlotOfDie) || null;
         if (payload && Array.isArray(payload.pourFrames) && payload.pourFrames.length > 1) {
           _playPourSequence(
             payload.pourFrames,
@@ -1561,23 +2358,25 @@ const YachtDice3D = (() => {
             values,
             { ...cupCurrent },
             onComplete,
-            payload.pourDir || null
+            payload.pourDir || null,
+            slots
           );
           return;
         }
-        // 폴백: 스냅샷이나 구버전 패킷 수신 시 즉시 쇼케이스
-        _beginShowcase(kept, values, onComplete);
+        _beginShowcase(kept, values, onComplete, false, slots);
       },
 
-      syncKeptState(kept, values, rollsLeft) {
-        keptMask = [...kept];
+      syncKeptState(kept, values, rollsLeft, providedSlots) {
         currentValues = [...values];
+        _syncKeeperSlotsArray(kept, providedSlots);
         if (rollsLeft === 3 || phase === 'IDLE_IN_CUP') {
-          _layoutIdleCup(keptMask, currentValues);
+          _layoutIdleCup(keptMask, currentValues, keeperSlots);
           return;
         }
         if (phase === 'SHOWCASE') {
-          _beginShowcase(keptMask, currentValues, null);
+          _beginShowcase(keptMask, currentValues, null, false, keeperSlots);
+        } else {
+          _syncKeptDiceOnDock(false);
         }
       },
 
@@ -1588,8 +2387,9 @@ const YachtDice3D = (() => {
         const ndcX = ((clientX - rect.left) / rect.width) * 2 - 1;
         const ndcY = -((clientY - rect.top) / rect.height) * 2 + 1;
         const raycaster = new THREE.Raycaster();
-        raycaster.setFromCamera(new THREE.Vector2(ndcX, ndcY), camera);
-        const visibleMeshes = diceMeshes.filter((_, idx) => !keptMask[idx] && diceMeshes[idx].visible);
+        raycaster.setFromCamera(new THREE.Vector2(ndcX, ndcY), orthoCam);
+        // 쇼케이스 주사위 + 하단 3D 원목 보관함 속 보관 주사위 모두 클릭 토글 가능!
+        const visibleMeshes = overlayDiceMeshes.filter(m => m && m.visible);
         const hits = raycaster.intersectObjects(visibleMeshes, false);
         if (hits.length > 0 && hits[0].object && hits[0].object.userData) {
           return hits[0].object.userData.dieIndex;
@@ -1624,8 +2424,15 @@ const YachtDice3D = (() => {
     getShowcaseQuatForFace,
     _FallbackPhysicsWorld,
     CONSTANTS: {
+      STAGE_ASPECT,
+      FELT_HALF_W,
+      FELT_MIN_Z,
+      FELT_MAX_Z,
+      FELT_CENTER_Z,
       TRAY_HALF_W,
       TRAY_HALF_D,
+      DOCK_Z,
+      DOCK_SLOT_STEP,
       DIE_SIZE,
       DIE_HALF,
       CUP_MAX_DIE_R,
