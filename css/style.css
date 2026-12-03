@@ -2252,6 +2252,12 @@ body {
     font-weight: 800 !important;
     color: var(--t1) !important;
   }
+  .profile-card-header .btn-back-from-profile,
+  .profile-card-header .btn-close-profile-modal,
+  #btn-back-from-profile,
+  #btn-close-profile {
+    display: none !important;
+  }
   .lobby-profile-card .profile-card-content {
     flex: 1 1 0% !important;
     min-height: 0 !important;
@@ -5263,8 +5269,8 @@ body {
 
 .avatar-icon-grid {
   display: grid;
-  grid-template-columns: repeat(8, 1fr);
-  gap: 5px;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 7px;
 }
 .avatar-icon-btn {
   aspect-ratio: 1;
@@ -5275,10 +5281,10 @@ body {
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 1rem;
+  font-size: 1.05rem;
   cursor: pointer;
   transition: all 0.14s ease;
-  padding: 0;
+  padding: 4px;
 }
 .avatar-icon-btn:hover {
   transform: scale(1.08);
@@ -15956,4 +15962,88 @@ html, body {
 [data-theme="dark"] .gsp-item[class*="pcard-theme-"].is-current-turn:hover {
   transform: translate(-1.5px, -1.5px);
   box-shadow: 4px 4px 0 var(--green) !important;
+}
+
+/* ── 🐾 커스텀 벡터 동물 아바타 에셋 아이콘 (.ga-avatar) ── */
+i.ga-avatar {
+  display: inline-block !important;
+  width: 78%;
+  height: 78%;
+  background-repeat: no-repeat;
+  background-position: center;
+  background-size: contain;
+  vertical-align: middle;
+  flex-shrink: 0;
+  font-style: normal;
+  pointer-events: none;
+}
+i.ga-avatar::before,
+i.ga-avatar::after {
+  content: none !important;
+}
+.avatar-icon-btn i.ga-avatar {
+  width: 82%;
+  height: 82%;
+}
+.profile-preview-avatar i.ga-avatar {
+  width: 78%;
+  height: 78%;
+}
+.yut-board-piece i.ga-avatar,
+.yut-waiting-token i.ga-avatar {
+  width: 76%;
+  height: 76%;
+}
+
+i.ga-av-shiba { background-image: url("../assets/avatars/shiba.svg"); }
+i.ga-av-cat { background-image: url("../assets/avatars/cat.svg"); }
+i.ga-av-bunny { background-image: url("../assets/avatars/bunny.svg"); }
+i.ga-av-bear { background-image: url("../assets/avatars/bear.svg"); }
+i.ga-av-panda { background-image: url("../assets/avatars/panda.svg"); }
+i.ga-av-fox { background-image: url("../assets/avatars/fox.svg"); }
+i.ga-av-chick { background-image: url("../assets/avatars/chick.svg"); }
+i.ga-av-penguin { background-image: url("../assets/avatars/penguin.svg"); }
+i.ga-av-frog { background-image: url("../assets/avatars/frog.svg"); }
+i.ga-av-tiger { background-image: url("../assets/avatars/tiger.svg"); }
+i.ga-av-koala { background-image: url("../assets/avatars/koala.svg"); }
+i.ga-av-hamster { background-image: url("../assets/avatars/hamster.svg"); }
+i.ga-av-otter { background-image: url("../assets/avatars/otter.svg"); }
+i.ga-av-sheep { background-image: url("../assets/avatars/sheep.svg"); }
+i.ga-av-pig { background-image: url("../assets/avatars/pig.svg"); }
+i.ga-av-lion { background-image: url("../assets/avatars/lion.svg"); }
+i.ga-av-capybara { background-image: url("../assets/avatars/capybara.svg"); }
+i.ga-av-owl { background-image: url("../assets/avatars/owl.svg"); }
+i.ga-av-raccoon { background-image: url("../assets/avatars/raccoon.svg"); }
+i.ga-av-unicorn { background-image: url("../assets/avatars/unicorn.svg"); }
+
+/* ── 🎨 모바일/PC 어두운 프로필 카드 닉네임 & 프로필 편집 버튼 흰색 대비 강제 통일 ── */
+.home-user-bar[class*="pcard-theme-"]:not(.pcard-theme-royal-gold):not(.pcard-theme-rainbow):not(.pcard-theme-cloud-sky):not(.pcard-theme-check-gingham):not(.pcard-theme-polka-mint):not(.pcard-theme-butter-cream):not(.pcard-theme-peach-cloud):not(.pcard-theme-confetti-party):not(.pcard-theme-cherry-berry) .user-name:not(.nickname-rainbow):not([style*="color:"]),
+.home-user-bar[class*="pcard-theme-"]:not(.pcard-theme-royal-gold):not(.pcard-theme-rainbow):not(.pcard-theme-cloud-sky):not(.pcard-theme-check-gingham):not(.pcard-theme-polka-mint):not(.pcard-theme-butter-cream):not(.pcard-theme-peach-cloud):not(.pcard-theme-confetti-party):not(.pcard-theme-cherry-berry) #home-user-name:not(.nickname-rainbow):not([style*="color:"]),
+[data-theme="dark"] .home-user-bar[class*="pcard-theme-"]:not(.pcard-theme-royal-gold):not(.pcard-theme-rainbow):not(.pcard-theme-cloud-sky):not(.pcard-theme-check-gingham):not(.pcard-theme-polka-mint):not(.pcard-theme-butter-cream):not(.pcard-theme-peach-cloud):not(.pcard-theme-confetti-party):not(.pcard-theme-cherry-berry) .user-name:not(.nickname-rainbow):not([style*="color:"]),
+[data-theme="dark"] .home-user-bar[class*="pcard-theme-"]:not(.pcard-theme-royal-gold):not(.pcard-theme-rainbow):not(.pcard-theme-cloud-sky):not(.pcard-theme-check-gingham):not(.pcard-theme-polka-mint):not(.pcard-theme-butter-cream):not(.pcard-theme-peach-cloud):not(.pcard-theme-confetti-party):not(.pcard-theme-cherry-berry) #home-user-name:not(.nickname-rainbow):not([style*="color:"]),
+.home-user-bar[class*="pcard-theme-"]:not(.pcard-theme-royal-gold):not(.pcard-theme-rainbow):not(.pcard-theme-cloud-sky):not(.pcard-theme-check-gingham):not(.pcard-theme-polka-mint):not(.pcard-theme-butter-cream):not(.pcard-theme-peach-cloud):not(.pcard-theme-confetti-party):not(.pcard-theme-cherry-berry) .btn-user-profile-edit,
+.home-user-bar[class*="pcard-theme-"]:not(.pcard-theme-royal-gold):not(.pcard-theme-rainbow):not(.pcard-theme-cloud-sky):not(.pcard-theme-check-gingham):not(.pcard-theme-polka-mint):not(.pcard-theme-butter-cream):not(.pcard-theme-peach-cloud):not(.pcard-theme-confetti-party):not(.pcard-theme-cherry-berry) .btn-user-profile-edit i,
+.home-user-bar[class*="pcard-theme-"]:not(.pcard-theme-royal-gold):not(.pcard-theme-rainbow):not(.pcard-theme-cloud-sky):not(.pcard-theme-check-gingham):not(.pcard-theme-polka-mint):not(.pcard-theme-butter-cream):not(.pcard-theme-peach-cloud):not(.pcard-theme-confetti-party):not(.pcard-theme-cherry-berry) .btn-user-profile-edit .btn-profile-label,
+[data-theme="dark"] .home-user-bar[class*="pcard-theme-"]:not(.pcard-theme-royal-gold):not(.pcard-theme-rainbow):not(.pcard-theme-cloud-sky):not(.pcard-theme-check-gingham):not(.pcard-theme-polka-mint):not(.pcard-theme-butter-cream):not(.pcard-theme-peach-cloud):not(.pcard-theme-confetti-party):not(.pcard-theme-cherry-berry) .btn-user-profile-edit,
+[data-theme="dark"] .home-user-bar[class*="pcard-theme-"]:not(.pcard-theme-royal-gold):not(.pcard-theme-rainbow):not(.pcard-theme-cloud-sky):not(.pcard-theme-check-gingham):not(.pcard-theme-polka-mint):not(.pcard-theme-butter-cream):not(.pcard-theme-peach-cloud):not(.pcard-theme-confetti-party):not(.pcard-theme-cherry-berry) .btn-user-profile-edit i,
+[data-theme="dark"] .home-user-bar[class*="pcard-theme-"]:not(.pcard-theme-royal-gold):not(.pcard-theme-rainbow):not(.pcard-theme-cloud-sky):not(.pcard-theme-check-gingham):not(.pcard-theme-polka-mint):not(.pcard-theme-butter-cream):not(.pcard-theme-peach-cloud):not(.pcard-theme-confetti-party):not(.pcard-theme-cherry-berry) .btn-user-profile-edit .btn-profile-label {
+  color: #ffffff !important;
+}
+
+/* 어두운 프로필 카드 내 방·게임 닉네임도 모바일/다크모드에서 흰색 유지 */
+[class*="pcard-theme-"]:not(.pcard-theme-royal-gold):not(.pcard-theme-rainbow):not(.pcard-theme-cloud-sky):not(.pcard-theme-check-gingham):not(.pcard-theme-polka-mint):not(.pcard-theme-butter-cream):not(.pcard-theme-peach-cloud):not(.pcard-theme-confetti-party):not(.pcard-theme-cherry-berry) .player-name:not(.nickname-rainbow):not([style*="color:"]),
+[class*="pcard-theme-"]:not(.pcard-theme-royal-gold):not(.pcard-theme-rainbow):not(.pcard-theme-cloud-sky):not(.pcard-theme-check-gingham):not(.pcard-theme-polka-mint):not(.pcard-theme-butter-cream):not(.pcard-theme-peach-cloud):not(.pcard-theme-confetti-party):not(.pcard-theme-cherry-berry) .gsp-name:not(.nickname-rainbow):not([style*="color:"]),
+[class*="pcard-theme-"]:not(.pcard-theme-royal-gold):not(.pcard-theme-rainbow):not(.pcard-theme-cloud-sky):not(.pcard-theme-check-gingham):not(.pcard-theme-polka-mint):not(.pcard-theme-butter-cream):not(.pcard-theme-peach-cloud):not(.pcard-theme-confetti-party):not(.pcard-theme-cherry-berry) .online-user-name:not(.nickname-rainbow):not([style*="color:"]),
+[class*="pcard-theme-"]:not(.pcard-theme-royal-gold):not(.pcard-theme-rainbow):not(.pcard-theme-cloud-sky):not(.pcard-theme-check-gingham):not(.pcard-theme-polka-mint):not(.pcard-theme-butter-cream):not(.pcard-theme-peach-cloud):not(.pcard-theme-confetti-party):not(.pcard-theme-cherry-berry) .profile-preview-name:not(.nickname-rainbow):not([style*="color:"]) {
+  color: #ffffff !important;
+}
+
+/* 밝은 파스텔/골드 프로필 카드는 모바일/다크모드에서도 선명한 다크 잉크 유지 */
+:is(.pcard-theme-royal-gold, .pcard-theme-rainbow, .pcard-theme-cloud-sky, .pcard-theme-check-gingham, .pcard-theme-polka-mint, .pcard-theme-butter-cream, .pcard-theme-peach-cloud, .pcard-theme-confetti-party, .pcard-theme-cherry-berry) :is(.user-name, #home-user-name, .player-name, .gsp-name, .online-user-name, .profile-preview-name):not(.nickname-rainbow):not([style*="color:"]) {
+  color: #111827 !important;
+}
+@media (max-width: 960px) {
+  .home-user-bar:is(.pcard-theme-royal-gold, .pcard-theme-rainbow, .pcard-theme-cloud-sky, .pcard-theme-check-gingham, .pcard-theme-polka-mint, .pcard-theme-butter-cream, .pcard-theme-peach-cloud, .pcard-theme-confetti-party, .pcard-theme-cherry-berry) :is(.btn-user-profile-edit, .btn-user-profile-edit i) {
+    color: #1e293b !important;
+  }
 }

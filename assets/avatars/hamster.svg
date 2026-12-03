@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+  <circle cx="16.5" cy="19.5" r="6.2" fill="#F59E0B" stroke="#111827" stroke-width="2.6"/>
+  <circle cx="47.5" cy="19.5" r="6.2" fill="#F59E0B" stroke="#111827" stroke-width="2.6"/>
+  <circle cx="16.5" cy="19.5" r="2.9" fill="#FDE68A"/>
+  <circle cx="47.5" cy="19.5" r="2.9" fill="#FDE68A"/>
+  <path d="M10 38 C10 23 20 17 32 17 C44 17 54 23 54 38 C54 49 44 54 32 54 C20 54 10 49 10 38 Z" fill="#FBBF24" stroke="#111827" stroke-width="2.6"/>
+  <path d="M12 40 C12 34 19 32 26 35 C29 36.5 30 39 32 39 C34 39 35 36.5 38 35 C45 32 52 34 52 40 C52 48 43 53 32 53 C21 53 12 48 12 40 Z" fill="#FFFBEB"/>
+  <circle cx="22.5" cy="31" r="2.8" fill="#111827"/>
+  <circle cx="41.5" cy="31" r="2.8" fill="#111827"/>
+  <circle cx="21.5" cy="30" r="1" fill="#FFFFFF"/>
+  <circle cx="40.5" cy="30" r="1" fill="#FFFFFF"/>
+  <ellipse cx="17.5" cy="40.5" rx="4" ry="2.5" fill="#FDA4AF" opacity="0.9"/>
+  <ellipse cx="46.5" cy="40.5" rx="4" ry="2.5" fill="#FDA4AF" opacity="0.9"/>
+  <polygon points="32,39.5 29.5,37 34.5,37" fill="#F43F5E"/>
+  <path d="M28 43 Q30 45.5 32 42.5 Q34 45.5 36 43" stroke="#111827" stroke-width="2.1" stroke-linecap="round"/>
+</svg>

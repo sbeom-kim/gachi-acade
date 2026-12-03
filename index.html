@@ -91,7 +91,7 @@
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
   <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
   <script src="js/i18n.js?v=2.1.0"></script>
-  <link rel="stylesheet" href="css/style.css?v=3.0.7" />
+  <link rel="stylesheet" href="css/style.css?v=3.1.0" />
   <link rel="stylesheet" href="css/games.css?v=3.0.2" />
 </head>
 <body>
@@ -1181,7 +1181,7 @@
       </button>
     </div>
 
-    <!-- 탭 네비게이션 바 (6개 탭) -->
+    <!-- 탭 네비게이션 바 (4개 탭) -->
     <div class="settings-tab-bar" id="settings-tab-bar">
       <button type="button" class="settings-tab-btn active" data-tab="env" id="tab-settings-env">
         <i class="fa-solid fa-display"></i>
@@ -1198,10 +1198,6 @@
       <button type="button" class="settings-tab-btn" data-tab="about" id="tab-settings-about">
         <i class="fa-solid fa-circle-info"></i>
         <span data-i18n="settings.tabs.about">정보</span>
-      </button>
-      <button type="button" class="settings-tab-btn" data-tab="language" id="tab-settings-language">
-        <i class="fa-solid fa-language"></i>
-        <span data-i18n="settings.tabs.lang">언어</span>
       </button>
     </div>
     
@@ -1426,7 +1422,7 @@
           <div class="about-brand-info">
             <div class="about-title-row">
               <h4 class="about-app-name">GachiArcade</h4>
-              <span class="about-version-tag">v3.0.8</span>
+              <span class="about-version-tag">v3.1.0</span>
             </div>
           </div>
         </div>
@@ -1439,6 +1435,14 @@
           </div>
           <div class="settings-changelog-box" id="settings-changelog-box" style="height: 140px; overflow-y: auto;">
             <div class="changelog-entry current">
+              <span class="changelog-ver">[v3.1.0]</span>
+              <span class="changelog-text">모바일 어두운 프로필 카드 닉네임·프로필 편집 아이콘 흰색 대비 통일 및 커스텀 벡터 동물 아바타 아이콘 20종(시바견·고양이·토끼·판다·카피바라·유니콘 등) 추가·업그레이드</span>
+            </div>
+            <div class="changelog-entry">
+              <span class="changelog-ver">[v3.0.9]</span>
+              <span class="changelog-text">설정창 '언어' 탭 제거 및 모바일 프로필 편집 상단 뒤로가기·닫기(X) 버튼 숨김 정리</span>
+            </div>
+            <div class="changelog-entry">
               <span class="changelog-ver">[v3.0.8]</span>
               <span class="changelog-text">로고·파비콘·오픈그래프 이미지 내부 세모·동그라미·네모 도형에 얇은 검정 윤곽선(stroke-width: 8) 추가 적용</span>
             </div>
@@ -1810,39 +1814,12 @@
         </div>
       </div>
 
-      <!-- [탭 6] 🌐 언어 설정 패널 -->
-      <div class="settings-tab-pane" id="pane-settings-language">
-        <div class="setting-item">
-          <div class="setting-meta" style="flex-direction:column; align-items:flex-start; gap:6px;">
-            <div class="setting-title">
-              <i class="fa-solid fa-earth-asia" style="color:var(--green);"></i>
-              <span data-i18n="lang.title">언어 선택</span>
-            </div>
-            <p class="setting-desc" data-i18n="lang.desc">앱 표시 언어를 선택하세요.</p>
-          </div>
-        </div>
-        <!-- 언어 전환용 hidden select (i18n.js _syncHeaderDropdown 호환) -->
-        <select id="select-global-language" style="display:none;" aria-hidden="true">
-          <option value="ko">한국어</option>
-          <option value="en">English</option>
-          <option value="es">Español</option>
-          <option value="tr">Türkçe</option>
-          <option value="ru">Русский</option>
-          <option value="zh">中文</option>
-          <option value="ja">日本語</option>
-        </select>
-        <!-- 언어 선택 버튼 그리드 -->
-        <div class="lang-grid" id="lang-choice-grid">
-          <!-- JS로 동적 생성 -->
-        </div>
-      </div>
-
     </div>
 
     <!-- 모달 푸터: 버전 표시 + 확인/닫기 버튼 -->
     <div class="settings-footer">
       <div class="settings-footer-info">
-        <span class="settings-version-badge">v3.0.8</span>
+        <span class="settings-version-badge">v3.1.0</span>
       </div>
       <button type="button" class="btn btn-primary btn-sm" id="btn-confirm-settings">
         <span data-i18n="settings.close">닫기</span>
@@ -2215,7 +2192,7 @@
 <script src="js/games/apple.js?v=2.1.0"></script>
 <script src="js/games/typing.js?v=2.1.0"></script>
 <script src="js/games/catchmind.js?v=3.0.2"></script>
-<script src="js/games/yutnori.js?v=2.1.0"></script>
+<script src="js/games/yutnori.js?v=3.1.0"></script>
 <script src="js/games/yacht.js?v=2.1.0"></script>
 <script src="js/games/seotda.js?v=2.1.0"></script>
 <script src="js/games/minesweeper.js?v=2.1.0"></script>
@@ -2227,7 +2204,7 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="js/supabase-config.js"></script>
 <script src="js/supabase.js"></script>
-<script src="js/app.js?v=3.0.6"></script>
+<script src="js/app.js?v=3.1.0"></script>
 
 </body>
 </html>
