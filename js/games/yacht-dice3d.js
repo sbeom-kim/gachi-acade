@@ -255,6 +255,136 @@ const YachtDice3D = (() => {
     return Math.min(yTopMin, yBotMin);
   }
 
+  function _worldToCupLocal(dx, dy, dz, rx, rz) {
+    const crx = Math.cos(rx), srx = Math.sin(rx);
+    const crz = Math.cos(rz), srz = Math.sin(rz);
+    const y1 = dy * crx + dz * srx;
+    const z1 = -dy * srx + dz * crx;
+    return [
+      dx * crz + y1 * srz,
+      -dx * srz + y1 * crz,
+      z1
+    ];
+  }
+
+  function _cupLocalToWorld(lx, ly, lz, rx, rz) {
+    const crx = Math.cos(rx), srx = Math.sin(rx);
+    const crz = Math.cos(rz), srz = Math.sin(rz);
+    const x1 = lx * crz - ly * srz;
+    const y1 = lx * srz + ly * crz;
+    return [
+      x1,
+      y1 * crx - lz * srx,
+      y1 * srx + lz * crx
+    ];
+  }
+
+  // 물리 시뮬레이션과 3D 시각 바구니가 100% 공유하는 쏟기 궤적 (바구니가 뒤/위로 빠지면서 입구로만 쏟아짐)
+  function _computeCupPourPose(elapsedMs, cs, pd) {
+    const tiltDuration = 220;
+    const exitDuration = 340;
+    const totalCupMs = tiltDuration + exitDuration;
+    if (elapsedMs >= totalCupMs) {
+      return { px: -18, py: 18, pz: -18, rx: 0, rz: 0, visible: false };
+    }
+    const csx = (cs && typeof cs.x === 'number') ? cs.x : 0;
+    const csy = (cs && typeof cs.y === 'number') ? cs.y : CUP_SHAKE_Y;
+    const csz = (cs && typeof cs.z === 'number') ? cs.z : FELT_CENTER_Z;
+    const crx = (cs && typeof cs.rotX === 'number') ? cs.rotX : 0;
+    const crz = (cs && typeof cs.rotZ === 'number') ? cs.rotZ : 0;
+    const pdx = (pd && typeof pd.x === 'number') ? pd.x : 0.35;
+    const pdz = (pd && typeof pd.z === 'number') ? pd.z : 0.94;
+    const maxTilt = 0.88;
+
+    let px, py, pz, rx, rz;
+    if (elapsedMs <= tiltDuration) {
+      const p = Math.max(0, elapsedMs / tiltDuration);
+      const s = p * p * (3 - 2 * p);
+      const pull = 1.65 * (p * p);
+      px = csx - pdx * pull;
+      pz = csz - pdz * pull;
+      rx = crx + pdz * maxTilt * s;
+      rz = crz - pdx * maxTilt * s;
+      py = csy + 0.72 * s;
+    } else {
+      const p = Math.min(1, (elapsedMs - tiltDuration) / exitDuration);
+      const easeInOut = p < 0.5 ? 2 * p * p : 1 - Math.pow(-2 * p + 2, 2) / 2;
+      const easeOut = 1 - Math.pow(1 - p, 2);
+      const glide = 1.65 + easeInOut * 7.5;
+      const tiltBack = maxTilt * (1 - p * 0.30);
+      px = csx - pdx * glide;
+      pz = csz - pdz * glide;
+      rx = crx + pdz * tiltBack;
+      rz = crz - pdx * tiltBack;
+      py = csy + 0.72 + easeOut * 1.18;
+    }
+    const minLocalY = _computeCupMinLocalY(rx, rz);
+    const nearBorder = Math.abs(px) > (FELT_HALF_W - 2.15) || pz < (FELT_MIN_Z + 2.15) || pz > (FELT_MAX_Z - 2.15);
+    py = Math.max(py, (nearBorder ? 0.78 : 0.22) - minLocalY);
+    return { px, py, pz, rx, rz, visible: true };
+  }
+
+  // 쏟는 중 주사위가 바구니 바닥/옆벽을 절대 뚫지 않고 반드시 열린 윗입구로만 빠져나오도록 구속
+  function _enforceCupPourConstraint(pos, vel, dieIdx, cupPose, exitedMap) {
+    if (!cupPose || !cupPose.visible) return null;
+    let [lx, ly, lz] = _worldToCupLocal(
+      pos.x - cupPose.px,
+      pos.y - cupPose.py,
+      pos.z - cupPose.pz,
+      cupPose.rx,
+      cupPose.rz
+    );
+    const floorClearY = CUP_FLOOR_OFFSET + DIE_HALF;
+    const mouthY = CUP_H * 0.5;
+    const exitMouthY = mouthY + DIE_HALF * 0.42;
+    const tHeight = Math.max(0, Math.min(1, (ly + CUP_H * 0.5) / CUP_H));
+    const innerR = 1.48 + tHeight * 0.34;
+    const outerR = 1.72 + tHeight * 0.42;
+    let r = Math.hypot(lx, lz);
+    let modified = false;
+
+    if (!exitedMap[dieIdx]) {
+      if (ly >= exitMouthY) {
+        exitedMap[dieIdx] = true;
+        return null;
+      }
+      if (ly < floorClearY) {
+        ly = floorClearY;
+        modified = true;
+      }
+      const maxInnerR = innerR - DIE_HALF;
+      if (ly < mouthY && r > maxInnerR && r > 1e-4) {
+        const k = maxInnerR / r;
+        lx *= k;
+        lz *= k;
+        modified = true;
+      }
+    } else if (ly >= CUP_FLOOR_OFFSET - DIE_HALF && ly < exitMouthY && r < outerR + DIE_HALF) {
+      // 이미 입구로 빠져나온 주사위도 후퇴 중인 바구니 외벽에 뚫리지 않도록 보호
+      if (ly > -0.1) {
+        ly = exitMouthY;
+      } else {
+        const pushR = outerR + DIE_HALF + 0.02;
+        if (r > 1e-4) {
+          lx = (lx / r) * pushR;
+          lz = (lz / r) * pushR;
+        } else {
+          lx = pushR;
+        }
+      }
+      modified = true;
+    }
+
+    if (!modified) return null;
+    const [wx, wy, wz] = _cupLocalToWorld(lx, ly, lz, cupPose.rx, cupPose.rz);
+    const nextPos = { x: cupPose.px + wx, y: Math.max(DIE_HALF, cupPose.py + wy), z: cupPose.pz + wz };
+    const [vlx, vly, vlz] = _worldToCupLocal(vel.x, vel.y, vel.z, cupPose.rx, cupPose.rz);
+    let nvly = vly;
+    if (nvly < 0.4) nvly = 0.65;
+    const [vwx, vwy, vwz] = _cupLocalToWorld(vlx, nvly, vlz, cupPose.rx, cupPose.rz);
+    return { pos: nextPos, vel: { x: vwx, y: vwy, z: vwz } };
+  }
+
   function _clampSpeed(vx, vy, vz, maxSpd) {
     const s = Math.hypot(vx, vy, vz);
     if (s > maxSpd && s > 1e-4) {
@@ -1125,31 +1255,44 @@ const YachtDice3D = (() => {
               cupBody.setNextKinematicTranslation({ x, y, z });
             }
           },
-          applyPourImpulse(throwVx, throwVz) {
+          applyPourImpulse(throwVx, throwVz, pourDir) {
             const keys = Object.keys(dieBodies);
-            // 얌전히 붓되, 충분한 회전(랜덤성)을 부여해 바닥에서 2~3바퀴 자연스럽게 굴러 안착
-            const baseVx = Math.max(-2.6, Math.min(2.6, (throwVx || 0) * 0.30));
-            const baseVz = Math.max(-2.2, Math.min(2.4, (throwVz || 0) * 0.30));
-            const speed = Math.hypot(baseVx, baseVz);
-            const randAng = _rand() * Math.PI * 2;
-            const pourVx = speed < 0.7 ? baseVx + Math.cos(randAng) * 1.45 : baseVx + _randRange(-0.45, 0.45);
-            const pourVz = speed < 0.7 ? baseVz + Math.sin(randAng) * 1.25 + 0.55 : baseVz + _randRange(-0.45, 0.45);
+            const pdx = (pourDir && typeof pourDir.x === 'number') ? pourDir.x : 0.35;
+            const pdz = (pourDir && typeof pourDir.z === 'number') ? pourDir.z : 0.94;
+            const perpX = -pdz;
+            const perpZ = pdx;
+            const spdHint = Math.min(2.2, Math.hypot(throwVx || 0, throwVz || 0) * 0.25);
 
             keys.forEach((k, rank) => {
               const b = dieBodies[k];
-              const spread = (rank - (keys.length - 1) / 2) * 0.56;
+              const spread = (rank - (keys.length - 1) / 2) * 0.62;
               const lv = b.linvel();
               const av = b.angvel();
+              const forwardSpd = 3.1 + spdHint * 0.55 + _randRange(-0.4, 0.7);
+              const pourVx = pdx * forwardSpd + perpX * spread;
+              const pourVz = pdz * forwardSpd + perpZ * spread;
               b.setLinvel({
-                x: lv.x * 0.25 + pourVx + spread + _randRange(-0.85, 0.85),
-                y: Math.max(-1.4, Math.min(-0.35, lv.y * 0.15 - 0.65 - _rand() * 0.45)),
-                z: lv.z * 0.25 + pourVz + _randRange(-0.85, 0.85)
+                x: lv.x * 0.15 + pourVx + _randRange(-0.55, 0.55),
+                y: 0.45 + _rand() * 0.45,
+                z: lv.z * 0.15 + pourVz + _randRange(-0.55, 0.55)
               }, true);
               b.setAngvel({
-                x: av.x * 0.45 + _randRange(-20, 20) + (pourVz >= 0 ? 7.5 : -7.5),
-                y: av.y * 0.45 + _randRange(-15, 15),
-                z: av.z * 0.45 + _randRange(-20, 20) - spread * 2.2
+                x: av.x * 0.4 + _randRange(-18, 18) + pdz * 9.0,
+                y: av.y * 0.4 + _randRange(-14, 14),
+                z: av.z * 0.4 + _randRange(-18, 18) - pdx * 9.0 - spread * 2.0
               }, true);
+            });
+          },
+          constrainCupPourStep(cupPose, exitedMap) {
+            Object.keys(dieBodies).forEach((k) => {
+              const b = dieBodies[k];
+              const t = b.translation();
+              const v = b.linvel();
+              const res = _enforceCupPourConstraint(t, v, Number(k), cupPose, exitedMap);
+              if (res) {
+                b.setTranslation(res.pos, true);
+                b.setLinvel(res.vel, true);
+              }
             });
           },
           step() {
@@ -1321,24 +1464,42 @@ const YachtDice3D = (() => {
     return {
       isRapier: false,
       setCup(x, y, z, vx, vz, active) { fb.setCup(x, y, z, vx, vz, active); },
-      applyPourImpulse(throwVx, throwVz) {
+      applyPourImpulse(throwVx, throwVz, pourDir) {
         const keys = Object.keys(fb.bodies);
-        const baseVx = Math.max(-2.6, Math.min(2.6, (throwVx || 0) * 0.30));
-        const baseVz = Math.max(-2.2, Math.min(2.4, (throwVz || 0) * 0.30));
-        const speed = Math.hypot(baseVx, baseVz);
-        const randAng = _rand() * Math.PI * 2;
-        const pourVx = speed < 0.7 ? baseVx + Math.cos(randAng) * 1.45 : baseVx + _randRange(-0.45, 0.45);
-        const pourVz = speed < 0.7 ? baseVz + Math.sin(randAng) * 1.25 + 0.55 : baseVz + _randRange(-0.45, 0.45);
+        const pdx = (pourDir && typeof pourDir.x === 'number') ? pourDir.x : 0.35;
+        const pdz = (pourDir && typeof pourDir.z === 'number') ? pourDir.z : 0.94;
+        const perpX = -pdz;
+        const perpZ = pdx;
+        const spdHint = Math.min(2.2, Math.hypot(throwVx || 0, throwVz || 0) * 0.25);
 
         keys.forEach((k, rank) => {
           const b = fb.bodies[k];
-          const spread = (rank - (keys.length - 1) / 2) * 0.56;
-          b.vx = b.vx * 0.25 + pourVx + spread + _randRange(-0.85, 0.85);
-          b.vy = Math.max(-1.4, Math.min(-0.35, b.vy * 0.15 - 0.65 - _rand() * 0.45));
-          b.vz = b.vz * 0.25 + pourVz + _randRange(-0.85, 0.85);
-          b.wx = b.wx * 0.45 + _randRange(-20, 20) + (pourVz >= 0 ? 7.5 : -7.5);
-          b.wy = b.wy * 0.45 + _randRange(-15, 15);
-          b.wz = b.wz * 0.45 + _randRange(-20, 20) - spread * 2.2;
+          const spread = (rank - (keys.length - 1) / 2) * 0.62;
+          const forwardSpd = 3.1 + spdHint * 0.55 + _randRange(-0.4, 0.7);
+          const pourVx = pdx * forwardSpd + perpX * spread;
+          const pourVz = pdz * forwardSpd + perpZ * spread;
+          b.vx = b.vx * 0.15 + pourVx + _randRange(-0.55, 0.55);
+          b.vy = 0.45 + _rand() * 0.45;
+          b.vz = b.vz * 0.15 + pourVz + _randRange(-0.55, 0.55);
+          b.wx = b.wx * 0.4 + _randRange(-18, 18) + pdz * 9.0;
+          b.wy = b.wy * 0.4 + _randRange(-14, 14);
+          b.wz = b.wz * 0.4 + _randRange(-18, 18) - pdx * 9.0 - spread * 2.0;
+        });
+      },
+      constrainCupPourStep(cupPose, exitedMap) {
+        Object.keys(fb.bodies).forEach((k) => {
+          const b = fb.bodies[k];
+          const res = _enforceCupPourConstraint(
+            { x: b.x, y: b.y, z: b.z },
+            { x: b.vx, y: b.vy, z: b.vz },
+            Number(k),
+            cupPose,
+            exitedMap
+          );
+          if (res) {
+            b.x = res.pos.x; b.y = res.pos.y; b.z = res.pos.z;
+            b.vx = res.vel.x; b.vy = res.vel.y; b.vz = res.vel.z;
+          }
         });
       },
       step() { return fb.step(1 / 60); },
@@ -2107,44 +2268,13 @@ const YachtDice3D = (() => {
       } else if (phase === 'POURING' && pourAnim) {
         const elapsed = Math.max(0, now - pourAnim.startTime);
 
-        // 1) 바구니가 살짝 들리며 얌전히 기울어 주사위를 부은 뒤, 바닥·테두리에 닿지 않고 화면 바깥으로 자연스럽게 이탈
-        const cs = pourAnim.cupStart;
-        const pd = pourAnim.pourDir || { x: 0.35, z: 0.94 };
-        const tiltDuration = 240;
-        const exitDuration = 340;
-        const totalCupMs = tiltDuration + exitDuration;
-        const maxTilt = 0.92;
-
-        if (elapsed < totalCupMs) {
+        // 1) 바구니가 살짝 들리며 뒤로 빠지고 기울어 주사위가 열린 입구로만 쏟아지는 연출 (560ms)
+        const cupPose = _computeCupPourPose(elapsed, pourAnim.cupStart, pourAnim.pourDir);
+        if (cupPose.visible) {
           cupGroup.visible = true;
           cupGroup.scale.set(1, 1, 1);
-          let px, py, pz, rx, rz;
-          if (elapsed <= tiltDuration) {
-            const p = elapsed / tiltDuration;
-            const s = p * p * (3 - 2 * p);
-            px = cs.x - pd.x * 0.55 * s;
-            pz = cs.z - pd.z * 0.55 * s;
-            rx = cs.rotX + pd.z * maxTilt * s;
-            rz = cs.rotZ - pd.x * maxTilt * s;
-            py = cs.y + 0.68 * s;
-          } else {
-            const p = Math.min(1, (elapsed - tiltDuration) / exitDuration);
-            const easeInOut = p < 0.5 ? 2 * p * p : 1 - Math.pow(-2 * p + 2, 2) / 2;
-            const glide = 0.55 + easeInOut * 7.2;
-            const tiltBack = maxTilt * (1 - easeInOut * 0.35);
-            px = cs.x - pd.x * glide;
-            pz = cs.z - pd.z * glide;
-            rx = cs.rotX + pd.z * tiltBack;
-            rz = cs.rotZ - pd.x * tiltBack;
-            py = cs.y + 0.68 + easeInOut * 1.15;
-          }
-          // 바닥(y=0) 및 외곽 월넛 테두리(최고 y=0.66) 절대 비관통·비접촉 안전 하한 클램프
-          const minLocalY = _computeCupMinLocalY(rx, rz);
-          const nearBorder = Math.abs(px) > (FELT_HALF_W - 2.15) || pz < (FELT_MIN_Z + 2.15) || pz > (FELT_MAX_Z - 2.15);
-          const safeFloorY = nearBorder ? 0.78 : 0.22;
-          py = Math.max(py, safeFloorY - minLocalY);
-          cupGroup.position.set(px, py, pz);
-          cupGroup.rotation.set(rx, 0, rz);
+          cupGroup.position.set(cupPose.px, cupPose.py, cupPose.pz);
+          cupGroup.rotation.set(cupPose.rx, 0, cupPose.rz);
         } else {
           cupGroup.visible = false;
         }
@@ -2346,20 +2476,32 @@ const YachtDice3D = (() => {
         const sim = _createSimWorld(activeIndices, snapStates, true);
         const clampedVx = Math.max(-8, Math.min(8, throwVx || 0));
         const clampedVz = Math.max(-8, Math.min(8, throwVz || 0));
-        sim.applyPourImpulse(clampedVx, clampedVz);
-
         const pSpeed = Math.hypot(clampedVx, clampedVz);
-        const pourDir = pSpeed > 1.0
-          ? { x: clampedVx / pSpeed, z: clampedVz / pSpeed }
-          : { x: 0.35, z: 0.94 };
+        let pdx = pSpeed > 1.0 ? clampedVx / pSpeed : 0.35;
+        let pdz = pSpeed > 1.0 ? clampedVz / pSpeed : 0.94;
+        // 벽 바로 앞에서 벽 쪽으로 쏟을 때 펠트 중앙 쪽으로 자연스럽게 유도해 충분한 구름 공간 확보
+        if (cupCurrent.x > FELT_HALF_W - 2.3 && pdx > 0.25) pdx = -Math.abs(pdx) * 0.5;
+        if (cupCurrent.x < -FELT_HALF_W + 2.3 && pdx < -0.25) pdx = Math.abs(pdx) * 0.5;
+        if (cupCurrent.z > FELT_MAX_Z - 1.9 && pdz > 0.25) pdz = -Math.abs(pdz) * 0.5;
+        if (cupCurrent.z < FELT_MIN_Z + 1.9 && pdz < -0.25) pdz = Math.abs(pdz) * 0.5;
+        const pdLen = Math.hypot(pdx, pdz) || 1;
+        const pourDir = { x: pdx / pdLen, z: pdz / pdLen };
 
+        sim.applyPourImpulse(clampedVx, clampedVz, pourDir);
+
+        const cupStartSnap = { ...cupCurrent };
+        const exitedMap = {};
         const frames = [];
         const impacts = [];
         let sleepStreak = 0;
-        const maxSteps = 160;
+        const maxSteps = 165;
 
         for (let step = 0; step < maxSteps; step++) {
           const hits = sim.step();
+          const cupPose = _computeCupPourPose((step / 60) * 1000, cupStartSnap, pourDir);
+          if (cupPose.visible && typeof sim.constrainCupPourStep === 'function') {
+            sim.constrainCupPourStep(cupPose, exitedMap);
+          }
           if (hits && hits.length > 0 && step > 1) {
             const tSec = Number((step / 60).toFixed(3));
             hits.forEach(h => impacts.push({ t: tSec, vel: Number(h.vel.toFixed(2)), surface: h.surface }));
@@ -2509,6 +2651,9 @@ const YachtDice3D = (() => {
     getRestQuatForFace,
     getShowcaseQuatForFace,
     _computeCupMinLocalY,
+    _computeCupPourPose,
+    _worldToCupLocal,
+    _enforceCupPourConstraint,
     _FallbackPhysicsWorld,
     CONSTANTS: {
       STAGE_ASPECT,
