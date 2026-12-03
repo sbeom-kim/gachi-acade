@@ -934,6 +934,21 @@ const YachtGame = (() => {
     return currentAngle + diff;
   }
 
+  function _rollFairDie1to6() {
+    if (typeof YachtDice3D !== 'undefined' && typeof YachtDice3D.rollFairDie1to6 === 'function') {
+      return YachtDice3D.rollFairDie1to6();
+    }
+    if (typeof crypto !== 'undefined' && typeof crypto.getRandomValues === 'function' && typeof Uint32Array !== 'undefined') {
+      const buf = new Uint32Array(1);
+      const limit = 4294967292;
+      while (true) {
+        crypto.getRandomValues(buf);
+        if (buf[0] < limit) return 1 + (buf[0] % 6);
+      }
+    }
+    return Math.max(1, Math.min(6, 1 + Math.floor(Math.random() * 6)));
+  }
+
   function _finishRoll(isLocal, forcedValues, forcedRollsLeft, payloadData) {
     _clearAutoRollTimers();
     if (animFrameId) {
@@ -984,7 +999,7 @@ const YachtGame = (() => {
           if (simRes.settledMap && typeof simRes.settledMap[dieIdx] === 'number') {
             nextVals[dieIdx] = simRes.settledMap[dieIdx];
           } else {
-            nextVals[dieIdx] = Math.floor(1 + Math.random() * 6);
+            nextVals[dieIdx] = _rollFairDie1to6();
           }
         });
         diceValues = nextVals;
@@ -1019,7 +1034,7 @@ const YachtGame = (() => {
         if (forcedValues[dieIdx]) rawValues[dieIdx] = forcedValues[dieIdx];
       });
     } else {
-      const rolled = unheldIndices.map(() => Math.floor(1 + Math.random() * 6)).sort((a, b) => a - b);
+      const rolled = unheldIndices.map(() => _rollFairDie1to6()).sort((a, b) => a - b);
       unheldIndices.forEach((dieIdx, step) => {
         rawValues[dieIdx] = rolled[step];
       });
@@ -1557,13 +1572,22 @@ const YachtGame = (() => {
         _cancelShakeToIdle(false);
         break;
 
-      case 'YACHT_ROLL_RESULT':
-        if (_isMyTurn()) break;
-        rollsLeft = typeof data.rollsLeft === 'number' ? data.rollsLeft : Math.max(0, rollsLeft - 1);
-        if (Array.isArray(data.keptDice)) keptDice = data.keptDice;
-        if (Array.isArray(data.keeperSlotOfDie)) keeperSlotOfDie = data.keeperSlotOfDie;
-        _finishRoll(false, data.diceValues, data.rollsLeft, data);
+      case 'YACHT_ROLL_RESULT': {
+        if (_isMyTurn() || rollsLeft <= 0 || isGameOver) break;
+        const clampedRollsLeft = typeof data.rollsLeft === 'number'
+          ? Math.max(0, Math.min(rollsLeft - 1, Math.floor(data.rollsLeft)))
+          : Math.max(0, rollsLeft - 1);
+        const rawKeep = Array.isArray(data.keptDice) ? data.keptDice.slice(0, 5).map(Boolean) : keptDice;
+        const sanitizedVals = diceValues.map((prev, i) => {
+          if (rawKeep[i] && rollsLeft < 3) return prev;
+          const v = Array.isArray(data.diceValues) ? Math.floor(Number(data.diceValues[i])) : prev;
+          return (v >= 1 && v <= 6) ? v : prev;
+        });
+        keptDice = rawKeep;
+        if (Array.isArray(data.keeperSlotOfDie)) keeperSlotOfDie = data.keeperSlotOfDie.slice(0, 5);
+        _finishRoll(false, sanitizedVals, clampedRollsLeft, data);
         break;
+      }
 
       case 'YACHT_TOGGLE_KEEP':
         if (_isMyTurn()) break;

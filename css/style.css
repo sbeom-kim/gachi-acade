@@ -9256,12 +9256,21 @@ html, body {
   overflow: visible !important;
 }
 @media (max-width: 640px) {
+  .yacht-wrap {
+    gap: 10px;
+    max-width: 100%;
+  }
+  .yacht-main-grid {
+    gap: 10px;
+  }
   .yacht-board {
     padding: 8px;
     gap: 10px;
+    border-radius: var(--radius-lg);
   }
   .yacht-scoresheet {
     padding: 12px 10px;
+    border-radius: var(--radius-lg);
   }
   .col-category {
     width: 102px;

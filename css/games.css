@@ -2325,16 +2325,26 @@
   .baskin-pick-buttons { gap: 10px; }
   .baskin-pick-btn { height: 54px; font-size: 1.15rem; }
 
-  /* 4. 끝말잇기 모바일 */
+  /* 4. 끝말잇기 모바일 (외곽 카드 제거 · PC와 동일한 독립 카드 풀폭 배치) */
   .wordchain-wrap {
     width: 100%;
     max-width: 100%;
     margin: 0 auto;
+    gap: 10px;
   }
+  .wc-stage-card,
   .wordchain-card {
     padding: 16px 12px;
     box-sizing: border-box;
     width: 100%;
+    max-width: 100%;
+    border-radius: var(--radius-lg);
+  }
+  .wc-bottom-input-bar {
+    width: 100%;
+    max-width: 100%;
+    box-sizing: border-box;
+    border-radius: var(--radius-lg);
   }
   .wc-focus-char.has-dueum {
     font-size: 2.15rem;
@@ -2984,7 +2994,10 @@
 }
 
 @media (max-width: 640px) {
+  .catchmind-wrap,
   .cm-wrap {
+    width: 100%;
+    max-width: 100%;
     gap: 8px;
   }
   .cm-header-card {
@@ -3001,6 +3014,8 @@
     font-size: 0.72rem;
   }
   .cm-canvas-card {
+    width: 100%;
+    max-width: 100%;
     padding: 8px;
     gap: 8px;
     border-radius: var(--radius-lg);
@@ -6828,12 +6843,18 @@
   .game-main-layout:has(.chess-wrap) .game-play-area,
   .game-main-layout:has(.yut-game-container) .game-play-area,
   .game-main-layout:has(.alkkagi-wrap) .game-play-area,
+  .game-main-layout:has(.yacht-wrap) .game-play-area,
+  .game-main-layout:has(.wordchain-wrap) .game-play-area,
+  .game-main-layout:has(.catchmind-wrap) .game-play-area,
   [data-theme="dark"] .game-main-layout:has(.quoridor-wrap) .game-play-area,
   [data-theme="dark"] .game-main-layout:has(.gomoku-wrap) .game-play-area,
   [data-theme="dark"] .game-main-layout:has(.janggi-wrap) .game-play-area,
   [data-theme="dark"] .game-main-layout:has(.chess-wrap) .game-play-area,
   [data-theme="dark"] .game-main-layout:has(.yut-game-container) .game-play-area,
-  [data-theme="dark"] .game-main-layout:has(.alkkagi-wrap) .game-play-area {
+  [data-theme="dark"] .game-main-layout:has(.alkkagi-wrap) .game-play-area,
+  [data-theme="dark"] .game-main-layout:has(.yacht-wrap) .game-play-area,
+  [data-theme="dark"] .game-main-layout:has(.wordchain-wrap) .game-play-area,
+  [data-theme="dark"] .game-main-layout:has(.catchmind-wrap) .game-play-area {
     padding: 0 !important;
     border: none !important;
     border-radius: 0 !important;
