@@ -756,6 +756,9 @@
       clearInterval(_roomTipTimer);
       _roomTipTimer = null;
     }
+    if (typeof _clearRoomBannerNotice === 'function') {
+      _clearRoomBannerNotice(false);
+    }
   }
 
   function showScreen(name, pushState = true) {
@@ -824,10 +827,122 @@
     showScreen('home');
   }
 
+  let _roomBannerNoticeTimer = null;
+
+  /**
+   * 대기실 상단 선택 게임 배너(#room-selected-game-banner)의 임시 알림 상태를 해제한다.
+   * @param {boolean} restoreBanner true면 현재 선택된 게임 정보로 복원한다.
+   */
+  function _clearRoomBannerNotice(restoreBanner = false) {
+    if (_roomBannerNoticeTimer) {
+      clearTimeout(_roomBannerNoticeTimer);
+      _roomBannerNoticeTimer = null;
+    }
+    const bannerEl = $('room-selected-game-banner');
+    if (bannerEl) {
+      bannerEl.classList.remove('is-notice', 'notice-info', 'notice-success', 'notice-warn', 'notice-error');
+    }
+    if (restoreBanner && typeof _renderSelectedGameBanner === 'function') {
+      _renderSelectedGameBanner();
+    }
+  }
+
+  /**
+   * 현재 선택된 게임 요약 정보를 #room-selected-game-banner에 렌더링한다.
+   */
+  function _renderSelectedGameBanner() {
+    const selGameObj = GAMES[selectedGameKey];
+    const bannerEl = $('room-selected-game-banner');
+    if (!bannerEl) return;
+
+    bannerEl.classList.remove('hidden', 'is-notice', 'notice-info', 'notice-success', 'notice-warn', 'notice-error');
+    bannerEl.style.display = 'flex';
+    bannerEl.style.visibility = 'visible';
+    bannerEl.style.opacity = '1';
+
+    if (selGameObj) {
+      try {
+        const iconEl = $('rsgb-icon');
+        const titleEl = $('rsgb-title');
+        const tagEl = $('rsgb-tag');
+        const descEl = $('rsgb-desc');
+
+        const is2P = (selGameObj.maxPlayers === 2);
+        const tooltipMeta = (typeof GAME_TOOLTIP_DATA !== 'undefined' && GAME_TOOLTIP_DATA[selectedGameKey]) ? GAME_TOOLTIP_DATA[selectedGameKey] : null;
+        if (iconEl) iconEl.className = (tooltipMeta && tooltipMeta.icon) || selGameObj.icon || 'fa-solid fa-gamepad';
+        if (titleEl) titleEl.textContent = selGameObj.title;
+        if (tagEl) {
+          tagEl.textContent = is2P ? '2인' : (selGameObj.maxPlayers ? `2~${selGameObj.maxPlayers}인` : '다인원');
+          tagEl.className = `rsgb-tag ${is2P ? 'tag-2p' : 'tag-multi'}`;
+        }
+        if (descEl) descEl.textContent = (tooltipMeta && tooltipMeta.desc) || selGameObj.desc || '';
+      } catch (e) {
+        console.warn('Banner update error:', e);
+      }
+    }
+  }
+
+  /**
+   * 대기실 하단 토스트 대신 #room-selected-game-banner 자리에 알림 문구를 일시 표시한다.
+   */
+  function _showRoomBannerNotice(msg, type = 'info', durationMs = 3000) {
+    const bannerEl = $('room-selected-game-banner');
+    if (!bannerEl) return false;
+
+    if (_roomBannerNoticeTimer) {
+      clearTimeout(_roomBannerNoticeTimer);
+      _roomBannerNoticeTimer = null;
+    }
+
+    const safeType = ['info', 'success', 'warn', 'error'].includes(type) ? type : 'info';
+    const iconMap = {
+      info: 'fa-solid fa-circle-info',
+      success: 'fa-solid fa-circle-check',
+      warn: 'fa-solid fa-triangle-exclamation',
+      error: 'fa-solid fa-circle-exclamation'
+    };
+
+    bannerEl.classList.remove('hidden', 'notice-info', 'notice-success', 'notice-warn', 'notice-error');
+    bannerEl.classList.add('is-notice', `notice-${safeType}`);
+    bannerEl.style.display = 'flex';
+    bannerEl.style.visibility = 'visible';
+    bannerEl.style.opacity = '1';
+
+    const iconEl = $('rsgb-icon');
+    const titleEl = $('rsgb-title');
+    const tagEl = $('rsgb-tag');
+    const descEl = $('rsgb-desc');
+
+    if (iconEl) iconEl.className = iconMap[safeType];
+    if (titleEl) titleEl.textContent = msg;
+    if (tagEl) {
+      tagEl.textContent = '';
+      tagEl.className = 'rsgb-tag';
+    }
+    if (descEl) descEl.textContent = '잠시 후 선택된 게임 정보로 돌아갑니다.';
+
+    _roomBannerNoticeTimer = setTimeout(() => {
+      _roomBannerNoticeTimer = null;
+      _clearRoomBannerNotice(true);
+    }, durationMs);
+
+    return true;
+  }
+
   let _toastTimer = null;
-  function showToast(msg, type = '') {
+  function showToast(msg, type = '', opts = null) {
     const el = $('toast');
     const translated = (typeof I18N !== 'undefined') ? I18N.t(msg) : msg;
+    const inRoomScreen = !!(screens && screens.room && screens.room.classList.contains('active'));
+    const hasOpenOverlay = !!(typeof document !== 'undefined' && document.querySelector('.overlay:not(.hidden)'));
+
+    if (!(opts && opts.forceToast) && inRoomScreen && !hasOpenOverlay && _showRoomBannerNotice(translated, type || 'info')) {
+      if (el) el.classList.add('hidden');
+      clearTimeout(_toastTimer);
+      return;
+    }
+
+    if (!el) return;
     el.textContent = translated;
     el.className = 'toast ' + type;
     clearTimeout(_toastTimer);
@@ -7100,7 +7215,7 @@
     } else if (data.type === 'KICK') {
       // 🚫 방장에 의해 강퇴 처리
       if (!data.targetId || data.targetId === P2P.getMyId()) {
-        showToast(data.reason || '방장에 의해 강퇴되었습니다.', 'error');
+        showToast(data.reason || '방장에 의해 강퇴되었습니다.', 'error', { forceToast: true });
         _leaveRoom();
       }
 
@@ -7153,7 +7268,7 @@
 
     } else if (data.type === 'host_left_room') {
       // 🚪 방장이 방을 나감 -> 모든 참가자 로비/홈으로 자동 퇴장
-      showToast(data.message || '방장이 퇴장하여 방이 종료되었습니다.', 'error');
+      showToast(data.message || '방장이 퇴장하여 방이 종료되었습니다.', 'error', { forceToast: true });
       _leaveRoom();
 
     } else if (data.type === 'chat_msg') {
@@ -7471,7 +7586,7 @@
       return;
     }
 
-    showToast('방장이 퇴장하여 방이 해체되었습니다.', 'error');
+    showToast('방장이 퇴장하여 방이 해체되었습니다.', 'error', { forceToast: true });
     _leaveRoom(true);
   }
 
@@ -7479,6 +7594,7 @@
      6. 방 화면 (`screen-room`) UI 렌더링 및 제어
      ===================================================================== */
   function _enterRoomScreen(pushState = true) {
+    _clearRoomBannerNotice(false);
     showScreen('room', pushState);
     $('room-code-display').textContent = currentRoomCode;
     _updateRoomUI();
@@ -7603,9 +7719,8 @@
         </div>
         <div class="player-meta">
           <div class="player-name ${p.nameColor === 'rainbow' ? 'nickname-rainbow' : ''}" style="${p.nameColor && p.nameColor !== 'rainbow' ? `color:${p.nameColor}; font-weight:800;` : ''}">
-            <span class="name-ellipsis">${_escapeHtml(p.name)}</span>
+            ${_escapeHtml(p.name)}
             ${isThisHost ? '<i class="fa-solid fa-crown crown-icon"></i>' : ''}
-            ${isMe ? '<span class="my-me-chip">나</span>' : ''}
           </div>
           <div class="player-role"></div>
         </div>
@@ -7703,34 +7818,9 @@
       $('selected-game-name').textContent = selGameObj ? `${selGameObj.title} 선택됨` : '게임을 선택해 주세요';
     }
 
-    // 🌟 현재 선택된 게임 프리뷰 요약 바 갱신 (준비/대기 토글 시에도 절대 사라지지 않고 항상 표시 유지)
-    const bannerEl = $('room-selected-game-banner');
-    if (bannerEl) {
-      bannerEl.classList.remove('hidden');
-      bannerEl.style.display = 'flex';
-      bannerEl.style.visibility = 'visible';
-      bannerEl.style.opacity = '1';
-
-      if (selGameObj) {
-        try {
-          const iconEl = $('rsgb-icon');
-          const titleEl = $('rsgb-title');
-          const tagEl = $('rsgb-tag');
-          const descEl = $('rsgb-desc');
-
-          const is2P = (selGameObj.maxPlayers === 2);
-          const tooltipMeta = (typeof GAME_TOOLTIP_DATA !== 'undefined' && GAME_TOOLTIP_DATA[selectedGameKey]) ? GAME_TOOLTIP_DATA[selectedGameKey] : null;
-          if (iconEl) iconEl.className = (tooltipMeta && tooltipMeta.icon) || selGameObj.icon || 'fa-solid fa-gamepad';
-          if (titleEl) titleEl.textContent = selGameObj.title;
-          if (tagEl) {
-            tagEl.textContent = is2P ? '2인' : (selGameObj.maxPlayers ? `2~${selGameObj.maxPlayers}인` : '다인원');
-            tagEl.className = `rsgb-tag ${is2P ? 'tag-2p' : 'tag-multi'}`;
-          }
-          if (descEl) descEl.textContent = (tooltipMeta && tooltipMeta.desc) || selGameObj.desc || '';
-        } catch (e) {
-          console.warn('Banner update error:', e);
-        }
-      }
+    // 🌟 현재 선택된 게임 프리뷰 요약 바 갱신 (임시 알림 표시 중이 아닐 때만 선택 게임 정보 유지)
+    if (!_roomBannerNoticeTimer) {
+      _renderSelectedGameBanner();
     }
 
     // 🌟 모바일 방 화면: 준비 상태 토글 시 패널 스크롤 밀림 방지하여 배너 항상 고정보장
@@ -7820,6 +7910,7 @@
       if (gKey && GAMES[gKey]) {
         Sound.playClick();
         selectedGameKey = gKey;
+        _clearRoomBannerNotice(false);
         _broadcastRoomState();
         _updateRoomUI();
         if (amIHost && currentRoomCode && window.FirebaseLobby && typeof window.FirebaseLobby.updateRoomGame === 'function') {
@@ -8012,7 +8103,7 @@
           });
         } catch (_) {}
 
-        showToast(`${nextHost.name}님에게 방장을 위임하고 퇴장합니다.`, 'info');
+        showToast(`${nextHost.name}님에게 방장을 위임하고 퇴장합니다.`, 'info', { forceToast: true });
 
         // 🌟 WebRTC 패킷이 네트워크 데이터 채널을 통해 게스트에게 완전히 도달할 수 있도록 300ms 대기
         await new Promise(r => setTimeout(r, 300));
@@ -8291,9 +8382,8 @@
         <div class="gsp-avatar ${frameClass}" style="background:${p.avatarColor || '#38a169'};"><i class="${p.avatarIcon || 'fa-solid fa-paw'}"></i></div>
         <div class="gsp-meta">
           <div class="gsp-name ${p.nameColor === 'rainbow' ? 'nickname-rainbow' : ''}" style="${p.nameColor && p.nameColor !== 'rainbow' ? `color:${p.nameColor}; font-weight:800;` : ''}">
-            <span class="name-ellipsis">${_escapeHtml(p.name)}</span>
+            ${_escapeHtml(p.name)}
             ${p.isHost ? '<i class="fa-solid fa-crown" style="color:var(--yellow);font-size:0.75rem;"></i>' : ''}
-            ${isMe ? '<span class="my-me-chip">나</span>' : ''}
           </div>
           <div class="gsp-tag" style="font-weight:700;">${orderTag}</div>
         </div>
@@ -8345,8 +8435,7 @@
           <div class="gsp-avatar ${spFrameClass}" style="background:${sp.avatarColor || '#718096'}; opacity:0.85;"><i class="${sp.avatarIcon || 'fa-solid fa-user'}"></i></div>
           <div class="gsp-meta">
             <div class="gsp-name ${sp.nameColor === 'rainbow' ? 'nickname-rainbow' : ''}" style="${sp.nameColor && sp.nameColor !== 'rainbow' ? `color:${sp.nameColor}; font-weight:800;` : ''}">
-              <span class="name-ellipsis">${_escapeHtml(sp.name)}</span>
-              ${isMe ? '<span class="my-me-chip">나</span>' : ''}
+              ${_escapeHtml(sp.name)}
             </div>
             <div class="gsp-tag" style="color:var(--t3);font-size:0.7rem;"><i class="fa-regular fa-eye"></i> 실시간 관전 중</div>
           </div>
