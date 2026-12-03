@@ -319,8 +319,10 @@ const YachtDice3D = (() => {
       py = csy + 0.72 + easeOut * 1.18;
     }
     const minLocalY = _computeCupMinLocalY(rx, rz);
-    const nearBorder = Math.abs(px) > (FELT_HALF_W - 2.15) || pz < (FELT_MIN_Z + 2.15) || pz > (FELT_MAX_Z - 2.15);
-    py = Math.max(py, (nearBorder ? 0.78 : 0.22) - minLocalY);
+    const overDock = (pz + 2.15) > DOCK_DIVIDER_Z;
+    const nearBorder = Math.abs(px) > (FELT_HALF_W - 2.15) || pz < (FELT_MIN_Z + 2.15) || overDock;
+    const safeFloorY = overDock ? 0.96 : (nearBorder ? 0.78 : 0.22);
+    py = Math.max(py, safeFloorY - minLocalY);
     return { px, py, pz, rx, rz, visible: true };
   }
 
@@ -774,24 +776,24 @@ const YachtDice3D = (() => {
     return tex;
   }
 
-  // 프리미엄 512x512 딥 에메랄드 카지노 울 베이지 펠트 텍스처 + 범프맵
+  // 프리미엄 512x512 딥 버건디/크림슨 레드 카지노 울 펠트 텍스처 + 범프맵
   function _createCasinoFeltTextures(THREE) {
     const c = document.createElement('canvas');
     c.width = 512;
     c.height = 512;
     const ctx = c.getContext('2d');
 
-    // 1. 고급 에메랄드 중앙 스포트라이트 + 가장자리 깊은 음영 그라데이션
+    // 1. 고급 크림슨/버건디 레드 중앙 스포트라이트 + 가장자리 깊은 음영 그라데이션
     const rad = ctx.createRadialGradient(256, 244, 24, 256, 256, 365);
-    rad.addColorStop(0, '#166a48');
-    rad.addColorStop(0.54, '#0f4e35');
-    rad.addColorStop(0.86, '#093725');
-    rad.addColorStop(1, '#052216');
+    rad.addColorStop(0, '#8f1d24');
+    rad.addColorStop(0.54, '#6d1319');
+    rad.addColorStop(0.86, '#490a0f');
+    rad.addColorStop(1, '#2b0407');
     ctx.fillStyle = rad;
     ctx.fillRect(0, 0, 512, 512);
 
-    // 2. 미세 울 베이지 직조 결 (대각선 트윌 위브)
-    ctx.strokeStyle = 'rgba(255, 255, 255, 0.028)';
+    // 2. 미세 울 직조 결 (대각선 트윌 위브)
+    ctx.strokeStyle = 'rgba(255, 224, 224, 0.026)';
     ctx.lineWidth = 1;
     for (let i = -512; i < 1024; i += 5) {
       ctx.beginPath();
@@ -799,7 +801,7 @@ const YachtDice3D = (() => {
       ctx.lineTo(i + 512, 512);
       ctx.stroke();
     }
-    ctx.strokeStyle = 'rgba(0, 0, 0, 0.05)';
+    ctx.strokeStyle = 'rgba(0, 0, 0, 0.06)';
     for (let i = -512; i < 1024; i += 7) {
       ctx.beginPath();
       ctx.moveTo(i + 512, 0);
@@ -814,24 +816,24 @@ const YachtDice3D = (() => {
       const x = nextN() * 512;
       const y = nextN() * 512;
       const bright = nextN() > 0.48;
-      ctx.fillStyle = bright ? 'rgba(180, 255, 224, 0.035)' : 'rgba(0, 12, 8, 0.075)';
+      ctx.fillStyle = bright ? 'rgba(255, 196, 196, 0.032)' : 'rgba(16, 0, 2, 0.085)';
       ctx.fillRect(x, y, 1.5, 1.5);
     }
 
     // 4. 카지노 테이블 인셋 골드 핀스트라이프 + 모서리 장식
-    ctx.strokeStyle = 'rgba(222, 184, 102, 0.34)';
+    ctx.strokeStyle = 'rgba(232, 196, 118, 0.34)';
     ctx.lineWidth = 2.5;
     ctx.strokeRect(18, 18, 476, 476);
-    ctx.strokeStyle = 'rgba(222, 184, 102, 0.16)';
+    ctx.strokeStyle = 'rgba(232, 196, 118, 0.16)';
     ctx.lineWidth = 1.2;
     ctx.strokeRect(25, 25, 462, 462);
 
     // 5. 원목 테두리 바로 안쪽 앰비언트 오클루전(깊이감 그림자)
     const drawEdgeAO = (x0, y0, x1, y1, rx, ry, rw, rh) => {
       const g = ctx.createLinearGradient(x0, y0, x1, y1);
-      g.addColorStop(0, 'rgba(0, 10, 6, 0.56)');
-      g.addColorStop(0.5, 'rgba(0, 10, 6, 0.16)');
-      g.addColorStop(1, 'rgba(0, 10, 6, 0)');
+      g.addColorStop(0, 'rgba(14, 0, 2, 0.58)');
+      g.addColorStop(0.5, 'rgba(14, 0, 2, 0.18)');
+      g.addColorStop(1, 'rgba(14, 0, 2, 0)');
       ctx.fillStyle = g;
       ctx.fillRect(rx, ry, rw, rh);
     };
@@ -1001,17 +1003,17 @@ const YachtDice3D = (() => {
     return tex;
   }
 
-  // 프리미엄 256x256 다이스 컵 내부 딥 포레스트 벨벳 스웨이드 텍스처 (sRGB 정교 보정)
+  // 프리미엄 256x256 다이스 컵 내부 딥 버건디 스웨이드 텍스처 (sRGB 정교 보정)
   function _createCupInteriorTexture(THREE) {
     const c = document.createElement('canvas');
     c.width = 256;
     c.height = 256;
     const ctx = c.getContext('2d');
     const g = ctx.createRadialGradient(128, 128, 18, 128, 128, 128);
-    g.addColorStop(0, '#104430');
-    g.addColorStop(0.62, '#0a3021');
-    g.addColorStop(0.90, '#061f15');
-    g.addColorStop(1, '#03120c');
+    g.addColorStop(0, '#541217');
+    g.addColorStop(0.62, '#3a0b0f');
+    g.addColorStop(0.90, '#230508');
+    g.addColorStop(1, '#120203');
     ctx.fillStyle = g;
     ctx.fillRect(0, 0, 256, 256);
 
@@ -1020,12 +1022,12 @@ const YachtDice3D = (() => {
     for (let i = 0; i < 4200; i++) {
       const x = nextN() * 256;
       const y = nextN() * 256;
-      ctx.fillStyle = nextN() > 0.5 ? 'rgba(170, 245, 210, 0.032)' : 'rgba(0, 8, 5, 0.08)';
+      ctx.fillStyle = nextN() > 0.5 ? 'rgba(255, 190, 190, 0.030)' : 'rgba(12, 0, 2, 0.09)';
       ctx.fillRect(x, y, 1.6, 1.6);
     }
 
     // 컵 내부 바닥 미세 원형 스티치 링
-    ctx.strokeStyle = 'rgba(212, 174, 98, 0.16)';
+    ctx.strokeStyle = 'rgba(218, 180, 104, 0.16)';
     ctx.lineWidth = 2;
     ctx.beginPath();
     ctx.arc(128, 128, 96, 0, Math.PI * 2);
@@ -1037,34 +1039,46 @@ const YachtDice3D = (() => {
     return tex;
   }
 
-  // 프리미엄 256x256 하단 3D 원목 보관함 음각 벨벳 포켓 텍스처 (sRGB 정교 보정)
+  // 프리미엄 256x256 하단 3D 원목 보관함 음각 나무 포켓 텍스처 (sRGB 정교 보정)
   function _createSlotPadTexture(THREE) {
     const c = document.createElement('canvas');
     c.width = 256;
     c.height = 256;
     const ctx = c.getContext('2d');
-    const g = ctx.createRadialGradient(128, 128, 12, 128, 128, 165);
-    g.addColorStop(0, '#0f3f2c');
-    g.addColorStop(0.70, '#092c1e');
-    g.addColorStop(1, '#04170f');
+    const g = ctx.createRadialGradient(128, 128, 14, 128, 128, 175);
+    g.addColorStop(0, '#5a2e16');
+    g.addColorStop(0.68, '#46220f');
+    g.addColorStop(1, '#2b1307');
     ctx.fillStyle = g;
     ctx.fillRect(0, 0, 256, 256);
 
+    // 음각 원목 홈 나뭇결 & 미세 목재 도관
     let seed = 5519;
     const nextN = () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; };
-    for (let i = 0; i < 3200; i++) {
+    for (let y = 0; y < 256; y += 2) {
+      const wave = Math.sin(y * 0.07) * 6;
+      const ring = Math.sin((y + wave) * 0.28);
+      ctx.strokeStyle = ring > 0 ? 'rgba(136, 74, 34, 0.16)' : 'rgba(20, 7, 2, 0.20)';
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.moveTo(0, y);
+      ctx.lineTo(256, y + Math.sin(y * 0.05) * 3);
+      ctx.stroke();
+    }
+    for (let i = 0; i < 650; i++) {
       const x = nextN() * 256;
       const y = nextN() * 256;
-      ctx.fillStyle = nextN() > 0.5 ? 'rgba(160, 240, 200, 0.03)' : 'rgba(0, 8, 5, 0.08)';
-      ctx.fillRect(x, y, 1.5, 1.5);
+      const len = 8 + nextN() * 22;
+      ctx.fillStyle = nextN() > 0.35 ? 'rgba(18, 6, 1, 0.24)' : 'rgba(156, 92, 46, 0.14)';
+      ctx.fillRect(x, y, len, 1.1);
     }
 
-    // 음각 포켓 깊은 내측 그림자 베벨 (4면)
+    // 음각 포켓 깊은 내측 나무 그림자 베벨 (4면)
     const drawInShadow = (x0, y0, x1, y1, rx, ry, rw, rh) => {
       const sg = ctx.createLinearGradient(x0, y0, x1, y1);
-      sg.addColorStop(0, 'rgba(0, 0, 0, 0.68)');
-      sg.addColorStop(0.55, 'rgba(0, 0, 0, 0.22)');
-      sg.addColorStop(1, 'rgba(0, 0, 0, 0)');
+      sg.addColorStop(0, 'rgba(10, 3, 1, 0.68)');
+      sg.addColorStop(0.55, 'rgba(10, 3, 1, 0.22)');
+      sg.addColorStop(1, 'rgba(10, 3, 1, 0)');
       ctx.fillStyle = sg;
       ctx.fillRect(rx, ry, rw, rh);
     };
@@ -1558,7 +1572,7 @@ const YachtDice3D = (() => {
 
     // Pass 1 조명 (카지노 테이블 따뜻한 상단 스포트 + 깊은 음영 대비, 플라스틱 글레어 억제)
     scene.add(new THREE.AmbientLight('#f8fafc', 0.48));
-    scene.add(new THREE.HemisphereLight('#fff8ea', '#071b13', 0.40));
+    scene.add(new THREE.HemisphereLight('#fff8ea', '#24080a', 0.40));
 
     const dirLight = new THREE.DirectionalLight('#fffaf0', 0.88);
     dirLight.position.set(2.4, 15.0, 2.8);
@@ -1578,6 +1592,17 @@ const YachtDice3D = (() => {
     rimLight.position.set(-4.5, 8.0, -4.0);
     scene.add(rimLight);
 
+    // Pass 3: 바구니가 하단 보관함 위를 지나갈 때 항상 보관 주사위보다 위쪽에 그려지도록 하는 전용 씬
+    const cupTopScene = new THREE.Scene();
+    cupTopScene.add(new THREE.AmbientLight('#f8fafc', 0.48));
+    cupTopScene.add(new THREE.HemisphereLight('#fff8ea', '#24080a', 0.40));
+    const topDirLight = new THREE.DirectionalLight('#fffaf0', 0.88);
+    topDirLight.position.set(2.4, 15.0, 2.8);
+    cupTopScene.add(topDirLight);
+    const topRimLight = new THREE.DirectionalLight('#fde68a', 0.16);
+    topRimLight.position.set(-4.5, 8.0, -4.0);
+    cupTopScene.add(topRimLight);
+
     // Pass 2 (직교 쇼케이스/보관함) 조명 (눈금 반사 번짐 없이 선명한 윗면 대비)
     overlayScene.add(new THREE.AmbientLight('#ffffff', 0.84));
     const ovLight = new THREE.DirectionalLight('#fffef8', 0.34);
@@ -1586,7 +1611,7 @@ const YachtDice3D = (() => {
 
     const disposables = [];
 
-    // 1. 프리미엄 카지노 에메랄드 펠트 바닥
+    // 1. 프리미엄 카지노 크림슨 레드 펠트 바닥
     const { mapTex: feltTex, bumpTex: feltBump } = _createCasinoFeltTextures(THREE);
     disposables.push(feltTex, feltBump);
     const feltGeo = new THREE.PlaneGeometry(FELT_W + 0.12, FELT_D + 0.12);
@@ -1654,7 +1679,7 @@ const YachtDice3D = (() => {
     addBox(0.055, 0.04, FELT_D + 0.06, -FELT_HALF_W - 0.02, 0.245, FELT_CENTER_Z, brassMat, false);
     addBox(0.055, 0.04, FELT_D + 0.06, FELT_HALF_W + 0.02, 0.245, FELT_CENTER_Z, brassMat, false);
 
-    // 3. 하단 일체형 3D 5칸 원목 주사위 보관함 도크 (바닥판은 3D 씬, 5개 몰드 틀·패드는 직교 오버레이 씬에 1:1 정중앙 배치)
+    // 3. 하단 일체형 3D 5칸 원목 주사위 보관함 도크 (나무색 음각 포켓 · 노란 테두리 제거 · 원근 보정으로 0.000px 정중앙 일치 + 바구니 아래층 배치)
     addBox(FELT_W + rimT * 2, 0.24, 2.35, 0, 0.05, DOCK_Z + 0.10, darkWoodMat, false);
     // 하단 마감 원목 립 (트레이 상·하 여백 완벽 대칭)
     addBox(FELT_W + rimT * 2, 0.28, 0.26, 0, 0.10, 4.10, woodMat, false);
@@ -1662,13 +1687,13 @@ const YachtDice3D = (() => {
     const slotPadTex = _createSlotPadTexture(THREE);
     const slotInnerMat = new THREE.MeshStandardMaterial({
       map: slotPadTex,
-      roughness: 0.96,
-      metalness: 0.0
+      roughness: 0.72,
+      metalness: 0.03
     });
     const slotBevelMat = new THREE.MeshStandardMaterial({
       map: woodTex,
-      color: new THREE.Color('#b4886a').convertSRGBToLinear(),
-      roughness: 0.58,
+      color: new THREE.Color('#c29474').convertSRGBToLinear(),
+      roughness: 0.56,
       metalness: 0.04
     });
     const slotRecessMat = new THREE.MeshStandardMaterial({
@@ -1678,53 +1703,39 @@ const YachtDice3D = (() => {
     });
     disposables.push(slotPadTex, slotInnerMat, slotBevelMat, slotRecessMat);
 
-    const slotRimMeshes = [];
-    const slotRimMats = [];
     const dockBevelGeo = new THREE.PlaneGeometry(DOCK_MOLD_OUTER, DOCK_MOLD_OUTER);
     const dockRecessGeo = new THREE.PlaneGeometry(DOCK_SLOT_SIZE, DOCK_SLOT_SIZE);
     const dockPadGeo = new THREE.PlaneGeometry(DOCK_VELVET_SIZE, DOCK_VELVET_SIZE);
-    const dockBarH = new THREE.PlaneGeometry(DOCK_SLOT_SIZE - 0.02, 0.046);
-    const dockBarV = new THREE.PlaneGeometry(0.046, DOCK_SLOT_SIZE - 0.02);
-    disposables.push(dockBevelGeo, dockRecessGeo, dockPadGeo, dockBarH, dockBarV);
+    disposables.push(dockBevelGeo, dockRecessGeo, dockPadGeo);
 
+    // 3D 씬(y = 0.175~0.185)에 배치하면서도 원근 스케일 역보정으로 직교 씬 주사위와 0.000px 정중앙 일치
+    const kPerspAtY = (yPos) => (CAM_POS.y - yPos) / CAM_POS.y;
     for (let s = 0; s < 5; s++) {
       const sx = (s - 2) * DOCK_SLOT_STEP;
 
-      // 직교 오버레이 씬에 배치해 보관 주사위와 0.000px 오차로 정중앙 일치!
+      const k1 = kPerspAtY(0.174);
       const bezelMesh = new THREE.Mesh(dockBevelGeo, slotBevelMat);
       bezelMesh.rotation.x = -Math.PI / 2;
-      bezelMesh.position.set(sx, 0.08, DOCK_Z);
-      overlayScene.add(bezelMesh);
+      bezelMesh.position.set(sx * k1, 0.174, DOCK_Z * k1);
+      bezelMesh.scale.set(k1, k1, 1);
+      bezelMesh.receiveShadow = true;
+      scene.add(bezelMesh);
 
+      const k2 = kPerspAtY(0.180);
       const recessMesh = new THREE.Mesh(dockRecessGeo, slotRecessMat);
       recessMesh.rotation.x = -Math.PI / 2;
-      recessMesh.position.set(sx, 0.14, DOCK_Z);
-      overlayScene.add(recessMesh);
+      recessMesh.position.set(sx * k2, 0.180, DOCK_Z * k2);
+      recessMesh.scale.set(k2, k2, 1);
+      recessMesh.receiveShadow = true;
+      scene.add(recessMesh);
 
+      const k3 = kPerspAtY(0.186);
       const padMesh = new THREE.Mesh(dockPadGeo, slotInnerMat);
       padMesh.rotation.x = -Math.PI / 2;
-      padMesh.position.set(sx, 0.20, DOCK_Z);
-      overlayScene.add(padMesh);
-
-      // 슬롯 활성화(보관 중) 시 은은하게 빛나는 골드 테두리 (정확히 슬롯 정중앙 기준)
-      const rimMat = new THREE.MeshBasicMaterial({
-        color: new THREE.Color('#7a562d').convertSRGBToLinear(),
-        transparent: true,
-        opacity: 0.58
-      });
-      disposables.push(rimMat);
-      slotRimMats.push(rimMat);
-
-      const rimGroup = new THREE.Group();
-      const halfS = (DOCK_SLOT_SIZE - 0.06) * 0.5;
-      const topB = new THREE.Mesh(dockBarH, rimMat); topB.rotation.x = -Math.PI / 2; topB.position.set(0, 0.26, -halfS);
-      const botB = new THREE.Mesh(dockBarH, rimMat); botB.rotation.x = -Math.PI / 2; botB.position.set(0, 0.26, halfS);
-      const lftB = new THREE.Mesh(dockBarV, rimMat); lftB.rotation.x = -Math.PI / 2; lftB.position.set(-halfS, 0.26, 0);
-      const rgtB = new THREE.Mesh(dockBarV, rimMat); rgtB.rotation.x = -Math.PI / 2; rgtB.position.set(halfS, 0.26, 0);
-      rimGroup.add(topB, botB, lftB, rgtB);
-      rimGroup.position.set(sx, 0, DOCK_Z);
-      overlayScene.add(rimGroup);
-      slotRimMeshes.push(rimGroup);
+      padMesh.position.set(sx * k3, 0.186, DOCK_Z * k3);
+      padMesh.scale.set(k3, k3, 1);
+      padMesh.receiveShadow = true;
+      scene.add(padMesh);
     }
 
     // 4. 라운드 주사위 공유 지오메트리 & 6면 머티리얼 (물리 씬 + 직교 오버레이 씬 공용)
@@ -1783,7 +1794,7 @@ const YachtDice3D = (() => {
 
     const innerCupGeo = new THREE.CylinderGeometry(CUP_TOP_R - 0.08, CUP_BOT_R - 0.07, CUP_H - 0.04, 36, 1, true);
     const innerCupMat = new THREE.MeshStandardMaterial({
-      color: new THREE.Color('#09291c').convertSRGBToLinear(),
+      color: new THREE.Color('#2d080c').convertSRGBToLinear(),
       roughness: 0.96,
       metalness: 0.0,
       side: THREE.BackSide
@@ -1862,10 +1873,34 @@ const YachtDice3D = (() => {
     let currentOrthoHalfH = VIEW_HALF_H;
 
     const _renderFrame = () => {
+      // 바구니가 하단 보관함(담는 곳) 경계/위쪽으로 지나갈 때는 보관된 주사위·보관함 틀보다도 항상 위에 그려지도록 최상단 패스(Pass 3)로 이동
+      const promoteCupOverDock = cupGroup.visible && (cupGroup.position.z + 2.65 > DOCK_DIVIDER_Z);
+      const promotedDice = [];
+      if (promoteCupOverDock) {
+        scene.remove(cupGroup);
+        cupTopScene.add(cupGroup);
+        for (let i = 0; i < diceMeshes.length; i++) {
+          if (diceMeshes[i].visible) {
+            scene.remove(diceMeshes[i]);
+            cupTopScene.add(diceMeshes[i]);
+            promotedDice.push(diceMeshes[i]);
+          }
+        }
+      }
       renderer.clear();
       renderer.render(scene, perspCam);
       renderer.clearDepth();
       renderer.render(overlayScene, orthoCam);
+      if (promoteCupOverDock) {
+        renderer.clearDepth();
+        renderer.render(cupTopScene, perspCam);
+        cupTopScene.remove(cupGroup);
+        scene.add(cupGroup);
+        for (let i = 0; i < promotedDice.length; i++) {
+          cupTopScene.remove(promotedDice[i]);
+          scene.add(promotedDice[i]);
+        }
+      }
     };
 
     const resize = () => {
@@ -1907,16 +1942,7 @@ const YachtDice3D = (() => {
     resize();
 
     function _syncKeeperSlotGlow() {
-      for (let s = 0; s < 5; s++) {
-        let occupied = false;
-        for (let i = 0; i < 5; i++) {
-          if (keptMask[i] && keeperSlots[i] === s) { occupied = true; break; }
-        }
-        if (slotRimMats[s]) {
-          slotRimMats[s].color.set(occupied ? '#f5b82e' : '#78552d').convertSRGBToLinear();
-          slotRimMats[s].opacity = occupied ? 0.96 : 0.48;
-        }
-      }
+      // 사용자 요청: 주사위 보관 칸 노란 테두리 없음 (깔끔한 나무 몰드 유지)
     }
 
     function _resolveSlotIndex(dieIdx, providedSlots) {

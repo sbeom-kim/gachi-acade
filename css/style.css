@@ -9013,7 +9013,7 @@ html, body {
   flex-shrink: 0;
 }
 .wood-slot.has-die {
-  border-color: #fbbf24;
+  border-color: #111111;
   background: #2e1505;
   box-shadow: none;
 }
