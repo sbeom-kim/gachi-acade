@@ -9183,6 +9183,12 @@ html, body {
   background: var(--green-hover);
   box-shadow: none;}
 .btn-roll-dice:active:not(:disabled),
+.btn-roll-dice.holding:not(:disabled) {
+  transform: scale(0.97);
+  background: var(--green-hover);
+  box-shadow: none;
+  animation: none;
+}
 .btn-roll-dice.shaking {
   transform: scale(0.97);
   background: #dc2626;
