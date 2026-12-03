@@ -1020,7 +1020,7 @@ const CatchmindGame = (() => {
               <div id="cm-selected-color-preview" style="width:32px;height:32px;border-radius:8px;border:2px solid var(--border-ink);background:#000000;flex-shrink:0;"></div>
               <input type="text" id="cm-hex-input" value="#000000" maxlength="7" style="flex:1;background:var(--bg-subtle);border:2px solid var(--border-ink);border-radius:8px;color:var(--t1);font-size:0.9rem;font-weight:700;padding:6px 10px;font-family:monospace;">
             </div>
-            <button type="button" id="cm-color-confirm" style="width:100%;padding:10px;font-weight:800;font-size:0.95rem;background:var(--green);color:#ffffff;border:2px solid var(--border-ink);box-shadow:var(--shadow-ink-sm);border-radius:10px;cursor:pointer;">이 색으로 설정</button>
+            <button type="button" id="cm-color-confirm" style="width:100%;padding:10px;font-weight:800;font-size:0.95rem;background:var(--green);color:#ffffff;border:2px solid var(--border-ink);border-radius:10px;cursor:pointer;">이 색으로 설정</button>
           </div>
           <div class="cm-toolbar" id="cm-toolbar">
             <div class="cm-palette-group">
@@ -1930,7 +1930,7 @@ const CatchmindGame = (() => {
         flex: 1 1 110px; min-width: 100px; max-width: 200px; padding: 14px 16px; font-size: 1.15rem; font-weight: 800;
         border-radius: 12px; letter-spacing: 0.5px;
         background: ${idx===0?'#16a34a':idx===1?'#2563eb':'#7c3aed'};
-        color: #ffffff; border: 2.5px solid #111111; cursor: pointer; box-shadow: 3px 3px 0 #111111;
+        color: #ffffff; border: 2.5px solid #111111; cursor: pointer;
         transition: transform 0.15s ease, box-shadow 0.15s ease;
       ">${word}</button>
     `).join('');
