@@ -92,7 +92,7 @@ const QuoridorGame = (() => {
   function _renderGameLayout() {
     _container.innerHTML = `
       <div class="quoridor-wrap">
-        <!-- 상단 HUD 바: 턴 인디케이터 + 목표 + 우측 기권 버튼 (통일 규격) -->
+        <!-- 상단 HUD 바: 턴 인디케이터 + 남은 벽 개수 + 우측 기권 버튼 (통일 규격) -->
         <div class="quoridor-header-area game-hud-bar">
           <div class="turn-indicator">
             <span class="turn-label" id="qd-turn-label">
@@ -101,8 +101,8 @@ const QuoridorGame = (() => {
             </span>
           </div>
           <div class="quoridor-header-actions game-hud-group">
-            <div class="qd-goal-hint game-hud-pill is-accent" id="qd-goal-hint">
-              ${myPlayerIdx === 0 ? '목표: 상단 끝 줄' : '목표: 하단 끝 줄'}
+            <div class="qd-goal-hint game-hud-pill is-accent" id="qd-walls-pill">
+              벽 개수 <b id="qd-my-walls-count">${myPlayerIdx >= 0 ? wallsLeft[myPlayerIdx] : '-'}</b>
             </div>
             <button type="button" class="btn-game-resign" id="btn-qd-resign" title="대국 기권">
               <i class="fa-regular fa-flag"></i>
@@ -119,11 +119,11 @@ const QuoridorGame = (() => {
           </button>
           <button type="button" class="qd-tool-btn" id="qd-btn-wall-h" data-mode="wall-h">
             <span class="wall-icon-h"></span>
-            <span>가로 벽 (<b id="qd-my-walls-h">10</b>)</span>
+            <span>가로 벽</span>
           </button>
           <button type="button" class="qd-tool-btn" id="qd-btn-wall-v" data-mode="wall-v">
             <span class="wall-icon-v"></span>
-            <span>세로 벽 (<b id="qd-my-walls-v">10</b>)</span>
+            <span>세로 벽</span>
           </button>
         </div>
 
@@ -620,8 +620,7 @@ const QuoridorGame = (() => {
   function _updateUI() {
     const label = document.getElementById('qd-turn-label');
     const text = document.getElementById('qd-turn-text');
-    const myH = document.getElementById('qd-my-walls-h');
-    const myV = document.getElementById('qd-my-walls-v');
+    const myWallCount = document.getElementById('qd-my-walls-count');
 
     const isMine = _isMyTurn();
 
@@ -632,8 +631,7 @@ const QuoridorGame = (() => {
     if (label) label.className = 'turn-label ' + (isMine ? 'my-turn' : 'opp-turn');
     if (text) text.textContent = isMine ? '내 턴' : '상대 턴';
 
-    if (myH) myH.textContent = myPlayerIdx >= 0 ? wallsLeft[myPlayerIdx] : '-';
-    if (myV) myV.textContent = myPlayerIdx >= 0 ? wallsLeft[myPlayerIdx] : '-';
+    if (myWallCount) myWallCount.textContent = myPlayerIdx >= 0 ? wallsLeft[myPlayerIdx] : '-';
   }
 
   function _showNotice(msg, isError = false) {

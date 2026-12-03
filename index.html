@@ -91,8 +91,8 @@
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
   <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
   <script src="js/i18n.js?v=2.1.0"></script>
-  <link rel="stylesheet" href="css/style.css?v=3.1.0" />
-  <link rel="stylesheet" href="css/games.css?v=3.1.3" />
+  <link rel="stylesheet" href="css/style.css?v=3.3.0" />
+  <link rel="stylesheet" href="css/games.css?v=3.2.0" />
 </head>
 <body>
 
@@ -1422,7 +1422,7 @@
           <div class="about-brand-info">
             <div class="about-title-row">
               <h4 class="about-app-name">GachiArcade</h4>
-              <span class="about-version-tag">v3.1.3</span>
+              <span class="about-version-tag">v3.3.0</span>
             </div>
           </div>
         </div>
@@ -1435,6 +1435,18 @@
           </div>
           <div class="settings-changelog-box" id="settings-changelog-box" style="height: 140px; overflow-y: auto;">
             <div class="changelog-entry current">
+              <span class="changelog-ver">[v3.3.0]</span>
+              <span class="changelog-text">요트 다이스 리얼 3D 물리 엔진(Three.js + Rapier3D WASM) 도입: 3D 바구니 흔들기·드래그 해제 시 바구니 이탈 및 테이블 바닥 쏟아짐 연출·정지 후 화면 앞으로 오름차순 정렬 쇼케이스 및 충돌/바구니 사운드 적용</span>
+            </div>
+            <div class="changelog-entry">
+              <span class="changelog-ver">[v3.2.0]</span>
+              <span class="changelog-text">6종 게임 UX 개선: 윷놀이 대기 말·윷패 보관함 50:50 2단 트레이(PC/모바일), 지뢰찾기 첫 클릭 넓은 안전 구역 보장, 끝말잇기 대기 턴 입력창 숨김·오답 초기화·큰 글자 두음 표기(예: 람(남))·1줄 좌측 누적 기록, 사과게임·캐치마인드 모바일 터치 UX 및 시작 카운트다운 'START!' 연출 개선</span>
+            </div>
+            <div class="changelog-entry">
+              <span class="changelog-ver">[v3.1.4]</span>
+              <span class="changelog-text">모바일 게임 종료 화면 높이/스크롤·우선순위(z-index) 보완 및 게스트 결과 오버레이 누락 수정(컬러원·타일러미·코드브레이커·섯다), 쿼리도 상단 목표 문구를 '벽 개수 N'으로 변경 및 괄호 벽 개수 제거</span>
+            </div>
+            <div class="changelog-entry">
               <span class="changelog-ver">[v3.1.3]</span>
               <span class="changelog-text">컬러원(UNO) 개선: 가운데 카드 확대·양옆 겹침 커버플로우 슬라이드 손패, +2/+4 연속 누적 스택 하우스룰, 카드 내기·뽑기·피격·색상 전환 애니메이션 추가 및 덱 하단 '뽑기' 글씨·중앙 방향 아이콘 제거</span>
             </div>
@@ -1831,7 +1843,7 @@
     <!-- 모달 푸터: 버전 표시 + 확인/닫기 버튼 -->
     <div class="settings-footer">
       <div class="settings-footer-info">
-        <span class="settings-version-badge">v3.1.3</span>
+        <span class="settings-version-badge">v3.3.0</span>
       </div>
       <button type="button" class="btn btn-primary btn-sm" id="btn-confirm-settings">
         <span data-i18n="settings.close">닫기</span>
@@ -1989,10 +2001,9 @@
 ═══════════════════════════════════════════════════════════════ -->
 <div id="overlay-countdown" class="overlay countdown-overlay hidden">
   <div class="countdown-modal">
-    <div class="countdown-number-wrap">
+    <div class="countdown-number-wrap" id="countdown-number-wrap">
       <span class="countdown-number" id="countdown-number">3</span>
     </div>
-    <div class="countdown-sub" id="countdown-sub">잠시 후 게임이 시작됩니다!</div>
   </div>
 </div>
 
@@ -2191,32 +2202,33 @@
     console.error('[Rapier3D] 초기화 오류:', e);
   }
 </script>
-<script src="js/sound.js?v=3.1.3"></script>
+<script src="js/sound.js?v=3.3.0"></script>
 <script src="js/dict.js"></script>
 <script src="js/p2p.js"></script>
 <script src="js/games/gomoku.js?v=2.1.0"></script>
 <script src="js/games/chess.js?v=2.1.0"></script>
 <script src="js/games/janggi.js?v=2.1.0"></script>
 <script src="js/games/alkkagi.js?v=2.1.0"></script>
-<script src="js/games/quoridor.js?v=2.1.0"></script>
+<script src="js/games/quoridor.js?v=3.1.4"></script>
 <script src="js/games/baskin31.js?v=2.1.0"></script>
-<script src="js/games/wordchain.js?v=2.1.0"></script>
-<script src="js/games/apple.js?v=2.1.0"></script>
+<script src="js/games/wordchain.js?v=3.2.0"></script>
+<script src="js/games/apple.js?v=3.2.0"></script>
 <script src="js/games/typing.js?v=2.1.0"></script>
-<script src="js/games/catchmind.js?v=3.0.2"></script>
-<script src="js/games/yutnori.js?v=3.1.0"></script>
-<script src="js/games/yacht.js?v=2.1.0"></script>
-<script src="js/games/seotda.js?v=2.1.0"></script>
-<script src="js/games/minesweeper.js?v=2.1.0"></script>
+<script src="js/games/catchmind.js?v=3.2.0"></script>
+<script src="js/games/yutnori.js?v=3.2.0"></script>
+<script src="js/games/yacht-dice3d.js?v=3.3.0"></script>
+<script src="js/games/yacht.js?v=3.3.0"></script>
+<script src="js/games/seotda.js?v=3.1.4"></script>
+<script src="js/games/minesweeper.js?v=3.2.0"></script>
 <script src="js/games/blackjack.js?v=2.1.0"></script>
-<script src="js/games/codebreaker.js?v=2.3.0"></script>
-<script src="js/games/tilerummy.js?v=2.3.0"></script>
-<script src="js/games/colorone.js?v=3.1.3"></script>
+<script src="js/games/codebreaker.js?v=3.1.4"></script>
+<script src="js/games/tilerummy.js?v=3.1.4"></script>
+<script src="js/games/colorone.js?v=3.1.4"></script>
 <script type="module" src="js/firebase.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="js/supabase-config.js"></script>
 <script src="js/supabase.js"></script>
-<script src="js/app.js?v=3.1.0"></script>
+<script src="js/app.js?v=3.2.0"></script>
 
 </body>
 </html>

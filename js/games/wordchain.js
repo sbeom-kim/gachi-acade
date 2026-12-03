@@ -111,7 +111,6 @@ const WordchainGame = (() => {
                 <div class="wc-focus-word-box">
                   <div class="wc-focus-char" id="wc-focus-char">늘</div>
                 </div>
-                <div class="wc-dueum-hint" id="wc-dueum-hint"></div>
               </div>
             </div>
 
@@ -124,7 +123,7 @@ const WordchainGame = (() => {
         </div>
 
         <!-- 🌟 하단 내가 입력할 독립 텍스트 필드 -->
-        <div class="wc-bottom-input-bar card">
+        <div class="wc-bottom-input-bar card hidden" id="wc-bottom-input-bar">
           <div class="wc-input-inner">
             <input type="text" id="wc-input" class="wc-user-input"
               placeholder="단어를 입력하세요..."
@@ -193,7 +192,8 @@ const WordchainGame = (() => {
 
     const basicError = _validateBasicWord(word);
     if (basicError) {
-      _triggerWordError(word, myName, true);
+      input.value = '';
+      _triggerWordError(word, myName, true, basicError);
       return;
     }
 
@@ -205,6 +205,7 @@ const WordchainGame = (() => {
 
     if (!isDictionaryWord) {
       if (submit) submit.disabled = false;
+      input.value = '';
       _triggerWordError(word, myName, true);
       return;
     }
@@ -242,6 +243,11 @@ const WordchainGame = (() => {
   function _triggerWordError(word, playerName, isLocal, customErrorMsg) {
     const focusEl = document.getElementById('wc-focus-char');
     const subLabel = document.getElementById('wc-stage-sub-label');
+    const input = document.getElementById('wc-input');
+
+    if (isLocal && input) {
+      input.value = '';
+    }
 
     if (focusEl) {
       focusEl.textContent = word;
@@ -266,7 +272,11 @@ const WordchainGame = (() => {
       if (gameOver) return;
       _updateStageDisplay();
       const submit = document.getElementById('wc-submit');
-      if (submit && _isMyTurn()) submit.disabled = false;
+      const curInput = document.getElementById('wc-input');
+      if (_isMyTurn()) {
+        if (submit) submit.disabled = false;
+        if (curInput) curInput.focus();
+      }
     }, 900);
   }
 
@@ -356,7 +366,8 @@ const WordchainGame = (() => {
     chain.innerHTML = '';
     const myName = _context.myNickname || '나';
 
-    words.forEach(({ word, playerName }, idx) => {
+    for (let idx = words.length - 1; idx >= 0; idx--) {
+      const { word, playerName } = words[idx];
       const isStart = playerName === '시작 단어';
       const isMe = playerName === myName;
       const isLatest = (idx === words.length - 1 && idx > 0);
@@ -370,35 +381,32 @@ const WordchainGame = (() => {
         ${isLatest ? '<span class="wc-chip-badge">최신</span>' : ''}
       `;
       chain.appendChild(chip);
-    });
-    chain.scrollTop = chain.scrollHeight;
+    }
+    chain.scrollLeft = 0;
   }
 
   function _updateStageDisplay() {
     const focusCharEl = document.getElementById('wc-focus-char');
-    const dueumHintEl = document.getElementById('wc-dueum-hint');
     const subLabel    = document.getElementById('wc-stage-sub-label');
 
     if (!lastWord) return;
     const lastChar = lastWord[lastWord.length - 1];
     const dueum = DUEUM_MAP[lastChar];
+    const hasDueum = Boolean(dueum && dueum !== lastChar);
 
     if (subLabel) subLabel.textContent = '이어받을 글자';
     if (focusCharEl) {
-      focusCharEl.textContent = lastChar;
-      focusCharEl.className = 'wc-focus-char';
-    }
-
-    if (dueumHintEl) {
-      dueumHintEl.textContent = dueum ? `(두음: ${dueum})` : '';
+      focusCharEl.textContent = hasDueum ? `${lastChar}(${dueum})` : lastChar;
+      focusCharEl.className = 'wc-focus-char' + (hasDueum ? ' has-dueum' : '');
     }
   }
 
   function _updateTurnUI() {
-    const label = document.getElementById('wc-turn-label');
-    const text  = document.getElementById('wc-turn-text');
-    const input = document.getElementById('wc-input');
-    const submit = document.getElementById('wc-submit');
+    const label    = document.getElementById('wc-turn-label');
+    const text     = document.getElementById('wc-turn-text');
+    const inputBar = document.getElementById('wc-bottom-input-bar');
+    const input    = document.getElementById('wc-input');
+    const submit   = document.getElementById('wc-submit');
     const curPlayer = playersList[currentTurnIndex];
     const isMine = _isMyTurn();
 
@@ -409,15 +417,21 @@ const WordchainGame = (() => {
     if (label) label.className = 'turn-label ' + (isMine ? 'my-turn' : 'opp-turn');
     if (text)  text.textContent = isMine ? '내 턴' : `${curPlayer ? curPlayer.name : '상대'} 턴`;
 
+    if (inputBar) {
+      inputBar.classList.toggle('hidden', !isMine || gameOver);
+    }
+
     if (input) {
-      input.disabled = !isMine;
-      input.placeholder = isMine ? '이어서 단어 입력 후 Enter...' : `${curPlayer ? curPlayer.name : '상대방'}이 입력 중입니다...`;
-      if (isMine) {
+      input.disabled = !isMine || gameOver;
+      input.placeholder = '단어를 입력하세요...';
+      if (isMine && !gameOver) {
         input.value = '';
         setTimeout(() => input.focus(), 80);
+      } else {
+        input.value = '';
       }
     }
-    if (submit) submit.disabled = !isMine;
+    if (submit) submit.disabled = !isMine || gameOver;
   }
 
   /* ── 실시간 턴 타이머 ── */
@@ -593,8 +607,10 @@ const WordchainGame = (() => {
         _stopTimer();
         _updateSidebarWins();
         _showStageNotice(iWon ? '<i class="fa-solid fa-trophy"></i> 최종 승리!' : `<i class="fa-solid fa-trophy"></i> ${data.winnerName}님 최종 우승!`, false);
-        const input  = document.getElementById('wc-input');
-        const submit = document.getElementById('wc-submit');
+        const inputBar = document.getElementById('wc-bottom-input-bar');
+        const input    = document.getElementById('wc-input');
+        const submit   = document.getElementById('wc-submit');
+        if (inputBar) inputBar.classList.add('hidden');
         if (input)  input.disabled  = true;
         if (submit) submit.disabled = true;
         setTimeout(() => { _onResult && _onResult(iWon); }, 1500);
@@ -638,8 +654,10 @@ const WordchainGame = (() => {
     _updateSidebarWins();
     _showStageNotice(iWon ? `<i class="fa-solid fa-award"></i> 라운드 ${currentRound} 승리!` : `<i class="fa-solid fa-hourglass-end"></i> ${safeLoserName}님 시간 초과 (라운드 ${currentRound})`, false);
 
-    const input  = document.getElementById('wc-input');
-    const submit = document.getElementById('wc-submit');
+    const inputBar = document.getElementById('wc-bottom-input-bar');
+    const input    = document.getElementById('wc-input');
+    const submit   = document.getElementById('wc-submit');
+    if (inputBar) inputBar.classList.add('hidden');
     if (input)  input.disabled  = true;
     if (submit) submit.disabled = true;
 
@@ -703,10 +721,13 @@ const WordchainGame = (() => {
     _updateRoundBadge();
     _clearStageNotice(); // 🌟 이전 라운드 알림판 완벽 제거!
 
-    const input  = document.getElementById('wc-input');
-    const submit = document.getElementById('wc-submit');
-    if (input)  { input.disabled  = false; input.value = ''; }
-    if (submit) submit.disabled = !_isMyTurn();
+    const isMine = _isMyTurn();
+    const inputBar = document.getElementById('wc-bottom-input-bar');
+    const input    = document.getElementById('wc-input');
+    const submit   = document.getElementById('wc-submit');
+    if (inputBar) inputBar.classList.toggle('hidden', !isMine || gameOver);
+    if (input)  { input.disabled  = !isMine; input.value = ''; }
+    if (submit) submit.disabled = !isMine;
 
     if (typeof Sound !== 'undefined') Sound.startBgm('wordchain');
     _startTurnTimer();

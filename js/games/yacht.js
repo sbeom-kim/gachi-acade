@@ -161,7 +161,15 @@ const YachtGame = (() => {
   let comboOverlayTimer = null;
   let comboFadeTimer   = null;
 
-  // 🌟 부드러운 60fps 주사위 물리 텀블링 상태
+  // 🌟 3D 물리 무대 & 드래그 쉐이킹 상태
+  let dice3D = null;
+  let _shakeStartedAt = 0;
+  let _autoQuickRollTimer = null;
+  let _autoShakeAnimId = null;
+  let _lastShakeSyncAt = 0;
+  let _lastThrowMeta = { vx: 0, vz: 0 };
+  let _canvasDragHandlers = null;
+  let _onRapierReady = null;
   let animFrameId   = null;
   let diceRotAngles = [
     { x: 0, y: 0, z: 0, vx: 20, vy: 26, vz: 14 },
@@ -216,6 +224,7 @@ const YachtGame = (() => {
     _updateTurnHeader();
     _renderScoreSheet();
     _updateDiceDisplay();
+    _updateStageHint();
 
     // 외부 클릭 시 말풍선 닫기 & 단축키 바인딩
     document.addEventListener('click', _onDocumentClick);
@@ -229,10 +238,7 @@ const YachtGame = (() => {
     if (e.code === 'Space') {
       if (rollsLeft > 0 && !isRolling && !isShaking) {
         e.preventDefault();
-        _startShaking(true);
-        setTimeout(() => {
-          if (isShaking && _isMyTurn()) _finishRoll(true);
-        }, 180);
+        _triggerQuickRollSequence();
       }
     } else if (/^[1-5]$/.test(e.key)) {
       if (rollsLeft < 3 && !isRolling && !isShaking) {
@@ -255,8 +261,20 @@ const YachtGame = (() => {
     alignTimeoutIds = [];
   }
 
+  function _clearAutoRollTimers() {
+    if (_autoQuickRollTimer) {
+      clearTimeout(_autoQuickRollTimer);
+      _autoQuickRollTimer = null;
+    }
+    if (_autoShakeAnimId) {
+      cancelAnimationFrame(_autoShakeAnimId);
+      _autoShakeAnimId = null;
+    }
+  }
+
   function _resetTurnState() {
     _clearAlignTimeouts();
+    _clearAutoRollTimers();
     _hideComboOverlay();
     diceValues      = [1, 2, 3, 4, 5];
     keptDice        = [false, false, false, false, false];
@@ -264,6 +282,7 @@ const YachtGame = (() => {
     rollsLeft       = 3;
     isRolling       = false;
     isShaking       = false;
+    _lastThrowMeta  = { vx: 0, vz: 0 };
     if (animFrameId) {
       cancelAnimationFrame(animFrameId);
       animFrameId = null;
@@ -274,6 +293,9 @@ const YachtGame = (() => {
       diceRotAngles[i].x = rot.x;
       diceRotAngles[i].y = rot.y;
       diceRotAngles[i].z = 0;
+    }
+    if (dice3D) {
+      dice3D.setTurnStart(keptDice, diceValues);
     }
   }
 
@@ -310,8 +332,10 @@ const YachtGame = (() => {
             <!-- 🌟 일체형 원목 3D 주사위 테이블 (상단 벨벳 롤링 존 + 하단 5칸 일체형 원목 슬롯) -->
             <div class="dice-tray-table" id="dice-tray-table">
               
-              <!-- 1. 상단 벨벳 롤링 존 (트레이의 주사위들은 항상 자연스러운 가운데 정렬) -->
+              <!-- 1. 상단 3D 물리 주사위 바구니 & 테이블 존 -->
               <div class="dice-felt-area" id="dice-felt-area">
+                <canvas class="yacht-3d-canvas" id="yacht-3d-canvas"></canvas>
+                <div class="dice-stage-hint" id="dice-stage-hint">바구니를 눌러 흔든 뒤 놓아 굴리세요!</div>
                 <div class="dice-rolling-row" id="dice-rolling-row">
                   ${[0, 1, 2, 3, 4].map(i => `
                     <div class="dice-slot in-tray" id="dice-slot-${i}" data-index="${i}">
@@ -390,8 +414,67 @@ const YachtGame = (() => {
       </div>
     `;
 
+    _initDice3DStage();
     _bindDiceSlotEvents();
+    _bindDice3DEvents();
     _bindRollButtonEvents();
+  }
+
+  function _initDice3DStage() {
+    if (dice3D) {
+      dice3D.destroy();
+      dice3D = null;
+    }
+    const canvas = document.getElementById('yacht-3d-canvas');
+    const feltArea = document.getElementById('dice-felt-area');
+    if (canvas && typeof window !== 'undefined' && window.YachtDice3D) {
+      dice3D = window.YachtDice3D.createStage(canvas);
+    }
+    if (dice3D && feltArea) {
+      feltArea.classList.add('is-3d-active');
+      dice3D.setTurnStart(keptDice, diceValues);
+      if (!_onRapierReady) {
+        _onRapierReady = () => {
+          if (dice3D && !isShaking && !isRolling && rollsLeft === 3) {
+            dice3D.setTurnStart(keptDice, diceValues);
+          }
+        };
+        window.addEventListener('rapier-ready', _onRapierReady);
+      }
+    } else if (feltArea) {
+      feltArea.classList.remove('is-3d-active');
+    }
+  }
+
+  function _updateStageHint() {
+    const hintEl = document.getElementById('dice-stage-hint');
+    if (!hintEl) return;
+    if (isGameOver) {
+      hintEl.classList.add('is-hidden');
+      return;
+    }
+    const isSpectator = _context && _context.isSpectator;
+    const isMine = _isMyTurn();
+    hintEl.classList.remove('is-hidden');
+
+    if (isSpectator) {
+      hintEl.textContent = '실시간 관전 중';
+    } else if (!isMine) {
+      const curPlayer = players[currentTurnIdx];
+      hintEl.textContent = isShaking
+        ? `${curPlayer ? curPlayer.name : '상대방'}이 바구니를 흔드는 중...`
+        : `${curPlayer ? curPlayer.name : '상대방'}의 차례입니다`;
+    } else if (isShaking) {
+      hintEl.textContent = '드래그로 흔들다가 손을 놓으면 쏟아집니다!';
+    } else if (isRolling) {
+      hintEl.textContent = '주사위가 구르는 중...';
+    } else if (rollsLeft === 3) {
+      hintEl.textContent = '바구니를 드래그해 흔든 뒤 놓아 굴리세요!';
+    } else if (rollsLeft > 0) {
+      hintEl.textContent = '주사위 클릭으로 보관 · 빈 곳 드래그로 재굴림';
+    } else {
+      hintEl.textContent = '오른쪽 점수표에서 기록할 칸을 선택하세요!';
+    }
   }
 
   /* ═══════════════════════════════════════════════════════════════
@@ -409,6 +492,136 @@ const YachtGame = (() => {
       if (isNaN(idx)) return;
       _toggleKeep(idx, true);
     });
+  }
+
+  function _bindDice3DEvents() {
+    const canvas = document.getElementById('yacht-3d-canvas');
+    if (!canvas || !dice3D) return;
+
+    let dragging = false;
+    let pointerId = null;
+    let pendingTapDie = null;
+    let startX = 0;
+    let startY = 0;
+    let lastX = 0;
+    let lastY = 0;
+    let lastT = 0;
+    let maxMoveDist = 0;
+
+    const mapPointerToNormalized = (clientX, clientY) => {
+      const rect = canvas.getBoundingClientRect();
+      if (!rect.width || !rect.height) return { nx: 0, nz: 0 };
+      const nx = Math.max(-1, Math.min(1, ((clientX - rect.left) / rect.width) * 2 - 1));
+      const nz = Math.max(-1, Math.min(1, ((clientY - rect.top) / rect.height) * 2 - 1));
+      return { nx, nz };
+    };
+
+    const onPointerDown = (e) => {
+      if (isGameOver || !_isMyTurn() || isRolling) return;
+      if (e.button !== undefined && e.button !== 0) return;
+
+      // 쇼케이스 상태에서는 화면 앞 주사위 탭으로 보관 토글 가능
+      const hitDie = (rollsLeft < 3 && rollsLeft > 0)
+        ? dice3D.pickShowcaseDie(e.clientX, e.clientY)
+        : null;
+
+      if (hitDie === null && rollsLeft <= 0) return;
+
+      if (e.cancelable) e.preventDefault();
+      dragging = true;
+      pointerId = e.pointerId;
+      pendingTapDie = hitDie;
+      startX = lastX = e.clientX;
+      startY = lastY = e.clientY;
+      lastT = performance.now();
+      maxMoveDist = 0;
+      _lastThrowMeta = { vx: 0, vz: 0 };
+
+      if (pendingTapDie === null && rollsLeft > 0 && !isShaking) {
+        _clearAutoRollTimers();
+        _startShaking(true);
+        canvas.classList.add('is-dragging');
+        const { nx, nz } = mapPointerToNormalized(e.clientX, e.clientY);
+        dice3D.setCupDragTarget(nx, nz, 0, 0);
+      }
+    };
+
+    const onPointerMove = (e) => {
+      if (!dragging) return;
+      if (pointerId !== null && e.pointerId !== undefined && e.pointerId !== pointerId) return;
+
+      const distFromStart = Math.hypot(e.clientX - startX, e.clientY - startY);
+      if (distFromStart > maxMoveDist) maxMoveDist = distFromStart;
+
+      // 주사위 위에서 길게 드래그하면 재굴림 쉐이킹으로 전환
+      if (pendingTapDie !== null && distFromStart >= 14 && rollsLeft > 0) {
+        pendingTapDie = null;
+        if (!isShaking) {
+          _clearAutoRollTimers();
+          _startShaking(true);
+          canvas.classList.add('is-dragging');
+        }
+      }
+
+      if (!isShaking) return;
+      const now = performance.now();
+      const dtSec = Math.max(0.008, (now - lastT) / 1000);
+      const rect = canvas.getBoundingClientRect();
+      const scaleW = Math.max(120, rect.width || 320);
+      const scaleH = Math.max(120, rect.height || 240);
+      const vx = ((e.clientX - lastX) / scaleW) * 14 / dtSec;
+      const vz = ((e.clientY - lastY) / scaleH) * 10 / dtSec;
+      lastX = e.clientX;
+      lastY = e.clientY;
+      lastT = now;
+
+      _lastThrowMeta = {
+        vx: Math.max(-12, Math.min(12, vx * 0.45)),
+        vz: Math.max(-10, Math.min(10, vz * 0.45 + 1.5))
+      };
+
+      const { nx, nz } = mapPointerToNormalized(e.clientX, e.clientY);
+      dice3D.setCupDragTarget(nx, nz, vx, vz);
+
+      if (now - _lastShakeSyncAt >= 55) {
+        _lastShakeSyncAt = now;
+        P2P.send({ type: 'YACHT_SHAKE_MOVE', nx, nz, vx, vz });
+      }
+    };
+
+    const onPointerUp = (e) => {
+      if (!dragging) return;
+      if (pointerId !== null && e && e.pointerId !== undefined && e.pointerId !== pointerId) return;
+      dragging = false;
+      pointerId = null;
+      canvas.classList.remove('is-dragging');
+
+      if (pendingTapDie !== null && maxMoveDist < 14) {
+        const tapped = pendingTapDie;
+        pendingTapDie = null;
+        if (!_isMyTurn() || rollsLeft === 3 || rollsLeft <= 0 || isRolling || isShaking || isGameOver) return;
+        _toggleKeep(tapped, true);
+        return;
+      }
+      pendingTapDie = null;
+
+      if (!isShaking || !_isMyTurn()) return;
+      const elapsed = performance.now() - _shakeStartedAt;
+      if (elapsed < 280 && maxMoveDist < 16) {
+        _startAutoCupCircleShake(320, () => {
+          if (isShaking && _isMyTurn()) _finishRoll(true, null, null, { vx: (Math.random() - 0.5) * 3.5, vz: 2.6 });
+        });
+      } else {
+        _finishRoll(true, null, null, _lastThrowMeta);
+      }
+    };
+
+    canvas.addEventListener('pointerdown', onPointerDown);
+    window.addEventListener('pointermove', onPointerMove);
+    window.addEventListener('pointerup', onPointerUp);
+    window.addEventListener('pointercancel', onPointerUp);
+
+    _canvasDragHandlers = { canvas, onPointerDown, onPointerMove, onPointerUp };
   }
 
   function _updateDiceDisplay(toggledIdx, isToKeeper) {
@@ -516,6 +729,10 @@ const YachtGame = (() => {
     }
 
     _renderScoreSheet();
+    if (dice3D) {
+      dice3D.syncKeptState(keptDice, diceValues, rollsLeft);
+    }
+    _updateStageHint();
     if (typeof Sound !== 'undefined' && Sound.playPop) Sound.playPop();
 
     if (isLocal) {
@@ -530,22 +747,76 @@ const YachtGame = (() => {
   }
 
   /* ═══════════════════════════════════════════════════════════════
-     주사위 굴리기 & 60fps 텀블링 감속 착지 & 트레이 주사위만 3D 회전 순차 정렬
+     주사위 바구니 흔들기 & 3D 물리 쏟아짐 & 정렬 쇼케이스
      ═══════════════════════════════════════════════════════════════ */
+  function _startAutoCupCircleShake(durationMs, onDone) {
+    _clearAutoRollTimers();
+    const startAt = performance.now();
+    const stepCircle = (now) => {
+      if (!isShaking || isGameOver) return;
+      const t = (now - startAt) / 1000;
+      const nx = Math.cos(t * 21) * 0.68;
+      const nz = Math.sin(t * 17) * 0.52;
+      const vx = -Math.sin(t * 21) * 10;
+      const vz = Math.cos(t * 17) * 8;
+      if (dice3D) {
+        dice3D.setCupDragTarget(nx, nz, vx, vz);
+      }
+      _lastThrowMeta = { vx: vx * 0.35, vz: vz * 0.35 + 2.0 };
+      if (now - _lastShakeSyncAt >= 65) {
+        _lastShakeSyncAt = now;
+        P2P.send({ type: 'YACHT_SHAKE_MOVE', nx, nz, vx, vz });
+      }
+      _autoShakeAnimId = requestAnimationFrame(stepCircle);
+    };
+    _autoShakeAnimId = requestAnimationFrame(stepCircle);
+
+    if (typeof onDone === 'function') {
+      _autoQuickRollTimer = setTimeout(() => {
+        _clearAutoRollTimers();
+        onDone();
+      }, durationMs);
+    }
+  }
+
+  function _triggerQuickRollSequence() {
+    if (!_isMyTurn() || rollsLeft <= 0 || isRolling || isShaking || isGameOver) return;
+    _startShaking(true);
+    _startAutoCupCircleShake(360, () => {
+      if (isShaking && _isMyTurn()) {
+        _finishRoll(true, null, null, { vx: (Math.random() - 0.5) * 4, vz: 2.8 });
+      }
+    });
+  }
+
   function _bindRollButtonEvents() {
     const btn = document.getElementById('btn-roll-dice');
     if (!btn) return;
+    let isButtonHolding = false;
 
     const onStart = (e) => {
-      if (!_isMyTurn() || rollsLeft <= 0 || isRolling || isGameOver) return;
-      e.preventDefault();
+      if (!_isMyTurn() || rollsLeft <= 0 || isRolling || isShaking || isGameOver) return;
+      if (e.cancelable) e.preventDefault();
+      isButtonHolding = true;
       _startShaking(true);
+      _startAutoCupCircleShake(60000, null);
     };
 
     const onEnd = (e) => {
+      if (!isButtonHolding) return;
+      isButtonHolding = false;
       if (!isShaking || !_isMyTurn()) return;
       if (e && e.cancelable) e.preventDefault();
-      _finishRoll(true);
+
+      const elapsed = performance.now() - _shakeStartedAt;
+      if (elapsed < 300) {
+        _startAutoCupCircleShake(Math.max(120, 340 - elapsed), () => {
+          if (isShaking && _isMyTurn()) _finishRoll(true, null, null, _lastThrowMeta);
+        });
+      } else {
+        _clearAutoRollTimers();
+        _finishRoll(true, null, null, _lastThrowMeta);
+      }
     };
     _rollEndHandler = onEnd;
 
@@ -554,17 +825,24 @@ const YachtGame = (() => {
 
     btn.addEventListener('touchstart', onStart, { passive: false });
     window.addEventListener('touchend', onEnd);
+    window.addEventListener('touchcancel', onEnd);
   }
 
   function _startShaking(isLocal) {
     if (isShaking || isRolling) return;
     isShaking = true;
+    _shakeStartedAt = performance.now();
     _clearAlignTimeouts();
     _hideComboOverlay();
+    _updateStageHint();
 
     const btn = document.getElementById('btn-roll-dice');
     if (btn) btn.classList.add('shaking');
     if (typeof Sound !== 'undefined' && Sound.playDing) Sound.playDing();
+
+    if (dice3D) {
+      dice3D.startShake(keptDice, diceValues);
+    }
 
     for (let i = 0; i < 5; i++) {
       if (keptDice[i]) continue;
@@ -572,29 +850,30 @@ const YachtGame = (() => {
       if (cube) cube.style.transition = 'none';
     }
 
-    // 🌟 트레이에 있는 주사위들만 60fps 실시간 부드러운 물리 텀블링 회전
-    let lastTimestamp = performance.now();
-    const tumbleLoop = (now) => {
-      if (!isShaking) return;
-      const dt = Math.min(32, now - lastTimestamp) / 16.67;
-      lastTimestamp = now;
+    if (!dice3D) {
+      // 2D/CSS 폴백 (WebGL 미지원 환경)
+      let lastTimestamp = performance.now();
+      const tumbleLoop = (now) => {
+        if (!isShaking) return;
+        const dt = Math.min(32, now - lastTimestamp) / 16.67;
+        lastTimestamp = now;
 
-      for (let i = 0; i < 5; i++) {
-        if (keptDice[i]) continue;
-        const d = diceRotAngles[i];
-        d.x = (d.x + d.vx * dt) % 360;
-        d.y = (d.y + d.vy * dt) % 360;
-        d.z = (d.z + d.vz * dt) % 360;
+        for (let i = 0; i < 5; i++) {
+          if (keptDice[i]) continue;
+          const d = diceRotAngles[i];
+          d.x = (d.x + d.vx * dt) % 360;
+          d.y = (d.y + d.vy * dt) % 360;
+          d.z = (d.z + d.vz * dt) % 360;
 
-        const cube = document.getElementById(`dice-cube-${i}`);
-        if (cube) {
-          cube.style.transform = `rotateX(${d.x}deg) rotateY(${d.y}deg) rotateZ(${d.z}deg)`;
+          const cube = document.getElementById(`dice-cube-${i}`);
+          if (cube) {
+            cube.style.transform = `rotateX(${d.x}deg) rotateY(${d.y}deg) rotateZ(${d.z}deg)`;
+          }
         }
-      }
+        animFrameId = requestAnimationFrame(tumbleLoop);
+      };
       animFrameId = requestAnimationFrame(tumbleLoop);
-    };
-
-    animFrameId = requestAnimationFrame(tumbleLoop);
+    }
 
     if (isLocal) {
       P2P.send({ type: 'YACHT_START_SHAKE' });
@@ -606,13 +885,15 @@ const YachtGame = (() => {
     return currentAngle + diff;
   }
 
-  function _finishRoll(isLocal, forcedValues, forcedRollsLeft) {
+  function _finishRoll(isLocal, forcedValues, forcedRollsLeft, payloadData) {
+    _clearAutoRollTimers();
     if (animFrameId) {
       cancelAnimationFrame(animFrameId);
       animFrameId = null;
     }
     isShaking = false;
     isRolling = true;
+    _updateStageHint();
 
     const btn = document.getElementById('btn-roll-dice');
     if (btn) btn.classList.remove('shaking');
@@ -623,12 +904,64 @@ const YachtGame = (() => {
       rollsLeft = Math.max(0, rollsLeft - 1);
     }
 
-    // 트레이에 있는 주사위만 새로운 눈 생성 후 자연스러운 오름차순 착지를 위해 사전 정렬 (수납함 주사위는 눈 불변)
     const unheldIndices = [];
     for (let i = 0; i < 5; i++) {
       if (!keptDice[i]) unheldIndices.push(i);
     }
 
+    const completeRollUI = () => {
+      if (isGameOver) return;
+      isRolling = false;
+      _updateDiceDisplay();
+      _updateRollsUI();
+      _renderScoreSheet();
+      _updateStageHint();
+
+      const combo = _detectSpecialCombo(diceValues);
+      if (combo) {
+        _showComboOverlay(combo);
+      }
+    };
+
+    if (dice3D) {
+      if (isLocal) {
+        const throwVx = (payloadData && typeof payloadData.vx === 'number') ? payloadData.vx : 0;
+        const throwVz = (payloadData && typeof payloadData.vz === 'number') ? payloadData.vz : 2.2;
+        const simRes = dice3D.releaseAndSimulatePour(keptDice, throwVx, throwVz, completeRollUI);
+
+        const nextVals = [...diceValues];
+        unheldIndices.forEach((dieIdx) => {
+          if (simRes.settledMap && typeof simRes.settledMap[dieIdx] === 'number') {
+            nextVals[dieIdx] = simRes.settledMap[dieIdx];
+          } else {
+            nextVals[dieIdx] = Math.floor(1 + Math.random() * 6);
+          }
+        });
+        diceValues = nextVals;
+
+        P2P.send({
+          type: 'YACHT_ROLL_RESULT',
+          diceValues: diceValues,
+          keptDice: keptDice,
+          keeperSlotOfDie: keeperSlotOfDie,
+          rollsLeft: rollsLeft,
+          pourFrames: simRes.pourFrames,
+          impactEvents: simRes.impactEvents
+        });
+      } else {
+        const rawValues = [...diceValues];
+        if (forcedValues) {
+          unheldIndices.forEach((dieIdx) => {
+            if (forcedValues[dieIdx]) rawValues[dieIdx] = forcedValues[dieIdx];
+          });
+        }
+        diceValues = rawValues;
+        dice3D.playRemotePour(keptDice, diceValues, payloadData || {}, completeRollUI);
+      }
+      return;
+    }
+
+    // ── 2D/CSS 폴백 (WebGL 미지원 환경) ──
     const rawValues = [...diceValues];
     if (forcedValues) {
       unheldIndices.forEach((dieIdx) => {
@@ -642,7 +975,6 @@ const YachtGame = (() => {
     }
     diceValues = rawValues;
 
-    // 🌟 로컬 롤링 즉시 P2P 패킷을 모든 피어에게 전송하여 완벽 동기화 시작!
     if (isLocal) {
       P2P.send({
         type: 'YACHT_ROLL_RESULT',
@@ -655,7 +987,6 @@ const YachtGame = (() => {
 
     if (typeof Sound !== 'undefined' && Sound.playStart) Sound.playStart();
 
-    // 🌟 트레이 주사위가 좌측부터 55ms 간격으로 자연스럽게 감속 착지 (중간 눈 바뀜 없이 실제 면으로 착지)
     _clearAlignTimeouts();
     unheldIndices.forEach((dieIdx, step) => {
       const landStepTimer = setTimeout(() => {
@@ -688,18 +1019,7 @@ const YachtGame = (() => {
     });
 
     const totalLandMs = unheldIndices.length * 55 + 370;
-    const finishTimer = setTimeout(() => {
-      isRolling = false;
-      _updateDiceDisplay();
-      _updateRollsUI();
-      _renderScoreSheet();
-
-      // 🌟 족보 알림: 1초간 팝업 후 부드러운 페이드아웃
-      const combo = _detectSpecialCombo(diceValues);
-      if (combo) {
-        _showComboOverlay(combo);
-      }
-    }, totalLandMs);
+    const finishTimer = setTimeout(completeRollUI, totalLandMs);
     alignTimeoutIds.push(finishTimer);
   }
 
@@ -1156,6 +1476,7 @@ const YachtGame = (() => {
     }
 
     _updateRollsUI();
+    _updateStageHint();
   }
 
   /* ═══════════════════════════════════════════════════════════════
@@ -1165,7 +1486,7 @@ const YachtGame = (() => {
     if (!data || typeof data !== 'object') return;
 
     if (isHost && senderId && senderId !== 'host') {
-      if (['YACHT_START_SHAKE', 'YACHT_ROLL_RESULT', 'YACHT_TOGGLE_KEEP', 'YACHT_CONFIRM_SCORE'].includes(data.type)) {
+      if (['YACHT_START_SHAKE', 'YACHT_SHAKE_MOVE', 'YACHT_ROLL_RESULT', 'YACHT_TOGGLE_KEEP', 'YACHT_CONFIRM_SCORE'].includes(data.type)) {
         P2P.send(data, null, senderId);
       }
     }
@@ -1176,12 +1497,17 @@ const YachtGame = (() => {
         _startShaking(false);
         break;
 
+      case 'YACHT_SHAKE_MOVE':
+        if (_isMyTurn() || !dice3D || !isShaking) break;
+        dice3D.setCupDragTarget(data.nx || 0, data.nz || 0, data.vx || 0, data.vz || 0);
+        break;
+
       case 'YACHT_ROLL_RESULT':
         if (_isMyTurn()) break;
         rollsLeft = typeof data.rollsLeft === 'number' ? data.rollsLeft : Math.max(0, rollsLeft - 1);
         if (Array.isArray(data.keptDice)) keptDice = data.keptDice;
         if (Array.isArray(data.keeperSlotOfDie)) keeperSlotOfDie = data.keeperSlotOfDie;
-        _finishRoll(false, data.diceValues, data.rollsLeft);
+        _finishRoll(false, data.diceValues, data.rollsLeft, data);
         break;
 
       case 'YACHT_TOGGLE_KEEP':
@@ -1194,6 +1520,7 @@ const YachtGame = (() => {
         if (Array.isArray(data.keptDice)) keptDice = [...data.keptDice];
         if (Array.isArray(data.keeperSlotOfDie)) keeperSlotOfDie = [...data.keeperSlotOfDie];
         _updateDiceDisplay(data.idx, !!keptDice[data.idx]);
+        if (dice3D) dice3D.syncKeptState(keptDice, diceValues, rollsLeft);
         _renderScoreSheet();
         if (typeof Sound !== 'undefined' && Sound.playPop) Sound.playPop();
         break;
@@ -1217,6 +1544,7 @@ const YachtGame = (() => {
         if (typeof data.rollsLeft === 'number') rollsLeft = data.rollsLeft;
         _updateTurnHeader();
         _updateDiceDisplay();
+        if (dice3D) dice3D.syncKeptState(keptDice, diceValues, rollsLeft);
         _renderScoreSheet();
         break;
     }
@@ -1253,13 +1581,31 @@ const YachtGame = (() => {
 
   function destroy() {
     _clearAlignTimeouts();
+    _clearAutoRollTimers();
     _hideComboOverlay();
     document.removeEventListener('click', _onDocumentClick);
     document.removeEventListener('keydown', _onKeyDown);
     if (_rollEndHandler) {
       window.removeEventListener('mouseup', _rollEndHandler);
       window.removeEventListener('touchend', _rollEndHandler);
+      window.removeEventListener('touchcancel', _rollEndHandler);
       _rollEndHandler = null;
+    }
+    if (_canvasDragHandlers) {
+      const { canvas, onPointerDown, onPointerMove, onPointerUp } = _canvasDragHandlers;
+      if (canvas) canvas.removeEventListener('pointerdown', onPointerDown);
+      window.removeEventListener('pointermove', onPointerMove);
+      window.removeEventListener('pointerup', onPointerUp);
+      window.removeEventListener('pointercancel', onPointerUp);
+      _canvasDragHandlers = null;
+    }
+    if (_onRapierReady) {
+      window.removeEventListener('rapier-ready', _onRapierReady);
+      _onRapierReady = null;
+    }
+    if (dice3D) {
+      dice3D.destroy();
+      dice3D = null;
     }
     P2P.offMessage(_onMessage);
     if (animFrameId) {

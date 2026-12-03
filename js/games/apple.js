@@ -74,12 +74,16 @@ const AppleGame = (() => {
 
     container.innerHTML = `
       <div class="apple-wrap">
-        <!-- 상단 HUD 바: 관전 안내 & 타이머 게이지 (통일 규격) -->
+        <!-- 상단 HUD 바: 관전 안내 · 선택 합계 · 타이머 게이지 (통일 규격) -->
         <div class="apple-hud-bar game-hud-bar is-stacked">
           <div class="game-hud-row">
-            <div class="game-hud-hint">
+            <div class="game-hud-hint apple-live-guide">
               <i class="fa-solid fa-eye"></i>
-              <span>상대방 카드를 클릭하면 <strong>실시간 관전</strong></span>
+              <span>카드 터치로 <strong>관전</strong></span>
+            </div>
+            <div class="game-hud-pill apple-sum-pill" id="ap-sel-sum-pill">
+              <i class="fa-solid fa-hand-pointer"></i>
+              <span>합계: <strong id="ap-sel-sum-val">0</strong></span>
             </div>
             <div class="game-hud-pill is-timer" id="ap-timer-pill">
               <i class="fa-solid fa-stopwatch"></i>
@@ -95,8 +99,8 @@ const AppleGame = (() => {
 
         <div class="apple-grid-wrap">
           <canvas id="apple-canvas"
-            width="${COLS * CELL_SIZE}"
-            height="${ROWS * CELL_SIZE}"></canvas>
+            width="${(_isMobilePortrait() ? ROWS : COLS) * CELL_SIZE}"
+            height="${(_isMobilePortrait() ? COLS : ROWS) * CELL_SIZE}"></canvas>
         </div>
 
         <!-- 🔍 상대방 실시간 관전 모달 오버레이 -->
@@ -148,7 +152,9 @@ const AppleGame = (() => {
       _viewerCtx = _viewerCanvas.getContext('2d', { alpha: false });
     }
 
+    _syncCanvasOrientation();
     _renderScoreCards();
+    _updateSumIndicator(null, false);
     _draw();
     _startTimer();
 
@@ -159,11 +165,38 @@ const AppleGame = (() => {
     canvas.addEventListener('touchstart', _onTouchStart, { passive: false });
     canvas.addEventListener('touchmove', _onTouchMove, { passive: false });
     window.addEventListener('touchend', _onTouchEnd);
+    window.addEventListener('touchcancel', _onTouchEnd);
+    window.addEventListener('resize', _onWindowResize);
 
     window.addEventListener('keydown', _onKeyDown);
 
     P2P.offMessage(_onMessage);
     P2P.onMessage(_onMessage);
+  }
+
+  function _isMobilePortrait() {
+    return typeof window !== 'undefined' && window.innerWidth <= 640;
+  }
+
+  function _syncCanvasOrientation() {
+    if (!canvas) return false;
+    const mobile = _isMobilePortrait();
+    const dispCols = mobile ? ROWS : COLS;
+    const dispRows = mobile ? COLS : ROWS;
+    const targetW = dispCols * CELL_SIZE;
+    const targetH = dispRows * CELL_SIZE;
+    if (canvas.width !== targetW || canvas.height !== targetH) {
+      canvas.width = targetW;
+      canvas.height = targetH;
+      return true;
+    }
+    return false;
+  }
+
+  function _onWindowResize() {
+    if (!canvas) return;
+    _syncCanvasOrientation();
+    _draw();
   }
 
   function _onKeyDown(e) {
@@ -268,9 +301,41 @@ const AppleGame = (() => {
     });
   }
 
+  /* ── 선택 합계 계산 & HUD 뱃지 업데이트 ── */
+  function _getSelectionInfo(sel) {
+    if (!sel) return { sum: 0, count: 0 };
+    let sum = 0;
+    let count = 0;
+    for (let r = sel.minR; r <= sel.maxR; r++) {
+      for (let c = sel.minC; c <= sel.maxC; c++) {
+        if (grid[r] && grid[r][c] && !grid[r][c].removed) {
+          sum += grid[r][c].val;
+          count++;
+        }
+      }
+    }
+    return { sum, count };
+  }
+
+  function _updateSumIndicator(info, active) {
+    const pill = document.getElementById('ap-sel-sum-pill');
+    const valEl = document.getElementById('ap-sel-sum-val');
+    if (!pill || !valEl) return;
+    const sum = (active && info) ? info.sum : 0;
+    valEl.textContent = String(sum);
+    pill.classList.toggle('is-active', Boolean(active && info && info.count > 0));
+    pill.classList.toggle('is-match', Boolean(active && info && info.count > 0 && sum === 10));
+    pill.classList.toggle('is-over', Boolean(active && info && sum > 10));
+  }
+
   /* ── 내 캔버스 렌더링 ── */
   function _draw() {
     if (!ctx || !canvas) return;
+    _syncCanvasOrientation();
+
+    const mobile = _isMobilePortrait();
+    const dispCols = mobile ? ROWS : COLS;
+    const dispRows = mobile ? COLS : ROWS;
 
     // 따뜻한 크림톤 격자 배경
     ctx.fillStyle = '#faf8f5';
@@ -279,22 +344,24 @@ const AppleGame = (() => {
     // 은은한 모눈 그리드 라인
     ctx.strokeStyle = '#ede8e1';
     ctx.lineWidth = 1;
-    for (let c = 0; c <= COLS; c++) {
+    for (let dc = 0; dc <= dispCols; dc++) {
       ctx.beginPath();
-      ctx.moveTo(c * CELL_SIZE, 0);
-      ctx.lineTo(c * CELL_SIZE, canvas.height);
+      ctx.moveTo(dc * CELL_SIZE, 0);
+      ctx.lineTo(dc * CELL_SIZE, canvas.height);
       ctx.stroke();
     }
-    for (let r = 0; r <= ROWS; r++) {
+    for (let dr = 0; dr <= dispRows; dr++) {
       ctx.beginPath();
-      ctx.moveTo(0, r * CELL_SIZE);
-      ctx.lineTo(canvas.width, r * CELL_SIZE);
+      ctx.moveTo(0, dr * CELL_SIZE);
+      ctx.lineTo(canvas.width, dr * CELL_SIZE);
       ctx.stroke();
     }
 
     const sel = _getSelectedRect();
+    const selInfo = (sel && isDragging) ? _getSelectionInfo(sel) : null;
+    _updateSumIndicator(selInfo, Boolean(sel && isDragging));
 
-    // 사과 렌더링
+    // 사과 렌더링 (모바일 세로 화면은 10x17로 회전 배치하여 터치 영역 2배 확대)
     for (let r = 0; r < ROWS; r++) {
       for (let c = 0; c < COLS; c++) {
         const cell = grid[r] ? grid[r][c] : null;
@@ -302,23 +369,60 @@ const AppleGame = (() => {
           const isSelected = sel && isDragging &&
             r >= sel.minR && r <= sel.maxR &&
             c >= sel.minC && c <= sel.maxC;
-          _drawApple(ctx, c * CELL_SIZE, r * CELL_SIZE, CELL_SIZE, cell.val, isSelected);
+          const dc = mobile ? r : c;
+          const dr = mobile ? c : r;
+          _drawApple(ctx, dc * CELL_SIZE, dr * CELL_SIZE, CELL_SIZE, cell.val, isSelected);
         }
       }
     }
 
-    // 드래그 선택 박스
+    // 드래그 선택 박스 + 실시간 합계 뱃지
     if (sel && isDragging) {
-      ctx.strokeStyle = '#2f855a';
-      ctx.lineWidth = 2.5;
-      ctx.fillStyle = 'rgba(72, 187, 120, 0.22)';
-      const x = sel.minC * CELL_SIZE + 2;
-      const y = sel.minR * CELL_SIZE + 2;
-      const w = (sel.maxC - sel.minC + 1) * CELL_SIZE - 4;
-      const h = (sel.maxR - sel.minR + 1) * CELL_SIZE - 4;
+      const sum = selInfo ? selInfo.sum : 0;
+      const isMatch = sum === 10 && selInfo.count > 0;
+      const isOver = sum > 10;
+
+      ctx.strokeStyle = isMatch ? '#15803d' : (isOver ? '#dc2626' : '#2f855a');
+      ctx.lineWidth = isMatch ? 3.2 : 2.5;
+      ctx.fillStyle = isMatch
+        ? 'rgba(34, 197, 94, 0.28)'
+        : (isOver ? 'rgba(239, 68, 68, 0.16)' : 'rgba(72, 187, 120, 0.22)');
+
+      const minDC = mobile ? sel.minR : sel.minC;
+      const maxDC = mobile ? sel.maxR : sel.maxC;
+      const minDR = mobile ? sel.minC : sel.minR;
+      const maxDR = mobile ? sel.maxC : sel.maxR;
+
+      const x = minDC * CELL_SIZE + 2;
+      const y = minDR * CELL_SIZE + 2;
+      const w = (maxDC - minDC + 1) * CELL_SIZE - 4;
+      const h = (maxDR - minDR + 1) * CELL_SIZE - 4;
 
       ctx.fillRect(x, y, w, h);
       ctx.strokeRect(x, y, w, h);
+
+      if (selInfo && selInfo.count > 0) {
+        const badgeText = isMatch ? '10 OK!' : `${sum}`;
+        const badgeW = isMatch ? 54 : 32;
+        const badgeH = 22;
+        const bx = Math.max(4, Math.min(canvas.width - badgeW - 4, x + w / 2 - badgeW / 2));
+        const by = y >= badgeH + 6 ? (y - badgeH - 4) : Math.min(canvas.height - badgeH - 4, y + h + 4);
+
+        ctx.fillStyle = isMatch ? '#16a34a' : (isOver ? '#dc2626' : '#111827');
+        ctx.beginPath();
+        if (typeof ctx.roundRect === 'function') {
+          ctx.roundRect(bx, by, badgeW, badgeH, 6);
+        } else {
+          ctx.rect(bx, by, badgeW, badgeH);
+        }
+        ctx.fill();
+
+        ctx.fillStyle = '#ffffff';
+        ctx.font = '900 12px Pretendard, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(badgeText, bx + badgeW / 2, by + badgeH / 2 + 0.5);
+      }
     }
   }
 
@@ -445,16 +549,17 @@ const AppleGame = (() => {
 
   function _getGridPos(clientX, clientY) {
     const rect = canvas.getBoundingClientRect();
+    if (!rect.width || !rect.height) return { r: 0, c: 0 };
+    const mobile = _isMobilePortrait();
+    const dispCols = mobile ? ROWS : COLS;
+    const dispRows = mobile ? COLS : ROWS;
     const scaleX = canvas.width / rect.width;
     const scaleY = canvas.height / rect.height;
     const x = (clientX - rect.left) * scaleX;
     const y = (clientY - rect.top) * scaleY;
-    const c = Math.floor(x / CELL_SIZE);
-    const r = Math.floor(y / CELL_SIZE);
-    return {
-      r: Math.max(0, Math.min(ROWS - 1, r)),
-      c: Math.max(0, Math.min(COLS - 1, c))
-    };
+    const dc = Math.max(0, Math.min(dispCols - 1, Math.floor(x / CELL_SIZE)));
+    const dr = Math.max(0, Math.min(dispRows - 1, Math.floor(y / CELL_SIZE)));
+    return mobile ? { r: dc, c: dr } : { r: dr, c: dc };
   }
 
   function _getSelectedRect() {
@@ -492,9 +597,10 @@ const AppleGame = (() => {
 
   function _onTouchStart(e) {
     if (gameOver) return;
-    e.preventDefault();
+    if (e.cancelable) e.preventDefault();
+    const t = (e.touches && e.touches[0]) || (e.changedTouches && e.changedTouches[0]);
+    if (!t) return;
     isDragging = true;
-    const t = e.touches[0];
     dragStart = _getGridPos(t.clientX, t.clientY);
     dragEnd = dragStart;
     _draw();
@@ -502,8 +608,9 @@ const AppleGame = (() => {
 
   function _onTouchMove(e) {
     if (!isDragging || gameOver) return;
-    e.preventDefault();
-    const t = e.touches[0];
+    if (e.cancelable) e.preventDefault();
+    const t = (e.touches && e.touches[0]) || (e.changedTouches && e.changedTouches[0]);
+    if (!t) return;
     dragEnd = _getGridPos(t.clientX, t.clientY);
     _requestDraw();
   }
@@ -657,6 +764,8 @@ const AppleGame = (() => {
     _closeOpponentViewer();
     window.removeEventListener('mouseup', _onMouseUp);
     window.removeEventListener('touchend', _onTouchEnd);
+    window.removeEventListener('touchcancel', _onTouchEnd);
+    window.removeEventListener('resize', _onWindowResize);
     window.removeEventListener('keydown', _onKeyDown);
     P2P.offMessage(_onMessage);
   }

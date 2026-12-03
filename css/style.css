@@ -30,6 +30,7 @@
   --shadow-ink-xs: 1.5px 1.5px 0 #111111;
   --shadow-clean-card: 0 2px 10px rgba(17, 24, 39, 0.05);
   --shadow-clean-modal: 0 12px 32px rgba(17, 24, 39, 0.14);
+  --overlay-scrim: rgba(15, 23, 42, 0.72);
 
   /* ── 클래식 에메랄드 그린 포인트 (단색 틴트) ── */
   --green:        #16a34a;    /* 메인 생동감 있는 그린 */
@@ -5358,6 +5359,15 @@ body {
   box-shadow: 5px 5px 0 var(--green);
 }
 
+.countdown-overlay.is-start .countdown-number-wrap {
+  width: auto;
+  height: auto;
+  border-radius: 0;
+  background: transparent;
+  border-color: transparent;
+  box-shadow: none;
+}
+
 .countdown-number {
   font-size: 5.5rem;
   font-weight: 900;
@@ -5365,6 +5375,15 @@ body {
   line-height: 1;
   text-shadow: 3px 3px 0 #111111;
   animation: countdownPulse 0.9s cubic-bezier(0.16, 1, 0.3, 1) infinite;
+}
+
+@media (max-width: 640px) {
+  .countdown-number {
+    font-size: 4.5rem;
+  }
+  .countdown-overlay.is-start .countdown-number {
+    font-size: clamp(3rem, 16vw, 4.75rem);
+  }
 }
 
 .countdown-sub {
@@ -5381,19 +5400,36 @@ body {
   100% { transform: scale(1); opacity: 0.9; }
 }
 
+#overlay-result {
+  z-index: 99990;
+  padding: 16px;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
+  box-sizing: border-box;
+}
+#overlay-result.hidden { display: none !important; }
+
 .result-modal {
   background: var(--bg-card);
-  padding: 48px 40px;
+  padding: 36px 32px;
   max-width: 460px;
-  width: 90%;
+  width: min(92vw, 460px);
+  max-height: calc(100vh - 32px);
+  max-height: calc(100dvh - 32px);
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  margin: auto;
   text-align: center;
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 16px;
+  gap: 14px;
   position: relative;
   border: 2.5px solid var(--border-ink);
-  box-shadow: var(--shadow-clean-modal);}
+  box-shadow: var(--shadow-clean-modal);
+  box-sizing: border-box;
+}
 
 .result-icon-wrap {
   width: 72px;
@@ -5406,7 +5442,9 @@ body {
   align-items: center;
   justify-content: center;
   font-size: 2.2rem;
-  color: var(--green);}
+  color: var(--green);
+  flex-shrink: 0;
+}
 
 #result-title {
   font-size: 1.8rem;
@@ -5425,12 +5463,19 @@ body {
   font-weight: 700;
   color: var(--t1);
   background: var(--bg-subtle);
-  padding: 12px 18px;
+  padding: 10px 16px;
   border-radius: var(--radius);
   border: 2px solid var(--border-ink);
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 4px;
+  flex-shrink: 1;
+  min-height: 0;
+  max-height: 28vh;
+  max-height: 28dvh;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  box-sizing: border-box;
 }
 
 .result-actions {
@@ -5438,8 +5483,9 @@ body {
   gap: 12px;
   flex-wrap: wrap;
   justify-content: center;
-  margin-top: 8px;
+  margin-top: 6px;
   width: 100%;
+  flex-shrink: 0;
 }
 
 /* 로딩 모달 */
@@ -7120,18 +7166,87 @@ html, body {
     padding: 12px 18px !important;
     font-size: 0.95rem !important;
   }
-  .yut-waiting-header {
-    font-size: 0.85rem !important;
+  .yut-bottom-tray-row {
+    gap: 6px !important;
+  }
+  .yut-waiting-section,
+  .yut-queue-section {
+    padding: 6px !important;
+    border-radius: 10px !important;
+    gap: 5px !important;
+  }
+  .yut-waiting-header,
+  .yut-queue-header {
+    font-size: 0.76rem !important;
+    padding-bottom: 4px !important;
+  }
+  .yut-wh-title,
+  .yut-qh-title {
+    font-size: 0.74rem !important;
+    gap: 4px !important;
+  }
+  .yut-wh-sub {
+    font-size: 0.65rem !important;
+  }
+  .yut-waiting-list {
+    gap: 3px !important;
+    min-height: 30px !important;
+    flex-wrap: nowrap !important;
+    justify-content: center !important;
   }
   .yut-waiting-token {
-    width: 32px !important;
-    height: 32px !important;
-    font-size: 0.88rem !important;
+    width: 22px !important;
+    height: 22px !important;
+    font-size: 0.68rem !important;
+    border-width: 1.5px !important;
+    box-shadow: 1.5px 1.5px 0 #111111 !important;
+  }
+  .yut-queue-tokens-container {
+    min-height: 32px !important;
+    padding: 4px 5px !important;
+  }
+  .yut-queue-tokens-bar {
+    gap: 5px !important;
+  }
+  .yut-token-coin {
+    width: 28px !important;
+    height: 28px !important;
+    font-size: 0.82rem !important;
+    border-width: 2px !important;
+  }
+  .yut-queue-empty-tip {
+    font-size: 0.72rem !important;
+    gap: 4px !important;
+    line-height: 1.2 !important;
   }
 }
 
+@media (max-width: 640px) {
+  #overlay-result { padding: 12px; }
+  .result-modal {
+    width: 100%;
+    max-width: 420px;
+    padding: 20px 16px;
+    gap: 10px;
+    border-radius: 18px;
+  }
+  .result-icon-wrap {
+    width: 54px;
+    height: 54px;
+    font-size: 1.65rem;
+  }
+  #result-title { font-size: 1.4rem; }
+  #result-message { font-size: 0.86rem; }
+  .result-score-row {
+    padding: 8px 12px;
+    font-size: 0.8rem;
+    max-height: 24dvh;
+  }
+  .result-exp-box { padding: 10px 12px; margin: 2px 0; }
+  .result-coin-box { padding: 8px 12px; margin: 2px 0; font-size: 0.84rem; }
+}
+
 @media (max-width: 560px) {
-  .result-modal { padding: 28px 18px; }
   .room-chat-panel { height: 230px; }
 }
 
@@ -8104,17 +8219,28 @@ html, body {
   box-shadow: none;
   line-height: 1.2;}
 
-/* ── 🌟 윷판 바로 아래 대기실 말 바 (단색 목제 말 보관함) ── */
-.yut-waiting-section {
+/* ── 🌟 윷판 바로 아래 2단 보관함 (좌: 대기 말 반폭 / 우: 윷패 보관함 · PC/모바일 동일) ── */
+.yut-bottom-tray-row {
   width: 100%;
   max-width: 480px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 8px;
+  align-items: stretch;
+  box-sizing: border-box;
+}
+
+.yut-waiting-section {
+  width: 100%;
+  min-width: 0;
+  height: 100%;
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 6px;
   background: #422510;
   border: 2.5px solid #111111;
   border-radius: 12px;
-  padding: 10px 14px;
+  padding: 8px 10px;
   box-sizing: border-box;
   box-shadow: none;}
 .yut-waiting-header {
@@ -8122,44 +8248,48 @@ html, body {
   justify-content: space-between;
   align-items: center;
   border-bottom: 1.5px solid #6b3f1a;
-  padding-bottom: 6px;
+  padding-bottom: 5px;
 }
 .yut-wh-title {
-  font-size: 0.86rem;
+  font-size: 0.8rem;
   font-weight: 800;
   color: #e2c08d;
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 5px;
+  white-space: nowrap;
 }
 .yut-wh-sub {
-  font-size: 0.75rem;
+  font-size: 0.72rem;
   color: #a88d75;
   font-weight: 600;
 }
 .yut-waiting-list {
   display: flex;
-  gap: 12px;
+  gap: 6px;
   flex-wrap: wrap;
   align-items: center;
-  min-height: 42px;
+  justify-content: flex-start;
+  min-height: 38px;
+  flex: 1;
 }
 .yut-waiting-empty {
-  font-size: 0.82rem;
+  font-size: 0.74rem;
   color: #a88d75;
   font-weight: 600;
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 5px;
+  line-height: 1.25;
 }
 .yut-waiting-token {
-  width: 36px;
-  height: 36px;
+  width: 32px;
+  height: 32px;
   border-radius: 50%;
-  border: 2.5px solid #111111;
+  border: 2px solid #111111;
   color: #ffffff;
   font-weight: 900;
-  font-size: 1rem;
+  font-size: 0.9rem;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -8167,6 +8297,40 @@ html, body {
   cursor: default;
   transition: transform 0.14s ease, box-shadow 0.14s ease;
   user-select: none;
+  flex-shrink: 0;
+}
+
+.yut-queue-section {
+  width: 100%;
+  min-width: 0;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  background: var(--bg-card);
+  border: 2.5px solid var(--border-ink);
+  border-radius: 12px;
+  padding: 8px 10px;
+  box-sizing: border-box;
+}
+.yut-queue-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  border-bottom: 1.5px solid var(--border);
+  padding-bottom: 5px;
+}
+.yut-qh-title {
+  font-size: 0.8rem;
+  font-weight: 800;
+  color: var(--t1);
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  white-space: nowrap;
+}
+.yut-qh-title i {
+  color: var(--green);
 }
 .yut-waiting-token.selectable {
   cursor: pointer;
@@ -8391,38 +8555,42 @@ html, body {
 /* ── 🌟 원형 윷패 토큰 바 ── */
 .yut-queue-tokens-container {
   width: 100%;
-  min-height: 52px;
+  flex: 1;
+  min-height: 38px;
   display: flex;
   align-items: center;
   justify-content: center;
   background: var(--bg-subtle);
-  border: 2px dashed var(--border-ink);
-  border-radius: var(--radius);
-  padding: 6px 12px;
+  border: 1.5px dashed var(--border-ink);
+  border-radius: 8px;
+  padding: 4px 6px;
   box-sizing: border-box;
 }
 .yut-queue-empty-tip {
-  font-size: 0.84rem;
-  font-weight: 600;
+  font-size: 0.76rem;
+  font-weight: 700;
   color: var(--t3);
   display: flex;
   align-items: center;
-  gap: 8px;
+  justify-content: center;
+  gap: 5px;
+  text-align: center;
+  line-height: 1.25;
 }
 .yut-queue-tokens-bar {
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 10px;
+  gap: 6px;
   flex-wrap: wrap;
 }
 
 .yut-token-coin {
-  width: 40px;
-  height: 40px;
+  width: 32px;
+  height: 32px;
   border-radius: 50%;
-  border: 2.5px solid #111111;
-  font-size: 1.05rem;
+  border: 2px solid #111111;
+  font-size: 0.92rem;
   font-weight: 900;
   display: flex;
   align-items: center;
@@ -8430,6 +8598,7 @@ html, body {
   box-shadow: 2px 2px 0 #111111;
   animation: tokenPop 0.22s cubic-bezier(0.16, 1, 0.3, 1);
   user-select: none;
+  flex-shrink: 0;
 }
 
 .yut-token-coin.is-bonus {
@@ -8604,6 +8773,60 @@ html, body {
   box-shadow: none;
   min-height: clamp(106px, 31cqi, 138px);
   box-sizing: border-box;
+}
+
+.dice-felt-area.is-3d-active {
+  padding: 0;
+  height: clamp(235px, 68cqi, 310px);
+  min-height: 225px;
+  background: #132923;
+  touch-action: none;
+  user-select: none;
+}
+
+.dice-felt-area:not(.is-3d-active) .yacht-3d-canvas,
+.dice-felt-area:not(.is-3d-active) .dice-stage-hint {
+  display: none;
+}
+
+.dice-felt-area.is-3d-active .dice-rolling-row {
+  display: none;
+}
+
+.yacht-3d-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  cursor: grab;
+  touch-action: none;
+}
+
+.yacht-3d-canvas.is-dragging {
+  cursor: grabbing;
+}
+
+.dice-stage-hint {
+  position: absolute;
+  bottom: 8px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 12;
+  padding: 4px 12px;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.74);
+  border: 1.5px solid rgba(255, 255, 255, 0.24);
+  color: #f8fafc;
+  font-size: 0.74rem;
+  font-weight: 800;
+  letter-spacing: -0.1px;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.dice-stage-hint.is-hidden {
+  display: none;
 }
 
 .dice-rolling-row {
@@ -8943,6 +9166,15 @@ html, body {
   .yacht-board {
     padding: 12px;
     gap: 12px;
+  }
+  .dice-felt-area.is-3d-active {
+    height: clamp(210px, 64vw, 270px);
+    min-height: 205px;
+  }
+  .dice-stage-hint {
+    font-size: 0.68rem;
+    padding: 3px 10px;
+    bottom: 6px;
   }
   .yacht-scoresheet {
     padding: 12px 10px;
@@ -9873,10 +10105,15 @@ html, body {
 [data-theme="dark"] .wc-input-field,
 [data-theme="dark"] .cm-guess-input,
 [data-theme="dark"] .yut-score-pill,
-[data-theme="dark"] .yut-waiting-area {
+[data-theme="dark"] .yut-waiting-area,
+[data-theme="dark"] .yut-queue-section {
   background: var(--bg-subtle) !important;
   border-color: #09090b !important;
   color: var(--t1) !important;
+}
+[data-theme="dark"] .yut-queue-tokens-container {
+  background: var(--bg-card) !important;
+  border-color: var(--border) !important;
 }
 
 /* ── 다크 모드: 15종 게임 통일 상단 HUD 바 & 정보 알약 ── */

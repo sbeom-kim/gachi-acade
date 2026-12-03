@@ -84,6 +84,7 @@ const SeotdaGame = (() => {
   let _botTimer = null;
   let _turnCountdownTimer = null;
   let _roundTransitionTimer = null;
+  let _endResultScheduled = false;
   let _turnTimeLeft = 15;
   let _localRevealed = false;
   let _localRevealedRound = 0;
@@ -241,9 +242,12 @@ const SeotdaGame = (() => {
       P2P.onMessage(_onP2PMessage);
     }
 
+    clearTimeout(_roundTransitionTimer);
+    _endResultScheduled = false;
     _state.round = 1;
     _state.pot = 0;
     _state.carryOverPot = 0;
+    _state.winnerId = null;
     _state.isGameOver = false;
     _state.isNagari = false;
     _state.nagariReason = '';
@@ -697,11 +701,21 @@ const SeotdaGame = (() => {
 
   function _handleMatchOver(finalWinner) {
     _state.isGameOver = true;
+    _state.winnerId = finalWinner ? String(finalWinner.id) : null;
     _syncAndRender();
-    if (_onResult) {
-      const iWon = finalWinner && String(finalWinner.id) === String(_myId);
-      _roundTransitionTimer = setTimeout(() => _onResult(iWon), 2000);
-    }
+    _scheduleGameOverCallback();
+  }
+
+  function _scheduleGameOverCallback() {
+    if (_endResultScheduled || !_onResult) return;
+    _endResultScheduled = true;
+    const topPlayer = _state.players.filter(p => p.chips > 0)[0] || [..._state.players].sort((a, b) => b.chips - a.chips)[0];
+    const winnerId = _state.winnerId || (topPlayer && topPlayer.id);
+    const iWon = !!winnerId && String(winnerId) === String(_myId);
+    clearTimeout(_roundTransitionTimer);
+    _roundTransitionTimer = setTimeout(() => {
+      if (_onResult) _onResult(iWon);
+    }, 2000);
   }
 
 
@@ -1253,6 +1267,11 @@ const SeotdaGame = (() => {
           _localRevealedRound = _state.round;
         }
         _syncAndRender();
+        if (_state.isGameOver) {
+          clearInterval(_turnCountdownTimer);
+          clearTimeout(_botTimer);
+          _scheduleGameOverCallback();
+        }
       }
     }
   }

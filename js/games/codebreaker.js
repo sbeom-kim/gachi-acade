@@ -43,6 +43,7 @@ const CodeBreakerGame = (() => {
   let _turnTimer = null;
   let _botTimer = null;
   let _endTimer = null;
+  let _endResultScheduled = false;
   let _turnTimeLeft = TURN_SECONDS;
   let _turnDeadlineMs = 0;
   let _lastSyncedTimerSeq = -1;
@@ -181,8 +182,10 @@ const CodeBreakerGame = (() => {
     _lastWarnSec = -1;
     _lastWarnSec = -1;
     _turnDeadlineMs = 0;
+    clearTimeout(_endTimer);
     clearTimeout(_turnChimeTimer);
     clearTimeout(_resizeTimer);
+    _endResultScheduled = false;
     _toggleHostMobileLayoutClass(true);
 
     const rawPlayers = (_context.players && _context.players.length > 0)
@@ -223,8 +226,10 @@ const CodeBreakerGame = (() => {
     clearInterval(_turnTimer);
     clearTimeout(_botTimer);
     clearTimeout(_endTimer);
+    clearTimeout(_endTimer);
     clearTimeout(_turnChimeTimer);
     clearTimeout(_resizeTimer);
+    _endResultScheduled = false;
     if (_resizeObserver) {
       try { _resizeObserver.disconnect(); } catch (_) {}
       _resizeObserver = null;
@@ -588,12 +593,19 @@ const CodeBreakerGame = (() => {
 
     const iWon = winner && String(winner.id) === _myId;
     _syncAndRender();
+    _scheduleGameOverCallback(!!iWon);
+  }
 
-    if (_onResult) {
-      _endTimer = setTimeout(() => {
-        _onResult(!!iWon);
-      }, 2400);
-    }
+  function _scheduleGameOverCallback(iWonOverride) {
+    if (_endResultScheduled || !_onResult) return;
+    _endResultScheduled = true;
+    const iWon = (typeof iWonOverride === 'boolean')
+      ? iWonOverride
+      : (_state.winnerId && String(_state.winnerId) === _myId);
+    clearTimeout(_endTimer);
+    _endTimer = setTimeout(() => {
+      if (_onResult) _onResult(!!iWon);
+    }, 2400);
   }
 
   /* ═══════════════════════════════════════════════════════════════════
@@ -1548,6 +1560,7 @@ const CodeBreakerGame = (() => {
           clearInterval(_turnTimer);
           clearTimeout(_botTimer);
           _lastSyncedTimerSeq = -1;
+          _scheduleGameOverCallback();
         } else {
           const incomingSeq = typeof _state.turnTimerSeq === 'number' ? _state.turnTimerSeq : _state.eventSeq;
           if (incomingSeq !== _lastSyncedTimerSeq) {

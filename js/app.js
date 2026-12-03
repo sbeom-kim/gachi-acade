@@ -8338,26 +8338,27 @@
   function _runCountdown(onFinished) {
     const overlay = $('overlay-countdown');
     const numEl = $('countdown-number');
-    const subEl = $('countdown-sub');
 
+    overlay.classList.remove('is-start');
     overlay.classList.remove('hidden');
     let count = 3;
     numEl.textContent = count;
-    subEl.textContent = '잠시 후 게임이 시작됩니다!';
     Sound.playCountdown(3);
 
     const interval = setInterval(() => {
       count--;
       if (count > 0) {
+        overlay.classList.remove('is-start');
         numEl.textContent = count;
         Sound.playCountdown(count);
       } else if (count === 0) {
+        overlay.classList.add('is-start');
         numEl.textContent = 'START!';
-        subEl.textContent = '게임 시작!';
         Sound.playCountdown(0);
         Sound.playStart();
       } else {
         clearInterval(interval);
+        overlay.classList.remove('is-start');
         overlay.classList.add('hidden');
         if (typeof onFinished === 'function') onFinished();
       }
@@ -8804,7 +8805,8 @@
 
     if (customLeaderboard && customLeaderboard.length > 0) {
       const winner = customLeaderboard[0];
-      const iAmWinner = winner.name === myNickname;
+      const myP2PId = (typeof P2P !== 'undefined' && typeof P2P.getMyId === 'function') ? P2P.getMyId() : '';
+      const iAmWinner = (winner.name === myNickname) || (winner.id && myP2PId && String(winner.id) === String(myP2PId));
 
       iconEl.innerHTML = iAmWinner ? '<i class="fa-solid fa-trophy"></i>' : '<i class="fa-solid fa-medal"></i>';
       iconEl.style.color = iAmWinner ? 'var(--green)' : 'var(--yellow)';
@@ -8926,7 +8928,14 @@
       }
     }
 
-    $('overlay-result').classList.remove('hidden');
+    if ($('game-chat-panel')) $('game-chat-panel').classList.remove('mobile-open');
+    if ($('mobile-chat-backdrop')) $('mobile-chat-backdrop').classList.add('hidden');
+    if ($('overlay-result')) {
+      const modalCard = $('overlay-result').querySelector('.result-modal');
+      $('overlay-result').classList.remove('hidden');
+      $('overlay-result').scrollTop = 0;
+      if (modalCard) modalCard.scrollTop = 0;
+    }
   }
 
   function _hideResultOverlay() {

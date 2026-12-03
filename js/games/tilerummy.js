@@ -83,6 +83,7 @@ const TileRummyGame = (() => {
   let _turnTimer = null;
   let _botTimer = null;
   let _endTimer = null;
+  let _endResultScheduled = false;
   let _turnTimeLeft = TURN_SECONDS;
   let _turnDeadlineMs = 0;
   let _lastSyncedTimerSeq = -1;
@@ -1136,7 +1137,9 @@ const TileRummyGame = (() => {
     _playedEventSeq = 0;
     _lastReportedTurnId = null;
     _lastNotifiedTurnKey = '';
+    clearTimeout(_endTimer);
     clearTimeout(_turnChimeTimer);
+    _endResultScheduled = false;
     _draftBaseSeq = -1;
     _undoStack = [];
     _rackGrid = {};
@@ -1193,7 +1196,9 @@ const TileRummyGame = (() => {
     clearTimeout(_botTimer);
     clearTimeout(_endTimer);
     clearTimeout(_recentMovedTimer);
+    clearTimeout(_endTimer);
     clearTimeout(_turnChimeTimer);
+    _endResultScheduled = false;
     clearTimeout(_resizeTimer);
     if (_resizeObserver) {
       try { _resizeObserver.disconnect(); } catch (_) {}
@@ -1415,12 +1420,19 @@ const TileRummyGame = (() => {
 
     const iWon = winner && String(winner.id) === _myId;
     _syncAndRender(false);
+    _scheduleGameOverCallback(!!iWon);
+  }
 
-    if (_onResult) {
-      _endTimer = setTimeout(() => {
-        _onResult(!!iWon);
-      }, 2800);
-    }
+  function _scheduleGameOverCallback(iWonOverride) {
+    if (_endResultScheduled || !_onResult) return;
+    _endResultScheduled = true;
+    const iWon = (typeof iWonOverride === 'boolean')
+      ? iWonOverride
+      : (_state.winnerId && String(_state.winnerId) === _myId);
+    clearTimeout(_endTimer);
+    _endTimer = setTimeout(() => {
+      if (_onResult) _onResult(!!iWon);
+    }, 2800);
   }
 
   function _broadcastLiveTable(sfxKind = 'drop', movedTileIds = []) {
@@ -2791,7 +2803,9 @@ const TileRummyGame = (() => {
         if (String(curPlayer.id) === _myId && window.Sound && typeof Sound.playTurnNotify === 'function') {
           const evType = _state.lastEvent && _state.lastEvent.type;
           const delayMs = (isNewEv && evType && evType !== 'deal') ? 190 : 60;
-          clearTimeout(_turnChimeTimer);
+          clearTimeout(_endTimer);
+    clearTimeout(_turnChimeTimer);
+    _endResultScheduled = false;
           _turnChimeTimer = setTimeout(() => {
             if (_state.phase === 'playing' && window.Sound && typeof Sound.playTurnNotify === 'function') {
               Sound.playTurnNotify();
@@ -3401,6 +3415,7 @@ const TileRummyGame = (() => {
           clearInterval(_turnTimer);
           clearTimeout(_botTimer);
           _lastSyncedTimerSeq = -1;
+          _scheduleGameOverCallback();
         } else {
           const incomingSeq = typeof _state.turnTimerSeq === 'number' ? _state.turnTimerSeq : _state.eventSeq;
           if (incomingSeq !== _lastSyncedTimerSeq) {

@@ -50,6 +50,7 @@ const ColorOneGame = (() => {
   let _turnTimer = null;
   let _botTimer = null;
   let _endTimer = null;
+  let _endResultScheduled = false;
   let _turnChimeTimer = null;
   let _sfxTimeoutIds = [];
   let _turnTimeLeft = TURN_SECONDS;
@@ -247,7 +248,9 @@ const ColorOneGame = (() => {
     _lastNotifiedTurnKey = '';
     _lastSyncedTimerSeq = -1;
     _lastWarnSec = -1;
+    clearTimeout(_endTimer);
     clearTimeout(_turnChimeTimer);
+    _endResultScheduled = false;
     _sfxTimeoutIds.forEach(id => clearTimeout(id));
     _sfxTimeoutIds = [];
 
@@ -268,6 +271,7 @@ const ColorOneGame = (() => {
     clearInterval(_turnTimer);
     clearTimeout(_botTimer);
     clearTimeout(_endTimer);
+    _endResultScheduled = false;
     clearTimeout(_turnChimeTimer);
     _sfxTimeoutIds.forEach(id => clearTimeout(id));
     _sfxTimeoutIds = [];
@@ -634,12 +638,19 @@ const ColorOneGame = (() => {
 
     const iWon = winner && String(winner.id) === _myId;
     _syncAndRender();
+    _scheduleGameOverCallback(!!iWon);
+  }
 
-    if (_onResult) {
-      _endTimer = setTimeout(() => {
-        _onResult(!!iWon);
-      }, 2600);
-    }
+  function _scheduleGameOverCallback(iWonOverride) {
+    if (_endResultScheduled || !_onResult) return;
+    _endResultScheduled = true;
+    const iWon = (typeof iWonOverride === 'boolean')
+      ? iWonOverride
+      : (_state.winnerId && String(_state.winnerId) === _myId);
+    clearTimeout(_endTimer);
+    _endTimer = setTimeout(() => {
+      if (_onResult) _onResult(!!iWon);
+    }, 2600);
   }
 
   /* ═══════════════════════════════════════════════════════════════════
@@ -1968,6 +1979,7 @@ const ColorOneGame = (() => {
           clearInterval(_turnTimer);
           clearTimeout(_botTimer);
           _lastSyncedTimerSeq = -1;
+          _scheduleGameOverCallback();
         } else {
           const incomingSeq = typeof _state.turnTimerSeq === 'number' ? _state.turnTimerSeq : _state.eventSeq;
           if (incomingSeq !== _lastSyncedTimerSeq) {

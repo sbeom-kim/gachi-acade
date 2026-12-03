@@ -717,6 +717,12 @@
   border-radius: var(--radius-lg);
 }
 
+.wc-focus-char.has-dueum {
+  font-size: 2.5rem;
+  letter-spacing: -0.02em;
+  white-space: nowrap;
+}
+
 .wc-focus-char.bounce-pop {
   animation: wcBouncePop 0.5s cubic-bezier(0.175, 0.885, 0.32, 1.275) both;
   color: #ffffff;
@@ -787,21 +793,25 @@
   40%, 60% { transform: translate3d(6px, 0, 0); }
 }
 
-/* 🌟 끝말잇기 이전 입력 기록 타임라인 칩 리뉴얼 🌟 */
+/* 🌟 끝말잇기 이전 입력 기록 타임라인 칩 리뉴얼 (단일 가로줄 · 좌측 최신 누적) 🌟 */
 .wordchain-chain {
   width: 100%;
-  min-height: 96px;
-  max-height: 160px;
+  min-height: 54px;
+  max-height: 62px;
   background: var(--bg-subtle);
   border: 2px solid var(--border-ink);
   border-radius: var(--radius-lg);
-  padding: 12px;
+  padding: 8px 12px;
   display: flex;
-  flex-wrap: wrap;
+  flex-direction: row;
+  flex-wrap: nowrap;
+  align-items: center;
+  justify-content: flex-start;
   gap: 8px;
-  align-content: flex-start;
-  overflow-y: auto;
+  overflow: hidden;
   box-sizing: border-box;
+  -webkit-mask-image: linear-gradient(to right, #000 0%, #000 84%, transparent 100%);
+  mask-image: linear-gradient(to right, #000 0%, #000 84%, transparent 100%);
 }
 
 .wc-history-chip {
@@ -814,8 +824,11 @@
   border: 2px solid var(--border-ink);
   background: var(--bg-card);
   box-shadow: none;
+  flex-shrink: 0;
+  white-space: nowrap;
   transition: all 0.2s cubic-bezier(0.34, 1.56, 0.64, 1);
-  animation: chipSlideIn 0.25s ease-out;}
+  animation: chipSlideIn 0.25s ease-out;
+}
 
 @keyframes chipSlideIn {
   from { transform: scale(0.7) translateY(6px); opacity: 0; }
@@ -881,6 +894,48 @@
   padding: 1px 5px;
   border-radius: 4px;
   letter-spacing: 0.5px;
+}
+
+.wc-bottom-input-bar {
+  width: 100%;
+  padding: 10px 12px;
+  box-sizing: border-box;
+  border: 2.5px solid var(--border-ink);
+  border-radius: var(--radius-xl);
+  background: var(--bg-card);
+  box-shadow: var(--shadow-clean-card);
+}
+
+.wc-bottom-input-bar.hidden {
+  display: none !important;
+}
+
+.wc-input-inner {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+}
+
+.wc-user-input {
+  flex: 1;
+  min-width: 0;
+  height: 44px;
+  padding: 0 14px;
+  border: 2px solid var(--border-ink);
+  border-radius: var(--radius-lg);
+  background: var(--bg-subtle);
+  color: var(--t1);
+  font-family: var(--font);
+  font-size: 16px;
+  font-weight: 700;
+  outline: none;
+  box-sizing: border-box;
+}
+
+.wc-user-input:focus {
+  background: var(--bg-card);
+  box-shadow: 0 0 0 2px var(--green);
 }
 
 /* =====================================================================
@@ -1080,7 +1135,30 @@
   border: 3px solid var(--border-ink);
   box-shadow: var(--shadow-clean-card);
   background: #faf8f5;
-  cursor: crosshair;}
+  cursor: crosshair;
+  touch-action: none;
+}
+
+.apple-sum-pill {
+  font-size: 0.78rem;
+  font-weight: 800;
+  color: var(--t2);
+  background: var(--bg-subtle);
+  border: 1.5px solid var(--border-ink);
+  transition: background 0.12s ease, color 0.12s ease;
+}
+.apple-sum-pill.is-active {
+  background: var(--sky-tint);
+  color: var(--sky);
+}
+.apple-sum-pill.is-match {
+  background: var(--green);
+  color: #ffffff;
+}
+.apple-sum-pill.is-over {
+  background: var(--coral-tint);
+  color: #dc2626;
+}
 
 /* =====================================================================
    💣 지뢰찾기 (Minesweeper) 실시간 멀티플레이
@@ -1902,7 +1980,8 @@
   align-items: center;
   justify-content: center;
   gap: 6px;
-  padding: 8px 12px;
+  padding: 8px 10px;
+  white-space: nowrap;
   background: var(--bg-subtle);
   border: 2px solid var(--border-ink);
   border-radius: var(--radius-sm);
@@ -2142,29 +2221,67 @@
     gap: 12px;
   }
 
-  /* 2. 사과게임 모바일 */
+  /* 2. 사과게임 모바일 (10x17 세로형 대형 그리드 + 콤팩트 HUD) */
   .apple-wrap {
     width: 100%;
     max-width: 100%;
     margin: 0 auto;
+    gap: 6px;
+  }
+  .apple-hud-bar {
+    padding: 7px 10px !important;
+    gap: 6px !important;
+  }
+  .apple-hud-bar .game-hud-row {
+    gap: 6px;
+  }
+  .apple-live-guide {
+    font-size: 0.72rem;
+    white-space: nowrap;
+  }
+  .apple-sum-pill {
+    padding: 3px 8px;
+    font-size: 0.72rem;
+    white-space: nowrap;
   }
   .apple-scores-row {
-    gap: 8px;
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
+    gap: 6px;
   }
   .apple-score-card {
-    min-width: 90px;
-    padding: 8px 10px;
+    min-width: 0;
+    max-width: none;
+    padding: 5px 10px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+  }
+  .apple-score-card .label {
+    font-size: 0.72rem;
+    margin-bottom: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .apple-score-card .val {
+    font-size: 1.05rem;
+    flex-shrink: 0;
   }
   .apple-grid-wrap {
     width: 100%;
     max-width: 100%;
     display: flex;
     justify-content: center;
-    overflow: hidden;
+    overflow: visible;
+    padding: 0;
   }
-  .apple-grid-wrap canvas {
-    width: 100% !important;
-    max-width: min(92vw, 560px) !important;
+  .apple-grid-wrap canvas,
+  #apple-canvas {
+    width: min(94vw, calc((100dvh - 188px) * 10 / 17), 420px) !important;
+    min-width: 256px;
+    max-width: 96vw !important;
     height: auto !important;
     margin: 0 auto;
   }
@@ -2193,14 +2310,22 @@
     margin: 0 auto;
   }
   .wordchain-card {
-    padding: 20px 14px;
+    padding: 16px 12px;
     box-sizing: border-box;
     width: 100%;
   }
+  .wc-focus-char.has-dueum {
+    font-size: 2.15rem;
+  }
   .wordchain-chain {
-    min-height: 100px;
-    max-height: 160px;
-    padding: 12px;
+    min-height: 48px;
+    max-height: 54px;
+    padding: 6px 10px;
+    gap: 6px;
+  }
+  .wc-history-chip {
+    padding: 4px 10px;
+    font-size: 0.78rem;
   }
   .wordchain-inline-box {
     width: 100%;
@@ -2328,6 +2453,11 @@
   .quoridor-board-container {
     width: min(92vw, 340px) !important;
     height: min(92vw, 340px) !important;
+  }
+  .qd-tool-btn {
+    padding: 8px 6px;
+    font-size: 0.78rem;
+    gap: 5px;
   }
 }
 
@@ -2543,6 +2673,74 @@
   gap: 8px;
 }
 
+.cm-color-popup {
+  position: absolute;
+  z-index: 9999;
+  background: var(--bg-card);
+  border-radius: 16px;
+  border: 2.5px solid var(--border-ink);
+  padding: 16px;
+  box-shadow: var(--shadow-clean-modal);
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  left: 8px;
+  top: 58px;
+  box-sizing: border-box;
+}
+
+.cm-word-choice-overlay {
+  position: absolute;
+  inset: 0;
+  background: var(--overlay-scrim);
+  border-radius: inherit;
+  align-items: center;
+  justify-content: center;
+  flex-direction: column;
+  gap: 16px;
+  z-index: 50;
+  pointer-events: auto;
+  padding: 20px;
+  box-sizing: border-box;
+  overflow-y: auto;
+}
+
+.cm-word-choice-title {
+  font-size: 1.35rem;
+  font-weight: 900;
+  color: #ffffff;
+  letter-spacing: 0.5px;
+  text-shadow: 2px 2px 0 #111111;
+  text-align: center;
+}
+
+.cm-word-choice-btns {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 12px;
+  width: 100%;
+  max-width: 440px;
+}
+
+.cm-word-choice-sub {
+  font-size: 0.85rem;
+  color: #e2e8f0;
+  margin-top: 2px;
+  text-align: center;
+}
+
+.cm-sliders-row {
+  display: contents;
+}
+
+.cm-slider-val {
+  font-size: 0.78rem;
+  font-weight: 700;
+  min-width: 26px;
+  text-align: center;
+}
+
 .cm-palette-group {
   display: grid;
   grid-template-columns: repeat(10, 22px);
@@ -2740,21 +2938,135 @@
   box-shadow: 0 0 0 3px var(--green-tint);
 }
 
-@media (max-width: 600px) {
-  .cm-toolbar {
-    padding: 6px 8px;
+@media (max-width: 640px) {
+  .cm-wrap {
+    gap: 8px;
+  }
+  .cm-header-card {
+    padding: 8px 10px;
     gap: 6px;
   }
-  .cm-palette-group {
-    grid-template-columns: repeat(10, 18px);
-    gap: 3px;
-  }
-  .cm-color-chip {
-    width: 18px;
-    height: 18px;
+  .cm-word-banner {
+    padding: 7px 10px;
   }
   .cm-word-title {
     font-size: 1.05rem;
+  }
+  .cm-word-desc {
+    font-size: 0.72rem;
+  }
+  .cm-canvas-card {
+    padding: 8px;
+    gap: 8px;
+    border-radius: var(--radius-lg);
+  }
+  .cm-color-popup {
+    left: 50%;
+    transform: translateX(-50%);
+    top: 112px;
+    width: min(88vw, 244px);
+    padding: 12px;
+    gap: 10px;
+  }
+  #cm-color-wheel {
+    width: 156px;
+    height: 156px;
+  }
+  .cm-toolbar {
+    flex-direction: column;
+    align-items: stretch;
+    padding: 8px;
+    gap: 8px;
+  }
+  .cm-tool-divider {
+    display: none;
+  }
+  .cm-palette-group {
+    grid-template-columns: repeat(10, minmax(0, 1fr));
+    gap: 5px 4px;
+    width: 100%;
+    justify-items: center;
+  }
+  .cm-color-chip {
+    width: 24px;
+    height: 24px;
+  }
+  .cm-sliders-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+    width: 100%;
+    align-items: center;
+  }
+  .cm-size-group,
+  .cm-opacity-group,
+  .cm-slider-label {
+    width: 100%;
+    min-width: 0;
+  }
+  .cm-slider {
+    flex: 1;
+    width: 100%;
+    min-width: 0;
+    height: 8px;
+  }
+  .cm-slider::-webkit-slider-thumb {
+    width: 18px;
+    height: 18px;
+  }
+  .cm-slider::-moz-range-thumb {
+    width: 18px;
+    height: 18px;
+  }
+  .cm-action-group {
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    gap: 6px;
+    width: 100%;
+  }
+  .cm-tool-btn {
+    height: 38px;
+    padding: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 0.96rem;
+    touch-action: manipulation;
+  }
+  .cm-word-choice-overlay {
+    padding: 10px;
+    gap: 8px;
+  }
+  .cm-word-choice-title {
+    font-size: 1rem;
+  }
+  .cm-word-choice-btns {
+    gap: 7px;
+  }
+  #cm-word-choice-btns button {
+    min-width: 80px !important;
+    padding: 9px 10px !important;
+    font-size: 0.92rem !important;
+  }
+  .cm-word-choice-sub {
+    font-size: 0.72rem;
+    line-height: 1.3;
+  }
+  .cm-guess-bar {
+    padding: 8px 10px;
+    gap: 8px;
+  }
+  .cm-guess-input {
+    min-width: 0;
+    font-size: 16px;
+    min-height: 42px;
+    padding: 8px 12px;
+  }
+  .cm-guess-bar .btn {
+    min-height: 42px;
+    padding: 0 14px;
+    touch-action: manipulation;
+    flex-shrink: 0;
   }
 }
 

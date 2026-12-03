@@ -866,12 +866,22 @@ const YutnoriGame = (() => {
       '        </div>',
       '      </div>',
       '      ',
-      '      <!-- 대기 말 바 -->',
-      '      <div class="yut-waiting-section" id="yut-waiting-section">',
-      '        <div class="yut-waiting-header">',
-      '          <span class="yut-wh-title"><i class="fa-solid fa-chess-pawn"></i> 대기 말</span>',
+      '      <!-- 하단 2단 보관함: 좌측 대기 말 (1/2) + 우측 윷패 보관함 (1/2) -->',
+      '      <div class="yut-bottom-tray-row">',
+      '        <div class="yut-waiting-section" id="yut-waiting-section">',
+      '          <div class="yut-waiting-header">',
+      '            <span class="yut-wh-title"><i class="fa-solid fa-chess-pawn"></i> 대기 말</span>',
+      '          </div>',
+      '          <div class="yut-waiting-list" id="yut-waiting-list"></div>',
       '        </div>',
-      '        <div class="yut-waiting-list" id="yut-waiting-list"></div>',
+      '        <div class="yut-queue-section" id="yut-queue-section">',
+      '          <div class="yut-queue-header">',
+      '            <span class="yut-qh-title"><i class="fa-solid fa-coins"></i> 윷패 보관함</span>',
+      '          </div>',
+      '          <div class="yut-queue-tokens-container">',
+      '            <div class="yut-queue-tokens-bar" id="yut-queue-tokens-bar"></div>',
+      '          </div>',
+      '        </div>',
       '      </div>',
       '    </div>',
       '',
@@ -892,11 +902,6 @@ const YutnoriGame = (() => {
       '          <i class="fa-solid fa-dice"></i>',
       '          <span id="yut-btn-main-text">윷 던지기</span>',
       '        </button>',
-      '      </div>',
-      '',
-      '      <!-- 원형 윷패 토큰 바 -->',
-      '      <div class="yut-queue-tokens-container">',
-      '        <div class="yut-queue-tokens-bar" id="yut-queue-tokens-bar"></div>',
       '      </div>',
       '    </div>',
       '  </div>',
@@ -1144,7 +1149,7 @@ const YutnoriGame = (() => {
           tokensBarEl.appendChild(coinEl);
         });
       } else {
-        tokensBarEl.innerHTML = '<span class="yut-queue-empty-tip"><i class="fa-solid fa-coins"></i> 던진 윷패가 여기에 보관됩니다</span>';
+        tokensBarEl.innerHTML = '<span class="yut-queue-empty-tip"><i class="fa-solid fa-coins"></i> 던진 윷패 보관</span>';
       }
     }
 

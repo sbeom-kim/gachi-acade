@@ -1013,12 +1013,12 @@ const CatchmindGame = (() => {
 
         <div class="cm-canvas-card card" style="position:relative;">
           <!-- 컬러 휠 팔레트 팝업 -->
-          <div id="cm-color-popup" style="display:none; position:absolute; z-index:9999; background:var(--bg-card); border-radius:16px; border:2.5px solid var(--border-ink); padding:16px; box-shadow:var(--shadow-clean-modal); flex-direction:column; align-items:center; gap:12px; left:8px; top:58px;">
+          <div id="cm-color-popup" class="cm-color-popup" style="display:none;">
             <div style="font-size:0.85rem;font-weight:800;color:var(--t1);">🎨 색상 선택</div>
-            <canvas id="cm-color-wheel" width="180" height="180" style="border-radius:50%;border:2px solid var(--border-ink);cursor:crosshair;display:block;"></canvas>
+            <canvas id="cm-color-wheel" width="180" height="180" style="border-radius:50%;border:2px solid var(--border-ink);cursor:crosshair;display:block;touch-action:none;"></canvas>
             <div style="display:flex;align-items:center;gap:10px;width:100%;">
               <div id="cm-selected-color-preview" style="width:32px;height:32px;border-radius:8px;border:2px solid var(--border-ink);background:#000000;flex-shrink:0;"></div>
-              <input type="text" id="cm-hex-input" value="#000000" maxlength="7" style="flex:1;background:var(--bg-subtle);border:2px solid var(--border-ink);border-radius:8px;color:var(--t1);font-size:0.9rem;font-weight:700;padding:6px 10px;font-family:monospace;">
+              <input type="text" id="cm-hex-input" value="#000000" maxlength="7" style="flex:1;min-width:0;background:var(--bg-subtle);border:2px solid var(--border-ink);border-radius:8px;color:var(--t1);font-size:16px;font-weight:700;padding:6px 10px;font-family:monospace;">
             </div>
             <button type="button" id="cm-color-confirm" style="width:100%;padding:10px;font-weight:800;font-size:0.95rem;background:var(--green);color:#ffffff;border:2px solid var(--border-ink);border-radius:10px;cursor:pointer;">이 색으로 설정</button>
           </div>
@@ -1027,23 +1027,25 @@ const CatchmindGame = (() => {
               ${PALETTE_COLORS.map((c,i)=>`
                 <button type="button" class="cm-color-chip ${i===0?'active':''}" style="background:${c};" data-color="${c}"></button>
               `).join('')}
-              <button type="button" class="cm-color-chip cm-rainbow-btn" id="cm-btn-rainbow" title="팔레트 열기 (모든 색 선택)"></button>
+              <button type="button" class="cm-color-chip cm-rainbow-btn" id="cm-btn-rainbow" title="팔레트 열기 (모든 색 선택)"><i class="fa-solid fa-palette" style="font-size:0.68rem;"></i></button>
             </div>
             <div class="cm-tool-divider"></div>
-            <div class="cm-size-group">
-              <label class="cm-slider-label" title="브러시 크기: 1~40">
-                <i class="fa-solid fa-pen" style="font-size:0.8rem;"></i>
-                <input type="range" id="cm-size-slider" class="cm-slider" min="1" max="40" value="6" step="1">
-                <span id="cm-size-val" style="font-size:0.78rem;font-weight:700;min-width:22px;text-align:center;">6</span>
-              </label>
-            </div>
-            <div class="cm-tool-divider"></div>
-            <div class="cm-opacity-group">
-              <label class="cm-slider-label" title="브러시 투명도: 10%~100%">
-                <i class="fa-solid fa-droplet-slash" style="font-size:0.8rem;"></i>
-                <input type="range" id="cm-opacity-slider" class="cm-slider" min="10" max="100" value="100" step="5">
-                <span id="cm-opacity-val" style="font-size:0.78rem;font-weight:700;min-width:26px;text-align:center;">100%</span>
-              </label>
+            <div class="cm-sliders-row">
+              <div class="cm-size-group">
+                <label class="cm-slider-label" title="브러시 크기: 1~40">
+                  <i class="fa-solid fa-pen" style="font-size:0.8rem;"></i>
+                  <input type="range" id="cm-size-slider" class="cm-slider" min="1" max="40" value="6" step="1">
+                  <span id="cm-size-val" class="cm-slider-val">6</span>
+                </label>
+              </div>
+              <div class="cm-tool-divider"></div>
+              <div class="cm-opacity-group">
+                <label class="cm-slider-label" title="브러시 투명도: 10%~100%">
+                  <i class="fa-solid fa-droplet-slash" style="font-size:0.8rem;"></i>
+                  <input type="range" id="cm-opacity-slider" class="cm-slider" min="10" max="100" value="100" step="5">
+                  <span id="cm-opacity-val" class="cm-slider-val">100%</span>
+                </label>
+              </div>
             </div>
             <div class="cm-tool-divider"></div>
             <div class="cm-action-group">
@@ -1069,18 +1071,13 @@ const CatchmindGame = (() => {
             <canvas id="cm-canvas" width="800" height="500"></canvas>
 
             <!-- 🖌️ 제시어 3지선다 선택 / 대기 오버레이 (도화지 캔버스 영역 전용) -->
-            <div id="cm-word-choice-overlay" style="
-              display:none; position:absolute; inset:0;
-              background:var(--overlay-scrim); border-radius:inherit;
-              align-items:center; justify-content:center; flex-direction:column; gap:16px;
-              z-index:50; pointer-events:auto; padding:24px;
-            ">
-              <div id="cm-word-choice-title" style="font-size:1.4rem; font-weight:900; color:#ffffff; letter-spacing:0.5px; text-shadow:2px 2px 0 #111111; text-align:center;">
-                <i class="fa-solid fa-palette" style="color:var(--green); margin-right:8px;"></i>
+            <div id="cm-word-choice-overlay" class="cm-word-choice-overlay" style="display:none;">
+              <div id="cm-word-choice-title" class="cm-word-choice-title">
+                <i class="fa-solid fa-palette" style="color:var(--green); margin-right:6px;"></i>
                 <span>제시어를 선택하세요!</span>
               </div>
-              <div id="cm-word-choice-btns" style="display:flex; flex-wrap:wrap; justify-content:center; gap:12px; width:100%; max-width:440px;"></div>
-              <div id="cm-word-choice-sub" style="font-size:0.88rem; color:#e2e8f0; margin-top:2px; text-align:center;">⏱️ 15초 안에 선택하지 않으면 자동으로 첫 번째 단어가 선택됩니다.</div>
+              <div id="cm-word-choice-btns" class="cm-word-choice-btns"></div>
+              <div id="cm-word-choice-sub" class="cm-word-choice-sub">⏱️ 15초 안에 선택하지 않으면 자동으로 첫 번째 단어가 선택됩니다.</div>
             </div>
 
             <!-- 🖌️ 출제자 & 참가자 공용 실시간 붓 커서 레이어 -->
@@ -1118,8 +1115,8 @@ const CatchmindGame = (() => {
             <span>제출</span>
           </button>
           <div class="cm-guess-solved-msg hidden" id="cm-guess-solved-msg">
-            <i class="fa-solid fa-circle-check"></i>
-            <span><i class="fa-solid fa-circle-check" style="color:var(--green);"></i> 정답을 맞혔습니다! 다른 플레이어를 기다리는 중...</span>
+            <i class="fa-solid fa-circle-check" style="color:var(--green);"></i>
+            <span>정답을 맞혔습니다! 다른 플레이어를 기다리는 중...</span>
           </div>
         </div>
       </div>
@@ -1134,6 +1131,7 @@ const CatchmindGame = (() => {
      고성능 Stroke 벡터 캔버스 렌더링 & Undo/Redo 엔진
      ═══════════════════════════════════════════════════════════════ */
   let _cmOutsideClickHandler = null;
+  let _cmIsTouchInput = false;
 
   function _initCanvas() {
     canvas = document.getElementById('cm-canvas');
@@ -1144,7 +1142,7 @@ const CatchmindGame = (() => {
     canvas.addEventListener('mousedown', _onPointerDown);
     window.addEventListener('mousemove', _onPointerMove);
     window.addEventListener('mouseup', _onPointerUp);
-    
+
     // 🖌️ 출제자 마우스 호버 위치 실시간 감지 & 붓 커서 연동
     canvas.addEventListener('mousemove', _onCanvasHoverMove);
     canvas.addEventListener('mouseenter', _onCanvasMouseEnter);
@@ -1152,8 +1150,8 @@ const CatchmindGame = (() => {
 
     canvas.addEventListener('touchstart', _onTouchStart, { passive: false });
     canvas.addEventListener('touchmove',  _onTouchMove,  { passive: false });
-    canvas.addEventListener('touchend',   _onTouchEnd);
-    canvas.addEventListener('touchcancel', _onCanvasMouseLeave);
+    window.addEventListener('touchend',   _onTouchEnd);
+    window.addEventListener('touchcancel', _onTouchEnd);
   }
 
   /* ── 🖌️ 실시간 붓 커서 제어 (로컬 출제자 & 원격 참가자) ── */
@@ -1163,6 +1161,11 @@ const CatchmindGame = (() => {
     const tipEl     = document.getElementById('cm-brush-tip');
     const tagEl     = document.getElementById('cm-brush-tag');
     if (!container || !cursorEl) return;
+
+    if (_cmIsTouchInput) {
+      cursorEl.classList.add('hidden');
+      return;
+    }
 
     const rect = container.getBoundingClientRect();
     const px = pos.x * rect.width;
@@ -1204,6 +1207,7 @@ const CatchmindGame = (() => {
   }
 
   function _onCanvasHoverMove(e) {
+    _cmIsTouchInput = false;
     if (!_isDrawer() || isGameOver || isDrawingLocked) return;
     const pos = _getCanvasPos(e);
     _updateLocalBrushCursor(pos);
@@ -1538,19 +1542,24 @@ const CatchmindGame = (() => {
   }
 
   function _onTouchStart(e) {
-    if (e.touches.length === 1) {
-      e.preventDefault();
-      _onPointerDown(e.touches[0]);
-    }
+    const touch = (e.touches && e.touches[0]) || (e.changedTouches && e.changedTouches[0]);
+    if (!touch || (e.touches && e.touches.length > 1)) return;
+    _cmIsTouchInput = true;
+    if (e.cancelable) e.preventDefault();
+    _onPointerDown(touch);
   }
   function _onTouchMove(e) {
-    if (e.touches.length === 1) {
-      e.preventDefault();
-      _onPointerMove(e.touches[0]);
-    }
+    const touch = (e.touches && e.touches[0]) || (e.changedTouches && e.changedTouches[0]);
+    if (!touch || (e.touches && e.touches.length > 1)) return;
+    _cmIsTouchInput = true;
+    if (e.cancelable) e.preventDefault();
+    _onPointerMove(touch);
   }
   function _onTouchEnd() {
     _onPointerUp();
+    _cmIsTouchInput = false;
+    const cursorEl = document.getElementById('cm-brush-cursor');
+    if (cursorEl) cursorEl.classList.add('hidden');
   }
 
   /* ─── Undo (되돌리기 / Ctrl+Z) ─── */
@@ -1767,8 +1776,16 @@ const CatchmindGame = (() => {
 
     wheelCanvas.addEventListener('click', (e) => pickColor(e.clientX, e.clientY));
     wheelCanvas.addEventListener('mousemove', (e) => { if (e.buttons === 1) pickColor(e.clientX, e.clientY); });
-    wheelCanvas.addEventListener('touchstart', (e) => { e.preventDefault(); pickColor(e.touches[0].clientX, e.touches[0].clientY); }, { passive: false });
-    wheelCanvas.addEventListener('touchmove', (e) => { e.preventDefault(); pickColor(e.touches[0].clientX, e.touches[0].clientY); }, { passive: false });
+    wheelCanvas.addEventListener('touchstart', (e) => {
+      if (e.cancelable) e.preventDefault();
+      const t = (e.touches && e.touches[0]) || (e.changedTouches && e.changedTouches[0]);
+      if (t) pickColor(t.clientX, t.clientY);
+    }, { passive: false });
+    wheelCanvas.addEventListener('touchmove', (e) => {
+      if (e.cancelable) e.preventDefault();
+      const t = (e.touches && e.touches[0]) || (e.changedTouches && e.changedTouches[0]);
+      if (t) pickColor(t.clientX, t.clientY);
+    }, { passive: false });
 
     const hexInput = document.getElementById('cm-hex-input');
     if (hexInput) {
@@ -1908,6 +1925,8 @@ const CatchmindGame = (() => {
     const title = document.getElementById('cm-word-choice-title');
     const btnsWrap = document.getElementById('cm-word-choice-btns');
     const sub = document.getElementById('cm-word-choice-sub');
+    const guessBar = document.getElementById('cm-guess-bar');
+    if (guessBar) guessBar.style.display = 'none';
     if (!overlay || !btnsWrap) {
       if (isHost) {
         _hostStartTimerWithWord(choices[0] || _pickNextWord(), curDrawer);
@@ -2290,7 +2309,7 @@ const CatchmindGame = (() => {
       if (wordDesc)  wordDesc.textContent = '그림을 보고 정답 단어를 아래에 입력하세요!';
       if (toolbar)   toolbar.style.display = 'none';
       if (guessBar)  guessBar.style.display = 'flex';
-      if (guessInput) setTimeout(() => guessInput.focus(), 100);
+      if (guessInput && window.innerWidth > 640) setTimeout(() => guessInput.focus(), 100);
     }
 
     _updateSidebarRoles();
@@ -2846,6 +2865,8 @@ const CatchmindGame = (() => {
     window.removeEventListener('keydown', _handleGlobalKeyDown);
     window.removeEventListener('mousemove', _onPointerMove);
     window.removeEventListener('mouseup', _onPointerUp);
+    window.removeEventListener('touchend', _onTouchEnd);
+    window.removeEventListener('touchcancel', _onTouchEnd);
     if (_cmOutsideClickHandler) {
       document.removeEventListener('click', _cmOutsideClickHandler);
       _cmOutsideClickHandler = null;

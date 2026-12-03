@@ -29,6 +29,7 @@ const MinesweeperGame = (() => {
   let myOpenedCount = 0;
   let isFlagMode = false; // 모바일/토글용 깃발 모드
   let isStunned = false; // 지뢰 폭발 시 일시 기절
+  let hasMadeFirstClick = false; // 첫 타일 클릭 여부 (무조건 넓은 안전 구역 보장)
 
   // 멀티플레이어 상태
   let playersList = [];
@@ -51,6 +52,7 @@ const MinesweeperGame = (() => {
     myOpenedCount = 0;
     isFlagMode = false;
     isStunned = false;
+    hasMadeFirstClick = false;
     _activeViewerPlayerId = null;
 
     playersList = (_context.players && _context.players.length > 0)
@@ -67,6 +69,7 @@ const MinesweeperGame = (() => {
         lives: 3,
         status: 'playing', // 'playing' | 'eliminated' | 'cleared'
         revealed: new Set(),
+        revealedNeighbors: {},
         flags: new Set(),
         explodes: new Set()
       };
@@ -185,6 +188,7 @@ const MinesweeperGame = (() => {
    */
   function _applyReceivedMines(mines) {
     if (!Array.isArray(mines)) return;
+    if (hasMadeFirstClick || myOpenedCount > 0) return;
     rawMinesData = mines;
 
     // 보드 초기화
@@ -437,6 +441,142 @@ const MinesweeperGame = (() => {
   }
 
   /* ── 3. 게임 플레이 로직 ── */
+  function _previewFloodCells(startR, startC) {
+    const visited = new Set();
+    const queue = [{ r: startR, c: startC }];
+    while (queue.length > 0) {
+      const { r, c } = queue.shift();
+      const key = `${r},${c}`;
+      if (visited.has(key)) continue;
+      const cell = localBoard[r]?.[c];
+      if (!cell || cell.revealed || cell.flagged || cell.isMine) continue;
+
+      visited.add(key);
+      if (cell.neighborMines === 0) {
+        for (let dr = -1; dr <= 1; dr++) {
+          for (let dc = -1; dc <= 1; dc++) {
+            if (dr === 0 && dc === 0) continue;
+            const nr = r + dr;
+            const nc = c + dc;
+            if (nr >= 0 && nr < ROWS && nc >= 0 && nc < COLS) {
+              const nCell = localBoard[nr][nc];
+              const nKey = `${nr},${nc}`;
+              if (!visited.has(nKey) && !nCell.revealed && !nCell.flagged && !nCell.isMine) {
+                queue.push({ r: nr, c: nc });
+              }
+            }
+          }
+        }
+      }
+    }
+    return visited;
+  }
+
+  function _relocateMines(sourceCoords, excludedKeys, safeR, safeC) {
+    if (sourceCoords.length === 0) return;
+    const outerCandidates = [];
+    const farCandidates = [];
+    const nearCandidates = [];
+
+    for (let r = 0; r < ROWS; r++) {
+      for (let c = 0; c < COLS; c++) {
+        const key = `${r},${c}`;
+        const cell = localBoard[r][c];
+        if (cell.isMine || cell.revealed || excludedKeys.has(key)) continue;
+        const dist = Math.max(Math.abs(r - safeR), Math.abs(c - safeC));
+        if (dist >= 5) outerCandidates.push({ r, c });
+        else if (dist >= 3) farCandidates.push({ r, c });
+        else nearCandidates.push({ r, c });
+      }
+    }
+
+    const shuffle = (arr) => {
+      for (let i = arr.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [arr[i], arr[j]] = [arr[j], arr[i]];
+      }
+    };
+    shuffle(outerCandidates);
+    shuffle(farCandidates);
+    shuffle(nearCandidates);
+    const destPool = outerCandidates.concat(farCandidates, nearCandidates);
+
+    let moveIdx = 0;
+    sourceCoords.forEach(({ r, c }) => {
+      if (!localBoard[r][c].isMine || moveIdx >= destPool.length) return;
+      const dst = destPool[moveIdx++];
+      localBoard[r][c].isMine = false;
+      localBoard[dst.r][dst.c].isMine = true;
+    });
+
+    rawMinesData = [];
+    for (let r = 0; r < ROWS; r++) {
+      for (let c = 0; c < COLS; c++) {
+        if (localBoard[r][c].isMine) rawMinesData.push({ r, c });
+      }
+    }
+    _calcNeighborMines();
+  }
+
+  function _ensureFirstClickWideOpening(safeR, safeC) {
+    const MIN_FIRST_OPEN = 20;
+    const protectedKeys = new Set();
+    const minesToMove = [];
+
+    // 첫 클릭 주변 3x3은 반드시 안전(인접 지뢰 0)하도록 보장
+    for (let dr = -1; dr <= 1; dr++) {
+      for (let dc = -1; dc <= 1; dc++) {
+        const nr = safeR + dr;
+        const nc = safeC + dc;
+        if (nr >= 0 && nr < ROWS && nc >= 0 && nc < COLS) {
+          const key = `${nr},${nc}`;
+          protectedKeys.add(key);
+          if (localBoard[nr][nc].isMine) {
+            minesToMove.push({ r: nr, c: nc });
+          }
+        }
+      }
+    }
+
+    if (minesToMove.length > 0) {
+      _relocateMines(minesToMove, protectedKeys, safeR, safeC);
+    }
+
+    // 연쇄 확장 칸 수가 충분치 않으면 경계 인접 지뢰를 외곽으로 재배치해 넓은 구역 확보
+    for (let attempt = 0; attempt < 16; attempt++) {
+      const opened = _previewFloodCells(safeR, safeC);
+      if (opened.size >= MIN_FIRST_OPEN) break;
+
+      const frontierMines = new Map();
+      opened.forEach(key => {
+        protectedKeys.add(key);
+        const [r, c] = key.split(',').map(Number);
+        for (let dr = -1; dr <= 1; dr++) {
+          for (let dc = -1; dc <= 1; dc++) {
+            const nr = r + dr;
+            const nc = c + dc;
+            if (nr < 0 || nr >= ROWS || nc < 0 || nc >= COLS) continue;
+            const nKey = `${nr},${nc}`;
+            // 현재 열린 영역과 맞닿은 1칸 둘레 전체에 지뢰가 새로 들어오지 못하도록 차단
+            protectedKeys.add(nKey);
+            if (localBoard[nr][nc].isMine) {
+              if (!frontierMines.has(nKey)) {
+                const distSq = (nr - safeR) * (nr - safeR) + (nc - safeC) * (nc - safeC);
+                frontierMines.set(nKey, { r: nr, c: nc, distSq });
+              }
+            }
+          }
+        }
+      });
+
+      if (frontierMines.size === 0) break;
+
+      const sorted = Array.from(frontierMines.values()).sort((a, b) => a.distSq - b.distSq);
+      const batch = sorted.slice(0, Math.min(4, sorted.length));
+      _relocateMines(batch, protectedKeys, safeR, safeC);
+    }
+  }
+
   function _onCellClick(r, c) {
     if (gameOver || isStunned || myLives <= 0) return;
 
@@ -455,6 +595,12 @@ const MinesweeperGame = (() => {
     }
 
     if (cell.flagged) return;
+
+    // 첫 클릭 시 지뢰 방지 및 넓은 안전 구역 자동 확장
+    if (!hasMadeFirstClick && myOpenedCount === 0) {
+      _ensureFirstClickWideOpening(r, c);
+      hasMadeFirstClick = true;
+    }
 
     // 지뢰를 밟았을 때!
     if (cell.isMine) {
@@ -855,7 +1001,9 @@ const MinesweeperGame = (() => {
           cellEl.className = 'ms-opp-cell revealed exploded';
           cellEl.innerHTML = '<i class="fa-solid fa-burst"></i>';
         } else if (isRevealed) {
-          const neighbor = localBoard[r] ? localBoard[r][c].neighborMines : 0;
+          const neighbor = (st.revealedNeighbors && typeof st.revealedNeighbors[key] === 'number')
+            ? st.revealedNeighbors[key]
+            : (localBoard[r] ? localBoard[r][c].neighborMines : 0);
           cellEl.className = 'ms-opp-cell revealed' + (neighbor > 0 ? ` num-${neighbor}` : ' empty');
           cellEl.innerHTML = neighbor > 0 ? `<span>${neighbor}</span>` : '';
         } else if (isFlagged) {
@@ -890,9 +1038,14 @@ const MinesweeperGame = (() => {
       if (data.status) st.status = data.status;
 
       if (data.action === 'reveal' && Array.isArray(data.openedList)) {
-        data.openedList.forEach(({ r, c }) => {
-          st.revealed.add(`${r},${c}`);
-          st.flags.delete(`${r},${c}`);
+        data.openedList.forEach(({ r, c, neighborMines }) => {
+          const key = `${r},${c}`;
+          st.revealed.add(key);
+          st.flags.delete(key);
+          if (typeof neighborMines === 'number') {
+            if (!st.revealedNeighbors) st.revealedNeighbors = {};
+            st.revealedNeighbors[key] = neighborMines;
+          }
         });
       } else if (data.action === 'flag') {
         const key = `${data.r},${data.c}`;

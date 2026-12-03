@@ -1154,6 +1154,138 @@ const Sound = (() => {
     } catch (_) {}
   }
 
+  // 10-A. 3D 주사위 바구니 쉐이킹 달그락 소리 (목재 바구니 공명 + 주사위 충돌)
+  let _lastDiceRattleAt = 0;
+  function playDiceRattle(intensity = 0.65) {
+    if (_sfxMuted || _sfxVolume <= 0) return;
+    const nowMs = Date.now();
+    if (nowMs - _lastDiceRattleAt < 58) return;
+    _lastDiceRattleAt = nowMs;
+
+    const ctx = _getCtx();
+    if (!ctx) return;
+    try {
+      const now = ctx.currentTime;
+      const clamped = Math.max(0.2, Math.min(1.0, intensity));
+      const tapCount = clamped > 0.6 ? 3 : 2;
+      for (let i = 0; i < tapCount; i++) {
+        const t = now + i * (0.022 + Math.random() * 0.016);
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        const baseFreq = 320 + Math.random() * 260;
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(baseFreq * 1.45, t);
+        osc.frequency.exponentialRampToValueAtTime(baseFreq * 0.72, t + 0.036);
+
+        gain.gain.setValueAtTime(0.11 * clamped * _sfxVolume, t);
+        gain.gain.exponentialRampToValueAtTime(0.001, t + 0.042);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(t);
+        osc.stop(t + 0.046);
+
+        const clickOsc = ctx.createOscillator();
+        const clickGain = ctx.createGain();
+        clickOsc.type = 'sine';
+        clickOsc.frequency.setValueAtTime(1650 + Math.random() * 950, t);
+        clickOsc.frequency.exponentialRampToValueAtTime(820, t + 0.016);
+        clickGain.gain.setValueAtTime(0.075 * clamped * _sfxVolume, t);
+        clickGain.gain.exponentialRampToValueAtTime(0.001, t + 0.02);
+        clickOsc.connect(clickGain);
+        clickGain.connect(ctx.destination);
+        clickOsc.start(t);
+        clickOsc.stop(t + 0.022);
+      }
+    } catch (_) {}
+  }
+
+  // 10-B. 바구니가 빠지며 주사위가 쏟아지는 휙+와르르 연출음
+  function playDicePour() {
+    if (_sfxMuted || _sfxVolume <= 0) return;
+    const ctx = _getCtx();
+    if (!ctx) return;
+    try {
+      const now = ctx.currentTime;
+      const len = Math.floor(ctx.sampleRate * 0.22);
+      const buf = ctx.createBuffer(1, len, ctx.sampleRate);
+      const data = buf.getChannelData(0);
+      for (let i = 0; i < len; i++) {
+        const env = Math.sin((i / len) * Math.PI);
+        data[i] = (Math.random() * 2 - 1) * env * 0.45;
+      }
+      const noise = ctx.createBufferSource();
+      noise.buffer = buf;
+      const filter = ctx.createBiquadFilter();
+      filter.type = 'bandpass';
+      filter.frequency.setValueAtTime(520, now);
+      filter.frequency.exponentialRampToValueAtTime(1400, now + 0.14);
+      filter.Q.value = 1.6;
+      const gain = ctx.createGain();
+      gain.gain.setValueAtTime(0.18 * _sfxVolume, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
+      noise.connect(filter);
+      filter.connect(gain);
+      gain.connect(ctx.destination);
+      noise.start(now);
+      noise.stop(now + 0.23);
+    } catch (_) {}
+  }
+
+  // 10-C. 3D 주사위 바닥(펠트) / 원목 벽 / 주사위 간 물리 충돌음
+  let _lastDiceHitAt = 0;
+  function playDiceHit(velocity = 0.6, surface = 'felt') {
+    if (_sfxMuted || _sfxVolume <= 0) return;
+    const nowMs = Date.now();
+    if (nowMs - _lastDiceHitAt < 26) return;
+    _lastDiceHitAt = nowMs;
+
+    const ctx = _getCtx();
+    if (!ctx) return;
+    try {
+      const now = ctx.currentTime;
+      const v = Math.max(0.12, Math.min(1.0, velocity));
+      const jitter = 0.9 + Math.random() * 0.22;
+
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      if (surface === 'dice') {
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(2400 * jitter, now);
+        osc.frequency.exponentialRampToValueAtTime(1180 * jitter, now + 0.025);
+        gain.gain.setValueAtTime(0.14 * v * _sfxVolume, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.032);
+      } else if (surface === 'wood') {
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(860 * jitter, now);
+        osc.frequency.exponentialRampToValueAtTime(340 * jitter, now + 0.048);
+        gain.gain.setValueAtTime(0.18 * v * _sfxVolume, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.055);
+      } else {
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(420 * jitter, now);
+        osc.frequency.exponentialRampToValueAtTime(135 * jitter, now + 0.055);
+        gain.gain.setValueAtTime(0.2 * v * _sfxVolume, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.064);
+
+        const tap = ctx.createOscillator();
+        const tapGain = ctx.createGain();
+        tap.type = 'sine';
+        tap.frequency.setValueAtTime(1350 * jitter, now);
+        tap.frequency.exponentialRampToValueAtTime(620, now + 0.018);
+        tapGain.gain.setValueAtTime(0.09 * v * _sfxVolume, now);
+        tapGain.gain.exponentialRampToValueAtTime(0.001, now + 0.024);
+        tap.connect(tapGain);
+        tapGain.connect(ctx.destination);
+        tap.start(now);
+        tap.stop(now + 0.028);
+      }
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(now);
+      osc.stop(now + 0.07);
+    } catch (_) {}
+  }
+
   // 11. 야추 족보(4 of a Kind, 풀하우스, 스트레이트, 야추) 달성 시 알림 팡파르
   function playComboAnnouncement(isYacht = false) {
     if (_sfxMuted || _sfxVolume <= 0) return;
@@ -2214,6 +2346,9 @@ const Sound = (() => {
     playDing,
     playTick,
     playDiceAlign,
+    playDiceRattle,
+    playDicePour,
+    playDiceHit,
     playComboAnnouncement,
     playAlkkagiFlick,
     playAlkkagiHit,
