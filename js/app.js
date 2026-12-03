@@ -40,47 +40,60 @@
 
   const MAX_ROOM_CAPACITY = 5;
 
-  /* ── 🐾 동물 아바타 및 색상 팔레트 시스템 (커스텀 벡터 SVG 에셋) ── */
+  /* ── 🐾 동물 아바타 및 색상 팔레트 시스템 (캐주얼 단색 실루엣 벡터 에셋 24종) ── */
   const AVATAR_ICONS = [
-    'ga-avatar ga-av-shiba',
+    'ga-avatar ga-av-dog',
     'ga-avatar ga-av-cat',
-    'ga-avatar ga-av-bunny',
+    'ga-avatar ga-av-rabbit',
     'ga-avatar ga-av-bear',
     'ga-avatar ga-av-panda',
-    'ga-avatar ga-av-fox',
-    'ga-avatar ga-av-chick',
-    'ga-avatar ga-av-penguin',
-    'ga-avatar ga-av-frog',
-    'ga-avatar ga-av-tiger',
     'ga-avatar ga-av-koala',
-    'ga-avatar ga-av-hamster',
-    'ga-avatar ga-av-otter',
     'ga-avatar ga-av-sheep',
+    'ga-avatar ga-av-cow',
     'ga-avatar ga-av-pig',
-    'ga-avatar ga-av-lion',
-    'ga-avatar ga-av-capybara',
+    'ga-avatar ga-av-deer',
+    'ga-avatar ga-av-hippo',
+    'ga-avatar ga-av-elephant',
+    'ga-avatar ga-av-bird',
+    'ga-avatar ga-av-duck',
+    'ga-avatar ga-av-penguin',
     'ga-avatar ga-av-owl',
-    'ga-avatar ga-av-raccoon',
-    'ga-avatar ga-av-unicorn'
+    'ga-avatar ga-av-frog',
+    'ga-avatar ga-av-otter',
+    'ga-avatar ga-av-dolphin',
+    'ga-avatar ga-av-fish',
+    'ga-avatar ga-av-turtle',
+    'ga-avatar ga-av-unicorn',
+    'ga-avatar ga-av-dragon',
+    'ga-avatar ga-av-paw'
   ];
 
   const LEGACY_AVATAR_MAP = {
-    'fa-solid fa-dog': 'ga-avatar ga-av-shiba',
+    'fa-solid fa-dog': 'ga-avatar ga-av-dog',
     'fa-solid fa-cat': 'ga-avatar ga-av-cat',
     'fa-solid fa-frog': 'ga-avatar ga-av-frog',
-    'fa-solid fa-paw': 'ga-avatar ga-av-bear',
-    'fa-solid fa-fish': 'ga-avatar ga-av-penguin',
-    'fa-solid fa-dove': 'ga-avatar ga-av-chick',
+    'fa-solid fa-paw': 'ga-avatar ga-av-paw',
+    'fa-solid fa-fish': 'ga-avatar ga-av-fish',
+    'fa-solid fa-dove': 'ga-avatar ga-av-bird',
     'fa-solid fa-crow': 'ga-avatar ga-av-owl',
     'fa-solid fa-otter': 'ga-avatar ga-av-otter',
-    'fa-solid fa-dragon': 'ga-avatar ga-av-unicorn',
+    'fa-solid fa-dragon': 'ga-avatar ga-av-dragon',
     'fa-solid fa-horse': 'ga-avatar ga-av-unicorn',
-    'fa-solid fa-hippo': 'ga-avatar ga-av-pig',
-    'fa-solid fa-kiwi-bird': 'ga-avatar ga-av-chick',
-    'fa-solid fa-feather': 'ga-avatar ga-av-owl',
-    'fa-solid fa-spider': 'ga-avatar ga-av-raccoon',
-    'fa-solid fa-shield-cat': 'ga-avatar ga-av-tiger',
-    'fa-solid fa-bugs': 'ga-avatar ga-av-hamster'
+    'fa-solid fa-hippo': 'ga-avatar ga-av-hippo',
+    'fa-solid fa-kiwi-bird': 'ga-avatar ga-av-duck',
+    'fa-solid fa-feather': 'ga-avatar ga-av-bird',
+    'fa-solid fa-spider': 'ga-avatar ga-av-turtle',
+    'fa-solid fa-shield-cat': 'ga-avatar ga-av-cat',
+    'fa-solid fa-bugs': 'ga-avatar ga-av-rabbit',
+    'ga-avatar ga-av-shiba': 'ga-avatar ga-av-dog',
+    'ga-avatar ga-av-bunny': 'ga-avatar ga-av-rabbit',
+    'ga-avatar ga-av-fox': 'ga-avatar ga-av-deer',
+    'ga-avatar ga-av-chick': 'ga-avatar ga-av-bird',
+    'ga-avatar ga-av-tiger': 'ga-avatar ga-av-bear',
+    'ga-avatar ga-av-hamster': 'ga-avatar ga-av-rabbit',
+    'ga-avatar ga-av-lion': 'ga-avatar ga-av-bear',
+    'ga-avatar ga-av-capybara': 'ga-avatar ga-av-otter',
+    'ga-avatar ga-av-raccoon': 'ga-avatar ga-av-koala'
   };
 
   function _normalizeAvatarIcon(icon) {
@@ -1980,7 +1993,7 @@
 
     const avatarEl = $('home-user-avatar');
     if (avatarEl) {
-      avatarEl.innerHTML = `<i class="${_normalizeAvatarIcon(myAvatarIcon) || 'ga-avatar ga-av-shiba'}"></i>`;
+      avatarEl.innerHTML = `<i class="${_normalizeAvatarIcon(myAvatarIcon) || 'ga-avatar ga-av-dog'}"></i>`;
       avatarEl.style.background = myAvatarColor || '#38a169';
       if (typeof _applyAvatarFrame === 'function') _applyAvatarFrame(avatarEl, myAvatarFrame);
     }
@@ -2250,7 +2263,7 @@
             </div>
             <div class="shop-frame-preview">
               <div class="user-avatar ${item.frameClass || ''}" style="background:${myAvatarColor || '#38a169'};">
-                <i class="${_normalizeAvatarIcon(myAvatarIcon) || 'ga-avatar ga-av-shiba'}"></i>
+                <i class="${_normalizeAvatarIcon(myAvatarIcon) || 'ga-avatar ga-av-dog'}"></i>
               </div>
             </div>
             <div class="shop-item-desc">${_escapeHtml(item.desc || '')}</div>
@@ -2332,7 +2345,7 @@
             <!-- 실시간 미니 프리뷰 -->
             <div class="shop-card-preview ${themeClass}">
               <div class="shop-card-preview-avatar" style="background:${myAvatarColor || '#38a169'};">
-                <i class="${_normalizeAvatarIcon(myAvatarIcon) || 'ga-avatar ga-av-shiba'}"></i>
+                <i class="${_normalizeAvatarIcon(myAvatarIcon) || 'ga-avatar ga-av-dog'}"></i>
               </div>
               <span class="shop-card-preview-name ${myNicknameColor === 'rainbow' ? 'nickname-rainbow' : ''}" style="${myNicknameColor && myNicknameColor !== 'rainbow' ? `color:${myNicknameColor}; font-weight:800;` : ''}">
                 ${_escapeHtml(myNickname || '플레이어')}
@@ -3538,7 +3551,7 @@
       name: myNickname || '플레이어',
       nameColor: myNicknameColor || null,
       profileCard: myProfileCard || 'default',
-      avatarIcon: _normalizeAvatarIcon(myAvatarIcon) || 'ga-avatar ga-av-shiba',
+      avatarIcon: _normalizeAvatarIcon(myAvatarIcon) || 'ga-avatar ga-av-dog',
       avatarColor: myAvatarColor || '#38a169',
       avatarFrame: myAvatarFrame || 'default',
       chatBubble: myChatBubble || 'default',
@@ -3694,7 +3707,7 @@
       // 내 자신은 항상 실시간 로컬 최신 프로필로 렌더링 (새로고침 시 과거 잔여 데이터 노출 방지)
       const uname = isMe ? myNickname : (user.name || '플레이어');
       const unameColor = isMe ? myNicknameColor : (user.nameColor || '');
-      const uicon = isMe ? _normalizeAvatarIcon(myAvatarIcon) : (_normalizeAvatarIcon(user.avatarIcon) || 'ga-avatar ga-av-shiba');
+      const uicon = isMe ? _normalizeAvatarIcon(myAvatarIcon) : (_normalizeAvatarIcon(user.avatarIcon) || 'ga-avatar ga-av-dog');
       const ucolor = isMe ? myAvatarColor : (user.avatarColor || '#38a169');
       const ulevel = isMe ? myLevel : (user.level || 1);
       const tierClass = _getLevelTierClass(ulevel);
@@ -3961,7 +3974,7 @@
           const onlineUser = (_lastOnlineUsers || []).find(u => u && u.name === friend.name);
           const isOnline = !!onlineUser;
           const statusText = isOnline ? '접속 중 (로비)' : '오프라인';
-          const avatarIcon = _normalizeAvatarIcon((onlineUser && onlineUser.avatarIcon) || friend.avatarIcon) || 'ga-avatar ga-av-shiba';
+          const avatarIcon = _normalizeAvatarIcon((onlineUser && onlineUser.avatarIcon) || friend.avatarIcon) || 'ga-avatar ga-av-dog';
           const avatarColor = (onlineUser && onlineUser.avatarColor) || friend.avatarColor || '#38a169';
           const level = (onlineUser && onlineUser.level) || friend.level || 1;
           const nameColor = (onlineUser && onlineUser.nameColor) || friend.nameColor || '';
@@ -4610,7 +4623,7 @@
         id: 'lchat_' + Date.now() + '_' + Math.random().toString(36).substring(2, 7),
         name: myNickname || '플레이어',
         nameColor: myNicknameColor || null,
-        avatarIcon: _normalizeAvatarIcon(myAvatarIcon) || 'ga-avatar ga-av-shiba',
+        avatarIcon: _normalizeAvatarIcon(myAvatarIcon) || 'ga-avatar ga-av-dog',
         avatarColor: myAvatarColor || '#38a169',
         avatarFrame: myAvatarFrame || 'default',
         chatBubble: myChatBubble || 'default',
@@ -4701,7 +4714,7 @@
 
     const uname = msg.name || '플레이어';
     const unameColor = isMe ? myNicknameColor : (msg.nameColor || '');
-    const uicon = isMe ? _normalizeAvatarIcon(myAvatarIcon) : (_normalizeAvatarIcon(msg.avatarIcon) || 'ga-avatar ga-av-shiba');
+    const uicon = isMe ? _normalizeAvatarIcon(myAvatarIcon) : (_normalizeAvatarIcon(msg.avatarIcon) || 'ga-avatar ga-av-dog');
     const ucolor = isMe ? myAvatarColor : (msg.avatarColor || '#38a169');
     const ulevel = isMe ? myLevel : (typeof msg.level === 'number' ? msg.level : 1);
     const tierClass = _getLevelTierClass(ulevel);
@@ -5425,7 +5438,7 @@
 
     _pushHistory({ modal: 'profile' }, '#profile');
 
-    _tempSelectedIcon = _normalizeAvatarIcon(myAvatarIcon) || 'ga-avatar ga-av-shiba';
+    _tempSelectedIcon = _normalizeAvatarIcon(myAvatarIcon) || 'ga-avatar ga-av-dog';
     _tempSelectedColor = myAvatarColor;
 
     if ($('profile-input-nick')) {
@@ -5560,7 +5573,7 @@
     let val = $('profile-input-nick') ? $('profile-input-nick').value.trim() : '';
     if (!val) val = '익명';
     myNickname = val.slice(0, 6);
-    myAvatarIcon = _normalizeAvatarIcon(_tempSelectedIcon) || 'ga-avatar ga-av-shiba';
+    myAvatarIcon = _normalizeAvatarIcon(_tempSelectedIcon) || 'ga-avatar ga-av-dog';
     myAvatarColor = _tempSelectedColor || '#38a169';
 
     localStorage.setItem('arcade_nick', myNickname);
@@ -5863,7 +5876,7 @@
     myCoins = 0;
     myLevel = 1;
     myExp = 0;
-    _tempSelectedIcon = _normalizeAvatarIcon(myAvatarIcon) || 'ga-avatar ga-av-shiba';
+    _tempSelectedIcon = _normalizeAvatarIcon(myAvatarIcon) || 'ga-avatar ga-av-dog';
     _tempSelectedColor = myAvatarColor;
 
     localStorage.setItem('arcade_nick', myNickname);
@@ -6350,7 +6363,7 @@
     const tagEl = $('stats-user-tag');
     if (avEl) {
       avEl.style.background = avatarColor || '#38a169';
-      avEl.innerHTML = `<i class="${_normalizeAvatarIcon(avatarIcon) || 'ga-avatar ga-av-shiba'}"></i>`;
+      avEl.innerHTML = `<i class="${_normalizeAvatarIcon(avatarIcon) || 'ga-avatar ga-av-dog'}"></i>`;
       if (typeof _applyAvatarFrame === 'function') {
         _applyAvatarFrame(avEl, avatarFrame || (isMe ? myAvatarFrame : 'default'));
       }
@@ -7817,7 +7830,7 @@
 
       li.innerHTML = `
         <div class="player-avatar-wrap">
-          <div class="player-avatar ${frameClass}" style="background:${p.avatarColor || '#38a169'};"><i class="${_normalizeAvatarIcon(p.avatarIcon) || 'ga-avatar ga-av-shiba'}"></i></div>
+          <div class="player-avatar ${frameClass}" style="background:${p.avatarColor || '#38a169'};"><i class="${_normalizeAvatarIcon(p.avatarIcon) || 'ga-avatar ga-av-dog'}"></i></div>
           <span class="player-level-badge ${_getLevelTierClass(p.level || 1)}">${p.level || 1}</span>
         </div>
         <div class="player-meta">
@@ -8482,7 +8495,7 @@
       _applyProfileCardTheme(li, cardTheme);
 
       li.innerHTML = `
-        <div class="gsp-avatar ${frameClass}" style="background:${p.avatarColor || '#38a169'};"><i class="${_normalizeAvatarIcon(p.avatarIcon) || 'ga-avatar ga-av-shiba'}"></i></div>
+        <div class="gsp-avatar ${frameClass}" style="background:${p.avatarColor || '#38a169'};"><i class="${_normalizeAvatarIcon(p.avatarIcon) || 'ga-avatar ga-av-dog'}"></i></div>
         <div class="gsp-meta">
           <div class="gsp-name ${p.nameColor === 'rainbow' ? 'nickname-rainbow' : ''}" style="${p.nameColor && p.nameColor !== 'rainbow' ? `color:${p.nameColor}; font-weight:800;` : ''}">
             ${_escapeHtml(p.name)}
@@ -8535,7 +8548,7 @@
         _applyProfileCardTheme(li, cardTheme);
 
         li.innerHTML = `
-          <div class="gsp-avatar ${spFrameClass}" style="background:${sp.avatarColor || '#718096'}; opacity:0.85;"><i class="${_normalizeAvatarIcon(sp.avatarIcon) || 'ga-avatar ga-av-shiba'}"></i></div>
+          <div class="gsp-avatar ${spFrameClass}" style="background:${sp.avatarColor || '#718096'}; opacity:0.85;"><i class="${_normalizeAvatarIcon(sp.avatarIcon) || 'ga-avatar ga-av-dog'}"></i></div>
           <div class="gsp-meta">
             <div class="gsp-name ${sp.nameColor === 'rainbow' ? 'nickname-rainbow' : ''}" style="${sp.nameColor && sp.nameColor !== 'rainbow' ? `color:${sp.nameColor}; font-weight:800;` : ''}">
               ${_escapeHtml(sp.name)}

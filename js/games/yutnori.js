@@ -71,7 +71,7 @@ const YutnoriGame = (() => {
   ];
 
   const DEFAULT_ANIMAL_ICONS = [
-    'ga-avatar ga-av-shiba',
+    'ga-avatar ga-av-dog',
     'ga-avatar ga-av-cat',
     'ga-avatar ga-av-frog',
     'ga-avatar ga-av-otter'
@@ -1158,7 +1158,7 @@ const YutnoriGame = (() => {
         if (unplacedPieces.length === 0) {
           waitingListEl.innerHTML = '<span class="yut-waiting-empty"><i class="fa-solid fa-circle-check"></i> 모든 말이 판 위에 출전했습니다</span>';
         } else {
-          const avatarIcon = myPlayerData.avatarIcon || 'ga-avatar ga-av-shiba';
+          const avatarIcon = myPlayerData.avatarIcon || 'ga-avatar ga-av-dog';
           unplacedPieces.forEach(p => {
             const pEl = document.createElement('div');
             const isSelected = (_selectedPieceId === p.id);
@@ -1253,7 +1253,7 @@ const YutnoriGame = (() => {
 
     // 🌟 보드 위 말 렌더링 (숫자가 아닌 플레이어 프로필 동물 아이콘 렌더링)
     state.players.forEach(p => {
-      const avatarIcon = p.avatarIcon || 'ga-avatar ga-av-shiba';
+      const avatarIcon = p.avatarIcon || 'ga-avatar ga-av-dog';
       p.pieces.forEach(piece => {
         if (piece.node !== null && piece.node !== 'FINISH' && piece.stacked > 0) {
           const coords = BOARD_NODES[piece.node];
