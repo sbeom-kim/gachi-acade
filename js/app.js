@@ -324,6 +324,76 @@
       themeClass: 'pcard-theme-rainbow',
       price: 1500,
       icon: 'fa-solid fa-rainbow'
+    },
+    {
+      id: 'cloud-sky',
+      name: '구름 하늘',
+      themeClass: 'pcard-theme-cloud-sky',
+      price: 700,
+      icon: 'fa-solid fa-cloud'
+    },
+    {
+      id: 'black-stripe',
+      name: '검정 줄무늬',
+      themeClass: 'pcard-theme-black-stripe',
+      price: 700,
+      icon: 'fa-solid fa-grip-lines'
+    },
+    {
+      id: 'check-gingham',
+      name: '피크닉 체크',
+      themeClass: 'pcard-theme-check-gingham',
+      price: 800,
+      icon: 'fa-solid fa-table-cells'
+    },
+    {
+      id: 'polka-mint',
+      name: '민트 도트',
+      themeClass: 'pcard-theme-polka-mint',
+      price: 600,
+      icon: 'fa-solid fa-circle-dot'
+    },
+    {
+      id: 'butter-cream',
+      name: '버터 체크',
+      themeClass: 'pcard-theme-butter-cream',
+      price: 700,
+      icon: 'fa-solid fa-lemon'
+    },
+    {
+      id: 'peach-cloud',
+      name: '노을 구름',
+      themeClass: 'pcard-theme-peach-cloud',
+      price: 900,
+      icon: 'fa-solid fa-cloud-sun'
+    },
+    {
+      id: 'night-stars',
+      name: '별밤 구름',
+      themeClass: 'pcard-theme-night-stars',
+      price: 1000,
+      icon: 'fa-solid fa-cloud-moon'
+    },
+    {
+      id: 'wave-marine',
+      name: '마린 웨이브',
+      themeClass: 'pcard-theme-wave-marine',
+      price: 800,
+      icon: 'fa-solid fa-water'
+    },
+    {
+      id: 'confetti-party',
+      name: '파티 컨페티',
+      themeClass: 'pcard-theme-confetti-party',
+      price: 1200,
+      icon: 'fa-solid fa-gifts'
+    },
+    {
+      id: 'cherry-berry',
+      name: '체리 도트',
+      themeClass: 'pcard-theme-cherry-berry',
+      price: 1000,
+      icon: 'fa-solid fa-heart'
     }
   ];
 
