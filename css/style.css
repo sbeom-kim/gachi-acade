@@ -4292,13 +4292,13 @@ body {
 }
 
 .gsp-item.is-current-turn {
-  border: 2px solid var(--border-ink) !important;
-  box-shadow: 2.5px 2.5px 0 var(--green) !important;
+  border: 2.5px solid var(--green) !important;
+  box-shadow: 3px 3px 0 var(--green) !important;
   animation: none !important;
 }
 .gsp-item.is-current-turn:hover {
   transform: translate(-1.5px, -1.5px);
-  box-shadow: 3.5px 3.5px 0 var(--green) !important;
+  box-shadow: 4px 4px 0 var(--green) !important;
 }
 
 @keyframes turnCardBounce {
@@ -6703,13 +6703,10 @@ html, body {
     background: var(--bg-card) !important;
     border: 2px solid var(--border-ink) !important;
   }
+  .gsp-item.is-turn-active,
+  .gsp-item.is-current-turn,
   .gsp-item.is-turn-active:not([class*="pcard-theme-"]),
-  .gsp-item.is-current-turn:not([class*="pcard-theme-"]) {
-    border: 2.5px solid var(--green) !important;
-    background: var(--green-tint) !important;
-    box-shadow: 3px 3px 0 var(--green) !important;
-    animation: none !important;
-  }
+  .gsp-item.is-current-turn:not([class*="pcard-theme-"]),
   .gsp-item[class*="pcard-theme-"].is-turn-active,
   .gsp-item[class*="pcard-theme-"].is-current-turn {
     border: 2.5px solid var(--green) !important;
@@ -9695,16 +9692,11 @@ html, body {
   border-color: #07080d;
 }
 
-[data-theme="dark"] .gsp-item.is-current-turn:not([class*="pcard-theme-"]) {
-  background: var(--green-tint) !important;
-  border-color: #07080d !important;
-  box-shadow: 2.5px 2.5px 0 var(--green) !important;
-  animation: none !important;
-}
-
+[data-theme="dark"] .gsp-item.is-current-turn,
+[data-theme="dark"] .gsp-item.is-current-turn:not([class*="pcard-theme-"]),
 [data-theme="dark"] .gsp-item.is-current-turn[class*="pcard-theme-"] {
-  border: 2px solid #07080d !important;
-  box-shadow: 2.5px 2.5px 0 var(--green) !important;
+  border: 2.5px solid var(--green) !important;
+  box-shadow: 3px 3px 0 var(--green) !important;
   animation: none !important;
 }
 
@@ -14258,12 +14250,10 @@ html, body {
     background: #2c3347 !important;
     box-shadow: var(--shadow-ink-xs) !important;
   }
+  [data-theme="dark"] .gsp-item.is-turn-active,
+  [data-theme="dark"] .gsp-item.is-current-turn,
   [data-theme="dark"] .gsp-item.is-turn-active:not([class*="pcard-theme-"]),
-  [data-theme="dark"] .gsp-item.is-current-turn:not([class*="pcard-theme-"]) {
-    border: 2.5px solid var(--green) !important;
-    background: var(--green-tint) !important;
-    box-shadow: 3px 3px 0 var(--green) !important;
-  }
+  [data-theme="dark"] .gsp-item.is-current-turn:not([class*="pcard-theme-"]),
   [data-theme="dark"] .gsp-item[class*="pcard-theme-"].is-turn-active,
   [data-theme="dark"] .gsp-item[class*="pcard-theme-"].is-current-turn {
     border: 2.5px solid var(--green) !important;
@@ -15334,18 +15324,14 @@ html, body {
     border: 2px solid var(--border-ink) !important;
     box-shadow: var(--shadow-ink-xs) !important;
   }
-  /* 🌟 인게임 참가자: 내 순서(현재 턴) 강조 🌟 */
-  .gsp-item.is-current-turn:not([class*="pcard-theme-"]) {
-    border: 2px solid var(--border-ink) !important;
-    background: var(--green-tint) !important;
-    box-shadow: 2px 2px 0 var(--green) !important;
-  }
+  /* 🌟 인게임 참가자: 내 순서(현재 턴) 강조 — 테마 유무 무관 테두리·그림자만 포인트 통일 🌟 */
+  .gsp-item.is-current-turn,
+  .gsp-item.is-current-turn:not([class*="pcard-theme-"]),
   .gsp-item[class*="pcard-theme-"].is-current-turn {
-    border: 2.5px solid var(--border-ink) !important;
-    box-shadow: 2.5px 2.5px 0 var(--green) !important;
+    border: 2.5px solid var(--green) !important;
+    box-shadow: 3px 3px 0 var(--green) !important;
   }
   .gsp-item.is-current-turn .gsp-tag {
-    color: var(--green-deep) !important;
     font-weight: 800 !important;
   }
   .game-chat-panel {
@@ -15541,15 +15527,11 @@ html, body {
     background: var(--green-tint) !important;
     box-shadow: 2px 2px 0 var(--green) !important;
   }
-  [data-theme="dark"] .gsp-item.is-current-turn:not([class*="pcard-theme-"]) {
-    border: 2px solid #09090b !important;
-    background: var(--green-tint) !important;
-    box-shadow: 2px 2px 0 var(--green) !important;
-  }
-  [data-theme="dark"] .player-item[class*="pcard-theme-"].ready,
+  [data-theme="dark"] .gsp-item.is-current-turn,
+  [data-theme="dark"] .gsp-item.is-current-turn:not([class*="pcard-theme-"]),
   [data-theme="dark"] .gsp-item[class*="pcard-theme-"].is-current-turn {
-    border: 2.5px solid #09090b !important;
-    box-shadow: 2.5px 2.5px 0 var(--green) !important;
+    border: 2.5px solid var(--green) !important;
+    box-shadow: 3px 3px 0 var(--green) !important;
   }
 
   [data-theme="dark"] .chat-msg.other .chat-bubble {
@@ -15675,22 +15657,38 @@ html, body {
   display: none !important;
 }
 
-/* ── 🌟 방화면 & 게임화면: 프로필 카드 테마 착용자 준비완료 / 내 턴 테두리 100% 선명 보존 🌟 */
+/* ── 🌟 방화면 & 게임화면: 프로필 카드 테마 착용자·미착용자 동일하게 테두리·그림자만 포인트 색상 통일 🌟 */
 .player-item[class*="pcard-theme-"].ready,
 [data-theme="dark"] .player-item[class*="pcard-theme-"].ready {
   border: 2.5px solid var(--border-ink) !important;
   box-shadow: 2.5px 2.5px 0 var(--green) !important;
 }
+.gsp-item.is-turn-active,
 .gsp-item.is-current-turn,
+.gsp-item.is-turn-active:not([class*="pcard-theme-"]),
+.gsp-item.is-current-turn:not([class*="pcard-theme-"]),
+.gsp-item[class*="pcard-theme-"].is-turn-active,
 .gsp-item[class*="pcard-theme-"].is-current-turn,
+[data-theme="dark"] .gsp-item.is-turn-active,
 [data-theme="dark"] .gsp-item.is-current-turn,
+[data-theme="dark"] .gsp-item.is-turn-active:not([class*="pcard-theme-"]),
+[data-theme="dark"] .gsp-item.is-current-turn:not([class*="pcard-theme-"]),
+[data-theme="dark"] .gsp-item[class*="pcard-theme-"].is-turn-active,
 [data-theme="dark"] .gsp-item[class*="pcard-theme-"].is-current-turn {
   border: 2.5px solid var(--green) !important;
   box-shadow: 3px 3px 0 var(--green) !important;
 }
+.gsp-item.is-turn-active:hover,
 .gsp-item.is-current-turn:hover,
+.gsp-item.is-turn-active:not([class*="pcard-theme-"]):hover,
+.gsp-item.is-current-turn:not([class*="pcard-theme-"]):hover,
+.gsp-item[class*="pcard-theme-"].is-turn-active:hover,
 .gsp-item[class*="pcard-theme-"].is-current-turn:hover,
+[data-theme="dark"] .gsp-item.is-turn-active:hover,
 [data-theme="dark"] .gsp-item.is-current-turn:hover,
+[data-theme="dark"] .gsp-item.is-turn-active:not([class*="pcard-theme-"]):hover,
+[data-theme="dark"] .gsp-item.is-current-turn:not([class*="pcard-theme-"]):hover,
+[data-theme="dark"] .gsp-item[class*="pcard-theme-"].is-turn-active:hover,
 [data-theme="dark"] .gsp-item[class*="pcard-theme-"].is-current-turn:hover {
   transform: translate(-1.5px, -1.5px);
   box-shadow: 4px 4px 0 var(--green) !important;

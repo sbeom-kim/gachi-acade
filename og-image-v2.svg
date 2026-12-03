@@ -5,10 +5,9 @@
   <!-- 2. 메인 카드 프레임 (그림자 없이 깔끔한 검정 윤곽선) -->
   <rect x="70" y="58" width="1060" height="514" rx="36" fill="#ffffff" stroke="#111111" stroke-width="8"/>
 
-  <!-- 3. 중앙 메인 컨텐츠 -->
+  <!-- 3. 수직·수평 중앙 배치: 로고 배지 + '가치아케이드' 타이틀 -->
   <g transform="translate(600, 0)" text-anchor="middle">
-    <!-- 원래 로고 배지 (그림자 없음, 내부 선 없음, 외곽 윤곽선만) -->
-    <g transform="translate(-94, 106) scale(0.3671875)">
+    <g transform="translate(-94, 166) scale(0.3671875)">
       <rect x="36" y="36" width="440" height="440" rx="108" fill="#10b981" stroke="#111111" stroke-width="24"/>
       <g fill="#ffffff">
         <path d="M 248,112 Q 256,99 264,112 L 326,214 Q 333,226 319,226 L 193,226 Q 179,226 186,214 Z"/>
@@ -17,27 +16,13 @@
       </g>
     </g>
 
-    <!-- 메인 타이틀: 가치아케이드 -->
-    <text x="0" y="395"
+    <text x="0" y="448"
           fill="#111111"
           font-family="'Pretendard', 'Malgun Gothic', 'Apple SD Gothic Neo', sans-serif"
-          font-size="80"
+          font-size="84"
           font-weight="900"
           letter-spacing="-2px">
       가치아케이드
     </text>
-
-    <!-- 캐주얼 태그 필 (그림자 없이 깔끔한 윤곽선) -->
-    <g transform="translate(-210, 434)">
-      <rect x="0" y="0" width="420" height="54" rx="27" fill="#dcfce7" stroke="#111111" stroke-width="4.5"/>
-      <text x="210" y="36"
-            fill="#166534"
-            font-family="'Pretendard', 'Malgun Gothic', 'Apple SD Gothic Neo', sans-serif"
-            font-size="25"
-            font-weight="800"
-            letter-spacing="-0.5px">
-        18종 실시간 멀티플레이 웹게임
-      </text>
-    </g>
   </g>
 </svg>
