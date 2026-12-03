@@ -5,11 +5,11 @@
   <!-- 2. 메인 카드 프레임 (그림자 없이 깔끔한 검정 윤곽선) -->
   <rect x="70" y="58" width="1060" height="514" rx="36" fill="#ffffff" stroke="#111111" stroke-width="8"/>
 
-  <!-- 3. 수직·수평 중앙 배치: 로고 배지 + '가치아케이드' 타이틀 -->
+  <!-- 3. 수직·수평 중앙 배치: 로고 배지(내부 도형 얇은 검정 테두리 포함) + '가치아케이드' 타이틀 -->
   <g transform="translate(600, 0)" text-anchor="middle">
     <g transform="translate(-94, 166) scale(0.3671875)">
       <rect x="36" y="36" width="440" height="440" rx="108" fill="#10b981" stroke="#111111" stroke-width="24"/>
-      <g fill="#ffffff">
+      <g fill="#ffffff" stroke="#111111" stroke-width="8" stroke-linejoin="round" stroke-linecap="round">
         <path d="M 248,112 Q 256,99 264,112 L 326,214 Q 333,226 319,226 L 193,226 Q 179,226 186,214 Z"/>
         <circle cx="179" cy="324" r="66"/>
         <rect x="270" y="258" width="128" height="128" rx="26"/>

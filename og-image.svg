@@ -5,7 +5,7 @@
   <g transform="translate(600, 0)" text-anchor="middle">
     <g transform="translate(-94, 166) scale(0.3671875)">
       <rect x="36" y="36" width="440" height="440" rx="108" fill="#10b981" stroke="#111111" stroke-width="24"/>
-      <g fill="#ffffff">
+      <g fill="#ffffff" stroke="#111111" stroke-width="8" stroke-linejoin="round" stroke-linecap="round">
         <path d="M 248,112 Q 256,99 264,112 L 326,214 Q 333,226 319,226 L 193,226 Q 179,226 186,214 Z"/>
         <circle cx="179" cy="324" r="66"/>
         <rect x="270" y="258" width="128" height="128" rx="26"/>
