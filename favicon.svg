@@ -1,17 +1,52 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="100%" height="100%">
-  <!-- 캐주얼 잉크 팝 배지: 하드 오프셋 그림자 + 두꺼운 검정 잉크 테두리 + 단색 에메랄드(#10b981) -->
-  <rect x="52" y="52" width="432" height="432" rx="104" fill="#111111" stroke="#111111" stroke-width="26"/>
-  <rect x="26" y="26" width="432" height="432" rx="104" fill="#10b981" stroke="#111111" stroke-width="26"/>
+  <defs>
+    <clipPath id="ui-badge-clip">
+      <rect x="26" y="26" width="460" height="460" rx="134"/>
+    </clipPath>
+    <clipPath id="pad-body-clip">
+      <path d="M 256,184 C 308,184 342,174 366,180 C 402,190 426,232 426,284 C 426,336 402,366 368,364 C 342,362 328,334 306,318 C 290,306 274,306 256,306 C 238,306 222,306 206,318 C 184,334 170,362 144,364 C 110,366 86,336 86,284 C 86,232 110,190 146,180 C 170,174 204,184 256,184 Z"/>
+    </clipPath>
+  </defs>
 
-  <!-- 내부 세모·동그라미·네모 심볼 (잉크 오프셋 그림자 + 굵은 검정 외곽선) -->
-  <g transform="translate(10, 10)" fill="#111111" stroke="#111111" stroke-width="18" stroke-linejoin="round" stroke-linecap="round">
-    <polygon points="242,102 308,212 176,212"/>
-    <circle cx="165" cy="310" r="61"/>
-    <rect x="258" y="249" width="122" height="122" rx="24"/>
+  <!-- 1. 캐주얼 민트-에메랄드 스쿼클 배지 (우하단 딱딱한 먹그림자 제거) -->
+  <rect x="26" y="26" width="460" height="460" rx="134" fill="#10b981"/>
+  <g clip-path="url(#ui-badge-clip)">
+    <!-- 상단 부드러운 햇살 하이라이트 -->
+    <ellipse cx="256" cy="94" rx="280" ry="150" fill="#34d399" opacity="0.55"/>
+    <!-- 하단 미세 입체 림 -->
+    <path d="M 0,432 Q 256,470 512,432 L 512,512 L 0,512 Z" fill="#059669" opacity="0.45"/>
   </g>
-  <g fill="#ffffff" stroke="#111111" stroke-width="18" stroke-linejoin="round" stroke-linecap="round">
-    <polygon points="242,102 308,212 176,212"/>
-    <circle cx="165" cy="310" r="61"/>
-    <rect x="258" y="249" width="122" height="122" rx="24"/>
+  <rect x="26" y="26" width="460" height="460" rx="134" fill="none" stroke="#141821" stroke-width="20"/>
+
+  <!-- 2. 상단 아케이드 스파클 별 & 경쾌한 도트 -->
+  <path d="M 256,74 C 259,98 264,103 288,106 C 264,109 259,114 256,138 C 253,114 248,109 224,106 C 248,103 253,98 256,74 Z" fill="#fde047" stroke="#141821" stroke-width="10" stroke-linejoin="round"/>
+  <circle cx="176" cy="118" r="11" fill="#fde047" stroke="#141821" stroke-width="7"/>
+  <circle cx="336" cy="118" r="11" fill="#fb7185" stroke="#141821" stroke-width="7"/>
+
+  <!-- 3. 포동한 캐주얼 게임패드 캐릭터 본체 -->
+  <g>
+    <path d="M 256,184 C 308,184 342,174 366,180 C 402,190 426,232 426,284 C 426,336 402,366 368,364 C 342,362 328,334 306,318 C 290,306 274,306 256,306 C 238,306 222,306 206,318 C 184,334 170,362 144,364 C 110,366 86,336 86,284 C 86,232 110,190 146,180 C 170,174 204,184 256,184 Z" fill="#ffffff"/>
+    <g clip-path="url(#pad-body-clip)">
+      <path d="M 70,308 Q 256,282 442,308 L 442,380 L 70,380 Z" fill="#e2f2ed"/>
+    </g>
+    <path d="M 256,184 C 308,184 342,174 366,180 C 402,190 426,232 426,284 C 426,336 402,366 368,364 C 342,362 328,334 306,318 C 290,306 274,306 256,306 C 238,306 222,306 206,318 C 184,334 170,362 144,364 C 110,366 86,336 86,284 C 86,232 110,190 146,180 C 170,174 204,184 256,184 Z" fill="none" stroke="#141821" stroke-width="16" stroke-linejoin="round"/>
+
+    <!-- 좌측 골드 옐로우 십자 D-패드 -->
+    <path d="M 149,213 L 171,213 Q 176,213 176,218 L 176,235 L 193,235 Q 198,235 198,240 L 198,262 Q 198,267 193,267 L 176,267 L 176,284 Q 176,289 171,289 L 149,289 Q 144,289 144,284 L 144,267 L 127,267 Q 122,267 122,262 L 122,240 Q 122,235 127,235 L 144,235 L 144,218 Q 144,213 149,213 Z" fill="#facc15" stroke="#141821" stroke-width="10" stroke-linejoin="round"/>
+
+    <!-- 우측 캔디 액션 버튼 (스카이 + 코랄) -->
+    <circle cx="358" cy="228" r="22" fill="#38bdf8" stroke="#141821" stroke-width="10"/>
+    <circle cx="352" cy="221" r="5" fill="#ffffff" opacity="0.85"/>
+    <circle cx="324" cy="268" r="22" fill="#fb7185" stroke="#141821" stroke-width="10"/>
+    <circle cx="318" cy="261" r="5" fill="#ffffff" opacity="0.85"/>
+
+    <!-- 중앙 스마일 아케이드 표정 -->
+    <rect x="223" y="220" width="16" height="24" rx="8" fill="#141821"/>
+    <circle cx="228" cy="227" r="3.5" fill="#ffffff"/>
+    <rect x="273" y="220" width="16" height="24" rx="8" fill="#141821"/>
+    <circle cx="278" cy="227" r="3.5" fill="#ffffff"/>
+    <ellipse cx="215" cy="252" rx="10" ry="6" fill="#fda4af" opacity="0.9"/>
+    <ellipse cx="297" cy="252" rx="10" ry="6" fill="#fda4af" opacity="0.9"/>
+    <path d="M 240,254 Q 256,271 272,254" fill="none" stroke="#141821" stroke-width="9" stroke-linecap="round"/>
   </g>
 </svg>

@@ -1013,7 +1013,7 @@ const CatchmindGame = (() => {
 
         <div class="cm-canvas-card card" style="position:relative;">
           <!-- 컬러 휠 팔레트 팝업 -->
-          <div id="cm-color-popup" style="display:none; position:absolute; z-index:9999; background:var(--bg-card); border-radius:16px; border:2.5px solid var(--border-ink); padding:16px; box-shadow:var(--shadow-ink-lg); flex-direction:column; align-items:center; gap:12px; left:8px; top:58px;">
+          <div id="cm-color-popup" style="display:none; position:absolute; z-index:9999; background:var(--bg-card); border-radius:16px; border:2.5px solid var(--border-ink); padding:16px; box-shadow:var(--shadow-clean-modal); flex-direction:column; align-items:center; gap:12px; left:8px; top:58px;">
             <div style="font-size:0.85rem;font-weight:800;color:var(--t1);">🎨 색상 선택</div>
             <canvas id="cm-color-wheel" width="180" height="180" style="border-radius:50%;border:2px solid var(--border-ink);cursor:crosshair;display:block;"></canvas>
             <div style="display:flex;align-items:center;gap:10px;width:100%;">

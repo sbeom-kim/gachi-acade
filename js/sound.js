@@ -1939,6 +1939,134 @@ const Sound = (() => {
     } catch (_) {}
   }
 
+  // 컬러원(UNO) 카드 내기 & '원!' 외치기 효과음
+  function playCardPlay(value = '', isRemote = false) {
+    if (_sfxMuted || _sfxVolume <= 0) return;
+    const ctx = _getCtx();
+    if (!ctx) return;
+    try {
+      const now = ctx.currentTime;
+      const gainScale = (isRemote ? 0.65 : 1.0) * _sfxVolume;
+
+      // 1) 카드 스냅 노이즈 (손에서 테이블로 착지감)
+      const noise = _getNoiseBuffer(ctx);
+      if (noise) {
+        const nSrc = ctx.createBufferSource();
+        nSrc.buffer = noise;
+        const bp = ctx.createBiquadFilter();
+        bp.type = 'bandpass';
+        bp.frequency.setValueAtTime(isRemote ? 1700 : 2250, now);
+        bp.frequency.exponentialRampToValueAtTime(760, now + 0.055);
+        bp.Q.value = 1.4;
+        const ng = ctx.createGain();
+        ng.gain.setValueAtTime(0.14 * gainScale, now);
+        ng.gain.exponentialRampToValueAtTime(0.0001, now + 0.065);
+        nSrc.connect(bp);
+        bp.connect(ng);
+        ng.connect(ctx.destination);
+        nSrc.start(now);
+        nSrc.stop(now + 0.07);
+      }
+
+      // 2) 카드 성격별 톤 악센트
+      if (value === 'wild' || value === 'wild4') {
+        const notes = value === 'wild4' ? [523.25, 659.25, 783.99, 1046.5] : [523.25, 783.99, 1046.5];
+        notes.forEach((f, idx) => {
+          const t = now + idx * 0.036;
+          const osc = ctx.createOscillator();
+          const g = ctx.createGain();
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(f, t);
+          g.gain.setValueAtTime(0.0001, t);
+          g.gain.linearRampToValueAtTime(0.12 * gainScale, t + 0.008);
+          g.gain.exponentialRampToValueAtTime(0.0001, t + 0.14);
+          osc.connect(g);
+          g.connect(ctx.destination);
+          osc.start(t);
+          osc.stop(t + 0.15);
+        });
+      } else if (value === 'draw2') {
+        [440, 311.13].forEach((f, idx) => {
+          const t = now + idx * 0.055;
+          const osc = ctx.createOscillator();
+          const g = ctx.createGain();
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(f, t);
+          g.gain.setValueAtTime(0.0001, t);
+          g.gain.linearRampToValueAtTime(0.14 * gainScale, t + 0.008);
+          g.gain.exponentialRampToValueAtTime(0.0001, t + 0.12);
+          osc.connect(g);
+          g.connect(ctx.destination);
+          osc.start(t);
+          osc.stop(t + 0.13);
+        });
+      } else if (value === 'reverse') {
+        const osc = ctx.createOscillator();
+        const g = ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(493.88, now);
+        osc.frequency.exponentialRampToValueAtTime(740, now + 0.055);
+        osc.frequency.exponentialRampToValueAtTime(440, now + 0.11);
+        g.gain.setValueAtTime(0.0001, now);
+        g.gain.linearRampToValueAtTime(0.13 * gainScale, now + 0.008);
+        g.gain.exponentialRampToValueAtTime(0.0001, now + 0.12);
+        osc.connect(g);
+        g.connect(ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.13);
+      } else if (value === 'skip') {
+        const osc = ctx.createOscillator();
+        const g = ctx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(640, now);
+        osc.frequency.exponentialRampToValueAtTime(240, now + 0.085);
+        g.gain.setValueAtTime(0.0001, now);
+        g.gain.linearRampToValueAtTime(0.14 * gainScale, now + 0.006);
+        g.gain.exponentialRampToValueAtTime(0.0001, now + 0.095);
+        osc.connect(g);
+        g.connect(ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.105);
+      } else {
+        const osc = ctx.createOscillator();
+        const g = ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(480, now);
+        osc.frequency.exponentialRampToValueAtTime(340, now + 0.055);
+        g.gain.setValueAtTime(0.0001, now);
+        g.gain.linearRampToValueAtTime(0.09 * gainScale, now + 0.005);
+        g.gain.exponentialRampToValueAtTime(0.0001, now + 0.065);
+        osc.connect(g);
+        g.connect(ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.075);
+      }
+    } catch (_) {}
+  }
+
+  function playUnoShout() {
+    if (_sfxMuted || _sfxVolume <= 0) return;
+    const ctx = _getCtx();
+    if (!ctx) return;
+    try {
+      const now = ctx.currentTime;
+      [587.33, 880, 1174.66].forEach((f, idx) => {
+        const t = now + idx * 0.05;
+        const osc = ctx.createOscillator();
+        const g = ctx.createGain();
+        osc.type = idx === 2 ? 'triangle' : 'sine';
+        osc.frequency.setValueAtTime(f, t);
+        g.gain.setValueAtTime(0.0001, t);
+        g.gain.linearRampToValueAtTime((idx === 2 ? 0.19 : 0.14) * _sfxVolume, t + 0.01);
+        g.gain.exponentialRampToValueAtTime(0.0001, t + 0.24);
+        osc.connect(g);
+        g.connect(ctx.destination);
+        osc.start(t);
+        osc.stop(t + 0.26);
+      });
+    } catch (_) {}
+  }
+
   function playWinSound() {
     playWin();
   }
@@ -2006,7 +2134,9 @@ const Sound = (() => {
     playTileInvalid,
     playTileCommit,
     playTurnNotify,
-    playTimerUrgent
+    playTimerUrgent,
+    playCardPlay,
+    playUnoShout
   };
 })();
 

@@ -24,6 +24,7 @@
     blackjack:   { module: BlackjackGame,   title: '블랙잭',        maxPlayers: 5, isTurnBased: true },
     codebreaker: { module: CodeBreakerGame, title: '코드 브레이커', maxPlayers: 4, isTurnBased: true },
     tilerummy:   { module: TileRummyGame,   title: '타일 러미',     maxPlayers: 4, isTurnBased: true },
+    colorone:    { module: ColorOneGame,    title: '컬러원',        maxPlayers: 6, isTurnBased: true },
   };
 
   // 끝말잇기 첫 단어 랜덤 풀
@@ -1862,7 +1863,7 @@
       progressBonus = 25;
     } else if (gameKey === 'wordchain') {
       progressBonus = 20;
-    } else if (gameKey === 'gomoku' || gameKey === 'chess' || gameKey === 'janggi' || gameKey === 'codebreaker' || gameKey === 'tilerummy') {
+    } else if (gameKey === 'gomoku' || gameKey === 'chess' || gameKey === 'janggi' || gameKey === 'codebreaker' || gameKey === 'tilerummy' || gameKey === 'colorone') {
       progressBonus = 22;
     } else if (gameKey === 'othello' || gameKey === 'connect4') {
       progressBonus = 18;
@@ -5943,7 +5944,8 @@
     minesweeper: { title: '지뢰찾기', icon: 'fa-solid fa-bomb' },
     blackjack: { title: '블랙잭', icon: 'fa-solid fa-diamond' },
     codebreaker: { title: '코드 브레이커', icon: 'fa-solid fa-key' },
-    tilerummy: { title: '타일 러미', icon: 'fa-solid fa-layer-group' }
+    tilerummy: { title: '타일 러미', icon: 'fa-solid fa-layer-group' },
+    colorone: { title: '컬러원', icon: 'fa-solid fa-swatchbook' }
   };
 
   function _createEmptyStats() {
@@ -9028,6 +9030,13 @@
       tag: '2~4인 • 숫자 조합',
       tagClass: 'tag-multi',
       desc: '4색 1~13 숫자 타일과 와일드(★)를 그룹·런으로 조합해 내 타일을 가장 먼저 모두 내려놓는 두뇌 보드게임입니다. 최초 30점 등록 후 자유로운 테이블 분할과 재배열을 즐길 수 있습니다.'
+    },
+    colorone: {
+      title: '컬러원',
+      icon: 'fa-solid fa-swatchbook',
+      tag: '2~6인 • 108장 카드 배틀',
+      tagClass: 'tag-multi',
+      desc: '같은 색 또는 같은 숫자·기호 카드를 내며 손패를 가장 먼저 비우는 2~6인 실시간 카드 배틀입니다. 스킵·리버스·+2·와일드(+4 블러핑 챌린지)와 마지막 한 장 "원!" 외치기·잡기까지 정통 108장 룰을 지원합니다.'
     }
   };
 
