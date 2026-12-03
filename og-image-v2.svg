@@ -2,26 +2,18 @@
   <!-- 1. 배경: 캐주얼 스케치북 크림 (#f6f4ec) -->
   <rect width="1200" height="630" fill="#f6f4ec"/>
 
-  <!-- 2. 메인 카드 프레임 (두꺼운 검정 잉크 테두리 + 하드 오프셋 그림자) -->
-  <rect x="80" y="68" width="1060" height="510" rx="36" fill="#111111"/>
-  <rect x="64" y="52" width="1060" height="510" rx="36" fill="#ffffff" stroke="#111111" stroke-width="10"/>
+  <!-- 2. 메인 카드 프레임 (그림자 없이 깔끔한 검정 윤곽선) -->
+  <rect x="70" y="58" width="1060" height="514" rx="36" fill="#ffffff" stroke="#111111" stroke-width="8"/>
 
   <!-- 3. 중앙 메인 컨텐츠 -->
-  <g transform="translate(594, 0)" text-anchor="middle">
-    <!-- 캐주얼 잉크 팝 아이콘 뱃지 (200x200) -->
-    <g transform="translate(-100, 102)">
-      <rect x="12" y="12" width="188" height="188" rx="46" fill="#111111" stroke="#111111" stroke-width="10"/>
-      <rect x="0" y="0" width="188" height="188" rx="46" fill="#10b981" stroke="#111111" stroke-width="10"/>
-
-      <g transform="translate(4, 4)" fill="#111111" stroke="#111111" stroke-width="7.5" stroke-linejoin="round" stroke-linecap="round">
-        <polygon points="94,35 123,83 65,83"/>
-        <circle cx="60" cy="126" r="26.5"/>
-        <rect x="101" y="99" width="53" height="53" rx="11"/>
-      </g>
-      <g fill="#ffffff" stroke="#111111" stroke-width="7.5" stroke-linejoin="round" stroke-linecap="round">
-        <polygon points="94,35 123,83 65,83"/>
-        <circle cx="60" cy="126" r="26.5"/>
-        <rect x="101" y="99" width="53" height="53" rx="11"/>
+  <g transform="translate(600, 0)" text-anchor="middle">
+    <!-- 원래 로고 배지 (그림자 없음, 내부 선 없음, 외곽 윤곽선만) -->
+    <g transform="translate(-94, 106) scale(0.3671875)">
+      <rect x="36" y="36" width="440" height="440" rx="108" fill="#10b981" stroke="#111111" stroke-width="24"/>
+      <g fill="#ffffff">
+        <path d="M 248,112 Q 256,99 264,112 L 326,214 Q 333,226 319,226 L 193,226 Q 179,226 186,214 Z"/>
+        <circle cx="179" cy="324" r="66"/>
+        <rect x="270" y="258" width="128" height="128" rx="26"/>
       </g>
     </g>
 
@@ -35,17 +27,16 @@
       가치아케이드
     </text>
 
-    <!-- 캐주얼 잉크 팝 태그 필 -->
-    <g transform="translate(-195, 434)">
-      <rect x="4" y="4" width="390" height="54" rx="27" fill="#111111"/>
-      <rect x="0" y="0" width="390" height="54" rx="27" fill="#dcfce7" stroke="#111111" stroke-width="5"/>
-      <text x="195" y="36"
+    <!-- 캐주얼 태그 필 (그림자 없이 깔끔한 윤곽선) -->
+    <g transform="translate(-210, 434)">
+      <rect x="0" y="0" width="420" height="54" rx="27" fill="#dcfce7" stroke="#111111" stroke-width="4.5"/>
+      <text x="210" y="36"
             fill="#166534"
             font-family="'Pretendard', 'Malgun Gothic', 'Apple SD Gothic Neo', sans-serif"
             font-size="25"
             font-weight="800"
             letter-spacing="-0.5px">
-        15종 실시간 멀티플레이 웹게임
+        18종 실시간 멀티플레이 웹게임
       </text>
     </g>
   </g>
