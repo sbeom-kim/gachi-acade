@@ -242,6 +242,19 @@ const YachtDice3D = (() => {
     return _quatFromMat3(m00, m01, m02, m10, m11, m12, m20, m21, m22);
   }
 
+  // 기운 바구니(상·하단 림 외곽 반경 포함)의 로컬 최하단 Y 오프셋 계산 (바닥·테두리 관통 원천 방지)
+  function _computeCupMinLocalY(rx, rz) {
+    const uy = Math.abs(Math.cos(rx) * Math.cos(rz));
+    const sinTilt = Math.sqrt(Math.max(0, 1 - uy * uy));
+    const topRimH = CUP_H * 0.5 + 0.11;       // 0.86
+    const topRimR = (CUP_TOP_R - 0.03) + 0.11; // 2.12
+    const botBaseH = -CUP_H * 0.5;             // -0.75
+    const botBaseR = CUP_BOT_R + 0.05;         // 1.71
+    const yTopMin = topRimH * uy - topRimR * sinTilt;
+    const yBotMin = botBaseH * uy - botBaseR * sinTilt;
+    return Math.min(yTopMin, yBotMin);
+  }
+
   function _clampSpeed(vx, vy, vz, maxSpd) {
     const s = Math.hypot(vx, vy, vz);
     if (s > maxSpd && s > 1e-4) {
@@ -2094,45 +2107,44 @@ const YachtDice3D = (() => {
       } else if (phase === 'POURING' && pourAnim) {
         const elapsed = Math.max(0, now - pourAnim.startTime);
 
-        // 1) 바구니가 얌전히 기울어 주사위를 부은 뒤, 자연스럽게 화면 바깥으로 미끄러져 빠지는 연출 (580ms)
+        // 1) 바구니가 살짝 들리며 얌전히 기울어 주사위를 부은 뒤, 바닥·테두리에 닿지 않고 화면 바깥으로 자연스럽게 이탈
         const cs = pourAnim.cupStart;
         const pd = pourAnim.pourDir || { x: 0.35, z: 0.94 };
         const tiltDuration = 240;
         const exitDuration = 340;
         const totalCupMs = tiltDuration + exitDuration;
+        const maxTilt = 0.92;
 
         if (elapsed < totalCupMs) {
           cupGroup.visible = true;
           cupGroup.scale.set(1, 1, 1);
+          let px, py, pz, rx, rz;
           if (elapsed <= tiltDuration) {
             const p = elapsed / tiltDuration;
             const s = p * p * (3 - 2 * p);
-            cupGroup.position.set(
-              cs.x - pd.x * 0.55 * s,
-              cs.y + 0.16 * s,
-              cs.z - pd.z * 0.55 * s
-            );
-            cupGroup.rotation.set(
-              cs.rotX + pd.z * 1.10 * s,
-              0,
-              cs.rotZ - pd.x * 1.10 * s
-            );
+            px = cs.x - pd.x * 0.55 * s;
+            pz = cs.z - pd.z * 0.55 * s;
+            rx = cs.rotX + pd.z * maxTilt * s;
+            rz = cs.rotZ - pd.x * maxTilt * s;
+            py = cs.y + 0.68 * s;
           } else {
             const p = Math.min(1, (elapsed - tiltDuration) / exitDuration);
             const easeInOut = p < 0.5 ? 2 * p * p : 1 - Math.pow(-2 * p + 2, 2) / 2;
             const glide = 0.55 + easeInOut * 7.2;
-            cupGroup.position.set(
-              cs.x - pd.x * glide,
-              cs.y + 0.16 + easeInOut * 1.25,
-              cs.z - pd.z * glide
-            );
-            const tiltBack = 1.10 * (1 - easeInOut * 0.35);
-            cupGroup.rotation.set(
-              cs.rotX + pd.z * tiltBack,
-              0,
-              cs.rotZ - pd.x * tiltBack
-            );
+            const tiltBack = maxTilt * (1 - easeInOut * 0.35);
+            px = cs.x - pd.x * glide;
+            pz = cs.z - pd.z * glide;
+            rx = cs.rotX + pd.z * tiltBack;
+            rz = cs.rotZ - pd.x * tiltBack;
+            py = cs.y + 0.68 + easeInOut * 1.15;
           }
+          // 바닥(y=0) 및 외곽 월넛 테두리(최고 y=0.66) 절대 비관통·비접촉 안전 하한 클램프
+          const minLocalY = _computeCupMinLocalY(rx, rz);
+          const nearBorder = Math.abs(px) > (FELT_HALF_W - 2.15) || pz < (FELT_MIN_Z + 2.15) || pz > (FELT_MAX_Z - 2.15);
+          const safeFloorY = nearBorder ? 0.78 : 0.22;
+          py = Math.max(py, safeFloorY - minLocalY);
+          cupGroup.position.set(px, py, pz);
+          cupGroup.rotation.set(rx, 0, rz);
         } else {
           cupGroup.visible = false;
         }
@@ -2496,6 +2508,7 @@ const YachtDice3D = (() => {
     readTopFaceFromQuat,
     getRestQuatForFace,
     getShowcaseQuatForFace,
+    _computeCupMinLocalY,
     _FallbackPhysicsWorld,
     CONSTANTS: {
       STAGE_ASPECT,
