@@ -91,8 +91,8 @@
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
   <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
   <script src="js/i18n.js?v=2.1.0"></script>
-  <link rel="stylesheet" href="css/style.css?v=3.9.2" />
-  <link rel="stylesheet" href="css/games.css?v=3.6.0" />
+  <link rel="stylesheet" href="css/style.css?v=3.9.12" />
+  <link rel="stylesheet" href="css/games.css?v=3.9.12" />
 </head>
 <body>
 
@@ -1422,7 +1422,7 @@
           <div class="about-brand-info">
             <div class="about-title-row">
               <h4 class="about-app-name">GachiArcade</h4>
-              <span class="about-version-tag">v3.9.11</span>
+              <span class="about-version-tag">v3.9.12</span>
             </div>
           </div>
         </div>
@@ -1435,6 +1435,9 @@
           </div>
           <div class="settings-changelog-box" id="settings-changelog-box" style="height: 140px; overflow-y: auto;">
             <div class="changelog-entry current">
+              <span class="changelog-ver">[v3.9.12]</span> 브라우저 캐시로 이전 버전 스크립트·스타일이 유지되던 문제 해결 (index.html 내 codebreaker.js·style.css·games.css 캐시 버스팅 쿼리 갱신)
+            </div>
+            <div class="changelog-entry">
               <span class="changelog-ver">[v3.9.11]</span> 코드 브레이커 와일드(-) 타일 뽑기 시 배치 완료 전까지 상대 화면의 단계·덱 수·로그·사운드·타이머가 변경되지 않도록 차단해 조커 추론 방지
             </div>
             <div class="changelog-entry">
@@ -1962,7 +1965,7 @@
     <!-- 모달 푸터: 버전 표시 + 확인/닫기 버튼 -->
     <div class="settings-footer">
       <div class="settings-footer-info">
-        <span class="settings-version-badge">v3.9.11</span>
+        <span class="settings-version-badge">v3.9.12</span>
       </div>
       <button type="button" class="btn btn-primary btn-sm" id="btn-confirm-settings">
         <span data-i18n="settings.close">닫기</span>
@@ -2341,7 +2344,7 @@
 <script src="js/games/seotda.js?v=3.6.0"></script>
 <script src="js/games/minesweeper.js?v=3.2.0"></script>
 <script src="js/games/blackjack.js?v=3.6.0"></script>
-<script src="js/games/codebreaker.js?v=3.6.0"></script>
+<script src="js/games/codebreaker.js?v=3.9.12"></script>
 <script src="js/games/tilerummy.js?v=3.6.0"></script>
 <script src="js/games/colorone.js?v=3.6.0"></script>
 <script type="module" src="js/firebase.js"></script>
