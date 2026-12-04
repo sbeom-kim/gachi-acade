@@ -6,81 +6,41 @@
   <rect x="82" y="68" width="1048" height="506" rx="36" fill="#111111"/>
   <rect x="70" y="56" width="1048" height="506" rx="36" fill="#ffffff" stroke="#111111" stroke-width="8"/>
 
-  <!-- 카드 내부 상단 장식 도트 3개 (아케이드 윈도우 느낌) -->
-  <circle cx="122" cy="102" r="10" fill="#f43f5e" stroke="#111111" stroke-width="3.5"/>
-  <circle cx="154" cy="102" r="10" fill="#fbbf24" stroke="#111111" stroke-width="3.5"/>
-  <circle cx="186" cy="102" r="10" fill="#10b981" stroke="#111111" stroke-width="3.5"/>
+  <!-- 3. 카드 내부 양쪽 아케이드 도형 데코 -->
+  <circle cx="144" cy="146" r="18" fill="#fef3c7" stroke="#111111" stroke-width="4.5"/>
+  <path d="M 140,450 L 164,490 L 116,490 Z" transform="rotate(-14 140 474)" fill="#dbeafe" stroke="#111111" stroke-width="4.5" stroke-linejoin="round"/>
+  <rect x="1028" y="128" width="38" height="38" rx="9" transform="rotate(16 1047 147)" fill="#d1fae5" stroke="#111111" stroke-width="4.5"/>
+  <circle cx="1046" cy="472" r="17" fill="#ffe4e6" stroke="#111111" stroke-width="4.5"/>
 
-  <!-- 카드 내부 좌우 여백 아케이드 도형 데코 (여백 내 깔끔한 배치) -->
-  <circle cx="158" cy="240" r="16" fill="#fef3c7" stroke="#111111" stroke-width="4"/>
-  <path d="M 142,418 L 164,454 L 120,454 Z" transform="rotate(-14 142 440)" fill="#dbeafe" stroke="#111111" stroke-width="4" stroke-linejoin="round"/>
-  <rect x="1014" y="218" width="34" height="34" rx="8" transform="rotate(16 1031 235)" fill="#d1fae5" stroke="#111111" stroke-width="4"/>
-  <circle cx="1044" cy="436" r="15" fill="#ffe4e6" stroke="#111111" stroke-width="4"/>
-
-  <!-- 3. 상단 초대장 배지 (파란색 필 + 벡터 초대장 아이콘) -->
-  <g transform="translate(594, 114)">
-    <rect x="-132" y="-27" width="264" height="54" rx="27" fill="#4c6ef5" stroke="#111111" stroke-width="5"/>
-    <g transform="translate(-98, -13)">
-      <rect x="0" y="3" width="28" height="20" rx="4" fill="#ffffff" stroke="#111111" stroke-width="3"/>
-      <path d="M 2,5 L 14,14 L 26,5" fill="none" stroke="#111111" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
-    </g>
-    <text x="18" y="9"
-          fill="#ffffff"
-          text-anchor="middle"
-          font-family="'Pretendard', 'Malgun Gothic', 'Apple SD Gothic Neo', sans-serif"
-          font-size="25"
-          font-weight="900"
-          letter-spacing="0.2px">
-      방 초대 링크
-    </text>
-  </g>
-
-  <!-- 4. 브랜드 로고 배지 + 가치아케이드 타이틀 (수평 정중앙 배치) -->
-  <g transform="translate(594, 224)">
-    <g transform="translate(-214, -54) scale(0.2109375)">
-      <rect x="36" y="36" width="440" height="440" rx="108" fill="#10b981" stroke="#111111" stroke-width="26"/>
+  <!-- 4. 브랜드 로고 배지 + 가치아케이드 타이틀 (확대 · 수평 중앙 배치) -->
+  <g transform="translate(594, 220)">
+    <g transform="translate(-266, -66) scale(0.259)">
+      <rect x="36" y="36" width="440" height="440" rx="108" fill="#10b981" stroke="#111111" stroke-width="24"/>
       <g fill="#ffffff">
         <path d="M 248,112 Q 256,99 264,112 L 326,214 Q 333,226 319,226 L 193,226 Q 179,226 186,214 Z"/>
         <circle cx="179" cy="324" r="66"/>
         <rect x="270" y="258" width="128" height="128" rx="26"/>
       </g>
     </g>
-    <text x="-94" y="20"
+    <text x="-118" y="25"
           fill="#111111"
           text-anchor="start"
           font-family="'Pretendard', 'Malgun Gothic', 'Apple SD Gothic Neo', sans-serif"
-          font-size="58"
+          font-size="74"
           font-weight="900"
-          letter-spacing="-1.5px">
+          letter-spacing="-2px">
       가치아케이드
     </text>
   </g>
 
-  <!-- 5. 메인 초대 문구 -->
-  <text x="594" y="366"
+  <!-- 5. 메인 초대 문구 (남은 하단 공간을 활용해 크게 강조) -->
+  <text x="594" y="408"
         fill="#111111"
         text-anchor="middle"
         font-family="'Pretendard', 'Malgun Gothic', 'Apple SD Gothic Neo', sans-serif"
-        font-size="66"
+        font-size="82"
         font-weight="900"
-        letter-spacing="-2px">
+        letter-spacing="-2.5px">
     게임 방에 초대되었습니다!
   </text>
-
-  <!-- 6. 하단 CTA 버튼 (네오브루탈리즘 에메랄드 버튼) -->
-  <g transform="translate(594, 464)">
-    <rect x="-212" y="-32" width="430" height="70" rx="35" fill="#111111"/>
-    <rect x="-218" y="-37" width="430" height="70" rx="35" fill="#10b981" stroke="#111111" stroke-width="5"/>
-    <text x="-14" y="9"
-          fill="#ffffff"
-          text-anchor="middle"
-          font-family="'Pretendard', 'Malgun Gothic', 'Apple SD Gothic Neo', sans-serif"
-          font-size="30"
-          font-weight="900"
-          letter-spacing="-0.5px">
-      링크 눌러서 바로 입장하기
-    </text>
-    <path d="M 158,-2 L 178,-2 M 170,-10 L 180,-2 L 170,6"
-          fill="none" stroke="#ffffff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
-  </g>
 </svg>
