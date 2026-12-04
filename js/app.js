@@ -8298,10 +8298,12 @@
   function _getRoomInviteUrl(code) {
     const cleanCode = String(code || '').replace(/\s+/g, '').trim();
     if (!cleanCode || cleanCode === '——') return '';
-    const baseUrl = (window.location.origin && window.location.origin !== 'null')
+    const rawBase = (window.location.origin && window.location.origin !== 'null')
       ? (window.location.origin + window.location.pathname)
       : window.location.href.split('?')[0].split('#')[0];
-    return `${baseUrl}?room=${encodeURIComponent(cleanCode)}`;
+    let dirBase = rawBase.replace(/\/index\.html?$/i, '/');
+    if (!dirBase.endsWith('/')) dirBase += '/';
+    return `${dirBase}invite/?room=${encodeURIComponent(cleanCode)}`;
   }
 
   // 🌟 방 코드/초대 링크 복사 (방 화면 상단 방 코드 클릭 시 초대 링크 복사)

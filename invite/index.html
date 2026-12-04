@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>가치아케이드 - 게임 방 초대</title>
+  <meta name="description" content="친구가 가치아케이드 게임 방에 초대했습니다! 링크를 눌러 바로 참가해보세요." />
+  <meta name="robots" content="noindex, nofollow" />
+
+  <link rel="shortcut icon" href="https://gachiarcade.kro.kr/favicon.ico?v=3.1.1" />
+  <link rel="icon" type="image/svg+xml" href="https://gachiarcade.kro.kr/favicon.svg?v=3.1.1" />
+  <link rel="icon" type="image/png" sizes="192x192" href="https://gachiarcade.kro.kr/favicon.png?v=3.1.1" />
+  <link rel="apple-touch-icon" sizes="180x180" href="https://gachiarcade.kro.kr/favicon.png?v=3.1.1" />
+
+  <!-- 💬 카카오톡 & SNS 오픈그래프 (방 초대 링크 전용) -->
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="가치아케이드" />
+  <meta property="og:url" content="https://gachiarcade.kro.kr/invite/" />
+  <meta property="og:title" content="가치아케이드 - 게임 방에 초대되었습니다!" />
+  <meta property="og:description" content="링크를 눌러 친구의 게임 방에 바로 입장해보세요." />
+  <meta property="og:image" content="https://gachiarcade.kro.kr/og-image-v2.png?v=3.1.1" />
+  <meta property="og:image:secure_url" content="https://gachiarcade.kro.kr/og-image-v2.png?v=3.1.1" />
+  <meta property="og:image:type" content="image/png" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta property="og:image:alt" content="가치아케이드 방 초대" />
+  <meta property="og:locale" content="ko_KR" />
+
+  <!-- 🐦 트위터 카드 -->
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="가치아케이드 - 게임 방에 초대되었습니다!" />
+  <meta name="twitter:description" content="링크를 눌러 친구의 게임 방에 바로 입장해보세요." />
+  <meta name="twitter:image" content="https://gachiarcade.kro.kr/og-image-v2.png?v=3.1.1" />
+
+  <style>
+    body {
+      margin: 0;
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: #f6f4ec;
+      color: #2b2d42;
+      font-family: -apple-system, BlinkMacSystemFont, "Pretendard", "Segoe UI", sans-serif;
+      text-align: center;
+    }
+    .invite-box {
+      padding: 28px 24px;
+      border-radius: 16px;
+      background: #ffffff;
+      border: 2px solid #2b2d42;
+      box-shadow: 0 6px 0 rgba(43, 45, 66, 0.14);
+      max-width: 320px;
+      width: calc(100% - 40px);
+    }
+    .invite-box h1 {
+      margin: 0 0 8px;
+      font-size: 1.15rem;
+    }
+    .invite-box p {
+      margin: 0 0 16px;
+      font-size: 0.92rem;
+      color: #5c6078;
+    }
+    .invite-btn {
+      display: inline-block;
+      padding: 10px 18px;
+      border-radius: 10px;
+      background: #4c6ef5;
+      color: #ffffff;
+      text-decoration: none;
+      font-weight: 700;
+      font-size: 0.92rem;
+    }
+  </style>
+  <script>
+    (function () {
+      try {
+        var params = new URLSearchParams(window.location.search || '');
+        var room = (params.get('room') || '').replace(/\s+/g, '').trim();
+        var path = window.location.pathname || '/';
+        var basePath = path
+          .replace(/\/invite\/index\.html?$/i, '/')
+          .replace(/\/invite\/?$/i, '/');
+        if (!basePath.endsWith('/')) basePath += '/';
+        var target = basePath + (room ? ('?room=' + encodeURIComponent(room)) : '');
+        window.location.replace(target);
+      } catch (_) {
+        window.location.replace('../');
+      }
+    })();
+  </script>
+</head>
+<body>
+  <main class="invite-box">
+    <h1>가치아케이드 방 초대</h1>
+    <p>초대받은 방으로 이동하고 있습니다...</p>
+    <a class="invite-btn" id="invite-fallback-link" href="../">바로 입장하기</a>
+  </main>
+  <script>
+    (function () {
+      try {
+        var params = new URLSearchParams(window.location.search || '');
+        var room = (params.get('room') || '').replace(/\s+/g, '').trim();
+        var link = document.getElementById('invite-fallback-link');
+        if (link && room) link.href = '../?room=' + encodeURIComponent(room);
+      } catch (_) {}
+    })();
+  </script>
+</body>
+</html>
