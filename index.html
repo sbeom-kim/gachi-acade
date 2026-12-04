@@ -91,7 +91,7 @@
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
   <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
   <script src="js/i18n.js?v=2.1.0"></script>
-  <link rel="stylesheet" href="css/style.css?v=3.8.5" />
+  <link rel="stylesheet" href="css/style.css?v=3.9.2" />
   <link rel="stylesheet" href="css/games.css?v=3.6.0" />
 </head>
 <body>
@@ -716,7 +716,7 @@
       <span>로비로 나가기</span>
     </button>
     <div class="room-title">
-      <button type="button" class="room-code-badge" id="room-code-display" title="클릭하여 방 코드 복사">——</button>
+      <button type="button" class="room-code-badge" id="room-code-display" title="클릭하여 방 초대 링크 복사">——</button>
     </div>
     <div class="room-header-actions" style="display:flex; gap:8px;">
       <button class="btn-icon" id="btn-room-settings" title="환경설정">
@@ -1422,7 +1422,7 @@
           <div class="about-brand-info">
             <div class="about-title-row">
               <h4 class="about-app-name">GachiArcade</h4>
-              <span class="about-version-tag">v3.8.6</span>
+              <span class="about-version-tag">v3.9.4</span>
             </div>
           </div>
         </div>
@@ -1435,6 +1435,21 @@
           </div>
           <div class="settings-changelog-box" id="settings-changelog-box" style="height: 140px; overflow-y: auto;">
             <div class="changelog-entry current">
+              <span class="changelog-ver">[v3.9.4]</span> 윷놀이 윷 모임·투척 시작 속도 대폭 단축 및 가속 모션 개선
+            </div>
+            <div class="changelog-entry">
+              <span class="changelog-ver">[v3.9.3]</span> 방 화면 상단 방 코드 클릭 시 방 코드 대신 초대 링크(?room=코드) 복사 지원 및 초대 링크 자동 입장·프로필 동기화 보강
+            </div>
+            <div class="changelog-entry">
+              <span class="changelog-ver">[v3.9.2]</span> 윷놀이 게이지 낙 표시 제거 및 낙 확률 하향(최대 18%), 중앙 칸 목적지 배지 찌그러짐 버그 수정, 윷판을 한지 배경·라운딩 갈색 테두리·굵은 검정 선·큰 빨간 귀퉁이·중앙 태극문양·흰색 일반 칸 디자인으로 개편
+            </div>
+            <div class="changelog-entry">
+              <span class="changelog-ver">[v3.9.1]</span> 윷놀이 던지기 모션 개선: 윷가락들이 원래 자리에서 중앙 한 뭉치로 회오리치며 섞여 모인 뒤 부채꼴·3축 회전으로 사방에 자연스럽게 뿌려지도록 개선
+            </div>
+            <div class="changelog-entry">
+              <span class="changelog-ver">[v3.9.0]</span> 윷놀이 120Hz 3D 강체 물리 엔진(파워별 높이·속도·회전 차등 및 윷끼리 겹침 방지) 적용, 파워 80% 초과 구간 낙(판 밖 이탈) 규칙·게이지 위험 구간 표시·효과음 추가, 빽도 윷 평평한 면의 × 표식을 정중앙·동일 색상(#241005)으로 변경
+            </div>
+            <div class="changelog-entry">
               <span class="changelog-ver">[v3.8.6]</span> 실물 윷놀이 족보에 맞춰 둥근 등면(× × ×)=결과 1, 평평한 배면(민무늬·0번 빽도는 빨간 ×)=결과 0으로 앞뒤 방향·각인 배치 일치화 (도·개·걸·윷·모·빽도 100% 정상 판정)
             </div>
             <div class="changelog-entry">
@@ -1926,7 +1941,7 @@
     <!-- 모달 푸터: 버전 표시 + 확인/닫기 버튼 -->
     <div class="settings-footer">
       <div class="settings-footer-info">
-        <span class="settings-version-badge">v3.8.6</span>
+        <span class="settings-version-badge">v3.9.4</span>
       </div>
       <button type="button" class="btn btn-primary btn-sm" id="btn-confirm-settings">
         <span data-i18n="settings.close">닫기</span>
@@ -2285,7 +2300,7 @@
     console.error('[Rapier3D] 초기화 오류:', e);
   }
 </script>
-<script src="js/sound.js?v=3.3.0"></script>
+<script src="js/sound.js?v=3.9.0"></script>
 <script src="js/dict.js"></script>
 <script src="js/p2p.js"></script>
 <script src="js/games/gomoku.js?v=3.6.0"></script>
@@ -2298,8 +2313,8 @@
 <script src="js/games/apple.js?v=3.2.0"></script>
 <script src="js/games/typing.js?v=2.1.0"></script>
 <script src="js/games/catchmind.js?v=3.6.0"></script>
-<script src="js/games/yutnori-3d.js?v=3.8.6"></script>
-<script src="js/games/yutnori.js?v=3.8.5"></script>
+<script src="js/games/yutnori-3d.js?v=3.9.4"></script>
+<script src="js/games/yutnori.js?v=3.9.2"></script>
 <script src="js/games/yacht-dice3d.js?v=3.8.2"></script>
 <script src="js/games/yacht.js?v=3.7.0"></script>
 <script src="js/games/seotda.js?v=3.6.0"></script>
@@ -2312,7 +2327,7 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="js/supabase-config.js"></script>
 <script src="js/supabase.js"></script>
-<script src="js/app.js?v=3.6.0"></script>
+<script src="js/app.js?v=3.9.3"></script>
 
 </body>
 </html>

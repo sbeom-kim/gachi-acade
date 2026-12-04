@@ -60,7 +60,9 @@ const YutnoriGame = (() => {
     gae:    { name: '개',   steps: 2,  color: '#3182ce', bg: '#ebf8ff', isBonus: false },
     geol:   { name: '걸',   steps: 3,  color: '#805ad5', bg: '#faf5ff', isBonus: false },
     yut:    { name: '윷',   steps: 4,  color: '#dd6b20', bg: '#fffaf0', isBonus: true  },
-    mo:     { name: '모',   steps: 5,  color: '#d69e2e', bg: '#fffff0', isBonus: true  }
+    mo:     { name: '모',   steps: 5,  color: '#d69e2e', bg: '#fffff0', isBonus: true  },
+    // 낙: 윷가락이 판 밖으로 나간 무효 던지기 (이동 없음, 윷패 미적립)
+    nak:    { name: '낙',   steps: 0,  color: '#718096', bg: '#edf2f7', isBonus: false, isNak: true }
   };
 
   const PLAYER_THEMES = [
@@ -462,30 +464,57 @@ const YutnoriGame = (() => {
     return { sticks, key, flatCount };
   }
 
+  // 낙(판 밖 이탈) 판정: 파워가 높을수록 확률 상승 (80 초과부터). 결과 윷패와는 독립인 별도 CSPRNG 추첨
+  function _rollNakSticks(power) {
+    if (typeof window !== 'undefined' && window.YutNori3D && typeof window.YutNori3D.rollNakSticks === 'function') {
+      return window.YutNori3D.rollNakSticks(power);
+    }
+    const p = Number(power) || 0;
+    if (p <= 80) return [];
+    const chance = Math.min(1, (p - 80) / 20) * 0.18;
+    let r = Math.random();
+    if (typeof crypto !== 'undefined' && typeof crypto.getRandomValues === 'function' && typeof Uint32Array !== 'undefined') {
+      const buf = new Uint32Array(1);
+      crypto.getRandomValues(buf);
+      r = buf[0] / 4294967296;
+    }
+    return r < chance ? [Math.floor(Math.random() * 4)] : [];
+  }
+
   function _hostExecRoll(curPlayer, power) {
     if (_hostState.rollCountLeft <= 0) return;
 
     // 1. 암호학적 CSPRNG 난수 우선 결과 확정 (물리 조작·게이지 타이밍 치트 원천 차단)
+    //    파워는 던지는 모션만 바꾸며, 낙(판 밖 이탈)만 파워에 따라 확률 결정
+    const nakSticks = _rollNakSticks(power);
+    const isNak = nakSticks.length > 0;
     const outcome = _rollFairYutOutcome();
     const sticks = outcome.sticks;
-    const yutKey = outcome.key;
+    const yutKey = isNak ? 'nak' : outcome.key;
     const yutDef = YUT_DEFINITIONS[yutKey];
 
-    _hostState.yutQueue.push(yutKey);
-
-    if (yutDef.isBonus) {
-      _hostState.rollCountLeft = 1;
-      _hostState.bannerMessage = curPlayer.name + ': ' + yutDef.name + ' (한 번 더 던지세요!)';
-    } else {
+    if (isNak) {
+      // 낙: 이번 던지기는 무효. 이미 모아 둔 윷패는 그대로 유지하고 추가 던지기 기회는 소멸
       _hostState.rollCountLeft = 0;
-      _hostState.bannerMessage = curPlayer.name + ': ' + yutDef.name + ' (말을 선택하세요)';
+      _hostState.bannerMessage = curPlayer.name + ': 낙! 윷가락이 판 밖으로 나갔습니다.';
+    } else {
+      _hostState.yutQueue.push(yutKey);
+
+      if (yutDef.isBonus) {
+        _hostState.rollCountLeft = 1;
+        _hostState.bannerMessage = curPlayer.name + ': ' + yutDef.name + ' (한 번 더 던지세요!)';
+      } else {
+        _hostState.rollCountLeft = 0;
+        _hostState.bannerMessage = curPlayer.name + ': ' + yutDef.name + ' (말을 선택하세요)';
+      }
     }
 
+    const throwerIdx = _hostState.currentTurnIdx;
     const rollId = Date.now() + Math.floor(Math.random() * 1000);
     let simPayload = null;
     if (_yut3D) {
       _isRollingAnim = true;
-      simPayload = _yut3D.simulateThrow(sticks, power, _onThrowVisualFinished);
+      simPayload = _yut3D.simulateThrow(sticks, power, _onThrowVisualFinished, nakSticks);
     }
 
     _hostState.lastRoll = {
@@ -493,7 +522,9 @@ const YutnoriGame = (() => {
       name: yutDef.name,
       sticks: sticks,
       power: power,
+      playerIdx: throwerIdx,
       rollId: rollId,
+      nakSticks: nakSticks,
       throwFrames: simPayload ? simPayload.throwFrames : null,
       impactEvents: simPayload ? simPayload.impactEvents : null
     };
@@ -502,8 +533,23 @@ const YutnoriGame = (() => {
       _lastHandledRollId = rollId;
     }
 
-    _hostCheckAutoPassOrContinue(curPlayer);
+    if (isNak) {
+      if (_hostState.yutQueue.length === 0) {
+        _hostNextTurn(curPlayer.name + ': 낙! 턴이 넘어갑니다.');
+      } else {
+        _hostState.bannerMessage = curPlayer.name + ': 낙! 모아 둔 윷패로 말을 움직이세요.';
+        _hostCheckAutoPassOrContinue(curPlayer);
+      }
+    } else {
+      _hostCheckAutoPassOrContinue(curPlayer);
+    }
     _hostBroadcastState();
+
+    // 던지기 궤적(수십 KB)은 최초 1회 전송 후 상태에서 제거 (이후 상태 동기화 패킷 경량화)
+    if (_hostState.lastRoll) {
+      _hostState.lastRoll.throwFrames = null;
+      _hostState.lastRoll.impactEvents = null;
+    }
   }
 
   function _hostExecMovePiece(curPlayer, pieceId, yutIndex, targetDestNode) {
@@ -916,7 +962,13 @@ const YutnoriGame = (() => {
       '    <div class="yut-board-wrapper">',
       '      <div class="yut-board-surface" id="yut-board-surface">',
       '        <svg class="yut-board-svg" viewBox="0 0 100 100" preserveAspectRatio="none">',
-      '          <!-- 전통 윷판 외곽 바깥길 + 대각선 지름길 (단순·깔끔 구성) -->',
+      '          <!-- 은은한 전통 문양 배경 워터마크 -->',
+      '          <g class="yut-board-watermark" aria-hidden="true">',
+      '            <circle cx="50" cy="50" r="34" />',
+      '            <circle cx="50" cy="50" r="24" />',
+      '            <circle cx="50" cy="50" r="14" />',
+      '          </g>',
+      '          <!-- 전통 윷판 굵은 검정 외곽 바깥길 + 대각선 지름길 (단순·깔끔 구성) -->',
       '          <rect x="12" y="12" width="76" height="76" class="yut-grid-main-track" />',
       '          <line x1="88" y1="12" x2="12" y2="88" class="yut-grid-diag-track" />',
       '          <line x1="12" y1="12" x2="88" y2="88" class="yut-grid-diag-track" />',
@@ -987,6 +1039,14 @@ const YutnoriGame = (() => {
         nodeEl.id = 'yut-node-' + nodeKey;
         nodeEl.style.left = n.x + '%';
         nodeEl.style.top = n.y + '%';
+        if (n.isCenter) {
+          nodeEl.innerHTML = [
+            '<svg class="yut-taegeuk-svg" viewBox="0 0 100 100" aria-hidden="true">',
+            '  <circle cx="50" cy="50" r="50" fill="#1646c4" />',
+            '  <path d="M 0,50 A 50,50 0 0,1 100,50 A 25,25 0 0,0 50,50 A 25,25 0 0,1 0,50 Z" fill="#e12d2d" />',
+            '</svg>'
+          ].join('');
+        }
         nodesLayer.appendChild(nodeEl);
       });
     }
@@ -1181,20 +1241,24 @@ const YutnoriGame = (() => {
     const isMyTurn = _isCurrentTurnPlayer(curPlayer);
     const myPlayerData = _getMyPlayerData() || curPlayer;
 
-    // 1. 턴 인디케이터
+    // 1. 턴 인디케이터 (던지기 애니메이션 중에는 던진 플레이어를 유지해 결과 사전 스포일러 방지)
     const isDev = !!(_context && _context.isDevMode);
+    const displayTurnPlayer = (_isRollingAnim && state.lastRoll && typeof state.lastRoll.playerIdx === 'number' && state.players[state.lastRoll.playerIdx])
+      ? state.players[state.lastRoll.playerIdx]
+      : curPlayer;
+    const isDisplayTurnMine = _isCurrentTurnPlayer(displayTurnPlayer);
     const turnLabelEl = document.getElementById('yut-turn-label');
     const turnTextEl  = document.getElementById('yut-turn-text');
     if (turnLabelEl) {
-      turnLabelEl.className = 'turn-label ' + (isMyTurn ? 'my-turn' : 'opp-turn');
+      turnLabelEl.className = 'turn-label ' + (isDisplayTurnMine ? 'my-turn' : 'opp-turn');
     }
     if (turnTextEl) {
       if (isDev) {
-        turnTextEl.textContent = _isMe(curPlayer)
-          ? `내 턴 (${curPlayer.name})`
-          : `${curPlayer.name} 턴 (조작)`;
+        turnTextEl.textContent = _isMe(displayTurnPlayer)
+          ? `내 턴 (${displayTurnPlayer.name})`
+          : `${displayTurnPlayer.name} 턴 (조작)`;
       } else {
-        turnTextEl.textContent = isMyTurn ? '내 턴' : (curPlayer.name + ' 턴');
+        turnTextEl.textContent = isDisplayTurnMine ? '내 턴' : (displayTurnPlayer.name + ' 턴');
       }
     }
 
@@ -1250,14 +1314,16 @@ const YutnoriGame = (() => {
       }
     }
 
-    // 5. 윷가락 4개 상태 반영
+    // 5. 윷가락 4개 상태 반영 (2D 폴백)
     if (state.lastRoll && Array.isArray(state.lastRoll.sticks) && !_isRollingAnim) {
+      const nakList = Array.isArray(state.lastRoll.nakSticks) ? state.lastRoll.nakSticks : [];
       state.lastRoll.sticks.forEach((isRound, i) => {
         const stick = document.getElementById('stick-' + i);
         if (stick) {
           const isFlat = (isRound === 0);
           const isBackDo = (i === 0 && state.lastRoll.key === 'backdo' && isFlat);
-          stick.className = 'yut-stick-item ' + (isFlat ? 'is-flat' : 'is-round') + (isBackDo ? ' is-backdo' : '');
+          const isNakStick = nakList.includes(i);
+          stick.className = 'yut-stick-item ' + (isFlat ? 'is-flat' : 'is-round') + (isBackDo ? ' is-backdo' : '') + (isNakStick ? ' is-nak' : '');
         }
       });
     }
@@ -1266,7 +1332,8 @@ const YutnoriGame = (() => {
     const tokensBarEl = document.getElementById('yut-queue-tokens-bar');
     if (tokensBarEl) {
       tokensBarEl.innerHTML = '';
-      const displayQueue = _isRollingAnim ? state.yutQueue.slice(0, Math.max(0, state.yutQueue.length - 1)) : state.yutQueue;
+      const lastIsNak = !!(state.lastRoll && state.lastRoll.key === 'nak');
+      const displayQueue = (_isRollingAnim && !lastIsNak) ? state.yutQueue.slice(0, Math.max(0, state.yutQueue.length - 1)) : state.yutQueue;
       const qCount = displayQueue.length;
       const densityCls = qCount >= 7 ? ' is-dense-xs' : (qCount >= 5 ? ' is-dense-sm' : (qCount >= 4 ? ' is-dense-md' : ''));
       tokensBarEl.className = 'yut-queue-tokens-bar' + densityCls;

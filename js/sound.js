@@ -909,6 +909,25 @@ const Sound = (() => {
 
         osc.start(now);
         osc.stop(now + 0.26);
+      } else if (key === 'nak') {
+        // 낙 (윷가락이 판 밖으로 나간 아쉬운 하강음)
+        [392.0, 311.13, 233.08].forEach((freq, idx) => {
+          const start = now + idx * 0.12;
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(freq, start);
+          osc.frequency.exponentialRampToValueAtTime(freq * 0.88, start + 0.16);
+
+          gain.gain.setValueAtTime(0.2 * _sfxVolume, start);
+          gain.gain.exponentialRampToValueAtTime(0.001, start + 0.2);
+
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+
+          osc.start(start);
+          osc.stop(start + 0.22);
+        });
       } else {
         // 도 / 개 / 걸 (밝고 경쾌한 목탁/실로폰 차임)
         const stepsMap = { do: [523.25], gae: [523.25, 659.25], geol: [523.25, 659.25, 783.99] };

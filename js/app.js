@@ -814,7 +814,7 @@
     'Tip - 승리 시 지급되는 코인으로 상점에서 멋진 아이템을 살 수 있어요.',
     'Tip - 상점에서 프로필 카드와 닉네임 염색약을 구매해 나만의 개성을 뽐내보세요!',
     'Tip - 채팅창에 다양한 감정표현 이모지를 사용해 플레이어들과 소통해 보세요.',
-    'Tip - 상단 방 코드를 클릭하면 클립보드에 바로 복사되어 친구를 쉽게 초대할 수 있어요.',
+    'Tip - 상단 방 코드를 클릭하면 초대 링크가 복사되어 친구를 쉽게 초대할 수 있어요.',
     'Tip - 오목과 체스는 방장이 진영(흑/백/셔플)을 자유롭게 설정할 수 있어요.',
     'Tip - 끝말잇기와 캐치마인드는 방장이 게임 라운드 수를 1~20라운드까지 조절할 수 있어요.',
     'Tip - 대기실과 인게임 좌측 패널에서 플레이어를 클릭하면 프로필과 전적 통계를 볼 수 있어요.',
@@ -6275,6 +6275,24 @@
     _updateCoinsUI();
     _updateLevelUI();
     if (_isShopActive) _renderShopUI();
+
+    // 초대 링크 자동 입장 중 뒤늦게 클라우드 프로필이 로드된 경우 현재 방에도 프로필 반영
+    if (currentRoomCode && !isHostPlayer && typeof P2P !== 'undefined' && P2P.isConnected()) {
+      P2P.send({
+        type: 'guest_update_profile',
+        name: myNickname,
+        nameColor: myNicknameColor || null,
+        profileCard: myProfileCard || 'default',
+        avatarIcon: myAvatarIcon,
+        avatarColor: myAvatarColor,
+        avatarFrame: myAvatarFrame || 'default',
+        chatBubble: myChatBubble || 'default',
+        victoryEffect: myVictoryEffect || 'default',
+        level: myLevel,
+        exp: myExp,
+        stats: mergedStats
+      });
+    }
   }
 
   function _saveMyStats(stats) {
@@ -7280,6 +7298,8 @@
       }
 
     } else if (data.type === 'room_full') {
+      hideLoading();
+      currentRoomCode = '';
       showToast(data.message || '방이 가득 찼습니다.', 'error');
       P2P.destroy();
       showScreen('home');
@@ -8271,7 +8291,16 @@
     showScreen('home');
   }
 
-  // 🌟 방 코드 복사 (아이콘 시각 피드백 연동 및 룸 코드 클릭 복사)
+  function _getRoomInviteUrl(code) {
+    const cleanCode = String(code || '').replace(/\s+/g, '').trim();
+    if (!cleanCode || cleanCode === '——') return '';
+    const baseUrl = (window.location.origin && window.location.origin !== 'null')
+      ? (window.location.origin + window.location.pathname)
+      : window.location.href.split('?')[0].split('#')[0];
+    return `${baseUrl}?room=${encodeURIComponent(cleanCode)}`;
+  }
+
+  // 🌟 방 코드/초대 링크 복사 (방 화면 상단 방 코드 클릭 시 초대 링크 복사)
   const btnCopyRoom = $('btn-copy-room-code');
   if (btnCopyRoom) {
     btnCopyRoom.addEventListener('click', () => {
@@ -8281,7 +8310,13 @@
   const roomCodeDisplay = $('room-code-display');
   if (roomCodeDisplay) {
     roomCodeDisplay.addEventListener('click', () => {
-      _copyToClipboard(currentRoomCode, roomCodeDisplay);
+      if (isDevMode || currentRoomCode === '0000') {
+        showToast('개발자 모드(0000) 방은 초대 링크로 외부 입장이 불가합니다.', 'warn');
+        return;
+      }
+      const inviteUrl = _getRoomInviteUrl(currentRoomCode);
+      if (!inviteUrl) return;
+      _copyToClipboard(inviteUrl, roomCodeDisplay, '방 초대 링크가 복사되었습니다!');
     });
   }
   const btnCopyCode2 = $('btn-copy-code');
@@ -8300,10 +8335,11 @@
     });
   }
 
-  function _copyToClipboard(text, btnEl) {
+  function _copyToClipboard(text, btnEl, successMsg) {
     if (!text || text === '——') return;
+    const toastMsg = successMsg || ('방 코드가 복사되었습니다: ' + text);
     const onSuccess = () => {
-      showToast('방 코드가 복사되었습니다: ' + text, 'success');
+      showToast(toastMsg, 'success');
       if (btnEl) {
         const icon = btnEl.querySelector('i');
         if (icon) {
@@ -8320,12 +8356,12 @@
     if (navigator.clipboard) {
       navigator.clipboard.writeText(text)
         .then(onSuccess)
-        .catch(() => _fallbackCopy(text, onSuccess));
+        .catch(() => _fallbackCopy(text, onSuccess, toastMsg));
     } else {
-      _fallbackCopy(text, onSuccess);
+      _fallbackCopy(text, onSuccess, toastMsg);
     }
   }
-  function _fallbackCopy(text, onSuccess) {
+  function _fallbackCopy(text, onSuccess, toastMsg) {
     const ta = document.createElement('textarea');
     ta.value = text;
     ta.style.position = 'fixed';
@@ -8335,9 +8371,9 @@
     try {
       document.execCommand('copy');
       if (onSuccess) onSuccess();
-      else showToast('방 코드가 복사되었습니다: ' + text, 'success');
+      else showToast(toastMsg || ('방 코드가 복사되었습니다: ' + text), 'success');
     } catch (_) {
-      showToast('복사 실패. 코드를 직접 입력하세요.', 'error');
+      showToast('복사 실패. 방 코드를 직접 확인해 주세요.', 'error');
     }
     document.body.removeChild(ta);
   }
@@ -9524,11 +9560,15 @@
   try {
     const urlParams = new URLSearchParams(window.location.search);
     const roomParam = urlParams.get('room');
-    if (roomParam && roomParam.trim().length === 4) {
-      const cleanCode = roomParam.trim().toUpperCase();
+    const cleanCode = (roomParam || '').replace(/\s+/g, '').trim();
+    if (/^\d{4}$/.test(cleanCode)) {
       // URL 파라미터는 history.replaceState로 주소창에서 정리 (새로고침 시 루프 방지)
-      const cleanUrl = window.location.origin + window.location.pathname;
-      window.history.replaceState({ screen: 'home' }, document.title, cleanUrl);
+      const cleanUrl = (window.location.origin && window.location.origin !== 'null')
+        ? (window.location.origin + window.location.pathname)
+        : window.location.href.split('?')[0].split('#')[0];
+      if (window.history && window.history.replaceState) {
+        window.history.replaceState({ screen: 'home' }, document.title, cleanUrl);
+      }
 
       setTimeout(() => {
         showToast(`초대받은 방(${cleanCode})으로 입장을 시도합니다...`, 'info');

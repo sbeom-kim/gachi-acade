@@ -1,9 +1,10 @@
 /**
- * yutnori-3d.js - 전통 민속 윷놀이 리얼 3D 물리 윷 던지기 엔진 (v3.8.0)
+ * yutnori-3d.js - 전통 민속 윷놀이 리얼 3D 물리 윷 던지기 엔진 (v3.9.4)
  * - 암호학적 CSPRNG(crypto.getRandomValues + 기각 샘플링) 기반 난수 우선 결과 확정 후 3D 궤적 동기화
- * - Three.js r128 WebGL + Rapier3D WASM (미로드/오프라인 시 내장 3D 강체 폴백)
- * - 반원통(D형) 참나무/자작나무 윷가락 4개 (0번 빽도 전용 붉은 각인 포함) + 멍석 매트 무대
- * - 착지 시 겹침 방지 & 30fps 슬러프 보간(P2P 동일 궤적 재생 지원)
+ * - Three.js r128 WebGL + 내장 3D 강체 물리(120Hz 순차 임펄스·마찰·반발·캡슐 충돌)
+ * - 파워는 던지는 모션(높이·속도·회전)만 바꾸고, 결과는 난수 우선. 단 파워 80 초과 시 낙(판 밖 이탈) 확률 발생
+ * - 반원통(D형) 참나무/자작나무 윷가락 4개 (0번 빽도 전용 × 각인) + 멍석 매트 무대
+ * - 윷가락끼리 겹침 방지 & 30fps 보간(P2P 동일 궤적 재생 지원)
  */
 const YutNori3D = (() => {
   'use strict';
@@ -145,7 +146,7 @@ const YutNori3D = (() => {
     };
   }
 
-  // +Y_local = 둥근 등면(× × × 각인, 결과 1 / 60%), -Y_local = 평평한 배면(민무늬·0번 빽도 빨간 ×, 결과 0 / 40%)
+  // +Y_local = 둥근 등면(× × × 각인, 결과 1 / 60%), -Y_local = 평평한 배면(민무늬·0번 빽도 정중앙 ×, 결과 0 / 40%)
   function readStickFaceFromQuat(qx, qy, qz, qw) {
     const worldUp = _rotateVecByQuat([0, 1, 0], qx, qy, qz, qw);
     return worldUp[1] >= 0 ? 1 : 0;
@@ -198,188 +199,6 @@ const YutNori3D = (() => {
     const c2 = [p2[0] + d2x * t, p2[1] + d2y * t, p2[2] + d2z * t];
     const dx = c2[0] - c1[0], dy = c2[1] - c1[1], dz = c2[2] - c1[2];
     return { c1, c2, dx, dy, dz, dist: Math.hypot(dx, dy, dz) };
-  }
-
-  // 착지 후에도 현재 위치에서 자연스럽게 튀어올라 공중 회전 후 2단 바운스로 안착하는 넷마블 스타일 궤적 생성기
-  function _generateNetmarbleThrow(startPoses, targetSticks) {
-    const restItems = [];
-    const minMove = 0.55;
-    const quadrants = [
-      { x: [-1.42, -0.34], z: [-0.80, -0.14] },
-      { x: [ 0.34,  1.42], z: [-0.80, -0.14] },
-      { x: [-1.42, -0.34], z: [ 0.14,  0.80] },
-      { x: [ 0.34,  1.42], z: [ 0.14,  0.80] }
-    ];
-    for (let k = quadrants.length - 1; k > 0; k--) {
-      const swap = Math.floor(_rand() * (k + 1));
-      const tmp = quadrants[k];
-      quadrants[k] = quadrants[swap];
-      quadrants[swap] = tmp;
-    }
-
-    for (let i = 0; i < 4; i++) {
-      const qBox = quadrants[i];
-      let rx = _randRange(qBox.x[0], qBox.x[1]);
-      let rz = _randRange(qBox.z[0], qBox.z[1]);
-      const sp = startPoses[i] || { x: (i - 1.5) * 0.72, y: 0.1, z: 0, yaw: 0, roll: 0 };
-      if (Math.hypot(rx - sp.x, rz - sp.z) < minMove) {
-        rx = -rx * 0.84 + _randRange(-0.18, 0.18);
-        rz = -rz * 0.84 + _randRange(-0.14, 0.14);
-      }
-      restItems.push({
-        x: rx,
-        z: rz,
-        yaw: _randRange(-Math.PI, Math.PI)
-      });
-    }
-    _resolveStickCapsuleLayoutXZ(restItems);
-
-    const apexPool = [1.14, 1.30, 1.46, 1.62];
-    for (let k = apexPool.length - 1; k > 0; k--) {
-      const swap = Math.floor(_rand() * (k + 1));
-      const tmp = apexPool[k];
-      apexPool[k] = apexPool[swap];
-      apexPool[swap] = tmp;
-    }
-
-    const specs = [];
-    for (let i = 0; i < 4; i++) {
-      const sp = startPoses[i] || { x: (i - 1.5) * 0.72, y: _getStickRestY(1), z: 0, yaw: 0, roll: 0 };
-      const targetVal = targetSticks[i] === 0 ? 0 : 1;
-      const targetRoll = targetVal === 0 ? Math.PI : 0;
-      const restY = _getStickRestY(targetVal);
-
-      let dYaw = restItems[i].yaw - sp.yaw;
-      while (dYaw > Math.PI) dYaw -= Math.PI * 2;
-      while (dYaw < -Math.PI) dYaw += Math.PI * 2;
-
-      let dRollBase = targetRoll - sp.roll;
-      while (dRollBase > Math.PI) dRollBase -= Math.PI * 2;
-      while (dRollBase < -Math.PI) dRollBase += Math.PI * 2;
-      const extraTurns = (2 + Math.floor(_rand() * 2)) * (_rand() > 0.5 ? 1 : -1);
-      const totalRollDelta = dRollBase + extraTurns * Math.PI * 2;
-
-      const stagger = i + Math.floor(_rand() * 2);
-      const flightSteps = 24 + Math.floor(_rand() * 4);
-      const b1Steps = 8;
-      const b2Steps = 5;
-
-      const pitchDir = _rand() > 0.5 ? 1 : -1;
-      const pitchAmp = _randRange(0.40, 0.72);
-      const rockDir = _rand() > 0.5 ? 1 : -1;
-
-      const touchDrift = 0.065;
-      const driftAng = _randRange(-Math.PI, Math.PI);
-      const landX = Math.max(-ARENA_HALF_W + 0.90, Math.min(ARENA_HALF_W - 0.90, restItems[i].x - Math.cos(driftAng) * touchDrift));
-      const landZ = Math.max(-ARENA_HALF_D + 0.76, Math.min(ARENA_HALF_D - 0.76, restItems[i].z - Math.sin(driftAng) * touchDrift));
-
-      specs.push({
-        sp,
-        endX: restItems[i].x,
-        endZ: restItems[i].z,
-        endYaw: sp.yaw + dYaw,
-        targetVal,
-        targetRoll,
-        restY,
-        dYaw,
-        totalRollDelta,
-        stagger,
-        flightSteps,
-        b1Steps,
-        b2Steps,
-        apexH: apexPool[i],
-        pitchDir,
-        pitchAmp,
-        rockDir,
-        landX,
-        landZ
-      });
-    }
-
-    const maxTotalStep = Math.max(...specs.map(s => s.stagger + s.flightSteps + s.b1Steps + s.b2Steps)) + 2;
-    const frames = [];
-    const impacts = [];
-
-    specs.forEach((s, idx) => {
-      const tLand1 = Number(((s.stagger + s.flightSteps) / 60).toFixed(3));
-      const tLand2 = Number(((s.stagger + s.flightSteps + s.b1Steps) / 60).toFixed(3));
-      impacts.push({ t: tLand1, vel: Number((0.68 + (idx % 2) * 0.12).toFixed(2)), surface: 'felt' });
-      impacts.push({ t: tLand2, vel: 0.34, surface: 'felt' });
-    });
-    impacts.sort((a, b) => a.t - b.t);
-
-    for (let step = 0; step <= maxTotalStep; step++) {
-      if (step % 2 !== 0 && step !== maxTotalStep) continue;
-      const fp = {};
-      for (let i = 0; i < 4; i++) {
-        const s = specs[i];
-        const localStep = step - s.stagger;
-        let px, py, pz, curYaw, curPitch, curRoll;
-
-        if (localStep <= 0) {
-          px = s.sp.x;
-          py = s.sp.y;
-          pz = s.sp.z;
-          curYaw = s.sp.yaw;
-          curPitch = 0;
-          curRoll = s.sp.roll;
-        } else if (localStep < s.flightSteps) {
-          const p = localStep / s.flightSteps;
-          const xzEase = 1 - Math.pow(1 - p, 1.75);
-          const spinEase = 1 - Math.pow(1 - p, 2.25);
-          const smooth = p * p * (3 - 2 * p);
-
-          px = s.sp.x + (s.landX - s.sp.x) * xzEase;
-          pz = s.sp.z + (s.landZ - s.sp.z) * xzEase;
-          py = s.sp.y * (1 - p) + s.restY * p + 4 * s.apexH * p * (1 - p);
-
-          curYaw = s.sp.yaw + s.dYaw * smooth;
-          curPitch = Math.sin(p * Math.PI) * s.pitchDir * s.pitchAmp;
-          curRoll = s.sp.roll + s.totalRollDelta * spinEase;
-        } else if (localStep < s.flightSteps + s.b1Steps) {
-          const b1 = (localStep - s.flightSteps) / s.b1Steps;
-          const driftEase = b1 * (2 - b1);
-          px = s.landX + (s.endX - s.landX) * driftEase;
-          pz = s.landZ + (s.endZ - s.landZ) * driftEase;
-          py = s.restY + 4 * 0.21 * b1 * (1 - b1);
-          curYaw = s.endYaw;
-          curPitch = Math.sin(b1 * Math.PI) * (-s.pitchDir * 0.16);
-          curRoll = s.targetRoll + Math.sin(b1 * Math.PI) * (s.rockDir * 0.24);
-        } else if (localStep < s.flightSteps + s.b1Steps + s.b2Steps) {
-          const b2 = (localStep - s.flightSteps - s.b1Steps) / s.b2Steps;
-          px = s.endX;
-          pz = s.endZ;
-          py = s.restY + 4 * 0.055 * b2 * (1 - b2);
-          curYaw = s.endYaw;
-          curPitch = Math.sin(b2 * Math.PI) * (s.pitchDir * 0.04);
-          const rockMag = s.targetVal === 0 ? 0.13 : 0.05;
-          curRoll = s.targetRoll + Math.sin(b2 * Math.PI) * (-s.rockDir * rockMag);
-        } else {
-          px = s.endX;
-          py = s.restY;
-          pz = s.endZ;
-          curYaw = s.endYaw;
-          curPitch = 0;
-          curRoll = s.targetRoll;
-        }
-
-        const qYaw = _quatFromEulerXYZ(0, curYaw, 0);
-        const qLocal = _quatFromEulerXYZ(curPitch, 0, curRoll);
-        const qFinal = _normalizeQuat(_quatMultiply(qYaw, qLocal));
-        fp[i] = [
-          Math.round(px * 1000) / 1000,
-          Math.round(py * 1000) / 1000,
-          Math.round(pz * 1000) / 1000,
-          Math.round(qFinal.x * 1000) / 1000,
-          Math.round(qFinal.y * 1000) / 1000,
-          Math.round(qFinal.z * 1000) / 1000,
-          Math.round(qFinal.w * 1000) / 1000
-        ];
-      }
-      frames.push(fp);
-    }
-
-    return { frames, impacts };
   }
 
   // 착지 상태에서 4개 윷가락 캡슐(선분)이 서로 겹치거나 무대 밖을 벗어나지 않도록 XZ 평면 분리
@@ -481,25 +300,31 @@ const YutNori3D = (() => {
   }
 
   // 물리 낙하 결과와 CSPRNG 확정 난수(targetSticks)를 일치시키기 위한 공중 보정 (착지 후 바닥 미끄러짐 제거)
-  function _remapThrowFrames(frames, finalStates, targetSticks) {
+  function _remapThrowFrames(frames, finalStates, targetSticks, startFrameIdx) {
     if (!Array.isArray(frames) || !frames.length) return;
     const identQ = { x: 0, y: 0, z: 0, w: 1 };
     const flipRollQ = { x: 0, y: 0, z: 1, w: 0 }; // 로컬 Z축 기준 180도 뒤집기
     const finalFrame = frames[frames.length - 1];
 
-    const restItems = [];
+    const activeIndices = [];
+    const activeItems = [];
     for (let i = 0; i < 4; i++) {
-      const st = finalStates[i] || { x: (i - 1.5) * 0.85, y: _getStickRestY(targetSticks[i]), z: 0, qx: 0, qy: 0, qz: 0, qw: 1 };
+      const st = finalStates[i];
+      if (!st) continue;
       const fwd = _rotateVecByQuat([0, 0, 1], st.qx, st.qy, st.qz, st.qw);
-      restItems[i] = {
+      activeIndices.push(i);
+      activeItems.push({
         x: st.x,
         z: st.z,
         yaw: Math.atan2(fwd[0], fwd[2])
-      };
+      });
     }
-    _resolveStickCapsuleLayoutXZ(restItems);
+    _resolveStickCapsuleLayoutXZ(activeItems);
+    const restItems = {};
+    activeIndices.forEach((idx, k) => { restItems[idx] = activeItems[k]; });
 
-    const blendStart = frames.length > 4 ? 2 : 0;
+    const baseStart = typeof startFrameIdx === 'number' ? startFrameIdx : 2;
+    const blendStart = frames.length > baseStart + 4 ? baseStart : (frames.length > 4 ? 2 : 0);
 
     for (let i = 0; i < 4; i++) {
       const targetVal = targetSticks[i] === 0 ? 0 : 1;
@@ -581,206 +406,741 @@ const YutNori3D = (() => {
   }
 
   /* ═══════════════════════════════════════════════════════════════
-     D형 반원통 윷가락 180Hz 3D 강체 물리 시뮬레이터 (캡슐 충돌 · 다점 접지)
+     낙(落) 판정: 파워가 NAK_START_POWER 를 넘으면 확률이 선형 상승 (게이지 붉은 구간)
      ═══════════════════════════════════════════════════════════════ */
-  const _DSTICK_CONTACT_PTS = [
-    [-YUT_R * 0.85, YUT_FLAT_OFFSET, -YUT_CAP_HALF_SEG],
-    [ YUT_R * 0.85, YUT_FLAT_OFFSET, -YUT_CAP_HALF_SEG],
-    [-YUT_R * 0.85, YUT_FLAT_OFFSET,  YUT_CAP_HALF_SEG],
-    [ YUT_R * 0.85, YUT_FLAT_OFFSET,  YUT_CAP_HALF_SEG],
-    [0, YUT_R, -YUT_CAP_HALF_SEG],
-    [0, YUT_R,  YUT_CAP_HALF_SEG]
-  ];
+  const NAK_START_POWER = 80;
+  const NAK_MAX_CHANCE = 0.18; // 파워 100 에서의 낙 확률 (낮춘 밸런스)
 
-  class _FallbackYutWorld {
-    constructor(powerRatio = 0.5) {
-      this.bodies = {};
-      const p = Math.max(0, Math.min(1, powerRatio));
-      const energy = 0.55 + p * 0.65;
-      for (let i = 0; i < 4; i++) {
-        const laneX = (i - 1.5) * 0.54 + _randRange(-0.08, 0.08);
-        const startZ = 0.66 + _randRange(-0.14, 0.14);
-        const yaw = _randRange(-0.45, 0.45);
-        const pitch = _randRange(0.28, 0.62);
-        const q = _quatMultiply(_quatFromEulerXYZ(0, yaw, 0), _quatFromEulerXYZ(pitch, 0, _randRange(-0.35, 0.35)));
-        this.bodies[i] = {
-          x: laneX,
-          y: 0.44 + _rand() * 0.16,
-          z: startZ,
-          qx: q.x, qy: q.y, qz: q.z, qw: q.w,
-          vx: (i - 1.5) * 0.65 * energy + _randRange(-1.1, 1.1) * energy,
-          vy: (4.4 + _randRange(0.3, 1.3)) * (0.82 + p * 0.25),
-          vz: (-1.75 - _randRange(0.2, 1.1)) * (0.82 + p * 0.28),
-          wx: _randRange(-11, 11) * energy,
-          wy: _randRange(-6.5, 6.5) * energy,
-          wz: (_rand() > 0.5 ? 1 : -1) * _randRange(12, 20) * energy
-        };
-      }
-    }
-
-    step(dt = 1 / 60) {
-      const hits = [];
-      const subSteps = 3;
-      const subDt = dt / subSteps;
-      const maxTipX = ARENA_HALF_W - YUT_R - 0.14;
-      const maxTipZ = ARENA_HALF_D - YUT_R - 0.10;
-      const minCapDist = YUT_R * 2 + 0.06;
-      const invI_xz = 3.2;
-      const invI_y = 5.4;
-
-      for (let sub = 0; sub < subSteps; sub++) {
-        for (let i = 0; i < 4; i++) {
-          const b = this.bodies[i];
-          b.vy -= 25.0 * subDt;
-          b.x += b.vx * subDt;
-          b.y += b.vy * subDt;
-          b.z += b.vz * subDt;
-
-          const wLen = Math.hypot(b.wx, b.wy, b.wz);
-          if (wLen > 1e-4) {
-            const ang = wLen * subDt * 0.5;
-            const s = Math.sin(ang) / wLen;
-            const dq = { x: b.wx * s, y: b.wy * s, z: b.wz * s, w: Math.cos(ang) };
-            const nq = _normalizeQuat(_quatMultiply(dq, { x: b.qx, y: b.qy, z: b.qz, w: b.qw }));
-            b.qx = nq.x; b.qy = nq.y; b.qz = nq.z; b.qw = nq.w;
-          }
-
-          // D형 6개 모서리/등선 접점 기반 바닥 반발·회전 토크·마찰
-          let deepestPen = 0;
-          let contactCount = 0;
-          for (let c = 0; c < _DSTICK_CONTACT_PTS.length; c++) {
-            const rWorld = _rotateVecByQuat(_DSTICK_CONTACT_PTS[c], b.qx, b.qy, b.qz, b.qw);
-            const wy = b.y + rWorld[1];
-            if (wy < 0) {
-              contactCount++;
-              if (-wy > deepestPen) deepestPen = -wy;
-
-              // v_pt = v + omega x r
-              const vpx = b.vx + (b.wy * rWorld[2] - b.wz * rWorld[1]);
-              const vpy = b.vy + (b.wz * rWorld[0] - b.wx * rWorld[2]);
-              const vpz = b.vz + (b.wx * rWorld[1] - b.wy * rWorld[0]);
-
-              if (vpy < 0) {
-                const restit = vpy < -1.1 ? 0.30 : 0.0;
-                const rCrossNx = -rWorld[2];
-                const rCrossNz = rWorld[0];
-                const kNorm = 0.5 + (rCrossNx * rCrossNx + rCrossNz * rCrossNz) * invI_xz;
-                const jn = -(1 + restit) * vpy / Math.max(0.5, kNorm);
-
-                b.vy += jn * 0.52;
-                b.wx += (rWorld[2] * jn) * invI_xz * 0.45;
-                b.wz += (-rWorld[0] * jn) * invI_xz * 0.45;
-
-                // 바닥 수평 마찰 임펄스
-                const fricScale = 0.36;
-                const jtx = -vpx * fricScale;
-                const jtz = -vpz * fricScale;
-                b.vx += jtx * 0.5;
-                b.vz += jtz * 0.5;
-                b.wx += (-rWorld[1] * jtz) * invI_xz * 0.32;
-                b.wy += (rWorld[2] * jtx - rWorld[0] * jtz) * invI_y * 0.25;
-                b.wz += (rWorld[1] * jtx) * invI_xz * 0.32;
-
-                if (-vpy > 1.8 && sub === 0) {
-                  hits.push({ vel: Math.min(1, -vpy / 11), surface: 'felt' });
-                }
-              }
-            }
-          }
-
-          if (deepestPen > 0) {
-            b.y += deepestPen * 0.92;
-            const drag = contactCount >= 2 ? 0.94 : 0.985;
-            b.vx *= drag;
-            b.vz *= drag;
-            b.wx *= drag;
-            b.wy *= drag;
-            b.wz *= drag;
-          }
-
-          // 양 끝단 기준 무대 벽면 반발 (끝부분이 화면 밖으로 절대 나가지 않음)
-          const fwd = _rotateVecByQuat([0, 0, 1], b.qx, b.qy, b.qz, b.qw);
-          const hx = fwd[0] * YUT_CAP_HALF_SEG;
-          const hz = fwd[2] * YUT_CAP_HALF_SEG;
-          const pMinX = Math.min(b.x - hx, b.x + hx);
-          const pMaxX = Math.max(b.x - hx, b.x + hx);
-          const pMinZ = Math.min(b.z - hz, b.z + hz);
-          const pMaxZ = Math.max(b.z - hz, b.z + hz);
-
-          if (pMaxX > maxTipX) { b.x -= (pMaxX - maxTipX); if (b.vx > 0) b.vx = -b.vx * 0.42; }
-          else if (pMinX < -maxTipX) { b.x += (-maxTipX - pMinX); if (b.vx < 0) b.vx = -b.vx * 0.42; }
-          if (pMaxZ > maxTipZ) { b.z -= (pMaxZ - maxTipZ); if (b.vz > 0) b.vz = -b.vz * 0.42; }
-          else if (pMinZ < -maxTipZ) { b.z += (-maxTipZ - pMinZ); if (b.vz < 0) b.vz = -b.vz * 0.42; }
-        }
-
-        // 3D 캡슐 선분-선분 충돌 해결 (윷가락끼리 교차/통과/겹침 원천 차단)
-        for (let i = 0; i < 4; i++) {
-          for (let j = i + 1; j < 4; j++) {
-            const A = this.bodies[i];
-            const B = this.bodies[j];
-            const fA = _rotateVecByQuat([0, 0, 1], A.qx, A.qy, A.qz, A.qw);
-            const fB = _rotateVecByQuat([0, 0, 1], B.qx, B.qy, B.qz, B.qw);
-            const a0 = [A.x - fA[0] * YUT_CAP_HALF_SEG, A.y - fA[1] * YUT_CAP_HALF_SEG, A.z - fA[2] * YUT_CAP_HALF_SEG];
-            const a1 = [A.x + fA[0] * YUT_CAP_HALF_SEG, A.y + fA[1] * YUT_CAP_HALF_SEG, A.z + fA[2] * YUT_CAP_HALF_SEG];
-            const b0 = [B.x - fB[0] * YUT_CAP_HALF_SEG, B.y - fB[1] * YUT_CAP_HALF_SEG, B.z - fB[2] * YUT_CAP_HALF_SEG];
-            const b1 = [B.x + fB[0] * YUT_CAP_HALF_SEG, B.y + fB[1] * YUT_CAP_HALF_SEG, B.z + fB[2] * YUT_CAP_HALF_SEG];
-
-            const res = _closestPtsSegments3D(a0, a1, b0, b1);
-            if (res.dist < minCapDist) {
-              const nx = res.dist > 1e-4 ? res.dx / res.dist : 1;
-              const ny = res.dist > 1e-4 ? res.dy / res.dist : 0;
-              const nz = res.dist > 1e-4 ? res.dz / res.dist : 0;
-              const ov = (minCapDist - res.dist) * 0.54;
-              A.x -= nx * ov; A.y = Math.max(0.03, A.y - ny * ov); A.z -= nz * ov;
-              B.x += nx * ov; B.y = Math.max(0.03, B.y + ny * ov); B.z += nz * ov;
-
-              const rAx = res.c1[0] - A.x, rAy = res.c1[1] - A.y, rAz = res.c1[2] - A.z;
-              const rBx = res.c2[0] - B.x, rBy = res.c2[1] - B.y, rBz = res.c2[2] - B.z;
-              const vAx = A.vx + (A.wy * rAz - A.wz * rAy), vAy = A.vy + (A.wz * rAx - A.wx * rAz), vAz = A.vz + (A.wx * rAy - A.wy * rAx);
-              const vBx = B.vx + (B.wy * rBz - B.wz * rBy), vBy = B.vy + (B.wz * rBx - B.wx * rBz), vBz = B.vz + (B.wx * rBy - B.wy * rBx);
-              const vn = (vBx - vAx) * nx + (vBy - vAy) * ny + (vBz - vAz) * nz;
-
-              if (vn < 0) {
-                const jImp = -1.36 * vn * 0.45;
-                A.vx -= jImp * nx; A.vy -= jImp * ny; A.vz -= jImp * nz;
-                B.vx += jImp * nx; B.vy += jImp * ny; B.vz += jImp * nz;
-
-                A.wx -= (rAy * nz - rAz * ny) * jImp * invI_xz * 0.45;
-                A.wy -= (rAz * nx - rAx * nz) * jImp * invI_y * 0.45;
-                A.wz -= (rAx * ny - rAy * nx) * jImp * invI_xz * 0.45;
-                B.wx += (rBy * nz - rBz * ny) * jImp * invI_xz * 0.45;
-                B.wy += (rBz * nx - rBx * nz) * jImp * invI_y * 0.45;
-                B.wz += (rBx * ny - rBy * nx) * jImp * invI_xz * 0.45;
-
-                if (-vn > 1.4 && sub === 0) hits.push({ vel: Math.min(1, -vn / 9), surface: 'wood' });
-              }
-            }
-          }
-        }
-      }
-      return hits;
-    }
-
-    getState(idx) {
-      const b = this.bodies[idx];
-      return b ? { ...b } : null;
-    }
-
-    isAllSleeping() {
-      for (let i = 0; i < 4; i++) {
-        const b = this.bodies[i];
-        const lin = Math.hypot(b.vx, b.vy, b.vz);
-        const ang = Math.hypot(b.wx, b.wy, b.wz);
-        if (b.y > YUT_R + 0.08 || lin > 0.22 || ang > 0.42) return false;
-      }
-      return true;
-    }
-
-    free() {}
+  function getNakChance(power) {
+    const p = Number(power) || 0;
+    if (p <= NAK_START_POWER) return 0;
+    return Math.min(1, (p - NAK_START_POWER) / (100 - NAK_START_POWER)) * NAK_MAX_CHANCE;
   }
 
-  function _createThrowSimWorld(powerRatio) {
-    return new _FallbackYutWorld(powerRatio);
+  // 낙이면 판 밖으로 날아갈 윷가락 번호 배열(1~2개), 아니면 빈 배열 (CSPRNG)
+  function rollNakSticks(power) {
+    const chance = getNakChance(power);
+    if (chance <= 0 || _rand() >= chance) return [];
+    const pool = [0, 1, 2, 3];
+    for (let k = pool.length - 1; k > 0; k--) {
+      const sw = Math.floor(_rand() * (k + 1));
+      const t = pool[k]; pool[k] = pool[sw]; pool[sw] = t;
+    }
+    const count = _rand() < 0.7 ? 1 : 2;
+    return pool.slice(0, count).sort((a, b) => a - b);
+  }
+
+  /* ═══════════════════════════════════════════════════════════════
+     윷가락 강체 물리 시뮬레이터 (120Hz 고정 스텝 · 순차 임펄스 · 마찰/반발)
+     - D형 단면의 다점 접지(둥근 면은 굴러 흔들리며 안정, 평평한 면은 안착)
+     - 윷가락끼리는 캡슐(선분+반경) 충돌 → 통과/겹침 불가
+     - 결과(난수)가 먼저 정해지고, 물리 시뮬레이션이 그 결과와 일치할 때까지 초기 조건을 재추첨
+     ═══════════════════════════════════════════════════════════════ */
+  const PHYS = {
+    G: 20.0,
+    DT: 1 / 120,
+    REC_EVERY: 4,            // 120Hz -> 30fps 기록
+    MAX_T: 4.4,
+    COM_Y: 0.06,             // 무게중심: 둥근 쪽(+Y)으로 치우침 (둥근 면이 아래여도 안정)
+    I_TRANS: 0.31,
+    I_AXIAL: 0.021,
+    WALL_X: 2.85,
+    WALL_Z: 1.82,
+    FLOOR_HX: 4.5,
+    FLOOR_HZ: 3.2,
+    OUT_X: 4.2,              // 낙으로 나간 윷가락이 시야 밖으로 완전히 벗어난 기준
+    OUT_Z_MIN: -3.5,
+    OUT_Z_MAX: 3.1,
+    CAP_R: YUT_R,
+    ITERS: 10,
+    BETA: 0.2,
+    SLOP: 0.004,
+    MU_FLOOR: 0.55,
+    MU_WOOD: 0.4,
+    MU_WALL: 0.05,
+    E_FLOOR: 0.32,
+    E_WOOD: 0.4,
+    E_WALL: 0.2,
+    GATHER_FRAMES: 6,
+    MAX_ATTEMPTS: 56,
+    MAX_COMPUTE_MS: 380,
+    OVERLAP_DIST: 0.42       // 위에서 본 두 윷가락 중심선 최소 간격 (미만이면 겹침으로 판정)
+  };
+
+  // 접지 후보점 (무게중심 기준 로컬 좌표): 양 끝·중앙 3개 단면 × (둥근 호 17점 + 평평한 면 모서리 5점)
+  const _PHYS_PTS = (() => {
+    const pts = [];
+    [-1, 0, 1].forEach((zn) => {
+      const sc = 1.0 - 0.13 * zn * zn;
+      const W = YUT_R * sc;
+      const fY = YUT_FLAT_OFFSET * sc;
+      const z = zn * YUT_HALF_LEN;
+      const add = (x, y) => pts.push(x, y - PHYS.COM_Y, z);
+      add(-W * 0.90, fY); add(W * 0.90, fY); add(0, fY);
+      add(-W * 0.98, fY * 0.25); add(W * 0.98, fY * 0.25);
+      for (let a = 0; a <= 16; a++) {
+        const ang = (-0.48 + 0.96 * a / 16) * Math.PI;
+        add(W * Math.sin(ang), W * Math.cos(ang));
+      }
+    });
+    return new Float64Array(pts);
+  })();
+
+  const PHYS_RING_PTS = 22; // 단면당 점 수 (평평한 면 5 + 호 17)
+
+  function _makeBody() {
+    return {
+      px: 0, py: 0, pz: 0,
+      qx: 0, qy: 0, qz: 0, qw: 1,
+      vx: 0, vy: 0, vz: 0,
+      wx: 0, wy: 0, wz: 0,
+      r: [1, 0, 0, 0, 1, 0, 0, 0, 1],
+      iw: [1, 0, 0, 0, 1, 0, 0, 0, 1],
+      esc: false, dead: false, touch: 0,
+      lastHitF: -1, lastHitW: -1
+    };
+  }
+
+  function _bodyUpdateRot(b) {
+    const x = b.qx, y = b.qy, z = b.qz, w = b.qw;
+    const xx = x * x, yy = y * y, zz = z * z;
+    const xy = x * y, xz = x * z, yz = y * z, wx = w * x, wy = w * y, wz = w * z;
+    const r = b.r;
+    r[0] = 1 - 2 * (yy + zz); r[1] = 2 * (xy - wz);     r[2] = 2 * (xz + wy);
+    r[3] = 2 * (xy + wz);     r[4] = 1 - 2 * (xx + zz); r[5] = 2 * (yz - wx);
+    r[6] = 2 * (xz - wy);     r[7] = 2 * (yz + wx);     r[8] = 1 - 2 * (xx + yy);
+    // 월드 역관성: R * diag(1/Ix, 1/Iy, 1/Iz) * R^T
+    const d0 = 1 / PHYS.I_TRANS, d1 = 1 / PHYS.I_TRANS, d2 = 1 / PHYS.I_AXIAL;
+    const iw = b.iw;
+    for (let i = 0; i < 3; i++) {
+      for (let j = 0; j < 3; j++) {
+        iw[i * 3 + j] = r[i * 3] * d0 * r[j * 3] + r[i * 3 + 1] * d1 * r[j * 3 + 1] + r[i * 3 + 2] * d2 * r[j * 3 + 2];
+      }
+    }
+  }
+
+  class _YutPhysWorld {
+    constructor() {
+      this.bodies = [];
+      this.cs = [];
+      this.nc = 0;
+      this.time = 0;
+      this.hits = [];
+    }
+
+    _alloc() {
+      if (this.nc >= this.cs.length) {
+        this.cs.push({
+          a: null, b: null,
+          rax: 0, ray: 0, raz: 0, rbx: 0, rby: 0, rbz: 0,
+          nx: 0, ny: 0, nz: 0, t1x: 0, t1y: 0, t1z: 0, t2x: 0, t2y: 0, t2z: 0,
+          kn: 1, k1: 1, k2: 1, bias: 0, rest: 0, ln: 0, l1: 0, l2: 0, mu: 0.5
+        });
+      }
+      return this.cs[this.nc++];
+    }
+
+    _relVel(c, o) {
+      const a = c.a, b = c.b;
+      let vx = b.vx + (b.wy * c.rbz - b.wz * c.rby);
+      let vy = b.vy + (b.wz * c.rbx - b.wx * c.rbz);
+      let vz = b.vz + (b.wx * c.rby - b.wy * c.rbx);
+      if (a) {
+        vx -= a.vx + (a.wy * c.raz - a.wz * c.ray);
+        vy -= a.vy + (a.wz * c.rax - a.wx * c.raz);
+        vz -= a.vz + (a.wx * c.ray - a.wy * c.rax);
+      }
+      o[0] = vx; o[1] = vy; o[2] = vz;
+    }
+
+    _effMass(c, dx, dy, dz) {
+      let k = 1;
+      const b = c.b;
+      let cx = c.rby * dz - c.rbz * dy, cy = c.rbz * dx - c.rbx * dz, cz = c.rbx * dy - c.rby * dx;
+      let iw = b.iw;
+      k += cx * (iw[0] * cx + iw[1] * cy + iw[2] * cz) + cy * (iw[3] * cx + iw[4] * cy + iw[5] * cz) + cz * (iw[6] * cx + iw[7] * cy + iw[8] * cz);
+      const a = c.a;
+      if (a) {
+        k += 1;
+        cx = c.ray * dz - c.raz * dy; cy = c.raz * dx - c.rax * dz; cz = c.rax * dy - c.ray * dx;
+        iw = a.iw;
+        k += cx * (iw[0] * cx + iw[1] * cy + iw[2] * cz) + cy * (iw[3] * cx + iw[4] * cy + iw[5] * cz) + cz * (iw[6] * cx + iw[7] * cy + iw[8] * cz);
+      }
+      return k;
+    }
+
+    _apply(c, jx, jy, jz) {
+      const b = c.b;
+      b.vx += jx; b.vy += jy; b.vz += jz;
+      let tx = c.rby * jz - c.rbz * jy, ty = c.rbz * jx - c.rbx * jz, tz = c.rbx * jy - c.rby * jx;
+      let iw = b.iw;
+      b.wx += iw[0] * tx + iw[1] * ty + iw[2] * tz;
+      b.wy += iw[3] * tx + iw[4] * ty + iw[5] * tz;
+      b.wz += iw[6] * tx + iw[7] * ty + iw[8] * tz;
+      const a = c.a;
+      if (a) {
+        a.vx -= jx; a.vy -= jy; a.vz -= jz;
+        tx = c.ray * jz - c.raz * jy; ty = c.raz * jx - c.rax * jz; tz = c.rax * jy - c.ray * jx;
+        iw = a.iw;
+        a.wx -= iw[0] * tx + iw[1] * ty + iw[2] * tz;
+        a.wy -= iw[3] * tx + iw[4] * ty + iw[5] * tz;
+        a.wz -= iw[6] * tx + iw[7] * ty + iw[8] * tz;
+      }
+    }
+
+    // a: 상대 강체(null=고정면), b: 대상 강체, n: a -> b 방향 법선
+    _contact(a, b, x, y, z, nx, ny, nz, pen, mu, e, surface) {
+      const c = this._alloc();
+      c.a = a; c.b = b;
+      if (a) { c.rax = x - a.px; c.ray = y - a.py; c.raz = z - a.pz; }
+      c.rbx = x - b.px; c.rby = y - b.py; c.rbz = z - b.pz;
+      c.nx = nx; c.ny = ny; c.nz = nz;
+
+      let ax = 1, ay = 0, az = 0;
+      if (Math.abs(nx) > 0.7) { ax = 0; ay = 1; }
+      let tx = ny * az - nz * ay, ty = nz * ax - nx * az, tz = nx * ay - ny * ax;
+      const tl = Math.hypot(tx, ty, tz) || 1;
+      tx /= tl; ty /= tl; tz /= tl;
+      c.t1x = tx; c.t1y = ty; c.t1z = tz;
+      c.t2x = ny * tz - nz * ty; c.t2y = nz * tx - nx * tz; c.t2z = nx * ty - ny * tx;
+
+      const rv = this._rv || (this._rv = [0, 0, 0]);
+      this._relVel(c, rv);
+      const vn0 = rv[0] * nx + rv[1] * ny + rv[2] * nz;
+      c.rest = vn0 < -1.0 ? -e * vn0 : 0;
+      c.bias = Math.min(PHYS.BETA / PHYS.DT * Math.max(0, pen - PHYS.SLOP), 2.0);
+      c.kn = this._effMass(c, nx, ny, nz);
+      c.k1 = this._effMass(c, c.t1x, c.t1y, c.t1z);
+      c.k2 = this._effMass(c, c.t2x, c.t2y, c.t2z);
+      c.ln = 0; c.l1 = 0; c.l2 = 0;
+      c.mu = mu;
+
+      if (vn0 < -1.0 && surface) {
+        const key = surface === 'felt' ? 'lastHitF' : 'lastHitW';
+        if (this.time - b[key] > 0.07 || b[key] < 0) {
+          b[key] = this.time;
+          this.hits.push({ t: this.time, vel: Math.max(0.15, Math.min(1, -vn0 / 10)), surface });
+        }
+      }
+    }
+
+    step() {
+      const dt = PHYS.DT;
+      const bodies = this.bodies;
+      const n = bodies.length;
+      this.nc = 0;
+
+      for (let i = 0; i < n; i++) {
+        const b = bodies[i];
+        if (b.dead) continue;
+        b.vy -= PHYS.G * dt;
+        _bodyUpdateRot(b);
+        b.touch = 0;
+      }
+
+      // 1) 바닥·벽 접점
+      const pts = _PHYS_PTS;
+      const np = pts.length / 3;
+      for (let i = 0; i < n; i++) {
+        const b = bodies[i];
+        if (b.dead) continue;
+        const r = b.r;
+        const nearFloor = b.py < 1.05;
+        const nearWall = !b.esc && (Math.abs(b.px) > PHYS.WALL_X - 1.05 || Math.abs(b.pz) > PHYS.WALL_Z - 1.05);
+        if (!nearFloor && !nearWall) continue;
+        const onFloorArea = Math.abs(b.px) < PHYS.FLOOR_HX + 1 && Math.abs(b.pz) < PHYS.FLOOR_HZ + 1;
+        for (let k = 0; k < np; k++) {
+          const lx = pts[k * 3], ly = pts[k * 3 + 1], lz = pts[k * 3 + 2];
+          const x = b.px + r[0] * lx + r[1] * ly + r[2] * lz;
+          const y = b.py + r[3] * lx + r[4] * ly + r[5] * lz;
+          const z = b.pz + r[6] * lx + r[7] * ly + r[8] * lz;
+          // 바닥 접점: 평평한 면 모서리·호의 양 끝점만 이산점으로 사용 (호 내부는 아래의 해석적 최저점으로 처리)
+          const kk = k % PHYS_RING_PTS;
+          if (nearFloor && y < 0 && (kk <= 5 || kk === PHYS_RING_PTS - 1) && onFloorArea && Math.abs(x) < PHYS.FLOOR_HX && Math.abs(z) < PHYS.FLOOR_HZ) {
+            this._contact(null, b, x, y, z, 0, 1, 0, -y, PHYS.MU_FLOOR, PHYS.E_FLOOR, 'felt');
+            b.touch++;
+          }
+          if (nearWall) {
+            if (x > PHYS.WALL_X) this._contact(null, b, x, y, z, -1, 0, 0, x - PHYS.WALL_X, PHYS.MU_WALL, PHYS.E_WALL, 'wood');
+            else if (x < -PHYS.WALL_X) this._contact(null, b, x, y, z, 1, 0, 0, -PHYS.WALL_X - x, PHYS.MU_WALL, PHYS.E_WALL, 'wood');
+            if (z > PHYS.WALL_Z) this._contact(null, b, x, y, z, 0, 0, -1, z - PHYS.WALL_Z, PHYS.MU_WALL, PHYS.E_WALL, 'wood');
+            else if (z < -PHYS.WALL_Z) this._contact(null, b, x, y, z, 0, 0, 1, -PHYS.WALL_Z - z, PHYS.MU_WALL, PHYS.E_WALL, 'wood');
+          }
+        }
+
+        // 둥근 면(호)의 해석적 최저점 -> 면이 매끄럽게 굴러 흔들리다 평평한 면이 위로 오며 안정
+        if (nearFloor && onFloorArea) {
+          for (let ring = -1; ring <= 1; ring++) {
+            const sc = 1.0 - 0.13 * ring * ring;
+            const W = YUT_R * sc;
+            const sx = -r[3], sy = -r[4];
+            const nrm = Math.hypot(sx, sy);
+            if (nrm < 1e-6) continue;
+            const ang = Math.atan2(sx, sy);
+            if (Math.abs(ang) > 0.48 * Math.PI) continue;
+            const lx = W * Math.sin(ang);
+            const ly = W * Math.cos(ang) - PHYS.COM_Y;
+            const lz = ring * YUT_HALF_LEN;
+            const y = b.py + r[3] * lx + r[4] * ly + r[5] * lz;
+            if (y >= 0) continue;
+            const x = b.px + r[0] * lx + r[1] * ly + r[2] * lz;
+            const z = b.pz + r[6] * lx + r[7] * ly + r[8] * lz;
+            if (Math.abs(x) < PHYS.FLOOR_HX && Math.abs(z) < PHYS.FLOOR_HZ) {
+              this._contact(null, b, x, y, z, 0, 1, 0, -y, PHYS.MU_FLOOR, PHYS.E_FLOOR, 'felt');
+              b.touch++;
+            }
+          }
+        }
+      }
+
+      // 2) 윷가락끼리 캡슐 충돌 (중심선 = 호의 중심축)
+      const segHalf = YUT_CAP_HALF_SEG;
+      const twoR = PHYS.CAP_R * 2;
+      for (let i = 0; i < n; i++) {
+        const A = bodies[i];
+        if (A.dead) continue;
+        for (let j = i + 1; j < n; j++) {
+          const B = bodies[j];
+          if (B.dead) continue;
+          if (Math.abs(A.px - B.px) > 2.4 || Math.abs(A.pz - B.pz) > 2.4 || Math.abs(A.py - B.py) > 2.4) continue;
+          const ra = A.r, rb = B.r;
+          const aox = A.px - PHYS.COM_Y * ra[1], aoy = A.py - PHYS.COM_Y * ra[4], aoz = A.pz - PHYS.COM_Y * ra[7];
+          const box = B.px - PHYS.COM_Y * rb[1], boy = B.py - PHYS.COM_Y * rb[4], boz = B.pz - PHYS.COM_Y * rb[7];
+          const adx = ra[2] * segHalf, ady = ra[5] * segHalf, adz = ra[8] * segHalf;
+          const bdx = rb[2] * segHalf, bdy = rb[5] * segHalf, bdz = rb[8] * segHalf;
+          const res = _closestPtsSegments3D(
+            [aox - adx, aoy - ady, aoz - adz], [aox + adx, aoy + ady, aoz + adz],
+            [box - bdx, boy - bdy, boz - bdz], [box + bdx, boy + bdy, boz + bdz]
+          );
+          if (res.dist < twoR) {
+            let nx = 0, ny = 1, nz = 0;
+            if (res.dist > 1e-5) { nx = res.dx / res.dist; ny = res.dy / res.dist; nz = res.dz / res.dist; }
+            const mx = (res.c1[0] + res.c2[0]) * 0.5, my = (res.c1[1] + res.c2[1]) * 0.5, mz = (res.c1[2] + res.c2[2]) * 0.5;
+            this._contact(A, B, mx, my, mz, nx, ny, nz, twoR - res.dist, PHYS.MU_WOOD, PHYS.E_WOOD, 'wood');
+          }
+        }
+      }
+
+      // 3) 속도 해소 (순차 임펄스)
+      const rv = this._rv || (this._rv = [0, 0, 0]);
+      for (let it = 0; it < PHYS.ITERS; it++) {
+        for (let k = 0; k < this.nc; k++) {
+          const c = this.cs[k];
+          this._relVel(c, rv);
+          const vn = rv[0] * c.nx + rv[1] * c.ny + rv[2] * c.nz;
+          const target = c.bias > c.rest ? c.bias : c.rest;
+          let dl = (target - vn) / c.kn;
+          let nl = c.ln + dl;
+          if (nl < 0) nl = 0;
+          dl = nl - c.ln;
+          c.ln = nl;
+          if (dl !== 0) this._apply(c, c.nx * dl, c.ny * dl, c.nz * dl);
+
+          const maxF = c.mu * c.ln;
+          this._relVel(c, rv);
+          let vt = rv[0] * c.t1x + rv[1] * c.t1y + rv[2] * c.t1z;
+          let d1 = -vt / c.k1;
+          let n1 = c.l1 + d1;
+          if (n1 > maxF) n1 = maxF; else if (n1 < -maxF) n1 = -maxF;
+          d1 = n1 - c.l1; c.l1 = n1;
+          if (d1 !== 0) this._apply(c, c.t1x * d1, c.t1y * d1, c.t1z * d1);
+
+          this._relVel(c, rv);
+          vt = rv[0] * c.t2x + rv[1] * c.t2y + rv[2] * c.t2z;
+          let d2 = -vt / c.k2;
+          let n2 = c.l2 + d2;
+          if (n2 > maxF) n2 = maxF; else if (n2 < -maxF) n2 = -maxF;
+          d2 = n2 - c.l2; c.l2 = n2;
+          if (d2 !== 0) this._apply(c, c.t2x * d2, c.t2y * d2, c.t2z * d2);
+        }
+      }
+
+      // 4) 위치·자세 적분 및 감쇠
+      for (let i = 0; i < n; i++) {
+        const b = bodies[i];
+        if (b.dead) continue;
+        b.px += b.vx * dt; b.py += b.vy * dt; b.pz += b.vz * dt;
+
+        const ox = b.wx, oy = b.wy, oz = b.wz;
+        const dqx = ox * b.qw + oy * b.qz - oz * b.qy;
+        const dqy = -ox * b.qz + oy * b.qw + oz * b.qx;
+        const dqz = ox * b.qy - oy * b.qx + oz * b.qw;
+        const dqw = -ox * b.qx - oy * b.qy - oz * b.qz;
+        b.qx += 0.5 * dt * dqx; b.qy += 0.5 * dt * dqy; b.qz += 0.5 * dt * dqz; b.qw += 0.5 * dt * dqw;
+        const ql = Math.hypot(b.qx, b.qy, b.qz, b.qw) || 1;
+        b.qx /= ql; b.qy /= ql; b.qz /= ql; b.qw /= ql;
+
+        if (b.touch > 0) {
+          b.wx *= 0.96; b.wy *= 0.95; b.wz *= 0.96;
+          b.vx *= 0.997; b.vz *= 0.997;
+        } else {
+          b.wx *= 0.9995; b.wy *= 0.9995; b.wz *= 0.9995;
+        }
+
+        if (b.py < -2.5) b.dead = true;
+        if (b.esc && (Math.abs(b.px) > PHYS.OUT_X || b.pz < PHYS.OUT_Z_MIN || b.pz > PHYS.OUT_Z_MAX)) b.dead = true;
+      }
+      this.time += dt;
+    }
+  }
+
+  function _bodyOrigin(b) {
+    return [
+      b.px - PHYS.COM_Y * b.r[1],
+      b.py - PHYS.COM_Y * b.r[4],
+      b.pz - PHYS.COM_Y * b.r[7]
+    ];
+  }
+
+  function _snapWorld(world) {
+    const fp = {};
+    for (let i = 0; i < world.bodies.length; i++) {
+      const b = world.bodies[i];
+      _bodyUpdateRot(b);
+      const o = _bodyOrigin(b);
+      fp[i] = [
+        Math.round(Math.max(-9, Math.min(9, o[0])) * 1000) / 1000,
+        Math.round(Math.max(-3, o[1]) * 1000) / 1000,
+        Math.round(Math.max(-9, Math.min(9, o[2])) * 1000) / 1000,
+        Math.round(b.qx * 1000) / 1000,
+        Math.round(b.qy * 1000) / 1000,
+        Math.round(b.qz * 1000) / 1000,
+        Math.round(b.qw * 1000) / 1000
+      ];
+    }
+    return fp;
+  }
+
+  function _paramQuat(p) {
+    return _normalizeQuat(_quatMultiply(_quatFromEulerXYZ(0, p.yaw, 0), _quatFromEulerXYZ(p.pitch || 0, 0, p.roll)));
+  }
+
+  // 한 번의 던지기 시도 (초기 조건 params -> 정지할 때까지 시뮬레이션)
+  function _simulateAttempt(params, escSet) {
+    const world = new _YutPhysWorld();
+    for (let i = 0; i < 4; i++) {
+      const p = params[i];
+      const b = _makeBody();
+      const q = _paramQuat(p);
+      b.qx = q.x; b.qy = q.y; b.qz = q.z; b.qw = q.w;
+      _bodyUpdateRot(b);
+      b.px = p.x + PHYS.COM_Y * b.r[1];
+      b.py = p.y + PHYS.COM_Y * b.r[4];
+      b.pz = p.z + PHYS.COM_Y * b.r[7];
+      b.vx = p.vx; b.vy = p.vy; b.vz = p.vz;
+      b.wx = p.wx; b.wy = p.wy; b.wz = p.wz;
+      b.esc = escSet.has(i);
+      world.bodies.push(b);
+    }
+
+    const frames = [_snapWorld(world)];
+    const maxSteps = Math.round(PHYS.MAX_T / PHYS.DT);
+    let step = 0;
+    let calm = 0;
+    while (step < maxSteps) {
+      world.step();
+      step++;
+      if (step % PHYS.REC_EVERY === 0) frames.push(_snapWorld(world));
+
+      let moving = false;
+      for (let i = 0; i < 4; i++) {
+        const b = world.bodies[i];
+        if (b.dead) continue;
+        if (Math.hypot(b.vx, b.vy, b.vz) > 0.12 || Math.hypot(b.wx, b.wy, b.wz) > 0.58) { moving = true; break; }
+      }
+      calm = moving ? 0 : calm + 1;
+      if (calm >= 24 && world.time > 0.4) break;
+    }
+    if (step % PHYS.REC_EVERY !== 0) frames.push(_snapWorld(world));
+    return { world, frames, hits: world.hits };
+  }
+
+  function _isOutOfSight(b) {
+    return b.dead && (Math.abs(b.px) > PHYS.OUT_X - 0.01 || b.pz < PHYS.OUT_Z_MIN + 0.01 || b.pz > PHYS.OUT_Z_MAX - 0.01);
+  }
+
+  // 시뮬레이션 결과 평가: 난수로 확정된 앞/뒤 일치 · 평평하게 안착 · 판 안 · 서로 겹침 없음 · (낙) 판 밖으로 퇴장
+  function _evalAttempt(sim, targetSticks, escSet) {
+    const bad = new Set();
+    const geomBad = new Set(); // 위치/겹침/기울어짐 등 기하 불량 (face만 틀린 경우는 제외)
+    const bodies = sim.world.bodies;
+    const tips = YUT_HALF_LEN * 0.9;
+    for (let i = 0; i < 4; i++) {
+      const b = bodies[i];
+      _bodyUpdateRot(b);
+      if (escSet.has(i)) {
+        if (!_isOutOfSight(b)) { bad.add(i); geomBad.add(i); }
+        continue;
+      }
+      if (b.dead) { bad.add(i); geomBad.add(i); continue; }
+      const upY = b.r[4];
+      const fwdY = b.r[5];
+      const face = upY >= 0 ? 1 : 0;
+      const want = targetSticks[i] === 0 ? 0 : 1;
+      if (Math.abs(upY) < 0.93 || Math.abs(fwdY) > 0.12) { bad.add(i); geomBad.add(i); continue; }
+      const ex = Math.abs(b.r[2]) * tips, ez = Math.abs(b.r[8]) * tips;
+      if (Math.abs(b.px) + ex > PHYS.WALL_X + 0.1 || Math.abs(b.pz) + ez > PHYS.WALL_Z + 0.1) { bad.add(i); geomBad.add(i); continue; }
+      if (face !== want) bad.add(i);
+    }
+    for (let i = 0; i < 4; i++) {
+      if (escSet.has(i) || geomBad.has(i)) continue;
+      for (let j = i + 1; j < 4; j++) {
+        if (escSet.has(j) || geomBad.has(j)) continue;
+        const A = bodies[i], B = bodies[j];
+        const ax = A.r[2] * tips, az = A.r[8] * tips;
+        const bx = B.r[2] * tips, bz = B.r[8] * tips;
+        const res = _closestPtsSegments3D(
+          [A.px - ax, 0, A.pz - az], [A.px + ax, 0, A.pz + az],
+          [B.px - bx, 0, B.pz - bz], [B.px + bx, 0, B.pz + bz]
+        );
+        if (res.dist < PHYS.OVERLAP_DIST) {
+          const pick = _rand() < 0.5 ? i : j;
+          bad.add(pick);
+          geomBad.add(pick);
+        }
+      }
+    }
+    return { bad, geomBad };
+  }
+
+  // 윷가락 하나의 던지기 초기 조건: 가운데 한 뭉치(±0.42 반경)에 부채꼴로 모여 섞인 뒤 사방으로 막 던져지도록 설정
+  // (파워는 높이·속도·회전 모션만 바꾸며, 결과 난수와는 독립)
+  function _genStickParams(i, pr, isEsc, sectorIdx, throwTwist) {
+    const flipZ = (typeof throwTwist === 'number' && throwTwist >= 0) ? 1 : -1;
+    const handYaw = (typeof throwTwist === 'number') ? Math.sin(throwTwist * 1.7) * 0.34 : 0;
+    const slot = sectorIdx - 1.5; // -1.5, -0.5, +0.5, +1.5
+    const altSign = (sectorIdx % 2 === 0 ? -1 : 1) * flipZ;
+
+    // 가운데 쥔 뭉치: 반경 ±0.36 중앙으로 엇갈려 모여 출발 직후 서로 튕기지 않고 부채꼴로 흩어짐
+    const localX = slot * 0.24 + _randRange(-0.03, 0.03);
+    const localZ = altSign * 0.14 + _randRange(-0.03, 0.03);
+    const cs = Math.cos(handYaw), sn = Math.sin(handYaw);
+
+    const p = {
+      x: localX * cs + localZ * sn,
+      y: 0.78 + 0.26 * pr + (sectorIdx % 2 === 0 ? -0.06 : 0.14) + _randRange(-0.03, 0.03),
+      z: 0.18 + (-localX * sn + localZ * cs),
+      yaw: handYaw + slot * 0.24 + _randRange(-0.18, 0.18),
+      pitch: _randRange(-0.28, 0.28),
+      roll: _randRange(-Math.PI, Math.PI),
+      vx: 0, vy: 0, vz: 0, wx: 0, wy: 0, wz: 0
+    };
+    const spinSign = _rand() > 0.5 ? 1 : -1;
+    p.wz = spinSign * (7 + 21 * pr) * _randRange(0.75, 1.25);
+    p.wx = (_rand() > 0.5 ? 1 : -1) * _randRange(1.8, 4.2) * (0.45 + 0.70 * pr);
+    p.wy = (_rand() > 0.5 ? 1 : -1) * _randRange(0.8, 2.0) * (0.45 + 0.70 * pr);
+
+    if (!isEsc) {
+      p.vy = (3.4 + 3.6 * pr) * _randRange(0.90, 1.10);
+      const targetX = slot * 1.14 + _randRange(-0.14, 0.14);
+      const targetZ = altSign * _randRange(0.18, 0.58);
+      const tSpan = ((p.vy + Math.sqrt(p.vy * p.vy + 2 * PHYS.G * p.y)) / PHYS.G) * 1.45 + 0.22;
+      p.vx = (targetX - p.x) / tSpan;
+      p.vz = (targetZ - p.z) / tSpan;
+    } else {
+      // 낙: 가운데서 사방(좌/우/위/아래 화면 밖)으로 힘껏 튀어 나감
+      const dirs = [[-1, 0], [1, 0], [0, 1], [0, -1]];
+      const d = dirs[sectorIdx % 4];
+      const ang = _randRange(-0.35, 0.35);
+      const dx = d[0] * Math.cos(ang) - d[1] * Math.sin(ang);
+      const dz = d[0] * Math.sin(ang) + d[1] * Math.cos(ang);
+      const speed = (7.0 + 2.5 * pr) * _randRange(0.95, 1.15);
+      p.vx = dx * speed;
+      p.vz = dz * speed;
+      p.vy = 3.4 + 3.0 * pr + _randRange(0, 1.0);
+    }
+    return p;
+  }
+
+  // 가운데로 모인 직후 릴리즈 시 윷가락끼리 겹친 채 시작하지 않도록 3D 캡슐 간격 확보
+  // lockedMask가 있으면 이미 확정된 윷가락은 건드리지 않고 새 윷가락만 밀어냄
+  function _separateClusterPoses(params, movableSet) {
+    const minDist = PHYS.CAP_R * 2 + 0.04;
+    const halfSeg = YUT_CAP_HALF_SEG;
+    const fwds = params.map((p) => {
+      const q = _paramQuat(p);
+      return _rotateVecByQuat([0, 0, 1], q.x, q.y, q.z, q.w);
+    });
+    for (let pass = 0; pass < 14; pass++) {
+      let moved = false;
+      for (let i = 0; i < 4; i++) {
+        for (let j = i + 1; j < 4; j++) {
+          const moveI = !movableSet || movableSet.has(i);
+          const moveJ = !movableSet || movableSet.has(j);
+          if (!moveI && !moveJ) continue;
+          const A = params[i], B = params[j];
+          const fa = fwds[i], fb = fwds[j];
+          const res = _closestPtsSegments3D(
+            [A.x - fa[0] * halfSeg, A.y - fa[1] * halfSeg, A.z - fa[2] * halfSeg],
+            [A.x + fa[0] * halfSeg, A.y + fa[1] * halfSeg, A.z + fa[2] * halfSeg],
+            [B.x - fb[0] * halfSeg, B.y - fb[1] * halfSeg, B.z - fb[2] * halfSeg],
+            [B.x + fb[0] * halfSeg, B.y + fb[1] * halfSeg, B.z + fb[2] * halfSeg]
+          );
+          if (res.dist < minDist) {
+            moved = true;
+            let nx = 0, ny = 1, nz = 0;
+            if (res.dist > 1e-4) { nx = res.dx / res.dist; ny = res.dy / res.dist; nz = res.dz / res.dist; }
+            else { nx = (i % 2 === 0 ? -1 : 1) * 0.4; ny = 0.9; nz = 0; }
+            const need = minDist - res.dist + 0.01;
+            const wI = moveI ? (moveJ ? 0.5 : 1.0) : 0;
+            const wJ = moveJ ? (moveI ? 0.5 : 1.0) : 0;
+            if (wI > 0) {
+              A.x -= nx * need * wI;
+              A.y = Math.max(0.45, A.y - ny * need * wI);
+              A.z -= nz * need * wI;
+            }
+            if (wJ > 0) {
+              B.x += nx * need * wJ;
+              B.y = Math.max(0.45, B.y + ny * need * wJ);
+              B.z += nz * need * wJ;
+            }
+          }
+        }
+      }
+      if (!moved) break;
+    }
+  }
+
+  function _poseToFull(sp, idx) {
+    const s = sp || { x: (idx - 1.5) * 0.72, y: _getStickRestY(1), z: 0, yaw: 0, roll: 0 };
+    let q;
+    if (typeof s.qx === 'number') q = { x: s.qx, y: s.qy, z: s.qz, w: s.qw };
+    else q = getRestQuatForStick(s.roll === Math.PI ? 0 : 1, s.yaw || 0, 0);
+    return { x: s.x, y: s.y, z: s.z, q };
+  }
+
+  /**
+   * 물리 기반 윷 던지기 궤적 생성
+   *  1) 원래 있던 자리에서 가운데로 회오리치며 섞여 모임(gather & mix)
+   *  2) 파워에 따른 초기 속도·3축 회전으로 막 던져짐 -> 강체 물리 시뮬레이션
+   *  3) 난수로 확정된 앞/뒤와 일치(겹침 없음)할 때까지 초기 조건 재추첨
+   * 반환: { frames(30fps), impacts, escaped }
+   */
+  function _generatePhysicsThrow(startPoses, targetSticks, power, escapedList) {
+    const pr = Math.max(0, Math.min(1, ((Number(power) || 50) - 5) / 95));
+    const escSet = new Set((escapedList || []).filter((v) => v >= 0 && v < 4));
+    const sectors = [0, 1, 2, 3];
+    for (let k = sectors.length - 1; k > 0; k--) {
+      const sw = Math.floor(_rand() * (k + 1));
+      const t = sectors[k]; sectors[k] = sectors[sw]; sectors[sw] = t;
+    }
+    const throwTwist = _randRange(-Math.PI, Math.PI);
+
+    const params = [];
+    for (let i = 0; i < 4; i++) params[i] = _genStickParams(i, pr, escSet.has(i), sectors[i], throwTwist);
+    _separateClusterPoses(params, null);
+
+    let best = null;
+    let tries = 0;
+    const tStart = Date.now();
+    for (let attempt = 0; attempt < PHYS.MAX_ATTEMPTS; attempt++) {
+      if (best && Date.now() - tStart > PHYS.MAX_COMPUTE_MS) break; // 느린 기기 보호: 시간 초과 시 보정 폴백
+      tries++;
+      const sim = _simulateAttempt(params, escSet);
+      const ev = _evalAttempt(sim, targetSticks, escSet);
+      if (!best || ev.bad.size < best.ev.bad.size) best = { sim, ev };
+      if (ev.bad.size === 0) break;
+      ev.bad.forEach((i) => {
+        if (!ev.geomBad.has(i) && attempt < 18) {
+          // 위치/안착이 양호한데 앞·뒷면만 다른 경우: 궤적은 유지하고 초기 roll만 뒤집어 빠른 수렴
+          params[i].roll += Math.PI + _randRange(-0.22, 0.22);
+        } else {
+          params[i] = _genStickParams(i, pr, escSet.has(i), sectors[i], throwTwist);
+        }
+      });
+      _separateClusterPoses(params, ev.geomBad);
+      if (attempt >= 22 && attempt % 6 === 0) {
+        for (let i = 0; i < 4; i++) params[i] = _genStickParams(i, pr, escSet.has(i), sectors[i], throwTwist);
+        _separateClusterPoses(params, null);
+      }
+    }
+
+    // 원래 있던 자리 -> 가운데로 섞여 모이는 구간 (회전·회오리 호를 그리며 중심에서 뒤섞임)
+    const G = PHYS.GATHER_FRAMES;
+    const frames = [];
+    const starts = [];
+    const handQ = [];
+    const mixQ = [];
+    const swirlDir = _rand() > 0.5 ? 1 : -1;
+    let cx = 0, cz = 0;
+    for (let i = 0; i < 4; i++) {
+      starts.push(_poseToFull(startPoses && startPoses[i], i));
+      const p = params[i];
+      cx += p.x * 0.25;
+      cz += p.z * 0.25;
+      handQ.push(_paramQuat(p));
+      // 모이는 중간에 공중에서 한 번 뒤집히며 섞이도록 중간 자세 생성
+      const midDelta = _quatFromEulerXYZ(
+        _randRange(-1.4, 1.4),
+        _randRange(-1.8, 1.8),
+        (_rand() > 0.5 ? 1 : -1) * _randRange(1.6, 2.8)
+      );
+      mixQ.push(_normalizeQuat(_quatMultiply(handQ[i], midDelta)));
+    }
+    for (let f = 0; f < G; f++) {
+      const u = f / G;
+      // 떼자마자 지연 없이 가운데로 빠르게 긁어모이며 투척 속도로 매끄럽게 가속
+      const e = u * (0.60 + 0.40 * u);
+      const bump = Math.sin(u * Math.PI);
+      const fp = {};
+      for (let i = 0; i < 4; i++) {
+        const s = starts[i], p = params[i];
+        const bx = s.x + (p.x - s.x) * e;
+        const bz = s.z + (p.z - s.z) * e;
+        const by = s.y + (p.y - s.y) * e;
+        // 중심(cx, cz)을 향해 안쪽으로 끌어당기며 소용돌이치듯 섞이는 오프셋 (u=0, u=1에서 0)
+        const pull = 1 - 0.36 * bump;
+        const dx = (bx - cx) * pull;
+        const dz = (bz - cz) * pull;
+        const swAng = swirlDir * bump * (0.95 + (i % 2) * 0.30);
+        const cs = Math.cos(swAng), sn = Math.sin(swAng);
+        const px = cx + dx * cs - dz * sn;
+        const pz = cz + dx * sn + dz * cs;
+        const arcH = 0.08 + (sectors[i] % 2) * 0.06;
+        const py = by + bump * arcH;
+        const baseQ = _slerpQuat(s.q, handQ[i], e);
+        const q = _slerpQuat(baseQ, mixQ[i], bump * 0.65);
+        fp[i] = [
+          Math.round(px * 1000) / 1000,
+          Math.round(py * 1000) / 1000,
+          Math.round(pz * 1000) / 1000,
+          Math.round(q.x * 1000) / 1000, Math.round(q.y * 1000) / 1000,
+          Math.round(q.z * 1000) / 1000, Math.round(q.w * 1000) / 1000
+        ];
+      }
+      frames.push(fp);
+    }
+
+    const simFrames = best.sim.frames;
+    for (let f = 0; f < simFrames.length; f++) frames.push(simFrames[f]);
+    // 마지막 자세 잠깐 유지 (정지 후 결과 확인 시간)
+    const lastFp = simFrames[simFrames.length - 1];
+    for (let h = 0; h < 4; h++) {
+      const copy = {};
+      for (let i = 0; i < 4; i++) copy[i] = lastFp[i].slice();
+      frames.push(copy);
+    }
+
+    const tOff = G / 30;
+    const impacts = best.sim.hits.map((h) => ({
+      t: Number((h.t + tOff).toFixed(3)),
+      vel: Number(h.vel.toFixed(2)),
+      surface: h.surface
+    })).slice(0, 20);
+
+    // 최후의 보루: 제한 시도 내 불일치가 남으면 공중 보정으로 결과만 강제 일치
+    if (best.ev.bad.size > 0) {
+      const finalStates = [];
+      for (let i = 0; i < 4; i++) {
+        const b = best.sim.world.bodies[i];
+        if (escSet.has(i) || b.dead) { finalStates[i] = null; continue; }
+        const o = _bodyOrigin(b);
+        finalStates[i] = { x: o[0], y: o[1], z: o[2], qx: b.qx, qy: b.qy, qz: b.qz, qw: b.qw };
+      }
+      _remapThrowFrames(frames, finalStates, targetSticks, G + 1);
+    }
+
+    return { frames, impacts, escaped: Array.from(escSet), attempts: tries, unresolved: best.ev.bad.size };
   }
 
   /* ═══════════════════════════════════════════════════════════════
@@ -942,7 +1302,7 @@ const YutNori3D = (() => {
     c.height = 512;
     const ctx = c.getContext('2d');
 
-    // 평평한 배면 (1~3번: 민무늬 원목, 0번 빽도: 한쪽 끝 빨간 × 표시)
+    // 평평한 배면 (1~3번: 민무늬 원목, 0번 빽도: 정중앙 × 표시)
     const g = ctx.createLinearGradient(0, 0, 160, 0);
     g.addColorStop(0, '#ae692e');
     g.addColorStop(0.18, '#c57f3d');
@@ -964,16 +1324,18 @@ const YutNori3D = (() => {
     });
 
     if (isBackdoStick) {
+      // 빽도 표식: 평평한 배면 정중앙에 둥근 등면의 × 각인과 동일한 색(#241005)·굵기
+      // (배면 UV는 가로가 더 촘촘하므로 가로 반경을 1.55배로 보정해 정사각 ×로 보이게 함)
       ctx.save();
       ctx.lineCap = 'round';
-      ctx.strokeStyle = '#c81e1e';
-      ctx.lineWidth = 8.5;
-      const cx = 80, cy = 96, r = 16;
+      ctx.strokeStyle = '#241005';
+      ctx.lineWidth = 9.5;
+      const cx = 80, cy = 256, ry = 16, rx = ry * 1.55;
       ctx.beginPath();
-      ctx.moveTo(cx - r, cy - r);
-      ctx.lineTo(cx + r, cy + r);
-      ctx.moveTo(cx + r, cy - r);
-      ctx.lineTo(cx - r, cy + r);
+      ctx.moveTo(cx - rx, cy - ry);
+      ctx.lineTo(cx + rx, cy + ry);
+      ctx.moveTo(cx + rx, cy - ry);
+      ctx.lineTo(cx - rx, cy + ry);
       ctx.stroke();
       ctx.restore();
     }
@@ -1181,7 +1543,7 @@ const YutNori3D = (() => {
     scene.add(matMesh);
     disposables.push(matTex, matBump, matGeo, matMaterial);
 
-    // 2. 4개 3D D형 원목 윷가락 (둥근 등면=× × ×, 평평한 배면=민무늬·0번 빽도는 빨간 ×)
+    // 2. 4개 3D D형 원목 윷가락 (둥근 등면=× × ×, 평평한 배면=민무늬·0번 빽도는 정중앙 ×)
     const roundWoodTex = _createStickRoundWoodTexture(THREE);
     const flatPlainTex = _createStickFlatFaceTexture(THREE, false);
     const flatBackdoTex = _createStickFlatFaceTexture(THREE, true);
@@ -1230,6 +1592,7 @@ const YutNori3D = (() => {
 
     // ── 상태 ──
     let currentSticks = [1, 0, 1, 0];
+    const offstage = [false, false, false, false];
     let hasThrownOnce = false;
     let throwAnim = null;
     let rafId = null;
@@ -1246,10 +1609,11 @@ const YutNori3D = (() => {
         const yaw = Math.atan2(f[0], f[2]);
         const lift = Math.max(0, grp.position.y - YUT_R);
         const fade = Math.max(0.10, 1 - lift * 0.48);
+        const offMat = Math.abs(grp.position.x) > 4.2 || Math.abs(grp.position.z) > 3.0 || grp.position.y < -0.15;
         sh.mesh.position.set(grp.position.x - 0.07 - lift * 0.10, 0.008, grp.position.z + 0.06 + lift * 0.06);
         sh.mesh.rotation.set(-Math.PI / 2, 0, yaw);
         sh.mesh.scale.set(1 + lift * 0.22, 1 + lift * 0.14, 1);
-        sh.mat.opacity = 0.42 * fade;
+        sh.mat.opacity = offMat ? 0 : 0.42 * fade;
       }
     }
 
@@ -1272,16 +1636,15 @@ const YutNori3D = (() => {
       for (let i = 0; i < 4; i++) {
         const grp = stickGroups[i];
         const q = grp.quaternion;
-        const f = _rotateVecByQuat([0, 0, 1], q.x, q.y, q.z, q.w);
-        const yaw = Math.atan2(f[0], f[2]);
-        const val = readStickFaceFromQuat(q.x, q.y, q.z, q.w);
-        poses.push({
-          x: grp.position.x,
-          y: grp.position.y,
-          z: grp.position.z,
-          yaw,
-          roll: val === 0 ? Math.PI : 0
-        });
+        let x = grp.position.x, y = grp.position.y, z = grp.position.z;
+        if (offstage[i]) {
+          // 낙으로 판 밖에 나가 있던 윷가락: 화면 가장자리 밖에서 다시 주워 오는 시작 자세
+          x = Math.max(-4.4, Math.min(4.4, x));
+          z = Math.max(-3.0, Math.min(3.0, z));
+          y = 0.5;
+          offstage[i] = false;
+        }
+        poses.push({ x, y, z, qx: q.x, qy: q.y, qz: q.z, qw: q.w });
       }
       return poses;
     }
@@ -1363,6 +1726,7 @@ const YutNori3D = (() => {
 
         if (elapsed >= throwAnim.durationMs) {
           const cb = throwAnim.onComplete;
+          throwAnim.escaped.forEach((i) => { offstage[i] = true; });
           throwAnim = null;
           if (typeof cb === 'function') cb();
         }
@@ -1373,21 +1737,23 @@ const YutNori3D = (() => {
     };
     rafId = requestAnimationFrame(tick);
 
-    function _runPhysicsSimulation(targetSticks) {
+    function _runPhysicsSimulation(targetSticks, power, escaped) {
       const startPoses = _captureLiveStartPoses();
-      const { frames, impacts } = _generateNetmarbleThrow(startPoses, targetSticks);
+      const { frames, impacts } = _generatePhysicsThrow(startPoses, targetSticks, power, escaped);
       return { frames, impacts: impacts.slice(0, 20) };
     }
 
-    function _playFrames(frames, impacts, sticks, onComplete) {
+    function _playFrames(frames, impacts, sticks, onComplete, escaped) {
       hasThrownOnce = true;
       currentSticks = [...sticks];
+      const escList = Array.isArray(escaped) ? escaped.filter((v) => v >= 0 && v < 4) : [];
       throwAnim = {
         startTime: performance.now(),
         frames,
         impacts: impacts || [],
         nextImpactIdx: 0,
         durationMs: Math.max(760, (frames.length - 1) * (1000 / 30)),
+        escaped: escList,
         onComplete
       };
       if (typeof Sound !== 'undefined' && Sound.playYutThrow) {
@@ -1400,21 +1766,23 @@ const YutNori3D = (() => {
         // 누르는 동안에는 윷이 모이거나 떨리지 않고 현재 놓인 자세 그대로 유지
       },
 
-      simulateThrow(targetSticks, power, onComplete) {
+      simulateThrow(targetSticks, power, onComplete, nakSticks) {
         const sticks = (Array.isArray(targetSticks) && targetSticks.length === 4) ? targetSticks : [1, 0, 1, 0];
-        const { frames, impacts } = _runPhysicsSimulation(sticks);
-        _playFrames(frames, impacts, sticks, onComplete);
+        const escaped = Array.isArray(nakSticks) ? nakSticks : [];
+        const { frames, impacts } = _runPhysicsSimulation(sticks, power, escaped);
+        _playFrames(frames, impacts, sticks, onComplete, escaped);
         return { throwFrames: frames, impactEvents: impacts };
       },
 
       playRemoteThrow(targetSticks, power, payload, onComplete) {
         const sticks = (Array.isArray(targetSticks) && targetSticks.length === 4) ? targetSticks : [1, 0, 1, 0];
+        const escaped = (payload && Array.isArray(payload.nakSticks)) ? payload.nakSticks : [];
         if (payload && Array.isArray(payload.throwFrames) && payload.throwFrames.length > 1) {
-          _playFrames(payload.throwFrames, payload.impactEvents || [], sticks, onComplete);
+          _playFrames(payload.throwFrames, payload.impactEvents || [], sticks, onComplete, escaped);
           return;
         }
-        const { frames, impacts } = _runPhysicsSimulation(sticks);
-        _playFrames(frames, impacts, sticks, onComplete);
+        const { frames, impacts } = _runPhysicsSimulation(sticks, power, escaped);
+        _playFrames(frames, impacts, sticks, onComplete, escaped);
       },
 
       syncSticks(sticks) {
@@ -1445,11 +1813,18 @@ const YutNori3D = (() => {
     rollFairYutOutcome,
     readStickFaceFromQuat,
     getRestQuatForStick,
+    getNakChance,
+    rollNakSticks,
     _remapThrowFrames,
-    _generateNetmarbleThrow,
+    _generatePhysicsThrow,
+    _simulateAttempt,
+    _evalAttempt,
+    _genStickParams,
     _closestPtsSegments3D,
-    _FallbackYutWorld,
     CONSTANTS: {
+      NAK_START_POWER,
+      NAK_MAX_CHANCE,
+      GATHER_FRAMES: PHYS.GATHER_FRAMES,
       STAGE_ASPECT,
       ARENA_HALF_W,
       ARENA_HALF_D,
@@ -1463,4 +1838,7 @@ const YutNori3D = (() => {
 
 if (typeof window !== 'undefined') {
   window.YutNori3D = YutNori3D;
+}
+if (typeof module !== 'undefined' && module.exports) {
+  module.exports = YutNori3D;
 }

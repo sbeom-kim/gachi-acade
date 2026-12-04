@@ -7149,17 +7149,24 @@ html, body {
     max-width: 100% !important;
     max-height: none !important;
     height: auto !important;
-    background: #ebd3a3 !important;
-    box-shadow: var(--shadow-clean-card) !important;
+    background: radial-gradient(circle at 50% 50%, #f7f1e3 0%, #efe5cf 72%, #e6d8bc 100%) !important;
+    border: 6px solid #a17447 !important;
+    border-radius: 16px !important;
+    box-shadow: inset 0 0 0 1.5px rgba(92, 58, 24, 0.32), var(--shadow-clean-card) !important;
+    box-sizing: border-box !important;
     touch-action: pan-y !important;
   }
   .yut-board-node {
-    width: 22px !important;
-    height: 22px !important;
+    width: 20px !important;
+    height: 20px !important;
+  }
+  .yut-board-node.corner-node {
+    width: 27px !important;
+    height: 27px !important;
   }
   .yut-board-node.center-node {
-    width: 28px !important;
-    height: 28px !important;
+    width: 30px !important;
+    height: 30px !important;
   }
   .yut-board-piece {
     width: 30px !important;
@@ -8060,17 +8067,18 @@ html, body {
   overflow: visible !important;
   position: relative;}
 
-/* 🌟 단순하고 깔끔한 전통 나무 윷판 표면 */
+/* 🌟 전통 한지/전통 윷판 표면 & 라운딩 갈색 테두리 */
 .yut-board-surface {
   position: relative;
   width: 100%;
   aspect-ratio: 1 / 1;
   max-width: 480px;
   max-height: 480px;
-  background: #ebd3a3;
-  border: 2.5px solid #111111;
-  border-radius: 14px;
-  box-shadow: none;
+  background: radial-gradient(circle at 50% 50%, #f7f1e3 0%, #efe5cf 72%, #e6d8bc 100%);
+  border: 8px solid #a17447;
+  border-radius: 16px;
+  box-shadow: inset 0 0 0 1.5px rgba(92, 58, 24, 0.34), 0 0 0 2px #111111;
+  box-sizing: border-box;
   touch-action: pan-y !important;
   user-select: none;
   -webkit-user-drag: none;
@@ -8078,9 +8086,9 @@ html, body {
 }
 
 [data-theme="dark"] .yut-board-surface {
-  background: #47321d;
-  border-color: #09090b;
-  box-shadow: none;
+  background: radial-gradient(circle at 50% 50%, #f4ecda 0%, #eadec5 72%, #dfcfaf 100%);
+  border-color: #8f6237;
+  box-shadow: inset 0 0 0 1.5px rgba(72, 42, 16, 0.38), 0 0 0 2px #09090b;
 }
 
 .yut-board-svg {
@@ -8092,25 +8100,31 @@ html, body {
   pointer-events: none;
 }
 
-/* 🌟 윷판 격자선 */
+.yut-board-watermark circle {
+  fill: none;
+  stroke: rgba(138, 102, 66, 0.12);
+  stroke-width: 1.6;
+}
+
+/* 🌟 윷판 격자선 (굵은 검정 선) */
 .yut-grid-main-track {
   fill: none;
-  stroke: #4b2e13;
-  stroke-width: 2.1;
+  stroke: #111111;
+  stroke-width: 2.9;
   stroke-linejoin: round;
 }
 .yut-grid-diag-track {
-  stroke: #4b2e13;
-  stroke-width: 1.85;
+  stroke: #111111;
+  stroke-width: 2.75;
   stroke-linecap: round;
 }
 
 [data-theme="dark"] .yut-grid-main-track,
 [data-theme="dark"] .yut-grid-diag-track {
-  stroke: #cfa169;
+  stroke: #111111;
 }
 
-/* 🌟 29개 정밀 음각 노드 레이어 */
+/* 🌟 29개 윷판 노드 레이어 */
 .yut-nodes-layer {
   position: absolute;
   top: 0;
@@ -8122,99 +8136,63 @@ html, body {
 }
 .yut-board-node {
   position: absolute;
-  width: 22px;
-  height: 22px;
+  width: 23px;
+  height: 23px;
   border-radius: 50%;
-  background: #fbf0d9;
-  border: 2px solid #111111;
+  background: #ffffff;
+  border: 2.2px solid #111111;
   box-shadow: none;
   transform: translate(-50%, -50%);
   transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
   z-index: 2;
   box-sizing: border-box;
 }
-.yut-board-node::before {
-  content: '';
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  transform: translate(-50%, -50%);
-  width: 5px;
-  height: 5px;
-  border-radius: 50%;
-  background: #111111;
-  opacity: 0.85;
-}
 
-/* 🌟 모퉁이 코너 노드 (5: 앞모퉁이, 10: 뒷모퉁이, 15: 찌모퉁이) */
-.yut-board-node.corner-node {
-  width: 29px;
-  height: 29px;
-  border: 2.5px solid #111111;
-  background: #f5dfb8;
-  box-shadow: none;
-}
-.yut-board-node.corner-node::before {
-  width: 15px;
-  height: 15px;
-  border: 1.5px solid #111111;
-  background: #fff8eb;
-  opacity: 1;
-}
-
-/* 🌟 중앙 방아 노드 (22번 - 북극성 천원 중심점) */
-.yut-board-node.center-node {
-  width: 35px;
-  height: 35px;
-  border: 3px solid #111111;
-  background: #fdba74;
-  box-shadow: none;
-}
-.yut-board-node.center-node::before {
-  width: 19px;
-  height: 19px;
-  border: 1.8px solid #111111;
-  background: #fef3c7;
-  opacity: 1;
-}
-.yut-board-node.center-node::after {
-  content: '';
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  transform: translate(-50%, -50%);
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: #c2410c;
-}
-
-/* 🌟 시작 & 날밭 참먹이 노드 (0번) */
+/* 🌟 모퉁이 4곳 노드 (큰 빨간색 동그라미) */
+.yut-board-node.corner-node,
 .yut-board-node.start-node {
-  width: 31px;
-  height: 31px;
-  border: 3px solid #111111;
-  background: #bbf7d0;
+  width: 33px;
+  height: 33px;
+  border: 2.5px solid #111111;
+  background: #e12d2d;
   box-shadow: none;
 }
-.yut-board-node.start-node::before {
-  width: 17px;
-  height: 17px;
-  border: 1.5px solid #111111;
-  background: #f0fdf4;
-  opacity: 1;
+
+/* 🌟 중앙 방아 노드 (22번 - 태극문양) */
+.yut-board-node.center-node {
+  width: 36px;
+  height: 36px;
+  border: 2.5px solid #111111;
+  background: #ffffff;
+  box-shadow: none;
+  padding: 0;
+}
+.yut-taegeuk-svg {
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  display: block;
+  pointer-events: none;
 }
 
 /* 🌟 이동 목적지 노드 하이라이트 (단색 레드 + 굵은 검정 테두리) */
 .yut-board-node.dest-highlight {
+  border-width: 2.5px !important;
   border-color: #111111 !important;
   background: #f87171 !important;
-  transform: translate(-50%, -50%) scale(1.25) !important;
+  transform: translate(-50%, -50%) scale(1.22) !important;
   box-shadow: 0 0 0 3px #ffffff, 0 0 0 5px #111111 !important;
   animation: destNodeGlow 0.9s infinite alternate ease-in-out;
   z-index: 50 !important;
   cursor: pointer !important;
   pointer-events: auto !important;
+}
+.yut-board-node.corner-node.dest-highlight,
+.yut-board-node.center-node.dest-highlight {
+  animation: destNodeGlowLarge 0.9s infinite alternate ease-in-out;
+}
+.yut-board-node.dest-highlight .yut-taegeuk-svg {
+  opacity: 0;
 }
 .yut-board-node.dest-highlight::before {
   content: '';
@@ -8234,23 +8212,31 @@ html, body {
 .yut-board-node.dest-highlight::after {
   content: attr(data-yut-label);
   position: absolute;
-  top: -24px;
+  top: -26px;
   left: 50%;
   transform: translateX(-50%);
+  width: auto !important;
+  height: auto !important;
   background: #dc2626;
   border: 1.5px solid #111111;
   color: #ffffff;
   font-size: 0.78rem;
   font-weight: 900;
+  line-height: 1.15;
   padding: 2px 8px;
   border-radius: 999px;
   white-space: nowrap;
   box-shadow: 0 0 0 2px #111111;
   pointer-events: none;
-  z-index: 52;}
+  z-index: 52;
+}
 @keyframes destNodeGlow {
-  from { transform: translate(-50%, -50%) scale(1.18); }
-  to { transform: translate(-50%, -50%) scale(1.3); }
+  from { transform: translate(-50%, -50%) scale(1.16); }
+  to { transform: translate(-50%, -50%) scale(1.28); }
+}
+@keyframes destNodeGlowLarge {
+  from { transform: translate(-50%, -50%) scale(1.06); }
+  to { transform: translate(-50%, -50%) scale(1.16); }
 }
 
 /* 🌟 보드 위 말 (전통 칠기 원목 말) */
@@ -8620,13 +8606,18 @@ html, body {
   user-select: none;
 }
 
-/* 빽도(Back-Do) 표시: 특수 붉은 X 각인 */
-.yut-stick-item.is-backdo .stick-wood-body {
-  border-color: #dc2626;
-}
+/* 빽도(Back-Do) 표시: 정중앙 X 각인 (다른 X와 동일 색상) */
 .yut-stick-item.is-backdo .stick-x-pattern {
-  color: #dc2626;
+  color: #78350f;
   font-weight: 900;
+}
+.yut-stick-item.is-backdo .stick-x-pattern:first-child,
+.yut-stick-item.is-backdo .stick-x-pattern:last-child {
+  visibility: hidden;
+}
+.yut-stick-item.is-nak {
+  opacity: 0.35;
+  transform: translate(10px, 6px) rotate(14deg);
 }
 
 /* 🌟 리얼 윷 던지기 3D 물리 텀블링 애니메이션 🌟 */
