@@ -6644,6 +6644,10 @@
       btnCancelPwd.addEventListener('click', () => {
         if (overlayPwd) overlayPwd.classList.add('hidden');
         pendingJoinRoomCode = '';
+        if (screens.room && screens.room.classList.contains('active') && !currentRoomCode) {
+          showScreen('home', false);
+          _replaceHistory({ screen: 'home' });
+        }
       });
     }
 
@@ -9427,6 +9431,19 @@
   /* =====================================================================
      9. 앱 시작 시 초기화
      ===================================================================== */
+  // 🌐 URL 초대 링크(?room=CODE)는 _replaceHistory()가 query를 지우기 전에 먼저 확보
+  let _initialInviteRoomCode = '';
+  try {
+    const _initUrlParams = new URLSearchParams(window.location.search || '');
+    const _rawRoomParam = _initUrlParams.get('room');
+    const _cleanedParam = (_rawRoomParam || '').replace(/\s+/g, '').trim();
+    if (/^\d{4}$/.test(_cleanedParam)) {
+      _initialInviteRoomCode = _cleanedParam;
+    }
+  } catch (err) {
+    console.warn('[AutoJoin] 초기 URL 파라미터 파싱 오류:', err);
+  }
+
   _initTheme();
   showScreen('home');
   _updateHomeUserBar();
@@ -9553,30 +9570,17 @@
     showScreen(targetScreen, false);
   });
 
-  // Push initial state
+  // Push initial state (주소창의 ?room=CODE 등 query를 정리하되, 위에서 확보한 초대 코드는 보존)
   _replaceHistory({ screen: 'home' });
 
   // 🌐 URL 초대 링크(?room=CODE) 자동 입장 처리
-  try {
-    const urlParams = new URLSearchParams(window.location.search);
-    const roomParam = urlParams.get('room');
-    const cleanCode = (roomParam || '').replace(/\s+/g, '').trim();
-    if (/^\d{4}$/.test(cleanCode)) {
-      // URL 파라미터는 history.replaceState로 주소창에서 정리 (새로고침 시 루프 방지)
-      const cleanUrl = (window.location.origin && window.location.origin !== 'null')
-        ? (window.location.origin + window.location.pathname)
-        : window.location.href.split('?')[0].split('#')[0];
-      if (window.history && window.history.replaceState) {
-        window.history.replaceState({ screen: 'home' }, document.title, cleanUrl);
-      }
-
-      setTimeout(() => {
-        showToast(`초대받은 방(${cleanCode})으로 입장을 시도합니다...`, 'info');
-        _startJoinRoom(cleanCode);
-      }, 500);
-    }
-  } catch (err) {
-    console.warn('[AutoJoin] URL 파라미터 처리 오류:', err);
+  if (_initialInviteRoomCode) {
+    const inviteRoomCode = _initialInviteRoomCode;
+    _initialInviteRoomCode = '';
+    setTimeout(() => {
+      showToast(`초대받은 방(${inviteRoomCode})으로 입장을 시도합니다...`, 'info');
+      _startJoinRoom(inviteRoomCode);
+    }, 150);
   }
 
 
