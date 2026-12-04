@@ -3699,7 +3699,7 @@ body {
   box-shadow: none;
 }
 .room-game-btn.selected {
-  border: 2px solid var(--border-ink) !important;
+  border: 2.5px solid var(--green) !important;
   background: var(--green-tint) !important;
   box-shadow: 3px 3px 0 var(--green) !important;
 }
@@ -6390,7 +6390,7 @@ html, body {
     transition: all 0.15s ease !important;
   }
   .room-game-btn.selected {
-    border-color: var(--border-ink) !important;
+    border: 2.5px solid var(--green) !important;
     background: var(--green-tint) !important;
     box-shadow: 2px 2px 0 var(--green) !important;
   }
@@ -10248,8 +10248,8 @@ html, body {
 }
 [data-theme="dark"] .room-game-btn.selected {
   background: var(--green-tint-hi) !important;
-  border: 2px solid #09090b !important;
-  box-shadow: 3px 3px 0 #10b981 !important;
+  border: 2.5px solid var(--green) !important;
+  box-shadow: 3px 3px 0 var(--green) !important;
 }
 [data-theme="dark"] .room-game-btn .rgb-icon {
   background: var(--bg-card) !important;
@@ -15018,6 +15018,11 @@ html, body {
     background: var(--bg-subtle) !important;
     box-shadow: var(--shadow-ink-xs) !important;
   }
+  [data-theme="dark"] .room-game-btn.selected {
+    border: 2.5px solid var(--green) !important;
+    background: var(--green-tint-hi) !important;
+    box-shadow: 2px 2px 0 var(--green) !important;
+  }
 }
 
 /* ══════════════════════════════════════════════════════
@@ -15984,15 +15989,19 @@ html, body {
     background: var(--bg-card) !important;
     box-shadow: var(--shadow-ink-sm) !important;
   }
-  .room-game-btn:hover:not(.disabled-3p):not(.disabled-game) {
+  .room-game-btn:hover:not(.disabled-3p):not(.disabled-game):not(.selected) {
     border-color: var(--border-ink) !important;
     background: var(--bg-subtle) !important;
     box-shadow: var(--shadow-ink) !important;
   }
   .room-game-btn.selected {
-    border: 2px solid var(--border-ink) !important;
+    border: 2.5px solid var(--green) !important;
     background: var(--green-tint) !important;
     box-shadow: 3px 3px 0 var(--green) !important;
+  }
+  .room-game-btn.selected:hover:not(.disabled-3p):not(.disabled-game) {
+    transform: translate(-1.5px, -1.5px);
+    box-shadow: 4px 4px 0 var(--green) !important;
   }
   .sidebar-game-item,
   .sidebar-game-item:hover,
@@ -16248,7 +16257,7 @@ html, body {
     border: 2px solid #09090b !important;
     box-shadow: var(--shadow-ink-sm) !important;
   }
-  [data-theme="dark"] .room-game-btn:hover {
+  [data-theme="dark"] .room-game-btn:hover:not(.disabled-3p):not(.disabled-game):not(.selected) {
     border-color: #09090b !important;
     background: var(--bg-hover) !important;
   }
@@ -16264,9 +16273,13 @@ html, body {
     box-shadow: none !important;
   }
   [data-theme="dark"] .room-game-btn.selected {
-    border: 2px solid #09090b !important;
+    border: 2.5px solid var(--green) !important;
     background: var(--green-tint-hi) !important;
-    box-shadow: 3px 3px 0 #10b981 !important;
+    box-shadow: 3px 3px 0 var(--green) !important;
+  }
+  [data-theme="dark"] .room-game-btn.selected:hover:not(.disabled-3p):not(.disabled-game) {
+    transform: translate(-1.5px, -1.5px);
+    box-shadow: 4px 4px 0 var(--green) !important;
   }
   [data-theme="dark"] .room-game-btn.selected .rgb-icon {
     background: var(--green) !important;
