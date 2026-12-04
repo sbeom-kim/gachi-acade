@@ -158,6 +158,10 @@ const AlkkagiGame = (() => {
     lastAimSentX = NaN;
     lastAimSentY = NaN;
     boardCacheValid = false;
+    canvasPixelW = 0;
+    canvasPixelH = 0;
+    canvas = null;
+    ctx = null;
     isDirty = true;
 
     _preloadImages();
@@ -358,11 +362,13 @@ const AlkkagiGame = (() => {
     ctx = canvas.getContext('2d', { alpha: true });
 
     _adjustCanvasSize();
+    requestAnimationFrame(() => _adjustCanvasSize());
     window.addEventListener('resize', _adjustCanvasSize);
     if (_resizeObs) { try { _resizeObs.disconnect(); } catch (_) {} _resizeObs = null; }
-    if (typeof ResizeObserver !== 'undefined' && canvas.parentElement) {
+    if (typeof ResizeObserver !== 'undefined') {
       _resizeObs = new ResizeObserver(_adjustCanvasSize);
-      _resizeObs.observe(canvas.parentElement);
+      _resizeObs.observe(canvas);
+      if (canvas.parentElement) _resizeObs.observe(canvas.parentElement);
     }
 
     // 캔버스는 pointer-events:none (헤더 클릭 차단 방지 & 상단 오버행 노출) -> _wrapEl에서 통합 포인터 수신
@@ -388,7 +394,7 @@ const AlkkagiGame = (() => {
     const nextW = Math.max(1, Math.round(rect.width * dpr));
     const nextH = Math.max(1, Math.round(rect.height * dpr));
 
-    if (canvasPixelW !== nextW || canvasPixelH !== nextH) {
+    if (canvas.width !== nextW || canvas.height !== nextH || canvasPixelW !== nextW || canvasPixelH !== nextH) {
       canvasPixelW = nextW;
       canvasPixelH = nextH;
       canvas.width = nextW;
@@ -400,17 +406,19 @@ const AlkkagiGame = (() => {
   }
 
   function _rebuildBoardCache() {
-    if (!canvasPixelW || !canvasPixelH || typeof document === 'undefined') return;
+    if (!canvas || !canvas.width || !canvas.height || typeof document === 'undefined') return;
+    const cw = canvas.width;
+    const ch = canvas.height;
     if (!boardCacheCanvas) {
       boardCacheCanvas = document.createElement('canvas');
       boardCacheCtx = boardCacheCanvas.getContext('2d', { alpha: true });
     }
     if (!boardCacheCtx) return;
-    boardCacheCanvas.width = canvasPixelW;
-    boardCacheCanvas.height = canvasPixelH;
+    boardCacheCanvas.width = cw;
+    boardCacheCanvas.height = ch;
 
-    const scaleX = canvasPixelW / RENDER_W;
-    const scaleY = canvasPixelH / RENDER_H;
+    const scaleX = cw / RENDER_W;
+    const scaleY = ch / RENDER_H;
     boardCacheCtx.setTransform(scaleX, 0, 0, scaleY, -RENDER_X * scaleX, -RENDER_Y * scaleY);
     boardCacheCtx.clearRect(RENDER_X, RENDER_Y, RENDER_W, RENDER_H);
 
@@ -1150,22 +1158,40 @@ const AlkkagiGame = (() => {
      캔버스 렌더링 엔진 (오프스크린 보드 캐시 + 플랫 그림자 + 오버행 렌더링)
      ═══════════════════════════════════════════════════════════════ */
   function _renderCanvas() {
-    if (!ctx || !canvasPixelW || !canvasPixelH) return;
+    if (!ctx || !canvas) return;
 
-    if (!boardCacheValid) {
+    const rect = canvas.getBoundingClientRect();
+    if (rect.width > 0 && rect.height > 0) {
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const expectedW = Math.max(1, Math.round(rect.width * dpr));
+      const expectedH = Math.max(1, Math.round(rect.height * dpr));
+      if (canvas.width !== expectedW || canvas.height !== expectedH) {
+        canvas.width = expectedW;
+        canvas.height = expectedH;
+        canvasPixelW = expectedW;
+        canvasPixelH = expectedH;
+        boardCacheValid = false;
+      }
+    }
+
+    const cw = canvas.width;
+    const ch = canvas.height;
+    if (!cw || !ch) return;
+
+    if (!boardCacheValid || !boardCacheCanvas || boardCacheCanvas.width !== cw || boardCacheCanvas.height !== ch) {
       _rebuildBoardCache();
     }
 
-    // 1. 정적 원목판 오프스크린 캐시 1회 복사 (모바일 렌더링 비용 극소화)
+    // 1. 정적 원목판 오프스크린 캐시 1회 복사 (백버퍼 해상도와 1:1 정확 일치 보장)
     ctx.setTransform(1, 0, 0, 1, 0, 0);
-    ctx.clearRect(0, 0, canvasPixelW, canvasPixelH);
+    ctx.clearRect(0, 0, cw, ch);
     if (boardCacheCanvas && boardCacheValid) {
-      ctx.drawImage(boardCacheCanvas, 0, 0);
+      ctx.drawImage(boardCacheCanvas, 0, 0, cw, ch);
     }
 
     // 2. 논리 좌표 변환 적용
-    const scaleX = canvasPixelW / RENDER_W;
-    const scaleY = canvasPixelH / RENDER_H;
+    const scaleX = cw / RENDER_W;
+    const scaleY = ch / RENDER_H;
     ctx.setTransform(scaleX, 0, 0, scaleY, -RENDER_X * scaleX, -RENDER_Y * scaleY);
 
     ctx.save();
@@ -1594,6 +1620,10 @@ const AlkkagiGame = (() => {
     boardCacheCanvas = null;
     boardCacheCtx = null;
     boardCacheValid = false;
+    canvasPixelW = 0;
+    canvasPixelH = 0;
+    canvas = null;
+    ctx = null;
 
     P2P.offMessage(_onMessage);
     isGameOver = true;

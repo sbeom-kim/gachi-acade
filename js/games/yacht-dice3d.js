@@ -1686,6 +1686,10 @@ const YachtDice3D = (() => {
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     renderer.autoClear = false;
     if (THREE.sRGBEncoding) renderer.outputEncoding = THREE.sRGBEncoding;
+    if (THREE.ACESFilmicToneMapping) {
+      renderer.toneMapping = THREE.ACESFilmicToneMapping;
+      renderer.toneMappingExposure = 0.94;
+    }
 
     // ── Pass 1: 원근감 3D 테이블·바구니·물리 굴림 씬 ──
     const scene = new THREE.Scene();
@@ -1707,12 +1711,12 @@ const YachtDice3D = (() => {
     orthoCam.position.set(0, 12.8, 0);
     orthoCam.lookAt(0, 0, 0);
 
-    // Pass 1 조명 (우측 상단 키 라이트 + 좌측 하단 필 라이트로 입체 하이라이트·트레이 그림자 극대화)
-    scene.add(new THREE.AmbientLight('#f8fafc', 0.46));
-    scene.add(new THREE.HemisphereLight('#fff8ee', '#2b1815', 0.38));
+    // Pass 1 조명 (자연스러운 실내 확산광 + 사선 키 라이트로 과도한 빛 비춤 및 플라스틱 번들거림 완화)
+    scene.add(new THREE.AmbientLight('#f4f5f7', 0.34));
+    scene.add(new THREE.HemisphereLight('#f6efe6', '#281816', 0.26));
 
-    const dirLight = new THREE.DirectionalLight('#fffaf2', 0.98);
-    dirLight.position.set(3.8, 14.5, -1.8);
+    const dirLight = new THREE.DirectionalLight('#fff5e6', 0.64);
+    dirLight.position.set(6.2, 11.4, -3.6);
     dirLight.castShadow = true;
     dirLight.shadow.mapSize.width = 1024;
     dirLight.shadow.mapSize.height = 1024;
@@ -1724,27 +1728,28 @@ const YachtDice3D = (() => {
     dirLight.shadow.camera.bottom = -5.5;
     dirLight.shadow.bias = -0.0005;
     dirLight.shadow.normalBias = 0.02;
+    dirLight.shadow.radius = 2.6;
     scene.add(dirLight);
 
-    const fillLight = new THREE.DirectionalLight('#e2e8f0', 0.24);
-    fillLight.position.set(-4.5, 9.0, 4.2);
+    const fillLight = new THREE.DirectionalLight('#dce4f2', 0.18);
+    fillLight.position.set(-5.8, 7.6, 4.2);
     scene.add(fillLight);
 
     // Pass 3: 바구니가 상단 보관함 위를 지나갈 때 항상 보관 주사위·칸막이보다 위에 그려지도록 하는 전용 씬
     const cupTopScene = new THREE.Scene();
-    cupTopScene.add(new THREE.AmbientLight('#f8fafc', 0.46));
-    cupTopScene.add(new THREE.HemisphereLight('#fff8ee', '#2b1815', 0.38));
-    const topDirLight = new THREE.DirectionalLight('#fffaf2', 0.98);
-    topDirLight.position.set(3.8, 14.5, -1.8);
+    cupTopScene.add(new THREE.AmbientLight('#f4f5f7', 0.34));
+    cupTopScene.add(new THREE.HemisphereLight('#f6efe6', '#281816', 0.26));
+    const topDirLight = new THREE.DirectionalLight('#fff5e6', 0.64);
+    topDirLight.position.set(6.2, 11.4, -3.6);
     cupTopScene.add(topDirLight);
-    const topFillLight = new THREE.DirectionalLight('#e2e8f0', 0.24);
-    topFillLight.position.set(-4.5, 9.0, 4.2);
+    const topFillLight = new THREE.DirectionalLight('#dce4f2', 0.18);
+    topFillLight.position.set(-5.8, 7.6, 4.2);
     cupTopScene.add(topFillLight);
 
-    // Pass 2 (직교 쇼케이스/보관함) 조명 (눈금 반사 번짐 없이 선명한 윗면 대비)
-    overlayScene.add(new THREE.AmbientLight('#ffffff', 0.84));
-    const ovLight = new THREE.DirectionalLight('#fffef8', 0.34);
-    ovLight.position.set(1.8, 14.0, -1.2);
+    // Pass 2 (직교 쇼케이스/보관함) 조명 (눈부신 백화 없이 자연스러운 상아색 레진 톤 유지)
+    overlayScene.add(new THREE.AmbientLight('#f7f6f2', 0.58));
+    const ovLight = new THREE.DirectionalLight('#fff7eb', 0.24);
+    ovLight.position.set(4.2, 11.5, -2.6);
     overlayScene.add(ovLight);
 
     const disposables = [];
@@ -1767,38 +1772,38 @@ const YachtDice3D = (() => {
     scene.add(feltMesh);
     disposables.push(feltGeo, feltMat);
 
-    // 2. 둥근 몰딩 검정 플라스틱 트레이 (동심원 계단식 홈 4줄 + 실버 외곽 림 + 경사 내벽)
+    // 2. 둥근 몰딩 검정 플라스틱 트레이 (차분한 무광/새틴 플라스틱 & 브러시드 실버 림)
     const plasticBump = _createBlackPlasticBumpTexture(THREE);
     const blackPlasticMat = new THREE.MeshStandardMaterial({
       color: new THREE.Color('#262a31').convertSRGBToLinear(),
       bumpMap: plasticBump,
       bumpScale: 0.009,
-      roughness: 0.38,
-      metalness: 0.10
+      roughness: 0.58,
+      metalness: 0.04
     });
     const grooveDarkPlasticMat = new THREE.MeshStandardMaterial({
       color: new THREE.Color('#15171c').convertSRGBToLinear(),
       bumpMap: plasticBump,
       bumpScale: 0.009,
-      roughness: 0.46,
-      metalness: 0.08
+      roughness: 0.66,
+      metalness: 0.03
     });
     const rackPlasticMat = new THREE.MeshStandardMaterial({
       color: new THREE.Color('#2c3038').convertSRGBToLinear(),
       bumpMap: plasticBump,
       bumpScale: 0.009,
-      roughness: 0.36,
-      metalness: 0.10
+      roughness: 0.56,
+      metalness: 0.04
     });
     const innerSlopeMat = new THREE.MeshStandardMaterial({
       color: new THREE.Color('#2e2225').convertSRGBToLinear(),
-      roughness: 0.56,
-      metalness: 0.05
+      roughness: 0.74,
+      metalness: 0.02
     });
     const silverTrimMat = new THREE.MeshStandardMaterial({
-      color: new THREE.Color('#cfd4dc').convertSRGBToLinear(),
-      roughness: 0.25,
-      metalness: 0.58
+      color: new THREE.Color('#b2b8c2').convertSRGBToLinear(),
+      roughness: 0.50,
+      metalness: 0.26
     });
     disposables.push(plasticBump, blackPlasticMat, grooveDarkPlasticMat, rackPlasticMat, innerSlopeMat, silverTrimMat);
 
@@ -1893,8 +1898,8 @@ const YachtDice3D = (() => {
       map: slotFloorTex,
       bumpMap: plasticBump,
       bumpScale: 0.008,
-      roughness: 0.44,
-      metalness: 0.08
+      roughness: 0.64,
+      metalness: 0.03
     });
     const dockFloorGeo = new THREE.PlaneGeometry(DOCK_SLOT_SIZE * kFloor, DOCK_SLOT_SIZE * kFloor);
     disposables.push(slotFloorTex, slotFloorMat, dockFloorGeo);
@@ -1939,7 +1944,7 @@ const YachtDice3D = (() => {
     const faceOrderForMaterials = [3, 4, 1, 6, 2, 5]; // +X,-X,+Y,-Y,+Z,-Z
     const diceMats = faceOrderForMaterials.map(v => {
       const tex = _createFaceTexture(THREE, v);
-      const mat = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.42, metalness: 0.02 });
+      const mat = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.58, metalness: 0.01 });
       disposables.push(tex, mat);
       return mat;
     });
@@ -1990,7 +1995,7 @@ const YachtDice3D = (() => {
 
     const outerCupGeo = new THREE.CylinderGeometry(CUP_TOP_R, CUP_BOT_R, CUP_H, 48, 1, true);
     const outerCupMesh = new THREE.Mesh(outerCupGeo, blackClothMat);
-    outerCupMesh.castShadow = true;
+    outerCupMesh.castShadow = false;
     outerCupMesh.receiveShadow = true;
     cupGroup.add(outerCupMesh);
 
@@ -2031,13 +2036,28 @@ const YachtDice3D = (() => {
     const rimTorus = new THREE.Mesh(rimTorusGeo, blackClothMat);
     rimTorus.rotation.x = Math.PI / 2;
     rimTorus.position.y = CUP_H * 0.5;
-    rimTorus.castShadow = true;
+    rimTorus.castShadow = false;
     rimTorus.receiveShadow = true;
     cupGroup.add(rimTorus);
 
+    // 바구니 전용 일관된 소프트 바닥 그림자 (패스 전환 시 깜빡임/사라짐 완전 차단)
+    const cupShadowGeo = new THREE.PlaneGeometry(CUP_TOP_R * 2.55, CUP_TOP_R * 2.55);
+    const cupShadowMat = new THREE.MeshBasicMaterial({
+      map: softShadowTex,
+      transparent: true,
+      opacity: 0.38,
+      depthWrite: false
+    });
+    const cupShadowMesh = new THREE.Mesh(cupShadowGeo, cupShadowMat);
+    cupShadowMesh.rotation.x = -Math.PI / 2;
+    cupShadowMesh.position.set(CUP_IDLE_X - 0.22, 0.012, CUP_IDLE_Z + 0.14);
+    cupShadowMesh.visible = true;
+    scene.add(cupShadowMesh);
+
     disposables.push(
       outerCupGeo, blackClothMat, innerCupGeo, innerCupMat,
-      botInnerGeo, botInnerMat, botOuterGeo, rimTorusGeo
+      botInnerGeo, botInnerMat, botOuterGeo, rimTorusGeo,
+      cupShadowGeo, cupShadowMat
     );
     scene.add(cupGroup);
 
@@ -2068,6 +2088,25 @@ const YachtDice3D = (() => {
     let currentOrthoHalfH = VIEW_HALF_H;
 
     const _renderFrame = () => {
+      // 바구니 소프트 그림자를 바구니 위치·높이와 항상 일관되게 동기화 (조건부 사라짐 방지)
+      if (cupGroup.visible) {
+        const hLift = Math.max(0, cupGroup.position.y - CUP_SHAKE_Y);
+        const insideTrayFactor = Math.max(
+          0,
+          1 - Math.max(0, Math.abs(cupGroup.position.x) - FELT_HALF_W) * 0.7 - Math.max(0, cupGroup.position.z - FELT_MAX_Z) * 0.7
+        );
+        const fade = Math.max(0, 1 - hLift / 3.2) * insideTrayFactor;
+        cupShadowMesh.visible = fade > 0.02;
+        if (cupShadowMesh.visible) {
+          cupShadowMesh.position.set(cupGroup.position.x - 0.22, 0.012, cupGroup.position.z + 0.14);
+          const s = (1 + hLift * 0.08) * Math.max(0.75, cupGroup.scale.x || 1);
+          cupShadowMesh.scale.set(s, s, 1);
+          cupShadowMat.opacity = 0.38 * fade;
+        }
+      } else {
+        cupShadowMesh.visible = false;
+      }
+
       // 바구니가 상단 보관함(-Z) 경계/위쪽으로 지나갈 때는 보관된 주사위·플라스틱 칸막이보다도 항상 위에 그려지도록 최상단 패스(Pass 3)로 이동
       const promoteCupOverDock = cupGroup.visible && (cupGroup.position.z - (CUP_TOP_R + 0.55) < DOCK_DIVIDER_Z);
       const promotedDice = [];

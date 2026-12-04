@@ -101,6 +101,8 @@ const YutnoriGame = (() => {
   let _lastHandledRollId = 0;
   let _initBroadcastTimer = null;
   let _rollAnimTimer = null;
+  let _resultBannerTimer = null;
+  let _yut3D = null;
   let _gameOverReported = false;
 
   let _hostState = null;
@@ -162,6 +164,7 @@ const YutnoriGame = (() => {
     _gameOverReported = false;
     if (_initBroadcastTimer) { clearTimeout(_initBroadcastTimer); _initBroadcastTimer = null; }
     if (_rollAnimTimer) { clearTimeout(_rollAnimTimer); _rollAnimTimer = null; }
+    if (_resultBannerTimer) { clearTimeout(_resultBannerTimer); _resultBannerTimer = null; }
 
     _lastPlayedMoveTime = 0;
     _lastHandledRollId = 0;
@@ -178,6 +181,7 @@ const YutnoriGame = (() => {
     }
 
     _renderInitialLayout();
+    _initYut3DStage();
     _renderGameUI();
 
     if (typeof P2P !== 'undefined') {
@@ -201,6 +205,11 @@ const YutnoriGame = (() => {
     _cleanupGlobalListeners();
     if (_initBroadcastTimer) { clearTimeout(_initBroadcastTimer); _initBroadcastTimer = null; }
     if (_rollAnimTimer) { clearTimeout(_rollAnimTimer); _rollAnimTimer = null; }
+    if (_resultBannerTimer) { clearTimeout(_resultBannerTimer); _resultBannerTimer = null; }
+    if (_yut3D) {
+      _yut3D.destroy();
+      _yut3D = null;
+    }
     if (typeof P2P !== 'undefined') {
       P2P.offMessage(onMessage);
     }
@@ -426,32 +435,40 @@ const YutnoriGame = (() => {
     }
   }
 
+  function _rollFairYutOutcome() {
+    if (typeof window !== 'undefined' && window.YutNori3D && typeof window.YutNori3D.rollFairYutOutcome === 'function') {
+      return window.YutNori3D.rollFairYutOutcome(0.40);
+    }
+    const probFlat = 0.40;
+    const drawStick = () => {
+      if (typeof crypto !== 'undefined' && typeof crypto.getRandomValues === 'function' && typeof Uint32Array !== 'undefined') {
+        const buf = new Uint32Array(1);
+        const limit = 4294967000;
+        while (true) {
+          crypto.getRandomValues(buf);
+          if (buf[0] < limit) return ((buf[0] % 1000) < 400) ? 0 : 1;
+        }
+      }
+      return Math.random() < probFlat ? 0 : 1;
+    };
+    const sticks = [drawStick(), drawStick(), drawStick(), drawStick()];
+    const flatCount = sticks.filter(s => s === 0).length;
+    let key = 'do';
+    if (flatCount === 1) key = (sticks[0] === 0) ? 'backdo' : 'do';
+    else if (flatCount === 2) key = 'gae';
+    else if (flatCount === 3) key = 'geol';
+    else if (flatCount === 4) key = 'yut';
+    else key = 'mo';
+    return { sticks, key, flatCount };
+  }
+
   function _hostExecRoll(curPlayer, power) {
     if (_hostState.rollCountLeft <= 0) return;
 
-    const PROB_FLAT = 0.40;
-    const sticks = [
-      Math.random() < PROB_FLAT ? 0 : 1,
-      Math.random() < PROB_FLAT ? 0 : 1,
-      Math.random() < PROB_FLAT ? 0 : 1,
-      Math.random() < PROB_FLAT ? 0 : 1
-    ];
-
-    const flatCount = sticks.filter(s => s === 0).length;
-    let yutKey = 'do';
-
-    if (flatCount === 1) {
-      yutKey = (sticks[0] === 0) ? 'backdo' : 'do';
-    } else if (flatCount === 2) {
-      yutKey = 'gae';
-    } else if (flatCount === 3) {
-      yutKey = 'geol';
-    } else if (flatCount === 4) {
-      yutKey = 'yut';
-    } else if (flatCount === 0) {
-      yutKey = 'mo';
-    }
-
+    // 1. 암호학적 CSPRNG 난수 우선 결과 확정 (물리 조작·게이지 타이밍 치트 원천 차단)
+    const outcome = _rollFairYutOutcome();
+    const sticks = outcome.sticks;
+    const yutKey = outcome.key;
     const yutDef = YUT_DEFINITIONS[yutKey];
 
     _hostState.yutQueue.push(yutKey);
@@ -464,13 +481,26 @@ const YutnoriGame = (() => {
       _hostState.bannerMessage = curPlayer.name + ': ' + yutDef.name + ' (말을 선택하세요)';
     }
 
+    const rollId = Date.now() + Math.floor(Math.random() * 1000);
+    let simPayload = null;
+    if (_yut3D) {
+      _isRollingAnim = true;
+      simPayload = _yut3D.simulateThrow(sticks, power, _onThrowVisualFinished);
+    }
+
     _hostState.lastRoll = {
       key: yutKey,
       name: yutDef.name,
       sticks: sticks,
       power: power,
-      rollId: Date.now()
+      rollId: rollId,
+      throwFrames: simPayload ? simPayload.throwFrames : null,
+      impactEvents: simPayload ? simPayload.impactEvents : null
     };
+
+    if (_yut3D) {
+      _lastHandledRollId = rollId;
+    }
 
     _hostCheckAutoPassOrContinue(curPlayer);
     _hostBroadcastState();
@@ -679,12 +709,17 @@ const YutnoriGame = (() => {
       _validDestinations = [];
     }
 
-    // 🌟 다른 참가자가 윷을 던졌을 때(새로운 rollId 도착), 모든 사람의 화면에서 3D 롤링 애니메이션과 던지는 효과음(Sound.playYutThrow) 100% 동시 재생!
+    // 🌟 윷을 던졌을 때(새로운 rollId 도착), 모든 참가자 화면에서 3D 물리 윷 던지기 & 착지 후 결과 공개 동기화
     if (state.lastRoll && state.lastRoll.rollId && state.lastRoll.rollId !== _lastHandledRollId) {
       _lastHandledRollId = state.lastRoll.rollId;
-      if (!_isRollingAnim) {
-        _trigger3DRollAnimation(state.lastRoll.power || 50);
+      if (_yut3D) {
+        _isRollingAnim = true;
+        _yut3D.playRemoteThrow(state.lastRoll.sticks, state.lastRoll.power || 50, state.lastRoll, _onThrowVisualFinished);
+      } else if (!_isRollingAnim) {
+        _trigger2DFallbackRollAnimation(state.lastRoll.power || 50);
       }
+    } else if (!_isRollingAnim && _yut3D && state.lastRoll && Array.isArray(state.lastRoll.sticks)) {
+      _yut3D.syncSticks(state.lastRoll.sticks);
     }
 
     if (typeof Sound !== 'undefined') {
@@ -702,12 +737,12 @@ const YutnoriGame = (() => {
       }
     }
 
-    if (window.App && typeof window.App.updateInGameTurn === 'function') {
+    if (!_isRollingAnim && window.App && typeof window.App.updateInGameTurn === 'function') {
       window.App.updateInGameTurn(state.currentTurnIdx);
     }
     _renderGameUI();
 
-    if (state.status === 'GAME_OVER' && state.winner && !_gameOverReported) {
+    if (!_isRollingAnim && state.status === 'GAME_OVER' && state.winner && !_gameOverReported) {
       _gameOverReported = true;
       const me = _getRealMe();
       const iAmWinner = !!(me && (String(me.id) === String(state.winner.id)));
@@ -791,7 +826,7 @@ const YutnoriGame = (() => {
     _lastPieceSelectTime = now;
 
     if (typeof Sound !== 'undefined' && Sound.playPieceSelect) Sound.playPieceSelect();
-    if (!_clientState) return;
+    if (_isRollingAnim || !_clientState) return;
     const curPlayer = _clientState.players[_clientState.currentTurnIdx];
     const isMyTurn = _isCurrentTurnPlayer(curPlayer);
     if (!isMyTurn || _clientState.rollCountLeft > 0 || _clientState.yutQueue.length === 0) return;
@@ -877,11 +912,11 @@ const YutnoriGame = (() => {
       '</div>',
       '',
       '  <div class="yut-main-layout">',
-      '    <!-- 1. 심플 원목 윷판 & 대기 말 -->',
+      '    <!-- 1. 전통 원목 윷놀이 보드판 & 대기 말/윷패 보관함 -->',
       '    <div class="yut-board-wrapper">',
       '      <div class="yut-board-surface" id="yut-board-surface">',
       '        <svg class="yut-board-svg" viewBox="0 0 100 100" preserveAspectRatio="none">',
-      '          <!-- 주 격자선 -->',
+      '          <!-- 전통 윷판 외곽 바깥길 + 대각선 지름길 (단순·깔끔 구성) -->',
       '          <rect x="12" y="12" width="76" height="76" class="yut-grid-main-track" />',
       '          <line x1="88" y1="12" x2="12" y2="88" class="yut-grid-diag-track" />',
       '          <line x1="12" y1="12" x2="88" y2="88" class="yut-grid-diag-track" />',
@@ -912,13 +947,17 @@ const YutnoriGame = (() => {
       '      </div>',
       '    </div>',
       '',
-      '    <!-- 2. 컨트롤 패널 (윷가락 & 던지기) -->',
+      '    <!-- 2. 컨트롤 패널 (리얼 3D 윷가락 멍석 무대 & 던지기) -->',
       '    <div class="yut-control-panel card">',
       '      <div class="yut-mat-arena" id="yut-mat-arena">',
-      '        <div class="yut-stick-item" id="stick-0"><div class="stick-wood-body"><span class="stick-x-pattern">✕</span><span class="stick-x-pattern">✕</span><span class="stick-x-pattern">✕</span></div></div>',
-      '        <div class="yut-stick-item" id="stick-1"><div class="stick-wood-body"><span class="stick-x-pattern">✕</span><span class="stick-x-pattern">✕</span><span class="stick-x-pattern">✕</span></div></div>',
-      '        <div class="yut-stick-item" id="stick-2"><div class="stick-wood-body"><span class="stick-x-pattern">✕</span><span class="stick-x-pattern">✕</span><span class="stick-x-pattern">✕</span></div></div>',
-      '        <div class="yut-stick-item" id="stick-3"><div class="stick-wood-body"><span class="stick-x-pattern">✕</span><span class="stick-x-pattern">✕</span><span class="stick-x-pattern">✕</span></div></div>',
+      '        <canvas class="yut-3d-canvas" id="yut-3d-canvas"></canvas>',
+      '        <div class="yut-sticks-fallback-row">',
+      '          <div class="yut-stick-item" id="stick-0"><div class="stick-wood-body"><span class="stick-x-pattern">✕</span><span class="stick-x-pattern">✕</span><span class="stick-x-pattern">✕</span></div></div>',
+      '          <div class="yut-stick-item" id="stick-1"><div class="stick-wood-body"><span class="stick-x-pattern">✕</span><span class="stick-x-pattern">✕</span><span class="stick-x-pattern">✕</span></div></div>',
+      '          <div class="yut-stick-item" id="stick-2"><div class="stick-wood-body"><span class="stick-x-pattern">✕</span><span class="stick-x-pattern">✕</span><span class="stick-x-pattern">✕</span></div></div>',
+      '          <div class="yut-stick-item" id="stick-3"><div class="stick-wood-body"><span class="stick-x-pattern">✕</span><span class="stick-x-pattern">✕</span><span class="stick-x-pattern">✕</span></div></div>',
+      '        </div>',
+      '        <div class="yut-3d-result-pill hidden" id="yut-3d-result-pill"></div>',
       '      </div>',
       '',
       '      <div class="yut-throw-control-area">',
@@ -955,11 +994,79 @@ const YutnoriGame = (() => {
     _bindGaugeButtonEvents();
   }
 
+  function _initYut3DStage() {
+    if (_yut3D) {
+      _yut3D.destroy();
+      _yut3D = null;
+    }
+    const canvas = document.getElementById('yut-3d-canvas');
+    const arena = document.getElementById('yut-mat-arena');
+    if (canvas && typeof window !== 'undefined' && window.YutNori3D) {
+      _yut3D = window.YutNori3D.createStage(canvas);
+    }
+    if (_yut3D && arena) {
+      arena.classList.add('is-3d-active');
+    } else if (arena) {
+      arena.classList.remove('is-3d-active');
+    }
+  }
+
+  function _show3DResultPill(lastRoll) {
+    if (!lastRoll || !lastRoll.key) return;
+    const pill = document.getElementById('yut-3d-result-pill');
+    if (!pill) return;
+    const def = YUT_DEFINITIONS[lastRoll.key] || {};
+    pill.textContent = lastRoll.name;
+    pill.style.borderColor = def.color || '#111111';
+    pill.style.color = def.color || '#111111';
+    pill.style.backgroundColor = def.bg || '#ffffff';
+    pill.className = 'yut-3d-result-pill' + (def.isBonus ? ' is-bonus' : '');
+    if (_resultBannerTimer) clearTimeout(_resultBannerTimer);
+    _resultBannerTimer = setTimeout(() => {
+      _resultBannerTimer = null;
+      const p = document.getElementById('yut-3d-result-pill');
+      if (p) p.classList.add('fade-out');
+      setTimeout(() => {
+        const p2 = document.getElementById('yut-3d-result-pill');
+        if (p2) p2.className = 'yut-3d-result-pill hidden';
+      }, 280);
+    }, 950);
+  }
+
+  function _onThrowVisualFinished() {
+    _isRollingAnim = false;
+    if (_clientState) {
+      if (_clientState.lastRoll && typeof Sound !== 'undefined' && Sound.playYutResult) {
+        Sound.playYutResult(_clientState.lastRoll.key);
+      }
+      if (_clientState.lastRoll) {
+        _show3DResultPill(_clientState.lastRoll);
+      }
+      if (window.App && typeof window.App.updateInGameTurn === 'function') {
+        window.App.updateInGameTurn(_clientState.currentTurnIdx);
+      }
+      _renderGameUI();
+      if (_clientState.status === 'GAME_OVER' && _clientState.winner && !_gameOverReported) {
+        _gameOverReported = true;
+        const me = _getRealMe();
+        const iAmWinner = !!(me && (String(me.id) === String(_clientState.winner.id)));
+        if (typeof Sound !== 'undefined') {
+          if (iAmWinner) Sound.playWin();
+          else Sound.playLose();
+        }
+        if (typeof _onResult === 'function') {
+          _onResult(iAmWinner, null, _clientState.leaderboard || null);
+        }
+      }
+    }
+  }
+
   function _bindGaugeButtonEvents() {
     const btn = document.getElementById('btn-yut-power');
     if (!btn) return;
 
     const startCharge = (e) => {
+      if (e && e.button !== undefined && e.button !== 0) return;
       if (_isChargingGauge || _isRollingAnim || !_clientState) return;
 
       const curPlayer = _clientState.players[_clientState.currentTurnIdx];
@@ -967,14 +1074,23 @@ const YutnoriGame = (() => {
       const canRoll = isMyTurn && _clientState.rollCountLeft > 0 && _clientState.status === 'PLAYING';
       if (!canRoll) return;
 
+      if (e && e.cancelable) e.preventDefault();
       _startGaugeCharge();
     };
 
-    const releaseCharge = (e) => {
+    const releaseCharge = () => {
       if (!_isChargingGauge) return;
 
       const finalPower = _stopGaugeCharge();
-      _trigger3DRollAnimation(finalPower);
+      if (_yut3D) {
+        _yut3D.setCharging(false);
+      }
+      const pill = document.getElementById('yut-3d-result-pill');
+      if (pill) pill.className = 'yut-3d-result-pill hidden';
+
+      if (!_yut3D) {
+        _trigger2DFallbackRollAnimation(finalPower);
+      }
       _sendAction('ROLL_YUT', { power: finalPower });
     };
 
@@ -984,41 +1100,20 @@ const YutnoriGame = (() => {
     btn.addEventListener('pointerdown', startCharge);
     window.addEventListener('pointerup', releaseCharge);
     window.addEventListener('pointercancel', releaseCharge);
-
-    btn.addEventListener('mousedown', startCharge);
-    window.addEventListener('mouseup', releaseCharge);
-
-    btn.addEventListener('touchstart', (e) => {
-      e.preventDefault();
-      startCharge(e);
-    }, { passive: false });
-    window.addEventListener('touchend', releaseCharge);
-
-    btn.addEventListener('click', (e) => {
-      if (_isRollingAnim || !_clientState) return;
-      const curPlayer = _clientState.players[_clientState.currentTurnIdx];
-      const isMyTurn = _isCurrentTurnPlayer(curPlayer);
-      const canRoll = isMyTurn && _clientState.rollCountLeft > 0 && _clientState.status === 'PLAYING';
-      if (!canRoll) return;
-
-      if (!_isChargingGauge) {
-        _trigger3DRollAnimation(50);
-        _sendAction('ROLL_YUT', { power: 50 });
-      }
-    });
   }
 
   function _startGaugeCharge() {
     _isChargingGauge = true;
-    _gaugeValue = 10;
+    _gaugeValue = 12;
     _gaugeDirection = 1;
 
     const fillEl = document.getElementById('yut-gauge-fill');
+    if (_yut3D) _yut3D.setCharging(true, _gaugeValue);
 
     const stepGauge = () => {
       if (!_isChargingGauge) return;
 
-      _gaugeValue += _gaugeDirection * 1.1;
+      _gaugeValue += _gaugeDirection * 1.15;
       if (_gaugeValue >= 100) {
         _gaugeValue = 100;
         _gaugeDirection = -1;
@@ -1026,6 +1121,8 @@ const YutnoriGame = (() => {
         _gaugeValue = 5;
         _gaugeDirection = 1;
       }
+
+      if (_yut3D) _yut3D.setCharging(true, _gaugeValue);
 
       if (fillEl) {
         fillEl.style.width = _gaugeValue + '%';
@@ -1053,10 +1150,11 @@ const YutnoriGame = (() => {
     const finalPower = Math.round(_gaugeValue) || 50;
     const fillEl = document.getElementById('yut-gauge-fill');
     if (fillEl) fillEl.style.width = '0%';
+    if (_yut3D) _yut3D.setCharging(false, finalPower);
     return finalPower;
   }
 
-  function _trigger3DRollAnimation(power) {
+  function _trigger2DFallbackRollAnimation(power) {
     _isRollingAnim = true;
     for (let i = 0; i < 4; i++) {
       const stick = document.getElementById('stick-' + i);
@@ -1070,13 +1168,7 @@ const YutnoriGame = (() => {
     if (_rollAnimTimer) clearTimeout(_rollAnimTimer);
     _rollAnimTimer = setTimeout(() => {
       _rollAnimTimer = null;
-      _isRollingAnim = false;
-      if (_clientState) {
-        if (_clientState.lastRoll && typeof Sound !== 'undefined' && Sound.playYutResult) {
-          Sound.playYutResult(_clientState.lastRoll.key);
-        }
-        _renderGameUI();
-      }
+      _onThrowVisualFinished();
     }, 750);
   }
 
@@ -1130,11 +1222,13 @@ const YutnoriGame = (() => {
     const powerBtn = document.getElementById('btn-yut-power');
     const btnMainText = document.getElementById('yut-btn-main-text');
     const panelGuideEl = document.getElementById('yut-panel-guide');
-    const canRoll = isMyTurn && state.rollCountLeft > 0 && state.status === 'PLAYING';
+    const canRoll = !_isRollingAnim && isMyTurn && state.rollCountLeft > 0 && state.status === 'PLAYING';
 
     if (panelGuideEl) {
-      if (canRoll) {
-        panelGuideEl.textContent = '버튼을 길게 눌러 게이지 파워를 조절하세요';
+      if (_isRollingAnim) {
+        panelGuideEl.textContent = '윷가락이 날아가는 중...';
+      } else if (canRoll) {
+        panelGuideEl.textContent = '버튼 또는 스페이스바를 눌러 윷을 던지세요';
       } else if (isMyTurn && state.yutQueue.length > 0) {
         panelGuideEl.textContent = '움직일 말을 클릭한 후 목적지(붉은 칸)를 누르세요';
       } else {
@@ -1145,7 +1239,9 @@ const YutnoriGame = (() => {
     if (powerBtn && btnMainText) {
       powerBtn.disabled = !canRoll;
       powerBtn.className = 'btn btn-primary btn-lg yut-power-btn ' + (canRoll ? '' : 'disabled');
-      if (canRoll) {
+      if (_isRollingAnim) {
+        btnMainText.textContent = '윷 던지는 중...';
+      } else if (canRoll) {
         btnMainText.textContent = '윷 던지기';
       } else if (isMyTurn && state.yutQueue.length > 0) {
         btnMainText.textContent = '말을 선택하세요';
@@ -1166,18 +1262,19 @@ const YutnoriGame = (() => {
       });
     }
 
-    // 6. 원형 윷패 토큰 렌더링 (고정 높이 보관함 · 개수 초과 시 자동 축소)
+    // 6. 원형 윷패 토큰 렌더링 (3D 착지 애니메이션 중에는 아직 던진 패 미노출 -> 착지 후 공개)
     const tokensBarEl = document.getElementById('yut-queue-tokens-bar');
     if (tokensBarEl) {
       tokensBarEl.innerHTML = '';
-      const qCount = state.yutQueue.length;
+      const displayQueue = _isRollingAnim ? state.yutQueue.slice(0, Math.max(0, state.yutQueue.length - 1)) : state.yutQueue;
+      const qCount = displayQueue.length;
       const densityCls = qCount >= 7 ? ' is-dense-xs' : (qCount >= 5 ? ' is-dense-sm' : (qCount >= 4 ? ' is-dense-md' : ''));
       tokensBarEl.className = 'yut-queue-tokens-bar' + densityCls;
       if (tokensBarEl.style && typeof tokensBarEl.style.setProperty === 'function') {
         tokensBarEl.style.setProperty('--yut-count', String(Math.max(1, qCount)));
       }
       if (qCount > 0) {
-        state.yutQueue.forEach((yKey) => {
+        displayQueue.forEach((yKey) => {
           const yDef = YUT_DEFINITIONS[yKey];
           if (!yDef) return;
 
@@ -1215,7 +1312,7 @@ const YutnoriGame = (() => {
           unplacedPieces.forEach(p => {
             const pEl = document.createElement('div');
             const isSelected = (_selectedPieceId === p.id);
-            const canSelect = isMyTurn && state.rollCountLeft === 0 && state.yutQueue.length > 0;
+            const canSelect = !_isRollingAnim && isMyTurn && state.rollCountLeft === 0 && state.yutQueue.length > 0;
 
             pEl.className = 'yut-waiting-token' + 
               (isSelected ? ' selected' : '') + 
@@ -1311,8 +1408,8 @@ const YutnoriGame = (() => {
             ? (curTurnPlayer && String(curTurnPlayer.id) === String(p.id))
             : _isMe(p);
           const isSelected = isMine && (_selectedPieceId === piece.id);
-          const canSelect = isMine && isMyTurn && state.rollCountLeft === 0 && state.yutQueue.length > 0;
-          const destMatch = (_selectedPieceId !== null && isMyTurn)
+          const canSelect = !_isRollingAnim && isMine && isMyTurn && state.rollCountLeft === 0 && state.yutQueue.length > 0;
+          const destMatch = (_selectedPieceId !== null && !_isRollingAnim && isMyTurn)
             ? _validDestinations.find(d => d.destNode === piece.node)
             : null;
 
