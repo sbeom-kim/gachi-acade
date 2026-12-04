@@ -55,6 +55,7 @@ const CodeBreakerGame = (() => {
   let _turnChimeTimer = null;
   let _resizeTimer = null;
   let _resizeObserver = null;
+  let _isDevMode = false;
 
   function _toggleHostMobileLayoutClass(active) {
     if (typeof document === 'undefined') return;
@@ -164,9 +165,8 @@ const CodeBreakerGame = (() => {
     _onResult = onResult;
     _context = context || {};
     _myId = String(_context.myId || 'host');
-    _isHost = (typeof P2P !== 'undefined' && typeof P2P.isHost === 'function')
-      ? P2P.isHost()
-      : !!_context.isHost;
+    _isDevMode = !!_context.isDevMode;
+    _isHost = _isDevMode || !!_context.isHost || (typeof P2P !== 'undefined' && typeof P2P.isHost === 'function' && P2P.isHost());
 
     if (typeof P2P !== 'undefined' && typeof P2P.onMessage === 'function') {
       P2P.offMessage(_onP2PMessage);
@@ -197,13 +197,13 @@ const CodeBreakerGame = (() => {
 
     _state.players = rawPlayers.map(p => {
       let name = p.name || '플레이어';
-      if (p.isBot && (!p.name || p.name.startsWith('테스트봇') || p.name.startsWith('봇') || p.name.startsWith('Bot'))) {
+      if (!_isDevMode && p.isBot && (!p.name || p.name.startsWith('테스트봇') || p.name.startsWith('봇') || p.name.startsWith('Bot'))) {
         name = shuffledNicks[botNickIdx++ % shuffledNicks.length];
       }
       return {
         id: String(p.id),
         name,
-        isBot: !!p.isBot,
+        isBot: _isDevMode ? false : !!p.isBot,
         avatarIcon: p.avatarIcon || 'fa-solid fa-user',
         avatarColor: p.avatarColor || '#38a169',
         tiles: [],
@@ -336,7 +336,7 @@ const CodeBreakerGame = (() => {
       _state.lastActionMsg = `${curPlayer.name} 님이 ${colorKr} 타일을 뽑았습니다.`;
 
       if (meta.isJoker) {
-        if (curPlayer.isBot) {
+        if (!_isDevMode && curPlayer.isBot) {
           const randPos = Math.floor(Math.random() * (curPlayer.tiles.length + 1));
           _insertTileIntoHand(curPlayer, tid, randPos);
           _state.drawnPendingColor = null;
@@ -461,7 +461,7 @@ const CodeBreakerGame = (() => {
             revealedTileObj = hiddenMine[0];
             revealedNow = _state.allTilesMap[hiddenMine[0].id];
           } else if (hiddenMine.length > 1) {
-            if (curPlayer.isBot) {
+            if (!_isDevMode && curPlayer.isBot) {
               const pick = hiddenMine[Math.floor(Math.random() * hiddenMine.length)];
               pick.revealed = true;
               revealedTileObj = pick;
@@ -560,6 +560,7 @@ const CodeBreakerGame = (() => {
   }
 
   function _advanceTurn() {
+    _closeGuessModal();
     _state.drawnTileId = null;
     _state.drawnPendingColor = null;
     _state.roundCount++;
@@ -578,6 +579,7 @@ const CodeBreakerGame = (() => {
   }
 
   function _finishGame(winner) {
+    _closeGuessModal();
     clearInterval(_turnTimer);
     clearTimeout(_botTimer);
     _state.phase = 'gameover';
@@ -626,7 +628,7 @@ const CodeBreakerGame = (() => {
     _lastWarnSec = -1;
     _updateTurnHud();
 
-    if (curPlayer.isBot && _isHost) {
+    if (!_isDevMode && curPlayer.isBot && _isHost) {
       const thinkDelay = 850 + Math.random() * 850;
       _botTimer = setTimeout(() => _executeBotStep(curPlayer), thinkDelay);
     }
@@ -638,7 +640,7 @@ const CodeBreakerGame = (() => {
       }
       const remMs = Math.max(0, _turnDeadlineMs - Date.now());
       const nextLeft = Math.max(0, Math.ceil(remMs / 1000));
-      const isMine = String(curPlayer.id) === _myId;
+      const isMine = _isDevMode || String(curPlayer.id) === _myId;
 
       if (nextLeft !== _turnTimeLeft) {
         _turnTimeLeft = nextLeft;
@@ -655,7 +657,7 @@ const CodeBreakerGame = (() => {
 
       if (nextLeft <= 0) {
         clearInterval(_turnTimer);
-        if (curPlayer.isBot) return;
+        if (!_isDevMode && curPlayer.isBot) return;
         if (_isHost) {
           _handleTimeoutForCurrent(curPlayer);
         } else if (String(curPlayer.id) === _myId) {
@@ -852,7 +854,7 @@ const CodeBreakerGame = (() => {
 
           <div class="cb-my-rack-card" id="cb-my-rack-card">
             <div class="cb-my-rack-header">
-              <span class="cb-my-rack-title"><i class="fa-solid fa-shield-halved"></i> 내 타일 <span class="cb-sub-guide">(오름차순 · 동수 검정 우선)</span></span>
+              <span class="cb-my-rack-title"><i class="fa-solid fa-shield-halved"></i> <span id="cb-my-rack-owner">내 타일</span> <span class="cb-sub-guide">(오름차순 · 동수 검정 우선)</span></span>
               <span class="cb-my-rack-status" id="cb-my-rack-status"></span>
             </div>
             <div class="cb-my-tiles-row" id="cb-my-tiles-row"></div>
@@ -1148,9 +1150,24 @@ const CodeBreakerGame = (() => {
     }
   }
 
+  function _getActiveViewPlayer() {
+    if (_isDevMode) {
+      return _state.players[_state.currentTurnIdx] || _state.players.find(p => String(p.id) === _myId) || _state.players[0];
+    }
+    return _state.players.find(p => String(p.id) === _myId) || _state.players[0];
+  }
+
+  function _isControllableTurn() {
+    const cur = _state.players[_state.currentTurnIdx];
+    return !_pendingActionLock && _state.phase !== 'gameover' && !!cur && (_isDevMode || String(cur.id) === _myId);
+  }
+
   function _dispatchAction(payload) {
     if (_isHost) {
-      _handleAction(payload, _myId);
+      const actorId = _isDevMode
+        ? (_state.players[_state.currentTurnIdx]?.id || _myId)
+        : _myId;
+      _handleAction(payload, actorId);
     } else if (typeof P2P !== 'undefined' && typeof P2P.send === 'function') {
       _pendingActionLock = true;
       _renderActionStrip();
@@ -1175,14 +1192,16 @@ const CodeBreakerGame = (() => {
     }
 
     const curPlayer = _state.players[_state.currentTurnIdx];
-    const isMyTurn = !_pendingActionLock && _state.phase !== 'gameover' && curPlayer && String(curPlayer.id) === _myId;
+    const isMyTurn = _isControllableTurn();
+    const viewPlayer = _getActiveViewPlayer();
+    const viewId = viewPlayer ? String(viewPlayer.id) : _myId;
     const ev = _state.lastEvent;
     const isNewEv = !!(ev && typeof ev.seq === 'number' && ev.seq > _playedEventSeq);
 
     // 1. 상대방 랙
     const oppsGrid = document.getElementById('cb-opponents-grid');
     if (oppsGrid) {
-      const opps = _state.players.filter(p => String(p.id) !== _myId);
+      const opps = _state.players.filter(p => String(p.id) !== viewId);
       const canClickTarget = isMyTurn && (_state.phase === 'guess' || _state.phase === 'continue_or_stop');
       oppsGrid.classList.toggle('is-multi-opp', opps.length >= 2);
 
@@ -1272,15 +1291,19 @@ const CodeBreakerGame = (() => {
     _renderActionStrip();
 
     // 3. 내 타일 랙
-    const me = _state.players.find(p => String(p.id) === _myId) || _state.players[0];
+    const me = viewPlayer;
     const myRow = document.getElementById('cb-my-tiles-row');
     const myStatus = document.getElementById('cb-my-rack-status');
+    const myRackOwner = document.getElementById('cb-my-rack-owner');
+    if (myRackOwner && me) {
+      myRackOwner.textContent = (String(me.id) === _myId) ? '내 타일' : `${me.name}의 타일`;
+    }
     if (me && myRow) {
       const canPickOwn = isMyTurn && _state.phase === 'pick_own_reveal';
 
       if (myStatus) {
         if (me.eliminated) myStatus.textContent = '탈락함';
-        else if (_state.winnerId === me.id) myStatus.textContent = '최종 승리';
+        else if (String(_state.winnerId) === String(me.id)) myStatus.textContent = '최종 승리';
         else {
           const hiddenCnt = me.tiles.filter(t => !t.revealed).length;
           myStatus.textContent = `생존 타일 ${hiddenCnt}개`;
@@ -1361,7 +1384,7 @@ const CodeBreakerGame = (() => {
       const turnKey = `${_state.roundCount}:${curPlayer.id}`;
       if (turnKey !== _lastNotifiedTurnKey) {
         _lastNotifiedTurnKey = turnKey;
-        if (String(curPlayer.id) === _myId && window.Sound && typeof Sound.playTurnNotify === 'function') {
+        if ((_isDevMode || String(curPlayer.id) === _myId) && window.Sound && typeof Sound.playTurnNotify === 'function') {
           const delayMs = (isNewEv && ev && ev.type !== 'deal') ? 190 : 60;
           clearTimeout(_turnChimeTimer);
           _turnChimeTimer = setTimeout(() => {
@@ -1395,7 +1418,7 @@ const CodeBreakerGame = (() => {
       requestAnimationFrame(restoreScroll);
     }
 
-    if (_isHost && typeof P2P !== 'undefined' && typeof P2P.send === 'function') {
+    if (_isHost && !_isDevMode && typeof P2P !== 'undefined' && typeof P2P.send === 'function') {
       P2P.send({ type: 'codebreaker_sync', state: _state });
     }
   }
@@ -1408,7 +1431,7 @@ const CodeBreakerGame = (() => {
       if (typeof Sound.playTileDraw === 'function') Sound.playTileDraw();
       else if (typeof Sound.playClick === 'function') Sound.playClick();
     } else if (ev.type === 'place_joker') {
-      if (String(ev.playerId) === _myId && typeof Sound.playTileDrop === 'function') {
+      if ((_isDevMode || String(ev.playerId) === _myId) && typeof Sound.playTileDrop === 'function') {
         Sound.playTileDrop(1, false);
       }
     } else if (ev.type === 'guess') {
@@ -1418,7 +1441,7 @@ const CodeBreakerGame = (() => {
         if (typeof Sound.playError === 'function') Sound.playError();
       }
     } else if (ev.type === 'reveal_self') {
-      if (typeof Sound.playTileDrop === 'function') Sound.playTileDrop(1, String(ev.playerId) !== _myId);
+      if (typeof Sound.playTileDrop === 'function') Sound.playTileDrop(1, !_isDevMode && String(ev.playerId) !== _myId);
     } else if (ev.type === 'stop') {
       if (typeof Sound.playPieceMove === 'function') Sound.playPieceMove();
     } else if (ev.type === 'gameover') {
@@ -1432,8 +1455,7 @@ const CodeBreakerGame = (() => {
     const strip = document.getElementById('cb-action-strip');
     if (!strip) return;
 
-    const curPlayer = _state.players[_state.currentTurnIdx];
-    const isMyTurn = !_pendingActionLock && _state.phase !== 'gameover' && curPlayer && String(curPlayer.id) === _myId;
+    const isMyTurn = _isControllableTurn();
 
     if (!isMyTurn) {
       strip.innerHTML = '';
@@ -1492,7 +1514,8 @@ const CodeBreakerGame = (() => {
     const timerFill = document.getElementById('cb-timer-fill');
 
     const curPlayer = _state.players[_state.currentTurnIdx];
-    const isMine = curPlayer && String(curPlayer.id) === _myId;
+    const isMine = curPlayer && (_isDevMode || String(curPlayer.id) === _myId);
+    const isActualMe = curPlayer && String(curPlayer.id) === _myId;
 
     if (deckPill) {
       deckPill.textContent = `덱: 검정 ${_state.deckBlack.length} · 흰색 ${_state.deckWhite.length}`;
@@ -1528,7 +1551,9 @@ const CodeBreakerGame = (() => {
     if (turnLabel) {
       turnLabel.className = `turn-label ${isMine ? 'my-turn' : 'opp-turn'}${isUrgent ? ' is-time-urgent' : ''}`;
     }
-    turnText.textContent = isMine ? `내 턴 ${_turnTimeLeft}초` : `${curPlayer.name} ${_turnTimeLeft}초`;
+    turnText.textContent = isActualMe
+      ? `내 턴 ${_turnTimeLeft}초`
+      : (_isDevMode ? `${curPlayer.name} 턴 ${_turnTimeLeft}초` : `${curPlayer.name} ${_turnTimeLeft}초`);
 
     if (timerFill) {
       const totalMs = TURN_SECONDS * 1000;

@@ -86,9 +86,10 @@ const SeotdaGame = (() => {
   let _roundTransitionTimer = null;
   let _endResultScheduled = false;
   let _turnTimeLeft = 15;
-  let _localRevealed = false;
+  let _localRevealedIds = new Set();
   let _localRevealedRound = 0;
   let _pendingActionLock = false;
+  let _isDevMode = false;
 
   /* ═══════════════════════════════════════════════════════════════════
      1. 족보 계산기 (Hand Evaluator)
@@ -232,10 +233,9 @@ const SeotdaGame = (() => {
     _container = container;
     _onResult = onResult;
     _context = context || {};
-    _myId = _context.myId || 'host';
-    _isHost = !!_context.isHost;
-
-    _isHost = (typeof P2P !== 'undefined' && typeof P2P.isHost === 'function') ? P2P.isHost() : !!_context.isHost;
+    _myId = String(_context.myId || 'host');
+    _isDevMode = !!_context.isDevMode;
+    _isHost = _isDevMode || !!_context.isHost || (typeof P2P !== 'undefined' && typeof P2P.isHost === 'function' && P2P.isHost());
 
     if (typeof P2P !== 'undefined' && typeof P2P.onMessage === 'function') {
       P2P.offMessage(_onP2PMessage);
@@ -253,7 +253,7 @@ const SeotdaGame = (() => {
     _state.nagariReason = '';
     _state.showdownReason = '';
     _state.dealerIdx = 0;
-    _localRevealed = false;
+    _localRevealedIds = new Set();
     _localRevealedRound = 0;
     _pendingActionLock = false;
 
@@ -267,13 +267,13 @@ const SeotdaGame = (() => {
 
     _state.players = rawPlayers.map(p => {
       let assignedName = p.name || '플레이어';
-      if (p.isBot && (!p.name || p.name.startsWith('테스트봇') || p.name.startsWith('봇') || p.name.startsWith('Bot'))) {
+      if (!_isDevMode && p.isBot && (!p.name || p.name.startsWith('테스트봇') || p.name.startsWith('봇') || p.name.startsWith('Bot'))) {
         assignedName = shuffledNicknames[botNickIdx++ % shuffledNicknames.length];
       }
       return {
         id: String(p.id),
         name: assignedName,
-        isBot: !!p.isBot,
+        isBot: _isDevMode ? false : !!p.isBot,
         chips: START_CHIPS,
         currentBet: 0,
         totalBet: 0,
@@ -339,7 +339,7 @@ const SeotdaGame = (() => {
     _state.lastRaiseAmount = DEFAULT_ANTE;
     _state.hasRaiseInStage = false;
     _state.bettingStage = 1;
-    _localRevealed = false;
+    _localRevealedIds = new Set();
     _localRevealedRound = _state.round;
     _pendingActionLock = false;
 
@@ -553,7 +553,7 @@ const SeotdaGame = (() => {
         _state.highestBet = 0;
         _state.lastRaiseAmount = DEFAULT_ANTE;
         _state.hasRaiseInStage = false;
-        _localRevealed = false;
+        _localRevealedIds = new Set();
         _state.players.forEach(p => {
           p.currentBet = 0;
           p.hasActed = false;
@@ -733,7 +733,7 @@ const SeotdaGame = (() => {
     _updateTurnLabel();
 
     // 봇인 경우 사람처럼 상황별 고민 시간(Thinking Time) 후 행동
-    if (curPlayer.isBot && _isHost) {
+    if (!_isDevMode && curPlayer.isBot && _isHost) {
       const needed = _state.highestBet - curPlayer.currentBet;
       let thinkDelay = 1000 + Math.random() * 800; // 기본 1.0~1.8초
 
@@ -1009,7 +1009,10 @@ const SeotdaGame = (() => {
         if (_pendingActionLock) return;
         const act = btn.dataset.act;
         if (_isHost) {
-          handleBetAction(act, _myId);
+          const actorId = _isDevMode
+            ? (_state.players[_state.currentTurnIdx]?.id || _myId)
+            : _myId;
+          handleBetAction(act, actorId);
         } else {
           _pendingActionLock = true;
           _updateBetControls();
@@ -1017,6 +1020,14 @@ const SeotdaGame = (() => {
         }
       });
     });
+  }
+
+  function _getViewPlayer() {
+    if (_isDevMode && _state.bettingStage < 3) {
+      const cur = _state.players[_state.currentTurnIdx];
+      if (cur && !cur.folded) return cur;
+    }
+    return _state.players.find(p => String(p.id) === String(_myId)) || _state.players[0];
   }
 
   function _sendP2PAction(action) {
@@ -1051,9 +1062,11 @@ const SeotdaGame = (() => {
     }
 
     // 2. 상대방 좌석 렌더링
+    const viewPlayer = _getViewPlayer();
+    const viewId = viewPlayer ? String(viewPlayer.id) : String(_myId);
     const oppRow = document.getElementById('seotda-opponents-row');
     if (oppRow) {
-      const opps = _state.players.filter(p => String(p.id) !== String(_myId));
+      const opps = _state.players.filter(p => String(p.id) !== viewId);
       oppRow.innerHTML = opps.map(p => {
         const isCur = String(p.id) === String(_state.players[_state.currentTurnIdx]?.id) && _state.bettingStage < 3;
         const cardHtml = p.cards.map(c => {
@@ -1084,9 +1097,9 @@ const SeotdaGame = (() => {
     }
 
     // 3. 내 좌석 렌더링
-    const me = _state.players.find(p => String(p.id) === String(_myId)) || _state.players[0];
+    const me = viewPlayer;
     if (me) {
-      const canSeeSecondCard = _localRevealed || _state.bettingStage === 3 || me.folded;
+      const canSeeSecondCard = _localRevealedIds.has(String(me.id)) || _state.bettingStage === 3 || me.folded;
       const myCardsWrap = document.getElementById('seotda-my-cards-wrap');
       if (myCardsWrap) {
         myCardsWrap.innerHTML = me.cards.map((c, idx) => {
@@ -1103,7 +1116,7 @@ const SeotdaGame = (() => {
         // 카드 쪼기/오픈 클릭 이벤트 (로컬 상태만 변경)
         myCardsWrap.querySelectorAll('.card-peeking').forEach(cardEl => {
           cardEl.addEventListener('click', () => {
-            _localRevealed = true;
+            _localRevealedIds.add(String(me.id));
             _localRevealedRound = _state.round;
             if (window.Sound) Sound.playHwatuSnap();
             _syncAndRender();
@@ -1134,7 +1147,11 @@ const SeotdaGame = (() => {
       // 내 정보 바
       const myInfoBar = document.getElementById('seotda-my-info-bar');
       if (myInfoBar) {
+        const ownerPill = _isDevMode
+          ? `<div class="my-meta-pill"><i class="${me.avatarIcon || 'fa-solid fa-user'}"></i> <strong>${_escapeHtml(me.name)}</strong></div>`
+          : '';
         myInfoBar.innerHTML = `
+          ${ownerPill}
           <div class="my-meta-pill"><i class="fa-solid fa-coins"></i> 보유: <strong>${me.chips.toLocaleString()}</strong></div>
           <div class="my-meta-pill"><i class="fa-solid fa-circle-dollar-to-slot"></i> 총 베팅: <strong>${me.totalBet.toLocaleString()}</strong></div>
         `;
@@ -1146,7 +1163,7 @@ const SeotdaGame = (() => {
     _updateTurnLabel();
 
     // 5. 호스트면 전체 상태 브로드캐스트
-    if (_isHost && typeof P2P !== 'undefined' && typeof P2P.send === 'function') {
+    if (_isHost && !_isDevMode && typeof P2P !== 'undefined' && typeof P2P.send === 'function') {
       P2P.send({
         type: 'seotda_sync',
         state: _state
@@ -1156,7 +1173,7 @@ const SeotdaGame = (() => {
 
   function _updateBetControls() {
     const curPlayer = _state.players[_state.currentTurnIdx];
-    const isMyTurn = !_pendingActionLock && curPlayer && String(curPlayer.id) === String(_myId) && !curPlayer.folded && _state.bettingStage < 3;
+    const isMyTurn = !_pendingActionLock && curPlayer && (_isDevMode || String(curPlayer.id) === String(_myId)) && !curPlayer.folded && _state.bettingStage < 3;
 
     const controls = document.getElementById('seotda-bet-controls');
     if (!controls) return;
@@ -1241,9 +1258,11 @@ const SeotdaGame = (() => {
 
     const isMyTurn = String(curPlayer.id) === String(_myId);
     if (turnLabelEl) {
-      turnLabelEl.className = 'turn-label ' + (isMyTurn ? 'my-turn' : 'opp-turn');
+      turnLabelEl.className = 'turn-label ' + ((_isDevMode || isMyTurn) ? 'my-turn' : 'opp-turn');
     }
-    turnTextEl.textContent = isMyTurn ? `내 턴 (${_turnTimeLeft}초)` : `${curPlayer.name} 님의 턴 (${_turnTimeLeft}초)`;
+    turnTextEl.textContent = isMyTurn
+      ? `내 턴 (${_turnTimeLeft}초)`
+      : (_isDevMode ? `${curPlayer.name} 턴 (${_turnTimeLeft}초)` : `${curPlayer.name} 님의 턴 (${_turnTimeLeft}초)`);
   }
 
   /* ═══════════════════════════════════════════════════════════════════
@@ -1263,7 +1282,7 @@ const SeotdaGame = (() => {
         _state = data.state;
         _pendingActionLock = false;
         if (_state.round !== prevRound || _state.bettingStage === 1 || (prevStage === 1 && _state.bettingStage === 2)) {
-          _localRevealed = false;
+          _localRevealedIds = new Set();
           _localRevealedRound = _state.round;
         }
         _syncAndRender();

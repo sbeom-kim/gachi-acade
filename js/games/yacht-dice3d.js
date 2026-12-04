@@ -8,40 +8,47 @@
 const YachtDice3D = (() => {
   'use strict';
 
-  // 테이블 뷰포트 (PC·모바일 동일 1.04 : 1 비율 · 펠트가 화면 대부분을 채우고 원목 테두리는 끝부분만 노출)
+  // 테이블 뷰포트 (PC·모바일 동일 1.04 : 1 비율 · 트레이가 화면에 꽉 차도록 확대, 나무 배경 없음)
   const STAGE_ASPECT = 1.04;
-  const VIEW_HALF_H = 4.24;
-  const VIEW_HALF_W = VIEW_HALF_H * STAGE_ASPECT; // ~4.41
+  const VIEW_HALF_H = 4.32;
+  const VIEW_HALF_W = VIEW_HALF_H * STAGE_ASPECT; // ~4.493
 
-  // 상단 카지노 펠트 플레이 영역 (약 75% 높이)
-  const FELT_HALF_W = 4.16;
-  const FELT_W = FELT_HALF_W * 2;        // 8.32
-  const FELT_MIN_Z = -4.02;
-  const FELT_MAX_Z = 2.04;
-  const FELT_D = FELT_MAX_Z - FELT_MIN_Z; // 6.06
-  const FELT_CENTER_Z = (FELT_MIN_Z + FELT_MAX_Z) / 2; // -0.99
+  // 상단 3D 5칸 블랙 플라스틱 보관함 도크 (TOP = -Z · 직교 좌표계와 1:1 정중앙 일치)
+  const DOCK_DIVIDER_Z = -1.94;
+  const DOCK_Z = -2.81;
+  const DOCK_SLOT_STEP = 1.34;
+  const DOCK_SLOT_SIZE = 1.18;
+  const DOCK_MOLD_OUTER = 1.30;
+  const DOCK_VELVET_SIZE = 1.14;
 
-  // 하단 3D 5칸 원목 보관함 도크 (약 25% 높이 — 직교 좌표계와 1:1 정중앙 일치)
-  const DOCK_DIVIDER_Z = 2.16;
-  const DOCK_Z = 3.18;
-  const DOCK_SLOT_STEP = 1.56;
-  const DOCK_SLOT_SIZE = 1.34;
-  const DOCK_MOLD_OUTER = 1.44;
-  const DOCK_VELVET_SIZE = 1.26;
+  // 하단 레드 천 플레이 영역 (+Z)
+  const FELT_HALF_W = 3.24;
+  const FELT_W = FELT_HALF_W * 2;        // 6.48
+  const FELT_MIN_Z = -1.92;
+  const FELT_MAX_Z = 3.16;
+  const FELT_D = FELT_MAX_Z - FELT_MIN_Z; // 5.08
+  const FELT_CENTER_Z = (FELT_MIN_Z + FELT_MAX_Z) / 2; // 0.62
 
-  // 주사위 & 바구니 규격
-  const DIE_SIZE = 0.76;
+  // 주사위 & 천 바구니 규격
+  const DIE_SIZE = 0.72;
   const DIE_HALF = DIE_SIZE / 2;
-  const DIE_CORNER_R = 0.074;
+  const DIE_CORNER_R = 0.072;
 
-  const CUP_TOP_R = 2.04;
-  const CUP_BOT_R = 1.66;
-  const CUP_H = 1.50;
-  const CUP_INNER_R = 1.50;
-  const CUP_MAX_DIE_R = CUP_INNER_R - DIE_HALF * 1.15;
-  const CUP_FLOOR_OFFSET = -0.68;
-  const CUP_CEIL_OFFSET = 0.94; // 내부 점프·구르기 여유 공간 + 상단 투명 뚜껑 구속
-  const CUP_SHAKE_Y = 1.42;
+  const CUP_TOP_R = 1.84;
+  const CUP_BOT_R = 1.50;
+  const CUP_H = 1.44;
+  const CUP_INNER_R = 1.38;
+  const CUP_RIM_TUBE_R = 0.145;
+  const CUP_MAX_DIE_R = CUP_INNER_R - DIE_HALF * 1.14;
+  const CUP_FLOOR_OFFSET = -0.64;
+  const CUP_CEIL_OFFSET = 0.90; // 내부 점프·구르기 여유 공간 + 상단 투명 뚜껑 구속
+  const CUP_SHAKE_Y = 1.48;
+  const CUP_IDLE_X = 0.84;
+  const CUP_IDLE_Z = FELT_CENTER_Z + 0.08;
+  const CUP_DRAG_MAX_X = 1.52;
+  const CUP_DRAG_MIN_Z = FELT_MIN_Z + 1.52;
+  const CUP_DRAG_MAX_Z = FELT_MAX_Z - 1.62;
+  const CUP_ENTER_DURATION_MS = 230;
 
   // 레거시/테스트 호환용 트레이 절반 폭·깊이 상수
   const TRAY_HALF_W = FELT_HALF_W;
@@ -359,10 +366,10 @@ const YachtDice3D = (() => {
   function _computeCupMinLocalY(rx, rz) {
     const uy = Math.abs(Math.cos(rx) * Math.cos(rz));
     const sinTilt = Math.sqrt(Math.max(0, 1 - uy * uy));
-    const topRimH = CUP_H * 0.5 + 0.11;       // 0.86
-    const topRimR = (CUP_TOP_R - 0.03) + 0.11; // 2.12
-    const botBaseH = -CUP_H * 0.5;             // -0.75
-    const botBaseR = CUP_BOT_R + 0.05;         // 1.71
+    const topRimH = CUP_H * 0.5 + CUP_RIM_TUBE_R;
+    const topRimR = (CUP_TOP_R - 0.06) + CUP_RIM_TUBE_R;
+    const botBaseH = -CUP_H * 0.5;
+    const botBaseR = CUP_BOT_R + 0.02;
     const yTopMin = topRimH * uy - topRimR * sinTilt;
     const yBotMin = botBaseH * uy - botBaseR * sinTilt;
     return Math.min(yTopMin, yBotMin);
@@ -400,20 +407,20 @@ const YachtDice3D = (() => {
     if (elapsedMs >= totalCupMs) {
       return { px: -18, py: 18, pz: -18, rx: 0, rz: 0, visible: false };
     }
-    const csx = (cs && typeof cs.x === 'number') ? cs.x : 0;
+    const csx = (cs && typeof cs.x === 'number') ? cs.x : CUP_IDLE_X;
     const csy = (cs && typeof cs.y === 'number') ? cs.y : CUP_SHAKE_Y;
-    const csz = (cs && typeof cs.z === 'number') ? cs.z : FELT_CENTER_Z;
+    const csz = (cs && typeof cs.z === 'number') ? cs.z : CUP_IDLE_Z;
     const crx = (cs && typeof cs.rotX === 'number') ? cs.rotX : 0;
     const crz = (cs && typeof cs.rotZ === 'number') ? cs.rotZ : 0;
-    const pdx = (pd && typeof pd.x === 'number') ? pd.x : 0.35;
-    const pdz = (pd && typeof pd.z === 'number') ? pd.z : 0.94;
+    const pdx = (pd && typeof pd.x === 'number') ? pd.x : -0.76;
+    const pdz = (pd && typeof pd.z === 'number') ? pd.z : 0.65;
     const maxTilt = 0.88;
 
     let px, py, pz, rx, rz;
     if (elapsedMs <= tiltDuration) {
       const p = Math.max(0, elapsedMs / tiltDuration);
       const s = p * p * (3 - 2 * p);
-      const pull = 1.65 * (p * p);
+      const pull = 1.55 * (p * p);
       px = csx - pdx * pull;
       pz = csz - pdz * pull;
       rx = crx + pdz * maxTilt * s;
@@ -423,7 +430,7 @@ const YachtDice3D = (() => {
       const p = Math.min(1, (elapsedMs - tiltDuration) / exitDuration);
       const easeInOut = p < 0.5 ? 2 * p * p : 1 - Math.pow(-2 * p + 2, 2) / 2;
       const easeOut = 1 - Math.pow(1 - p, 2);
-      const glide = 1.65 + easeInOut * 7.5;
+      const glide = 1.55 + easeInOut * 7.5;
       const tiltBack = maxTilt * (1 - p * 0.30);
       px = csx - pdx * glide;
       pz = csz - pdz * glide;
@@ -432,9 +439,9 @@ const YachtDice3D = (() => {
       py = csy + 0.72 + easeOut * 1.18;
     }
     const minLocalY = _computeCupMinLocalY(rx, rz);
-    const overDock = (pz + 2.15) > DOCK_DIVIDER_Z;
-    const nearBorder = Math.abs(px) > (FELT_HALF_W - 2.15) || pz < (FELT_MIN_Z + 2.15) || overDock;
-    const safeFloorY = overDock ? 0.96 : (nearBorder ? 0.78 : 0.22);
+    const overDock = (pz - (CUP_TOP_R + 0.18)) < DOCK_DIVIDER_Z;
+    const nearBorder = Math.abs(px) > (FELT_HALF_W - (CUP_TOP_R + 0.12)) || pz > (FELT_MAX_Z - (CUP_TOP_R + 0.12)) || overDock;
+    const safeFloorY = overDock ? 1.02 : (nearBorder ? 0.84 : 0.22);
     py = Math.max(py, safeFloorY - minLocalY);
     return { px, py, pz, rx, rz, visible: true };
   }
@@ -453,8 +460,8 @@ const YachtDice3D = (() => {
     const mouthY = CUP_H * 0.5;
     const exitMouthY = mouthY + DIE_HALF * 0.42;
     const tHeight = Math.max(0, Math.min(1, (ly + CUP_H * 0.5) / CUP_H));
-    const innerR = 1.48 + tHeight * 0.34;
-    const outerR = 1.72 + tHeight * 0.42;
+    const innerR = (CUP_BOT_R - 0.12) + tHeight * (CUP_TOP_R - CUP_BOT_R - 0.02);
+    const outerR = (CUP_BOT_R + 0.06) + tHeight * (CUP_TOP_R - CUP_BOT_R + 0.14);
     let r = Math.hypot(lx, lz);
     let modified = false;
 
@@ -513,18 +520,21 @@ const YachtDice3D = (() => {
      순수 JS 3D 강체 물리 폴백 (Rapier3D 미로드·오프라인·테스트 환경용)
      ═══════════════════════════════════════════════════════════════ */
   class _FallbackPhysicsWorld {
-    constructor(diceIndices, initStates) {
+    constructor(diceIndices, initStates, initCupPose) {
       this.bodies = {};
-      this.cup = { x: 0, y: CUP_SHAKE_Y, z: FELT_CENTER_Z, vx: 0, vz: 0, prevVx: 0, prevVz: 0, ax: 0, az: 0, active: true };
+      const cx = (initCupPose && typeof initCupPose.x === 'number') ? initCupPose.x : CUP_IDLE_X;
+      const cy = (initCupPose && typeof initCupPose.y === 'number') ? initCupPose.y : CUP_SHAKE_Y;
+      const cz = (initCupPose && typeof initCupPose.z === 'number') ? initCupPose.z : CUP_IDLE_Z;
+      this.cup = { x: cx, y: cy, z: cz, vx: 0, vz: 0, prevVx: 0, prevVz: 0, ax: 0, az: 0, active: true };
       diceIndices.forEach((idx, rank) => {
         const st = initStates && initStates[idx];
         const ang = (rank / Math.max(1, diceIndices.length)) * Math.PI * 2;
-        const rad = diceIndices.length > 1 ? 0.74 : 0;
+        const rad = diceIndices.length > 1 ? 0.58 : 0;
         const baseQ = getRestQuatForFace((idx % 6) + 1, (rank - 2) * 0.36);
         this.bodies[idx] = {
-          x: st ? st.x : Math.cos(ang) * rad,
-          y: st ? st.y : CUP_SHAKE_Y + CUP_FLOOR_OFFSET + DIE_HALF + 0.01,
-          z: st ? st.z : FELT_CENTER_Z + Math.sin(ang) * rad,
+          x: st ? st.x : cx + Math.cos(ang) * rad,
+          y: st ? st.y : cy + CUP_FLOOR_OFFSET + DIE_HALF + 0.01,
+          z: st ? st.z : cz + Math.sin(ang) * rad,
           qx: st ? st.qx : baseQ.x,
           qy: st ? st.qy : baseQ.y,
           qz: st ? st.qz : baseQ.z,
@@ -889,330 +899,332 @@ const YachtDice3D = (() => {
     return tex;
   }
 
-  // 프리미엄 512x512 딥 버건디/크림슨 레드 카지노 울 펠트 텍스처 + 범프맵
-  function _createCasinoFeltTextures(THREE) {
+  // 1) 트레이 바닥 선명한 레드 우븐 천 텍스처 + 직조 범프맵 (금색 테두리 라인 없음)
+  function _createRedClothTextures(THREE) {
     const c = document.createElement('canvas');
     c.width = 512;
     c.height = 512;
     const ctx = c.getContext('2d');
 
-    // 1. 고급 크림슨/버건디 레드 중앙 스포트라이트 + 가장자리 깊은 음영 그라데이션
-    const rad = ctx.createRadialGradient(256, 244, 24, 256, 256, 365);
-    rad.addColorStop(0, '#8f1d24');
-    rad.addColorStop(0.54, '#6d1319');
-    rad.addColorStop(0.86, '#490a0f');
-    rad.addColorStop(1, '#2b0407');
+    const rad = ctx.createRadialGradient(270, 240, 28, 256, 256, 360);
+    rad.addColorStop(0, '#b52629');
+    rad.addColorStop(0.55, '#9d1b1e');
+    rad.addColorStop(0.86, '#7a1215');
+    rad.addColorStop(1, '#5d0d10');
     ctx.fillStyle = rad;
     ctx.fillRect(0, 0, 512, 512);
 
-    // 2. 미세 울 직조 결 (대각선 트윌 위브)
-    ctx.strokeStyle = 'rgba(255, 224, 224, 0.026)';
+    // 세밀한 직물 씨실·날실 직조 패턴
+    ctx.strokeStyle = 'rgba(255, 212, 212, 0.032)';
     ctx.lineWidth = 1;
-    for (let i = -512; i < 1024; i += 5) {
-      ctx.beginPath();
-      ctx.moveTo(i, 0);
-      ctx.lineTo(i + 512, 512);
-      ctx.stroke();
+    for (let x = 0; x < 512; x += 3) {
+      ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, 512); ctx.stroke();
     }
-    ctx.strokeStyle = 'rgba(0, 0, 0, 0.06)';
-    for (let i = -512; i < 1024; i += 7) {
-      ctx.beginPath();
-      ctx.moveTo(i + 512, 0);
-      ctx.lineTo(i, 512);
-      ctx.stroke();
+    ctx.strokeStyle = 'rgba(28, 0, 2, 0.075)';
+    for (let y = 0; y < 512; y += 3) {
+      ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(512, y); ctx.stroke();
     }
 
-    // 3. 유기적 펠트 보풀 텍스처 (결정론적 패턴으로 깔끔하게 밀도 표현)
     let seed = 1337;
     const nextN = () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; };
-    for (let i = 0; i < 16000; i++) {
+    for (let i = 0; i < 18000; i++) {
       const x = nextN() * 512;
       const y = nextN() * 512;
-      const bright = nextN() > 0.48;
-      ctx.fillStyle = bright ? 'rgba(255, 196, 196, 0.032)' : 'rgba(16, 0, 2, 0.085)';
-      ctx.fillRect(x, y, 1.5, 1.5);
+      const bright = nextN() > 0.46;
+      ctx.fillStyle = bright ? 'rgba(255, 198, 198, 0.045)' : 'rgba(26, 2, 4, 0.095)';
+      ctx.fillRect(x, y, 1.6, 1.6);
     }
 
-    // 4. 카지노 테이블 인셋 골드 핀스트라이프 + 모서리 장식
-    ctx.strokeStyle = 'rgba(232, 196, 118, 0.34)';
-    ctx.lineWidth = 2.5;
-    ctx.strokeRect(18, 18, 476, 476);
-    ctx.strokeStyle = 'rgba(232, 196, 118, 0.16)';
-    ctx.lineWidth = 1.2;
-    ctx.strokeRect(25, 25, 462, 462);
-
-    // 5. 원목 테두리 바로 안쪽 앰비언트 오클루전(깊이감 그림자)
-    const drawEdgeAO = (x0, y0, x1, y1, rx, ry, rw, rh) => {
+    // 상단 보관함 턱 아래 깊은 그림자 + 좌·우·하단 플라스틱 경사벽 주변 음영
+    const drawEdgeAO = (x0, y0, x1, y1, rx, ry, rw, rh, alpha) => {
       const g = ctx.createLinearGradient(x0, y0, x1, y1);
-      g.addColorStop(0, 'rgba(14, 0, 2, 0.58)');
-      g.addColorStop(0.5, 'rgba(14, 0, 2, 0.18)');
-      g.addColorStop(1, 'rgba(14, 0, 2, 0)');
+      g.addColorStop(0, `rgba(18, 2, 3, ${alpha})`);
+      g.addColorStop(0.45, `rgba(18, 2, 3, ${(alpha * 0.36).toFixed(2)})`);
+      g.addColorStop(1, 'rgba(18, 2, 3, 0)');
       ctx.fillStyle = g;
       ctx.fillRect(rx, ry, rw, rh);
     };
-    drawEdgeAO(0, 0, 0, 34, 0, 0, 512, 34);
-    drawEdgeAO(0, 512, 0, 478, 0, 478, 512, 34);
-    drawEdgeAO(0, 0, 34, 0, 0, 0, 34, 512);
-    drawEdgeAO(512, 0, 478, 0, 478, 0, 34, 512);
+    drawEdgeAO(0, 0, 0, 62, 0, 0, 512, 62, 0.72);
+    drawEdgeAO(0, 512, 0, 466, 0, 466, 512, 46, 0.50);
+    drawEdgeAO(0, 0, 42, 0, 0, 0, 42, 512, 0.48);
+    drawEdgeAO(512, 0, 468, 0, 468, 0, 44, 512, 0.56);
 
     const mapTex = new THREE.CanvasTexture(c);
     mapTex.anisotropy = 4;
     if (THREE.sRGBEncoding) mapTex.encoding = THREE.sRGBEncoding;
 
-    // 미세 펠트 범프맵
+    // 직조 천 범프맵
     const bc = document.createElement('canvas');
     bc.width = 256;
     bc.height = 256;
     const bctx = bc.getContext('2d');
     bctx.fillStyle = '#808080';
     bctx.fillRect(0, 0, 256, 256);
-    for (let i = 0; i < 6500; i++) {
+    for (let y = 0; y < 256; y += 2) {
+      for (let x = 0; x < 256; x += 2) {
+        const checker = ((x + y) % 4 === 0) ? 148 : 108;
+        const v = Math.max(70, Math.min(185, Math.floor(checker + (nextN() - 0.5) * 34)));
+        bctx.fillStyle = `rgb(${v},${v},${v})`;
+        bctx.fillRect(x, y, 2, 2);
+      }
+    }
+    const bumpTex = new THREE.CanvasTexture(bc);
+    bumpTex.wrapS = THREE.RepeatWrapping;
+    bumpTex.wrapT = THREE.RepeatWrapping;
+    bumpTex.repeat.set(6, 5);
+
+    return { mapTex, bumpTex };
+  }
+
+  // 3) 검정 몰딩 플라스틱 미세 그레인 범프맵 (256x256)
+  function _createBlackPlasticBumpTexture(THREE) {
+    const bc = document.createElement('canvas');
+    bc.width = 256;
+    bc.height = 256;
+    const bctx = bc.getContext('2d');
+    bctx.fillStyle = '#808080';
+    bctx.fillRect(0, 0, 256, 256);
+    let seed = 4242;
+    const nextN = () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; };
+    for (let i = 0; i < 6000; i++) {
       const x = nextN() * 256;
       const y = nextN() * 256;
-      const v = Math.floor(105 + nextN() * 52);
+      const v = Math.floor(114 + nextN() * 28);
       bctx.fillStyle = `rgb(${v},${v},${v})`;
-      bctx.fillRect(x, y, 2, 2);
+      bctx.fillRect(x, y, 1.5, 1.5);
+    }
+    const bumpTex = new THREE.CanvasTexture(bc);
+    bumpTex.wrapS = THREE.RepeatWrapping;
+    bumpTex.wrapT = THREE.RepeatWrapping;
+    bumpTex.repeat.set(3, 3);
+    return bumpTex;
+  }
+
+  // 4) 상단 5칸 플라스틱 보관함 포켓 바닥 텍스처 (다크 슬레이트 플라스틱 + 4면 깊은 포켓 음영)
+  function _createPlasticSlotFloorTexture(THREE) {
+    const c = document.createElement('canvas');
+    c.width = 256;
+    c.height = 256;
+    const ctx = c.getContext('2d');
+
+    const grad = ctx.createLinearGradient(256, 0, 0, 256);
+    grad.addColorStop(0, '#3e434d');
+    grad.addColorStop(0.55, '#31353e');
+    grad.addColorStop(1, '#24272e');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, 256, 256);
+
+    let seed = 5519;
+    const nextN = () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; };
+    for (let i = 0; i < 1800; i++) {
+      const x = nextN() * 256;
+      const y = nextN() * 256;
+      ctx.fillStyle = nextN() > 0.5 ? 'rgba(255,255,255,0.018)' : 'rgba(0,0,0,0.05)';
+      ctx.fillRect(x, y, 1.6, 1.6);
+    }
+
+    const drawInShadow = (x0, y0, x1, y1, rx, ry, rw, rh, peakAlpha) => {
+      const sg = ctx.createLinearGradient(x0, y0, x1, y1);
+      sg.addColorStop(0, `rgba(4, 6, 10, ${peakAlpha})`);
+      sg.addColorStop(0.5, `rgba(4, 6, 10, ${(peakAlpha * 0.48).toFixed(2)})`);
+      sg.addColorStop(1, 'rgba(4, 6, 10, 0)');
+      ctx.fillStyle = sg;
+      ctx.fillRect(rx, ry, rw, rh);
+    };
+    drawInShadow(0, 0, 0, 48, 0, 0, 256, 48, 0.72);
+    drawInShadow(0, 256, 0, 214, 0, 214, 256, 42, 0.52);
+    drawInShadow(0, 0, 42, 0, 0, 0, 42, 256, 0.45);
+    drawInShadow(256, 0, 206, 0, 206, 0, 50, 256, 0.68);
+
+    const tex = new THREE.CanvasTexture(c);
+    tex.anisotropy = 4;
+    if (THREE.sRGBEncoding) tex.encoding = THREE.sRGBEncoding;
+    return tex;
+  }
+
+  // 5) 바구니 겉면 & 상단 림 검정 직물(천) 텍스처 + 직물 범프맵
+  function _createBlackClothTextures(THREE) {
+    const c = document.createElement('canvas');
+    c.width = 512;
+    c.height = 512;
+    const ctx = c.getContext('2d');
+
+    ctx.fillStyle = '#23262b';
+    ctx.fillRect(0, 0, 512, 512);
+
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.032)';
+    ctx.lineWidth = 1;
+    for (let i = -512; i < 1024; i += 4) {
+      ctx.beginPath(); ctx.moveTo(i, 0); ctx.lineTo(i + 512, 512); ctx.stroke();
+    }
+    ctx.strokeStyle = 'rgba(0, 0, 0, 0.16)';
+    for (let i = -512; i < 1024; i += 4) {
+      ctx.beginPath(); ctx.moveTo(i + 512, 0); ctx.lineTo(i, 512); ctx.stroke();
+    }
+
+    let seed = 9182;
+    const nextN = () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; };
+    for (let i = 0; i < 16000; i++) {
+      const x = nextN() * 512;
+      const y = nextN() * 512;
+      ctx.fillStyle = nextN() > 0.46 ? 'rgba(64, 68, 78, 0.16)' : 'rgba(10, 12, 16, 0.24)';
+      ctx.fillRect(x, y, 2, 2);
+    }
+
+    const mapTex = new THREE.CanvasTexture(c);
+    mapTex.wrapS = THREE.RepeatWrapping;
+    mapTex.wrapT = THREE.RepeatWrapping;
+    mapTex.repeat.set(3, 2);
+    mapTex.anisotropy = 4;
+    if (THREE.sRGBEncoding) mapTex.encoding = THREE.sRGBEncoding;
+
+    const bc = document.createElement('canvas');
+    bc.width = 256;
+    bc.height = 256;
+    const bctx = bc.getContext('2d');
+    bctx.fillStyle = '#808080';
+    bctx.fillRect(0, 0, 256, 256);
+    for (let y = 0; y < 256; y += 2) {
+      for (let x = 0; x < 256; x += 2) {
+        const weave = ((x + y) % 4 === 0) ? 162 : 96;
+        const v = Math.max(60, Math.min(200, Math.floor(weave + (nextN() - 0.5) * 38)));
+        bctx.fillStyle = `rgb(${v},${v},${v})`;
+        bctx.fillRect(x, y, 2, 2);
+      }
+    }
+    const bumpTex = new THREE.CanvasTexture(bc);
+    bumpTex.wrapS = THREE.RepeatWrapping;
+    bumpTex.wrapT = THREE.RepeatWrapping;
+    bumpTex.repeat.set(5, 3);
+
+    return { mapTex, bumpTex };
+  }
+
+  // 6) 바구니 내부(바닥 & 내벽) 선명한 빨강 직물(천) 텍스처 + 범프맵
+  function _createRedClothInteriorTextures(THREE) {
+    // 6-a. 내부 바닥
+    const cFloor = document.createElement('canvas');
+    cFloor.width = 256;
+    cFloor.height = 256;
+    const fctx = cFloor.getContext('2d');
+    const g = fctx.createRadialGradient(128, 128, 16, 128, 128, 128);
+    g.addColorStop(0, '#ba1e22');
+    g.addColorStop(0.65, '#991519');
+    g.addColorStop(0.92, '#6c0d10');
+    g.addColorStop(1, '#4c0709');
+    fctx.fillStyle = g;
+    fctx.fillRect(0, 0, 256, 256);
+
+    let seed = 7731;
+    const nextN = () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; };
+    for (let i = 0; i < 6000; i++) {
+      const x = nextN() * 256;
+      const y = nextN() * 256;
+      fctx.fillStyle = nextN() > 0.48 ? 'rgba(255, 196, 196, 0.042)' : 'rgba(24, 2, 4, 0.11)';
+      fctx.fillRect(x, y, 1.6, 1.6);
+    }
+
+    const floorTex = new THREE.CanvasTexture(cFloor);
+    floorTex.anisotropy = 4;
+    if (THREE.sRGBEncoding) floorTex.encoding = THREE.sRGBEncoding;
+
+    // 6-b. 내부 곡면 벽
+    const cWall = document.createElement('canvas');
+    cWall.width = 512;
+    cWall.height = 256;
+    const wctx = cWall.getContext('2d');
+    const wg = wctx.createLinearGradient(0, 0, 0, 256);
+    wg.addColorStop(0, '#b81d22');
+    wg.addColorStop(0.55, '#961519');
+    wg.addColorStop(1, '#580a0d');
+    wctx.fillStyle = wg;
+    wctx.fillRect(0, 0, 512, 256);
+
+    wctx.strokeStyle = 'rgba(255, 206, 206, 0.032)';
+    wctx.lineWidth = 1;
+    for (let x = 0; x < 512; x += 4) {
+      wctx.beginPath(); wctx.moveTo(x, 0); wctx.lineTo(x, 256); wctx.stroke();
+    }
+    for (let i = 0; i < 7000; i++) {
+      const x = nextN() * 512;
+      const y = nextN() * 256;
+      wctx.fillStyle = nextN() > 0.48 ? 'rgba(255, 190, 190, 0.04)' : 'rgba(20, 0, 2, 0.12)';
+      wctx.fillRect(x, y, 2, 2);
+    }
+    const wallTex = new THREE.CanvasTexture(cWall);
+    wallTex.wrapS = THREE.RepeatWrapping;
+    wallTex.wrapT = THREE.ClampToEdgeWrapping;
+    wallTex.anisotropy = 4;
+    if (THREE.sRGBEncoding) wallTex.encoding = THREE.sRGBEncoding;
+
+    // 6-c. 내부 천 범프맵
+    const bc = document.createElement('canvas');
+    bc.width = 256;
+    bc.height = 256;
+    const bctx = bc.getContext('2d');
+    bctx.fillStyle = '#808080';
+    bctx.fillRect(0, 0, 256, 256);
+    for (let y = 0; y < 256; y += 2) {
+      for (let x = 0; x < 256; x += 2) {
+        const weave = ((x + y) % 4 === 0) ? 154 : 102;
+        const v = Math.max(68, Math.min(188, Math.floor(weave + (nextN() - 0.5) * 32)));
+        bctx.fillStyle = `rgb(${v},${v},${v})`;
+        bctx.fillRect(x, y, 2, 2);
+      }
     }
     const bumpTex = new THREE.CanvasTexture(bc);
     bumpTex.wrapS = THREE.RepeatWrapping;
     bumpTex.wrapT = THREE.RepeatWrapping;
     bumpTex.repeat.set(4, 3);
 
-    return { mapTex, bumpTex };
+    return { floorTex, wallTex, bumpTex };
   }
 
-  // 프리미엄 512x512 월넛/마호가니 원목 나뭇결 텍스처 + 범프맵
-  function _createWalnutWoodTextures(THREE) {
-    const c = document.createElement('canvas');
-    c.width = 512;
-    c.height = 512;
-    const ctx = c.getContext('2d');
-
-    const bc = document.createElement('canvas');
-    bc.width = 512;
-    bc.height = 512;
-    const bctx = bc.getContext('2d');
-
-    // 깊은 오일드 아메리칸 월넛 베이스 그라데이션 (테두리·하단 보관함 전 영역 묵직하고 찐한 동일 톤)
-    const base = ctx.createLinearGradient(0, 0, 512, 0);
-    base.addColorStop(0, '#270f05');
-    base.addColorStop(0.35, '#341507');
-    base.addColorStop(0.68, '#291005');
-    base.addColorStop(1, '#1e0b03');
-    ctx.fillStyle = base;
-    ctx.fillRect(0, 0, 512, 512);
-
-    bctx.fillStyle = '#808080';
-    bctx.fillRect(0, 0, 512, 512);
-
-    // 자연스러운 사인파 왜곡 나이테 나뭇결 레이어 (뿌연 밝은 선 제거, 깊이 있는 원목 결)
-    let seed = 4242;
-    const nextN = () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; };
-    for (let y = 0; y < 512; y += 2) {
-      const wave = Math.sin(y * 0.045) * 14 + Math.sin(y * 0.13) * 4;
-      const ring = Math.sin((y + wave) * 0.24);
-      const alpha = 0.08 + Math.abs(ring) * 0.18;
-      ctx.strokeStyle = ring > 0 ? `rgba(76, 33, 12, ${alpha})` : `rgba(8, 2, 0, ${alpha + 0.16})`;
-      ctx.lineWidth = 2.2;
-      ctx.beginPath();
-      for (let x = 0; x <= 512; x += 32) {
-        const dy = Math.sin(x * 0.015 + y * 0.02) * 3.5 + Math.cos(x * 0.04 - y * 0.01) * 1.6;
-        if (x === 0) ctx.moveTo(x, y + dy);
-        else ctx.lineTo(x, y + dy);
-      }
-      ctx.stroke();
-
-      const bv = Math.floor(128 + ring * 26);
-      bctx.strokeStyle = `rgb(${bv},${bv},${bv})`;
-      bctx.lineWidth = 2;
-      bctx.beginPath();
-      for (let x = 0; x <= 512; x += 32) {
-        const dy = Math.sin(x * 0.015 + y * 0.02) * 3.5;
-        if (x === 0) bctx.moveTo(x, y + dy);
-        else bctx.lineTo(x, y + dy);
-      }
-      bctx.stroke();
+  // 라운드 사각형 Path 생성 (ExtrudeGeometry 회전 시 -Z가 상단이 되도록 반시계/시계 방향 제어)
+  function _createRoundedRectPath(THREE, w, d, r, cx, cy, cw) {
+    const hw = w * 0.5;
+    const hd = d * 0.5;
+    const cr = Math.min(r, hw - 0.01, hd - 0.01);
+    const path = new THREE.Path();
+    if (!cw) {
+      path.moveTo(cx - hw + cr, cy - hd);
+      path.lineTo(cx + hw - cr, cy - hd);
+      path.quadraticCurveTo(cx + hw, cy - hd, cx + hw, cy - hd + cr);
+      path.lineTo(cx + hw, cy + hd - cr);
+      path.quadraticCurveTo(cx + hw, cy + hd, cx + hw - cr, cy + hd);
+      path.lineTo(cx - hw + cr, cy + hd);
+      path.quadraticCurveTo(cx - hw, cy + hd, cx - hw, cy + hd - cr);
+      path.lineTo(cx - hw, cy - hd + cr);
+      path.quadraticCurveTo(cx - hw, cy - hd, cx - hw + cr, cy - hd);
+    } else {
+      path.moveTo(cx - hw + cr, cy - hd);
+      path.quadraticCurveTo(cx - hw, cy - hd, cx - hw, cy - hd + cr);
+      path.lineTo(cx - hw, cy + hd - cr);
+      path.quadraticCurveTo(cx - hw, cy + hd, cx - hw + cr, cy + hd);
+      path.lineTo(cx + hw - cr, cy + hd);
+      path.quadraticCurveTo(cx + hw, cy + hd, cx + hw, cy + hd - cr);
+      path.lineTo(cx + hw, cy - hd + cr);
+      path.quadraticCurveTo(cx + hw, cy - hd, cx + hw - cr, cy - hd);
+      path.lineTo(cx - hw + cr, cy - hd);
     }
-
-    // 미세 목재 도관(기공) 스트로크
-    for (let i = 0; i < 1100; i++) {
-      const x = nextN() * 512;
-      const y = nextN() * 512;
-      const len = 10 + nextN() * 34;
-      ctx.fillStyle = nextN() > 0.28 ? 'rgba(8, 2, 0, 0.42)' : 'rgba(84, 38, 15, 0.14)';
-      ctx.fillRect(x, y, len, 1.3);
-      bctx.fillStyle = 'rgba(64,64,64,0.48)';
-      bctx.fillRect(x, y, len, 1.3);
-    }
-
-    // 무광 오일 마감 음영 (뿌연 흰 하이라이트 완전 차단)
-    const gloss = ctx.createLinearGradient(0, 0, 0, 512);
-    gloss.addColorStop(0, 'rgba(0, 0, 0, 0.04)');
-    gloss.addColorStop(0.5, 'rgba(0, 0, 0, 0.08)');
-    gloss.addColorStop(1, 'rgba(0, 0, 0, 0.16)');
-    ctx.fillStyle = gloss;
-    ctx.fillRect(0, 0, 512, 512);
-
-    const mapTex = new THREE.CanvasTexture(c);
-    mapTex.wrapS = THREE.RepeatWrapping;
-    mapTex.wrapT = THREE.RepeatWrapping;
-    mapTex.anisotropy = 4;
-    if (THREE.sRGBEncoding) mapTex.encoding = THREE.sRGBEncoding;
-
-    const bumpTex = new THREE.CanvasTexture(bc);
-    bumpTex.wrapS = THREE.RepeatWrapping;
-    bumpTex.wrapT = THREE.RepeatWrapping;
-
-    return { mapTex, bumpTex };
+    return path;
   }
 
-  // 프리미엄 512x256 새들 가죽 스티치 다이스 컵 텍스처
-  function _createBasketTexture(THREE) {
-    const c = document.createElement('canvas');
-    c.width = 512;
-    c.height = 256;
-    const ctx = c.getContext('2d');
-
-    const grad = ctx.createLinearGradient(0, 0, 0, 256);
-    grad.addColorStop(0, '#5a2d15');
-    grad.addColorStop(0.2, '#6f381b');
-    grad.addColorStop(0.75, '#4c230f');
-    grad.addColorStop(1, '#311508');
-    ctx.fillStyle = grad;
-    ctx.fillRect(0, 0, 512, 256);
-
-    // 가죽 페블 텍스처
-    let seed = 9182;
-    const nextN = () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; };
-    for (let i = 0; i < 4200; i++) {
-      const x = nextN() * 512;
-      const y = nextN() * 256;
-      ctx.fillStyle = nextN() > 0.5 ? 'rgba(255,214,168,0.055)' : 'rgba(18,7,2,0.12)';
-      ctx.fillRect(x, y, 2.5, 2.5);
-    }
-
-    // 상·하단 고급 새들 스티치 라인
-    ctx.strokeStyle = 'rgba(234, 198, 128, 0.72)';
-    ctx.lineWidth = 3;
-    ctx.setLineDash([9, 7]);
-    ctx.beginPath(); ctx.moveTo(0, 26); ctx.lineTo(512, 26); ctx.stroke();
-    ctx.beginPath(); ctx.moveTo(0, 224); ctx.lineTo(512, 224); ctx.stroke();
-    ctx.setLineDash([]);
-
-    // 세로 가죽 절개선
-    for (let x = 0; x < 512; x += 128) {
-      ctx.fillStyle = 'rgba(18, 7, 2, 0.32)';
-      ctx.fillRect(x, 0, 3, 256);
-      ctx.fillStyle = 'rgba(255, 210, 155, 0.12)';
-      ctx.fillRect(x + 3, 0, 2, 256);
-    }
-
-    const tex = new THREE.CanvasTexture(c);
-    tex.wrapS = THREE.RepeatWrapping;
-    tex.wrapT = THREE.ClampToEdgeWrapping;
-    tex.repeat.set(2, 1);
-    tex.anisotropy = 4;
-    if (THREE.sRGBEncoding) tex.encoding = THREE.sRGBEncoding;
-    return tex;
-  }
-
-  // 프리미엄 256x256 다이스 컵 내부 딥 버건디 스웨이드 텍스처 (sRGB 정교 보정)
-  function _createCupInteriorTexture(THREE) {
-    const c = document.createElement('canvas');
-    c.width = 256;
-    c.height = 256;
-    const ctx = c.getContext('2d');
-    const g = ctx.createRadialGradient(128, 128, 18, 128, 128, 128);
-    g.addColorStop(0, '#541217');
-    g.addColorStop(0.62, '#3a0b0f');
-    g.addColorStop(0.90, '#230508');
-    g.addColorStop(1, '#120203');
-    ctx.fillStyle = g;
-    ctx.fillRect(0, 0, 256, 256);
-
-    let seed = 7731;
-    const nextN = () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; };
-    for (let i = 0; i < 4200; i++) {
-      const x = nextN() * 256;
-      const y = nextN() * 256;
-      ctx.fillStyle = nextN() > 0.5 ? 'rgba(255, 190, 190, 0.030)' : 'rgba(12, 0, 2, 0.09)';
-      ctx.fillRect(x, y, 1.6, 1.6);
-    }
-
-    // 컵 내부 바닥 미세 원형 스티치 링
-    ctx.strokeStyle = 'rgba(218, 180, 104, 0.16)';
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.arc(128, 128, 96, 0, Math.PI * 2);
-    ctx.stroke();
-
-    const tex = new THREE.CanvasTexture(c);
-    tex.anisotropy = 4;
-    if (THREE.sRGBEncoding) tex.encoding = THREE.sRGBEncoding;
-    return tex;
-  }
-
-  // 프리미엄 256x256 하단 3D 원목 보관함 음각 나무 포켓 텍스처 (테두리 월넛과 동일 색감 + 깊은 내부 그림자)
-  function _createSlotPadTexture(THREE) {
-    const c = document.createElement('canvas');
-    c.width = 256;
-    c.height = 256;
-    const ctx = c.getContext('2d');
-    const g = ctx.createRadialGradient(128, 128, 10, 128, 128, 168);
-    g.addColorStop(0, '#180903');
-    g.addColorStop(0.58, '#0e0401');
-    g.addColorStop(1, '#040100');
-    ctx.fillStyle = g;
-    ctx.fillRect(0, 0, 256, 256);
-
-    // 테두리와 통일된 오일드 월넛 나뭇결 (음각 내부라 매우 어둡고 묵직하게)
-    let seed = 5519;
-    const nextN = () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; };
-    for (let y = 0; y < 256; y += 2) {
-      const wave = Math.sin(y * 0.07) * 6;
-      const ring = Math.sin((y + wave) * 0.28);
-      ctx.strokeStyle = ring > 0 ? 'rgba(54, 22, 9, 0.24)' : 'rgba(2, 0, 0, 0.56)';
-      ctx.lineWidth = 1.6;
-      ctx.beginPath();
-      ctx.moveTo(0, y);
-      ctx.lineTo(256, y + Math.sin(y * 0.05) * 3);
-      ctx.stroke();
-    }
-    for (let i = 0; i < 650; i++) {
-      const x = nextN() * 256;
-      const y = nextN() * 256;
-      const len = 8 + nextN() * 22;
-      ctx.fillStyle = nextN() > 0.30 ? 'rgba(2, 0, 0, 0.55)' : 'rgba(64, 26, 10, 0.16)';
-      ctx.fillRect(x, y, len, 1.1);
-    }
-
-    // 음각 포켓 깊은 내측 그림자 (4면 턱에 의한 강한 차폐 음영)
-    const drawInShadow = (x0, y0, x1, y1, rx, ry, rw, rh, peakAlpha) => {
-      const sg = ctx.createLinearGradient(x0, y0, x1, y1);
-      sg.addColorStop(0, `rgba(0, 0, 0, ${peakAlpha})`);
-      sg.addColorStop(0.48, `rgba(0, 0, 0, ${(peakAlpha * 0.62).toFixed(2)})`);
-      sg.addColorStop(0.82, `rgba(0, 0, 0, ${(peakAlpha * 0.24).toFixed(2)})`);
-      sg.addColorStop(1, 'rgba(0, 0, 0, 0)');
-      ctx.fillStyle = sg;
-      ctx.fillRect(rx, ry, rw, rh);
-    };
-    drawInShadow(0, 0, 0, 68, 0, 0, 256, 68, 0.94);
-    drawInShadow(0, 256, 0, 176, 0, 176, 256, 80, 0.96);
-    drawInShadow(0, 0, 64, 0, 0, 0, 64, 256, 0.92);
-    drawInShadow(256, 0, 180, 0, 180, 0, 76, 256, 0.96);
-
-    // 내부 바닥 깊이를 강조하는 어두운 반구형 음영
-    const innerAo = ctx.createRadialGradient(128, 128, 22, 128, 128, 145);
-    innerAo.addColorStop(0, 'rgba(0, 0, 0, 0.28)');
-    innerAo.addColorStop(0.68, 'rgba(0, 0, 0, 0.52)');
-    innerAo.addColorStop(1, 'rgba(0, 0, 0, 0.78)');
-    ctx.fillStyle = innerAo;
-    ctx.fillRect(0, 0, 256, 256);
-
-    const tex = new THREE.CanvasTexture(c);
-    tex.anisotropy = 4;
-    if (THREE.sRGBEncoding) tex.encoding = THREE.sRGBEncoding;
-    return tex;
+  function _createRoundedRingGeo(THREE, outerW, outerD, outerR, innerW, innerD, innerR, depth, bevelSize, bevelThick) {
+    const outerPath = _createRoundedRectPath(THREE, outerW, outerD, outerR, 0, 0, false);
+    const shape = new THREE.Shape(outerPath.getPoints(16));
+    const innerHole = _createRoundedRectPath(THREE, innerW, innerD, innerR, 0, 0, true);
+    shape.holes.push(innerHole);
+    const geo = new THREE.ExtrudeGeometry(shape, {
+      depth,
+      bevelEnabled: bevelSize > 0 && bevelThick > 0,
+      bevelSize: bevelSize || 0,
+      bevelThickness: bevelThick || 0,
+      bevelSegments: bevelSize > 0 ? 2 : 1,
+      curveSegments: 16
+    });
+    geo.rotateX(-Math.PI / 2);
+    return geo;
   }
 
   // 부드러운 원형 그림자 디스크 텍스처 (Orthographic 쇼케이스 & 보관함 3D 입체감용)
@@ -1265,7 +1277,10 @@ const YachtDice3D = (() => {
   /* ═══════════════════════════════════════════════════════════════
      3D 물리 시뮬레이터 생성 (Rapier3D WASM 우선 -> _FallbackPhysicsWorld)
      ═══════════════════════════════════════════════════════════════ */
-  function _createSimWorld(diceIndices, initStates, isPourMode) {
+  function _createSimWorld(diceIndices, initStates, isPourMode, initCupPose) {
+    const cupInitX = (initCupPose && typeof initCupPose.x === 'number') ? initCupPose.x : CUP_IDLE_X;
+    const cupInitY = (initCupPose && typeof initCupPose.y === 'number') ? initCupPose.y : CUP_SHAKE_Y;
+    const cupInitZ = (initCupPose && typeof initCupPose.z === 'number') ? initCupPose.z : CUP_IDLE_Z;
     const R = (typeof window !== 'undefined') ? window.RAPIER : null;
     if (R && typeof R.World === 'function') {
       try {
@@ -1278,7 +1293,7 @@ const YachtDice3D = (() => {
           floorBody
         );
 
-        // 펠트 외곽 4벽 (하단 3D 원목 보관함 영역과 완벽 분리)
+        // 레드 천 플레이 영역 외곽 4벽 (상단 3D 플라스틱 보관함 영역과 완벽 분리)
         const wallH = 3.0;
         const wallT = 0.5;
         const addWall = (tx, ty, tz, hx, hy, hz) => {
@@ -1291,7 +1306,7 @@ const YachtDice3D = (() => {
         addWall(0, wallH * 0.5, FELT_MIN_Z - wallT, FELT_HALF_W + 0.6, wallH * 0.5, wallT);
 
         // 바구니 Kinematic 강체 (두꺼운 바닥 + 12각 중첩 내벽 + 상단 투명 뚜껑)
-        const cupState = { x: 0, y: CUP_SHAKE_Y, z: FELT_CENTER_Z, vx: 0, vz: 0, ax: 0, az: 0 };
+        const cupState = { x: cupInitX, y: cupInitY, z: cupInitZ, vx: 0, vz: 0, ax: 0, az: 0 };
         const cupBody = world.createRigidBody(
           R.RigidBodyDesc.kinematicPositionBased().setTranslation(cupState.x, cupState.y, cupState.z)
         );
@@ -1301,10 +1316,10 @@ const YachtDice3D = (() => {
           cupColliders.push(col);
           return col;
         };
-        addCupCol(R.ColliderDesc.cuboid(1.80, 0.25, 1.80).setTranslation(0, CUP_FLOOR_OFFSET - 0.25, 0).setRestitution(0.54).setFriction(0.22));
-        const ceilCol = addCupCol(R.ColliderDesc.cuboid(1.85, 0.28, 1.85).setTranslation(0, CUP_CEIL_OFFSET + 0.28, 0).setRestitution(0.42).setFriction(0.15));
+        addCupCol(R.ColliderDesc.cuboid(1.58, 0.24, 1.58).setTranslation(0, CUP_FLOOR_OFFSET - 0.24, 0).setRestitution(0.54).setFriction(0.22));
+        const ceilCol = addCupCol(R.ColliderDesc.cuboid(1.62, 0.26, 1.62).setTranslation(0, CUP_CEIL_OFFSET + 0.26, 0).setRestitution(0.42).setFriction(0.15));
         const segs = 12;
-        const wallThickHalf = 0.32;
+        const wallThickHalf = 0.30;
         const ringR = CUP_INNER_R + wallThickHalf;
         for (let s = 0; s < segs; s++) {
           const ang = (s / segs) * Math.PI * 2;
@@ -1312,7 +1327,7 @@ const YachtDice3D = (() => {
           const wz = Math.sin(ang) * ringR;
           const q = _quatFromEulerXYZ(0, -ang, 0);
           addCupCol(
-            R.ColliderDesc.cuboid(wallThickHalf, 1.25, 0.66)
+            R.ColliderDesc.cuboid(wallThickHalf, 1.25, 0.60)
               .setTranslation(wx, 0.14, wz)
               .setRotation(q)
               .setRestitution(0.55)
@@ -1330,13 +1345,13 @@ const YachtDice3D = (() => {
         diceIndices.forEach((idx, rank) => {
           const st = initStates && initStates[idx];
           const ang = (rank / Math.max(1, diceIndices.length)) * Math.PI * 2;
-          const rad = diceIndices.length > 1 ? 0.74 : 0;
+          const rad = diceIndices.length > 1 ? 0.58 : 0;
           const baseQ = getRestQuatForFace((idx % 6) + 1, (rank - 2) * 0.36);
           const bd = R.RigidBodyDesc.dynamic()
             .setTranslation(
-              st ? st.x : Math.cos(ang) * rad,
-              st ? st.y : CUP_SHAKE_Y + CUP_FLOOR_OFFSET + DIE_HALF + 0.01,
-              st ? st.z : FELT_CENTER_Z + Math.sin(ang) * rad
+              st ? st.x : cupInitX + Math.cos(ang) * rad,
+              st ? st.y : cupInitY + CUP_FLOOR_OFFSET + DIE_HALF + 0.01,
+              st ? st.z : cupInitZ + Math.sin(ang) * rad
             )
             .setLinearDamping(linDamp)
             .setAngularDamping(angDamp)
@@ -1393,8 +1408,8 @@ const YachtDice3D = (() => {
           },
           applyPourImpulse(throwVx, throwVz, pourDir) {
             const keys = Object.keys(dieBodies);
-            const pdx = (pourDir && typeof pourDir.x === 'number') ? pourDir.x : 0.35;
-            const pdz = (pourDir && typeof pourDir.z === 'number') ? pourDir.z : 0.94;
+            const pdx = (pourDir && typeof pourDir.x === 'number') ? pourDir.x : -0.76;
+            const pdz = (pourDir && typeof pourDir.z === 'number') ? pourDir.z : 0.65;
             const perpX = -pdz;
             const perpZ = pdx;
             const spdHint = Math.min(2.2, Math.hypot(throwVx || 0, throwVz || 0) * 0.25);
@@ -1595,15 +1610,15 @@ const YachtDice3D = (() => {
       }
     }
 
-    const fb = new _FallbackPhysicsWorld(diceIndices, initStates);
+    const fb = new _FallbackPhysicsWorld(diceIndices, initStates, initCupPose);
     if (isPourMode) fb.setCup(0, 6, FELT_CENTER_Z, 0, 0, false);
     return {
       isRapier: false,
       setCup(x, y, z, vx, vz, active) { fb.setCup(x, y, z, vx, vz, active); },
       applyPourImpulse(throwVx, throwVz, pourDir) {
         const keys = Object.keys(fb.bodies);
-        const pdx = (pourDir && typeof pourDir.x === 'number') ? pourDir.x : 0.35;
-        const pdz = (pourDir && typeof pourDir.z === 'number') ? pourDir.z : 0.94;
+        const pdx = (pourDir && typeof pourDir.x === 'number') ? pourDir.x : -0.76;
+        const pdz = (pourDir && typeof pourDir.z === 'number') ? pourDir.z : 0.65;
         const perpX = -pdz;
         const perpZ = pdx;
         const spdHint = Math.min(2.2, Math.hypot(throwVx || 0, throwVz || 0) * 0.25);
@@ -1674,14 +1689,14 @@ const YachtDice3D = (() => {
 
     // ── Pass 1: 원근감 3D 테이블·바구니·물리 굴림 씬 ──
     const scene = new THREE.Scene();
-    scene.background = new THREE.Color('#221007').convertSRGBToLinear();
+    scene.background = new THREE.Color('#181a1f').convertSRGBToLinear();
 
     const perspCam = new THREE.PerspectiveCamera(36.5, STAGE_ASPECT, 0.1, 60);
     perspCam.up.set(0, 0, -1);
     perspCam.position.set(CAM_POS.x, CAM_POS.y, CAM_POS.z);
     perspCam.lookAt(CAM_TARGET.x, CAM_TARGET.y, CAM_TARGET.z);
 
-    // ── Pass 2: 직교 투영(Orthographic) 윗면 전용 쇼케이스 & 3D 원목 보관함 씬 ──
+    // ── Pass 2: 직교 투영(Orthographic) 윗면 전용 쇼케이스 & 3D 상단 플라스틱 보관함 씬 ──
     const overlayScene = new THREE.Scene();
     const orthoCam = new THREE.OrthographicCamera(
       -VIEW_HALF_W, VIEW_HALF_W,
@@ -1692,12 +1707,12 @@ const YachtDice3D = (() => {
     orthoCam.position.set(0, 12.8, 0);
     orthoCam.lookAt(0, 0, 0);
 
-    // Pass 1 조명 (카지노 테이블 따뜻한 상단 스포트 + 깊은 음영 대비, 플라스틱 글레어 억제)
-    scene.add(new THREE.AmbientLight('#f8fafc', 0.48));
-    scene.add(new THREE.HemisphereLight('#fff8ea', '#24080a', 0.40));
+    // Pass 1 조명 (우측 상단 키 라이트 + 좌측 하단 필 라이트로 입체 하이라이트·트레이 그림자 극대화)
+    scene.add(new THREE.AmbientLight('#f8fafc', 0.46));
+    scene.add(new THREE.HemisphereLight('#fff8ee', '#2b1815', 0.38));
 
-    const dirLight = new THREE.DirectionalLight('#fffaf0', 0.88);
-    dirLight.position.set(2.4, 15.0, 2.8);
+    const dirLight = new THREE.DirectionalLight('#fffaf2', 0.98);
+    dirLight.position.set(3.8, 14.5, -1.8);
     dirLight.castShadow = true;
     dirLight.shadow.mapSize.width = 1024;
     dirLight.shadow.mapSize.height = 1024;
@@ -1707,73 +1722,143 @@ const YachtDice3D = (() => {
     dirLight.shadow.camera.right = 5.5;
     dirLight.shadow.camera.top = 5.5;
     dirLight.shadow.camera.bottom = -5.5;
-    dirLight.shadow.bias = -0.0008;
+    dirLight.shadow.bias = -0.0005;
+    dirLight.shadow.normalBias = 0.02;
     scene.add(dirLight);
 
-    const rimLight = new THREE.DirectionalLight('#fde68a', 0.16);
-    rimLight.position.set(-4.5, 8.0, -4.0);
-    scene.add(rimLight);
+    const fillLight = new THREE.DirectionalLight('#e2e8f0', 0.24);
+    fillLight.position.set(-4.5, 9.0, 4.2);
+    scene.add(fillLight);
 
-    // Pass 3: 바구니가 하단 보관함 위를 지나갈 때 항상 보관 주사위보다 위쪽에 그려지도록 하는 전용 씬
+    // Pass 3: 바구니가 상단 보관함 위를 지나갈 때 항상 보관 주사위·칸막이보다 위에 그려지도록 하는 전용 씬
     const cupTopScene = new THREE.Scene();
-    cupTopScene.add(new THREE.AmbientLight('#f8fafc', 0.48));
-    cupTopScene.add(new THREE.HemisphereLight('#fff8ea', '#24080a', 0.40));
-    const topDirLight = new THREE.DirectionalLight('#fffaf0', 0.88);
-    topDirLight.position.set(2.4, 15.0, 2.8);
+    cupTopScene.add(new THREE.AmbientLight('#f8fafc', 0.46));
+    cupTopScene.add(new THREE.HemisphereLight('#fff8ee', '#2b1815', 0.38));
+    const topDirLight = new THREE.DirectionalLight('#fffaf2', 0.98);
+    topDirLight.position.set(3.8, 14.5, -1.8);
     cupTopScene.add(topDirLight);
-    const topRimLight = new THREE.DirectionalLight('#fde68a', 0.16);
-    topRimLight.position.set(-4.5, 8.0, -4.0);
-    cupTopScene.add(topRimLight);
+    const topFillLight = new THREE.DirectionalLight('#e2e8f0', 0.24);
+    topFillLight.position.set(-4.5, 9.0, 4.2);
+    cupTopScene.add(topFillLight);
 
     // Pass 2 (직교 쇼케이스/보관함) 조명 (눈금 반사 번짐 없이 선명한 윗면 대비)
     overlayScene.add(new THREE.AmbientLight('#ffffff', 0.84));
     const ovLight = new THREE.DirectionalLight('#fffef8', 0.34);
-    ovLight.position.set(1.2, 14.0, 1.8);
+    ovLight.position.set(1.8, 14.0, -1.2);
     overlayScene.add(ovLight);
 
     const disposables = [];
 
-    // 1. 프리미엄 카지노 크림슨 레드 펠트 바닥
-    const { mapTex: feltTex, bumpTex: feltBump } = _createCasinoFeltTextures(THREE);
+    // 1. 트레이 바닥 레드 우븐 천 플레이 영역 (금색 테두리 라인 없음)
+    const { mapTex: feltTex, bumpTex: feltBump } = _createRedClothTextures(THREE);
     disposables.push(feltTex, feltBump);
-    const feltGeo = new THREE.PlaneGeometry(FELT_W + 0.12, FELT_D + 0.12);
+    const feltGeo = new THREE.PlaneGeometry(FELT_W + 0.14, FELT_D + 0.14);
     const feltMat = new THREE.MeshStandardMaterial({
       map: feltTex,
       bumpMap: feltBump,
-      bumpScale: 0.028,
+      bumpScale: 0.036,
       roughness: 0.96,
       metalness: 0.0
     });
     const feltMesh = new THREE.Mesh(feltGeo, feltMat);
     feltMesh.rotation.x = -Math.PI / 2;
-    feltMesh.position.set(0, 0, FELT_CENTER_Z);
+    feltMesh.position.set(0, 0.002, FELT_CENTER_Z);
     feltMesh.receiveShadow = true;
     scene.add(feltMesh);
     disposables.push(feltGeo, feltMat);
 
-    // 2. 고급 오일드 월넛 원목 외곽 테두리 (끝부분만 슬림하게 보이도록 배치) + 황동 인레이 트림
-    const { mapTex: woodTex, bumpTex: woodBump } = _createWalnutWoodTextures(THREE);
-    disposables.push(woodTex, woodBump);
-    const woodMat = new THREE.MeshStandardMaterial({
-      map: woodTex,
-      bumpMap: woodBump,
-      bumpScale: 0.040,
-      roughness: 0.94,
-      metalness: 0.0
+    // 2. 둥근 몰딩 검정 플라스틱 트레이 (동심원 계단식 홈 4줄 + 실버 외곽 림 + 경사 내벽)
+    const plasticBump = _createBlackPlasticBumpTexture(THREE);
+    const blackPlasticMat = new THREE.MeshStandardMaterial({
+      color: new THREE.Color('#262a31').convertSRGBToLinear(),
+      bumpMap: plasticBump,
+      bumpScale: 0.009,
+      roughness: 0.38,
+      metalness: 0.10
     });
-    const darkWoodMat = new THREE.MeshStandardMaterial({
-      map: woodTex,
-      bumpMap: woodBump,
-      bumpScale: 0.040,
-      roughness: 0.94,
-      metalness: 0.0
+    const grooveDarkPlasticMat = new THREE.MeshStandardMaterial({
+      color: new THREE.Color('#15171c').convertSRGBToLinear(),
+      bumpMap: plasticBump,
+      bumpScale: 0.009,
+      roughness: 0.46,
+      metalness: 0.08
     });
-    const brassMat = new THREE.MeshStandardMaterial({
-      color: new THREE.Color('#c89c48').convertSRGBToLinear(),
+    const rackPlasticMat = new THREE.MeshStandardMaterial({
+      color: new THREE.Color('#2c3038').convertSRGBToLinear(),
+      bumpMap: plasticBump,
+      bumpScale: 0.009,
       roughness: 0.36,
+      metalness: 0.10
+    });
+    const innerSlopeMat = new THREE.MeshStandardMaterial({
+      color: new THREE.Color('#2e2225').convertSRGBToLinear(),
+      roughness: 0.56,
+      metalness: 0.05
+    });
+    const silverTrimMat = new THREE.MeshStandardMaterial({
+      color: new THREE.Color('#cfd4dc').convertSRGBToLinear(),
+      roughness: 0.25,
       metalness: 0.58
     });
-    disposables.push(woodMat, darkWoodMat, brassMat);
+    disposables.push(plasticBump, blackPlasticMat, grooveDarkPlasticMat, rackPlasticMat, innerSlopeMat, silverTrimMat);
+
+    // 2-a. 외곽 새틴 실버 트림 쉘 (1.04 : 1 화면 가득 차는 비율)
+    const silverShellGeo = _createRoundedRingGeo(THREE, 8.44, 8.16, 0.90, 8.24, 7.96, 0.80, 0.74, 0.025, 0.025);
+    const silverShellMesh = new THREE.Mesh(silverShellGeo, silverTrimMat);
+    silverShellMesh.position.set(0, 0.01, 0);
+    silverShellMesh.castShadow = true;
+    silverShellMesh.receiveShadow = true;
+    scene.add(silverShellMesh);
+    disposables.push(silverShellGeo);
+
+    // 2-b. 트레이 검정 플라스틱 메인 프레임 베이스
+    const frameBaseGeo = _createRoundedRingGeo(THREE, 8.28, 8.00, 0.82, 7.04, 6.84, 0.30, 0.70, 0, 0);
+    const frameBaseMesh = new THREE.Mesh(frameBaseGeo, grooveDarkPlasticMat);
+    frameBaseMesh.position.set(0, 0, 0);
+    frameBaseMesh.castShadow = true;
+    frameBaseMesh.receiveShadow = true;
+    scene.add(frameBaseMesh);
+    disposables.push(frameBaseGeo);
+
+    // 2-c. 사진과 동일한 4겹 동심원 계단식 양각 립
+    const ribRings = [
+      [8.22, 7.94, 0.80, 8.00, 7.72, 0.70],
+      [7.90, 7.62, 0.66, 7.68, 7.42, 0.56],
+      [7.58, 7.32, 0.52, 7.38, 7.12, 0.42],
+      [7.28, 7.04, 0.39, 7.04, 6.84, 0.30]
+    ];
+    ribRings.forEach((r) => {
+      const rg = _createRoundedRingGeo(THREE, r[0], r[1], r[2], r[3], r[4], r[5], 0.075, 0.014, 0.014);
+      const rm = new THREE.Mesh(rg, blackPlasticMat);
+      rm.position.set(0, 0.695, 0);
+      rm.castShadow = true;
+      rm.receiveShadow = true;
+      scene.add(rm);
+      disposables.push(rg);
+    });
+
+    // 2-d. 레드 천 영역을 감싸는 좌·우·하단 경사 내벽 (부드러운 마이터 사다리꼴 면)
+    const addBevelWall = (p0, p1, p2, p3, mat) => {
+      const geo = new THREE.BufferGeometry();
+      const verts = new Float32Array([
+        p0[0], p0[1], p0[2],
+        p1[0], p1[1], p1[2],
+        p2[0], p2[1], p2[2],
+        p0[0], p0[1], p0[2],
+        p2[0], p2[1], p2[2],
+        p3[0], p3[1], p3[2]
+      ]);
+      geo.setAttribute('position', new THREE.BufferAttribute(verts, 3));
+      geo.computeVertexNormals();
+      const mesh = new THREE.Mesh(geo, mat);
+      mesh.receiveShadow = true;
+      scene.add(mesh);
+      disposables.push(geo);
+      return mesh;
+    };
+    addBevelWall([-3.52, 0.71, -1.94], [-3.52, 0.71, 3.42], [-3.24, 0.0, 3.16], [-3.24, 0.0, -1.92], innerSlopeMat);
+    addBevelWall([3.52, 0.71, 3.42], [3.52, 0.71, -1.94], [3.24, 0.0, -1.92], [3.24, 0.0, 3.16], innerSlopeMat);
+    addBevelWall([-3.52, 0.71, 3.42], [3.52, 0.71, 3.42], [3.24, 0.0, 3.16], [-3.24, 0.0, 3.16], innerSlopeMat);
 
     const addBox = (w, h, d, px, py, pz, mat, castShadow = true) => {
       const g = new THREE.BoxGeometry(w, h, d);
@@ -1786,78 +1871,66 @@ const YachtDice3D = (() => {
       return m;
     };
 
-    const rimH = 0.72;
-    const rimT = 0.70;
-    // 상·좌·우 슬림 원목 테두리 (안쪽 끝부분만 화면 가장자리에 깔끔히 노출)
-    addBox(FELT_W + rimT * 2, rimH, rimT, 0, rimH * 0.42, FELT_MIN_Z - rimT * 0.5, woodMat);
-    addBox(rimT, rimH, FELT_D + 2.6, -FELT_HALF_W - rimT * 0.5, rimH * 0.42, 0.2, woodMat);
-    addBox(rimT, rimH, FELT_D + 2.6, FELT_HALF_W + rimT * 0.5, rimH * 0.42, 0.2, woodMat);
-
-    // 펠트 ↔ 하단 5칸 보관함 구분 원목 레일 & 황동 인레이 라인
-    addBox(FELT_W + 0.1, 0.28, 0.22, 0, 0.10, DOCK_DIVIDER_Z, woodMat);
-    addBox(FELT_W + 0.02, 0.04, 0.055, 0, 0.245, FELT_MAX_Z + 0.025, brassMat, false);
-    addBox(FELT_W + 0.02, 0.04, 0.055, 0, 0.245, FELT_MIN_Z - 0.02, brassMat, false);
-    addBox(0.055, 0.04, FELT_D + 0.06, -FELT_HALF_W - 0.02, 0.245, FELT_CENTER_Z, brassMat, false);
-    addBox(0.055, 0.04, FELT_D + 0.06, FELT_HALF_W + 0.02, 0.245, FELT_CENTER_Z, brassMat, false);
-
-    // 3. 하단 일체형 3D 5칸 원목 주사위 보관함 도크 (나무색 음각 포켓 · 노란 테두리 제거 · 원근 보정으로 0.000px 정중앙 일치 + 바구니 아래층 배치)
-    addBox(FELT_W + rimT * 2, 0.24, 2.35, 0, 0.05, DOCK_Z + 0.10, darkWoodMat, false);
-    // 하단 마감 원목 립 (트레이 상·하 여백 완벽 대칭)
-    addBox(FELT_W + rimT * 2, 0.28, 0.26, 0, 0.10, 4.10, woodMat, false);
-
-    const slotPadTex = _createSlotPadTexture(THREE);
-    const slotInnerMat = new THREE.MeshStandardMaterial({
-      map: slotPadTex,
-      roughness: 0.80,
-      metalness: 0.02
-    });
-    const slotBevelMat = new THREE.MeshStandardMaterial({
-      map: woodTex,
-      bumpMap: woodBump,
-      bumpScale: 0.038,
-      roughness: 0.94,
-      metalness: 0.0
-    });
-    const slotRecessMat = new THREE.MeshStandardMaterial({
-      color: new THREE.Color('#030100').convertSRGBToLinear(),
-      roughness: 0.88,
-      metalness: 0.02
-    });
-    disposables.push(slotPadTex, slotInnerMat, slotBevelMat, slotRecessMat);
-
-    const dockBevelGeo = new THREE.PlaneGeometry(DOCK_MOLD_OUTER, DOCK_MOLD_OUTER);
-    const dockRecessGeo = new THREE.PlaneGeometry(DOCK_SLOT_SIZE, DOCK_SLOT_SIZE);
-    const dockPadGeo = new THREE.PlaneGeometry(DOCK_VELVET_SIZE, DOCK_VELVET_SIZE);
-    disposables.push(dockBevelGeo, dockRecessGeo, dockPadGeo);
-
-    // 3D 씬(y = 0.175~0.185)에 배치하면서도 원근 스케일 역보정으로 직교 씬 주사위와 0.000px 정중앙 일치
+    // 3. 상단 일체형 3D 5칸 블랙 플라스틱 주사위 보관함 도크 (TOP = -Z · 원근 역보정으로 직교 주사위와 0.000px 일치)
+    const slotFloorY = 0.44;
     const kPerspAtY = (yPos) => (CAM_POS.y - yPos) / CAM_POS.y;
+    const kFloor = kPerspAtY(slotFloorY);
+    const kMid = kPerspAtY(0.62);
+
+    // 3-a. 보관함 본체 베이스 (상단 레드 천 위로 0.44 높이로 솟아 그림자 드리움)
+    addBox(7.08, slotFloorY, 1.50, 0, slotFloorY * 0.5, -2.71, grooveDarkPlasticMat, true);
+    // 3-b. 보관함 뒷벽 & 앞 턱 고정 바
+    addBox(7.08, 0.37, 0.18, 0, 0.625, -3.37, rackPlasticMat, true);
+    addBox(7.08, 0.14, 0.18, 0, slotFloorY + 0.07, -2.06, rackPlasticMat, true);
+    // 보관함 앞면 경사 페이스 (+Y, +Z 방향 법선)
+    addBevelWall([-3.24, 0.0, -1.91], [3.24, 0.0, -1.91], [3.52, 0.58, -1.97], [-3.52, 0.58, -1.97], grooveDarkPlasticMat);
+    // 좌·우 외곽 숄더 블록 (최외곽 칸과 프레임 내벽 이음새 마감)
+    addBox(0.38, 0.36, 1.40, -3.36, 0.61, -2.71, rackPlasticMat, true);
+    addBox(0.38, 0.36, 1.40, 3.36, 0.61, -2.71, rackPlasticMat, true);
+
+    const slotFloorTex = _createPlasticSlotFloorTexture(THREE);
+    const slotFloorMat = new THREE.MeshStandardMaterial({
+      map: slotFloorTex,
+      bumpMap: plasticBump,
+      bumpScale: 0.008,
+      roughness: 0.44,
+      metalness: 0.08
+    });
+    const dockFloorGeo = new THREE.PlaneGeometry(DOCK_SLOT_SIZE * kFloor, DOCK_SLOT_SIZE * kFloor);
+    disposables.push(slotFloorTex, slotFloorMat, dockFloorGeo);
+
     for (let s = 0; s < 5; s++) {
       const sx = (s - 2) * DOCK_SLOT_STEP;
-
-      const k1 = kPerspAtY(0.174);
-      const bezelMesh = new THREE.Mesh(dockBevelGeo, slotBevelMat);
-      bezelMesh.rotation.x = -Math.PI / 2;
-      bezelMesh.position.set(sx * k1, 0.174, DOCK_Z * k1);
-      bezelMesh.scale.set(k1, k1, 1);
-      bezelMesh.receiveShadow = true;
-      scene.add(bezelMesh);
-
-      const k2 = kPerspAtY(0.180);
-      const recessMesh = new THREE.Mesh(dockRecessGeo, slotRecessMat);
-      recessMesh.rotation.x = -Math.PI / 2;
-      recessMesh.position.set(sx * k2, 0.180, DOCK_Z * k2);
-      recessMesh.scale.set(k2, k2, 1);
-      recessMesh.receiveShadow = true;
-      scene.add(recessMesh);
-
-      const k3 = kPerspAtY(0.186);
-      const padMesh = new THREE.Mesh(dockPadGeo, slotInnerMat);
+      const padMesh = new THREE.Mesh(dockFloorGeo, slotFloorMat);
       padMesh.rotation.x = -Math.PI / 2;
-      padMesh.position.set(sx * k3, 0.186, DOCK_Z * k3);
-      padMesh.scale.set(k3, k3, 1);
+      padMesh.position.set(sx * kFloor, slotFloorY + 0.006, DOCK_Z * kFloor);
       padMesh.receiveShadow = true;
       scene.add(padMesh);
+    }
+
+    // 3-c. 6개 사다리꼴 경사 베벨 수직 칸막이 (우측 상단 조명을 받아 선명한 엣지 하이라이트 형성)
+    const divProfile = new THREE.Shape();
+    divProfile.moveTo(-0.074, 0);
+    divProfile.lineTo(0.074, 0);
+    divProfile.lineTo(0.042, 0.34);
+    divProfile.lineTo(-0.042, 0.34);
+    divProfile.closePath();
+    const divWallGeo = new THREE.ExtrudeGeometry(divProfile, {
+      depth: 1.36,
+      bevelEnabled: true,
+      bevelSize: 0.015,
+      bevelThickness: 0.015,
+      bevelSegments: 2
+    });
+    disposables.push(divWallGeo);
+
+    for (let d = 0; d < 6; d++) {
+      const wallX = (d - 2.5) * DOCK_SLOT_STEP * kMid;
+      const wallMesh = new THREE.Mesh(divWallGeo, rackPlasticMat);
+      wallMesh.position.set(wallX, slotFloorY + 0.01, -3.38);
+      wallMesh.castShadow = true;
+      wallMesh.receiveShadow = true;
+      scene.add(wallMesh);
     }
 
     // 4. 라운드 주사위 공유 지오메트리 & 6면 머티리얼 (물리 씬 + 직교 오버레이 씬 공용)
@@ -1875,7 +1948,7 @@ const YachtDice3D = (() => {
     const overlayDiceMeshes = [];
     const overlayShadows = [];
     const softShadowTex = _createSoftShadowTexture(THREE);
-    const softShadowGeo = new THREE.PlaneGeometry(1.18, 1.18);
+    const softShadowGeo = new THREE.PlaneGeometry(1.04, 1.04);
     disposables.push(softShadowTex, softShadowGeo);
 
     for (let i = 0; i < 5; i++) {
@@ -1901,33 +1974,44 @@ const YachtDice3D = (() => {
       overlayShadows.push(shMesh);
     }
 
-    // 5. 프리미엄 가죽 스티치 & 황동 3D 다이스 바구니
+    // 5. 검정 천 겉면 & 두툼한 검정 천 상단 림 + 빨강 천 내부 3D 다이스 바구니
     const cupGroup = new THREE.Group();
-    const cupTex = _createBasketTexture(THREE);
-    const cupInnerTex = _createCupInteriorTexture(THREE);
-    disposables.push(cupTex, cupInnerTex);
+    const { mapTex: blackClothTex, bumpTex: blackClothBump } = _createBlackClothTextures(THREE);
+    const { floorTex: cupFloorTex, wallTex: cupWallTex, bumpTex: cupInteriorBump } = _createRedClothInteriorTextures(THREE);
+    disposables.push(blackClothTex, blackClothBump, cupFloorTex, cupWallTex, cupInteriorBump);
 
-    const outerCupGeo = new THREE.CylinderGeometry(CUP_TOP_R, CUP_BOT_R, CUP_H, 36, 1, true);
-    const outerCupMat = new THREE.MeshStandardMaterial({ map: cupTex, roughness: 0.56, metalness: 0.05 });
-    const outerCupMesh = new THREE.Mesh(outerCupGeo, outerCupMat);
+    const blackClothMat = new THREE.MeshStandardMaterial({
+      map: blackClothTex,
+      bumpMap: blackClothBump,
+      bumpScale: 0.058,
+      roughness: 0.94,
+      metalness: 0.0
+    });
+
+    const outerCupGeo = new THREE.CylinderGeometry(CUP_TOP_R, CUP_BOT_R, CUP_H, 48, 1, true);
+    const outerCupMesh = new THREE.Mesh(outerCupGeo, blackClothMat);
     outerCupMesh.castShadow = true;
     outerCupMesh.receiveShadow = true;
     cupGroup.add(outerCupMesh);
 
-    const innerCupGeo = new THREE.CylinderGeometry(CUP_TOP_R - 0.08, CUP_BOT_R - 0.07, CUP_H - 0.04, 36, 1, true);
+    const innerCupGeo = new THREE.CylinderGeometry(CUP_TOP_R - 0.13, CUP_BOT_R - 0.10, CUP_H - 0.04, 48, 1, true);
     const innerCupMat = new THREE.MeshStandardMaterial({
-      color: new THREE.Color('#2d080c').convertSRGBToLinear(),
-      roughness: 0.96,
+      map: cupWallTex,
+      bumpMap: cupInteriorBump,
+      bumpScale: 0.045,
+      roughness: 0.95,
       metalness: 0.0,
       side: THREE.BackSide
     });
     const innerCupMesh = new THREE.Mesh(innerCupGeo, innerCupMat);
     cupGroup.add(innerCupMesh);
 
-    const botInnerGeo = new THREE.CircleGeometry(CUP_BOT_R - 0.06, 32);
+    const botInnerGeo = new THREE.CircleGeometry(CUP_BOT_R - 0.09, 40);
     const botInnerMat = new THREE.MeshStandardMaterial({
-      map: cupInnerTex,
-      roughness: 0.96,
+      map: cupFloorTex,
+      bumpMap: cupInteriorBump,
+      bumpScale: 0.045,
+      roughness: 0.95,
       metalness: 0.0
     });
     const botInnerMesh = new THREE.Mesh(botInnerGeo, botInnerMat);
@@ -1936,37 +2020,24 @@ const YachtDice3D = (() => {
     botInnerMesh.receiveShadow = true;
     cupGroup.add(botInnerMesh);
 
-    const botOuterGeo = new THREE.CircleGeometry(CUP_BOT_R, 32);
-    const botOuterMesh = new THREE.Mesh(botOuterGeo, outerCupMat);
+    const botOuterGeo = new THREE.CircleGeometry(CUP_BOT_R, 40);
+    const botOuterMesh = new THREE.Mesh(botOuterGeo, blackClothMat);
     botOuterMesh.rotation.x = Math.PI / 2;
     botOuterMesh.position.y = -CUP_H * 0.5;
     cupGroup.add(botOuterMesh);
 
-    // 상단 두툼한 월넛 가죽 림 + 황동 장식 링
-    const rimTorusGeo = new THREE.TorusGeometry(CUP_TOP_R - 0.03, 0.11, 14, 36);
-    const rimTorusMat = new THREE.MeshStandardMaterial({ map: woodTex, roughness: 0.54, metalness: 0.05 });
-    const rimTorus = new THREE.Mesh(rimTorusGeo, rimTorusMat);
+    // 두툼한 검정 천 말아올림 상단 림
+    const rimTorusGeo = new THREE.TorusGeometry(CUP_TOP_R - 0.06, CUP_RIM_TUBE_R, 18, 48);
+    const rimTorus = new THREE.Mesh(rimTorusGeo, blackClothMat);
     rimTorus.rotation.x = Math.PI / 2;
     rimTorus.position.y = CUP_H * 0.5;
     rimTorus.castShadow = true;
+    rimTorus.receiveShadow = true;
     cupGroup.add(rimTorus);
 
-    const topBrassGeo = new THREE.TorusGeometry(CUP_TOP_R + 0.01, 0.035, 10, 36);
-    const topBrass = new THREE.Mesh(topBrassGeo, brassMat);
-    topBrass.rotation.x = Math.PI / 2;
-    topBrass.position.y = CUP_H * 0.5 - 0.11;
-    cupGroup.add(topBrass);
-
-    const botBrassGeo = new THREE.TorusGeometry(CUP_BOT_R + 0.05, 0.045, 10, 36);
-    const botBrass = new THREE.Mesh(botBrassGeo, brassMat);
-    botBrass.rotation.x = Math.PI / 2;
-    botBrass.position.y = -CUP_H * 0.42;
-    cupGroup.add(botBrass);
-
     disposables.push(
-      outerCupGeo, outerCupMat, innerCupGeo, innerCupMat,
-      botInnerGeo, botInnerMat, botOuterGeo, rimTorusGeo, rimTorusMat,
-      topBrassGeo, botBrassGeo
+      outerCupGeo, blackClothMat, innerCupGeo, innerCupMat,
+      botInnerGeo, botInnerMat, botOuterGeo, rimTorusGeo
     );
     scene.add(cupGroup);
 
@@ -1975,11 +2046,13 @@ const YachtDice3D = (() => {
     let keptMask = [false, false, false, false, false];
     let keeperSlots = [null, null, null, null, null];
     let currentValues = [1, 2, 3, 4, 5];
+    let hasInitializedOnce = false;
 
     let shakeSim = null;
-    let cupTarget = { x: 0, z: FELT_CENTER_Z, vx: 0, vz: 0 };
-    let cupCurrent = { x: 0, y: CUP_SHAKE_Y, z: FELT_CENTER_Z, rotX: 0, rotZ: 0 };
+    let cupTarget = { x: CUP_IDLE_X, z: CUP_IDLE_Z, vx: 0, vz: 0 };
+    let cupCurrent = { x: CUP_IDLE_X, y: CUP_SHAKE_Y, z: CUP_IDLE_Z, rotX: 0, rotZ: 0 };
 
+    let cupEnterAnim = null;
     let pourAnim = null;
     // 각 주사위(0..4) 독립 3D 오버레이 트윈 (쇼케이스 진입·보관함 쏙 들어가기·꺼내기 모두 부드럽게 동시 처리)
     let dieTweens = [null, null, null, null, null];
@@ -1995,8 +2068,8 @@ const YachtDice3D = (() => {
     let currentOrthoHalfH = VIEW_HALF_H;
 
     const _renderFrame = () => {
-      // 바구니가 하단 보관함(담는 곳) 경계/위쪽으로 지나갈 때는 보관된 주사위·보관함 틀보다도 항상 위에 그려지도록 최상단 패스(Pass 3)로 이동
-      const promoteCupOverDock = cupGroup.visible && (cupGroup.position.z + 2.65 > DOCK_DIVIDER_Z);
+      // 바구니가 상단 보관함(-Z) 경계/위쪽으로 지나갈 때는 보관된 주사위·플라스틱 칸막이보다도 항상 위에 그려지도록 최상단 패스(Pass 3)로 이동
+      const promoteCupOverDock = cupGroup.visible && (cupGroup.position.z - (CUP_TOP_R + 0.55) < DOCK_DIVIDER_Z);
       const promotedDice = [];
       if (promoteCupOverDock) {
         scene.remove(cupGroup);
@@ -2102,7 +2175,7 @@ const YachtDice3D = (() => {
       return {
         pos: { x: sx, y: 1.45, z: DOCK_Z },
         q: getShowcaseQuatForFace(faceVal || 1, CAM_POS, CAM_TARGET),
-        scale: 1.44
+        scale: 1.32
       };
     }
 
@@ -2114,8 +2187,9 @@ const YachtDice3D = (() => {
       active.sort((a, b) => (values[a] - values[b]) || (a - b));
 
       const count = active.length;
-      // 넓은 펠트 폭(8.32) 중앙에 큼직하고 간격 여유 있게 가로 일직선 정렬
-      const spreadX = Math.min(1.56, 7.35 / Math.max(1, count));
+      // 레드 천 중앙 가로가 좌우 꽉 차도록 큼직하게 일직선 정렬
+      const scale = 1.68;
+      const spreadX = count >= 5 ? 1.28 : (count === 4 ? 1.50 : 1.66);
       const targets = {};
 
       active.forEach((dieIdx, rank) => {
@@ -2125,7 +2199,7 @@ const YachtDice3D = (() => {
           z: FELT_CENTER_Z
         };
         const q = getShowcaseQuatForFace(values[dieIdx] || 1, CAM_POS, CAM_TARGET);
-        targets[dieIdx] = { pos, q, scale: 1.54, rank };
+        targets[dieIdx] = { pos, q, scale, rank };
       });
       return { active, targets };
     }
@@ -2139,13 +2213,14 @@ const YachtDice3D = (() => {
       m.scale.setScalar(scale);
       if (sh) {
         sh.visible = true;
-        // 보관함(pos.z >= DOCK_DIVIDER_Z) 안으로 내려갈수록 그림자가 정중앙 틀 안쪽으로 수렴해 쏙 들어간 입체감 형성
-        const dockBlend = Math.max(0, Math.min(1, (pos.z - 1.2) / (DOCK_Z - 1.2)));
+        // 상단 플라스틱 보관함(pos.z <= DOCK_DIVIDER_Z) 안으로 올라갈수록 그림자가 정중앙 포켓 안쪽으로 수렴
+        const dockStartZ = DOCK_DIVIDER_Z + 0.85;
+        const dockBlend = Math.max(0, Math.min(1, (dockStartZ - pos.z) / (dockStartZ - DOCK_Z)));
         const elev = Math.max(0, pos.y - 1.45);
-        const offX = (1 - dockBlend) * (0.08 + elev * 0.03) + dockBlend * 0.012;
-        const offZ = (1 - dockBlend) * (0.10 + elev * 0.04) + dockBlend * 0.014;
+        const offX = (1 - dockBlend) * (0.08 + elev * 0.03) + dockBlend * -0.025;
+        const offZ = (1 - dockBlend) * (0.10 + elev * 0.04) + dockBlend * 0.025;
         sh.position.set(pos.x + offX, 0.42, pos.z + offZ);
-        sh.scale.setScalar(scale * ((1 - dockBlend) * (0.95 + elev * 0.04) + dockBlend * 0.90));
+        sh.scale.setScalar(scale * ((1 - dockBlend) * (0.95 + elev * 0.04) + dockBlend * 0.88));
         sh.material.opacity = Math.max(0.32, 0.62 - elev * 0.06);
       }
     }
@@ -2205,7 +2280,16 @@ const YachtDice3D = (() => {
       _syncKeeperSlotGlow();
     }
 
+    const CUP_DIE_OFFSETS = [
+      [-0.56, -0.40],
+      [0.54, -0.42],
+      [0.0, 0.04],
+      [-0.52, 0.46],
+      [0.56, 0.44]
+    ];
+
     function _layoutIdleCup(kept, values, providedSlots) {
+      cupEnterAnim = null;
       currentValues = [...values];
       _syncKeeperSlotsArray(kept, providedSlots);
 
@@ -2224,21 +2308,14 @@ const YachtDice3D = (() => {
       _syncKeptDiceOnDock(false);
 
       cupGroup.visible = true;
-      cupCurrent = { x: 0, y: CUP_SHAKE_Y, z: FELT_CENTER_Z, rotX: 0, rotZ: 0 };
+      cupCurrent = { x: CUP_IDLE_X, y: CUP_SHAKE_Y, z: CUP_IDLE_Z, rotX: 0, rotZ: 0 };
       cupGroup.position.set(cupCurrent.x, cupCurrent.y, cupCurrent.z);
       cupGroup.rotation.set(0, 0, 0);
       cupGroup.scale.set(1, 1, 1);
 
-      const offsets = [
-        [-0.68, -0.46],
-        [0.64, -0.48],
-        [0.0, 0.04],
-        [-0.64, 0.56],
-        [0.66, 0.52]
-      ];
       const floorY = cupCurrent.y + CUP_FLOOR_OFFSET + DIE_HALF + 0.01;
       active.forEach((idx, rank) => {
-        const off = offsets[rank % offsets.length];
+        const off = CUP_DIE_OFFSETS[rank % CUP_DIE_OFFSETS.length];
         const q = getRestQuatForFace(currentValues[idx] || (idx + 1), (rank - 2) * 0.36);
         diceMeshes[idx].position.set(
           cupCurrent.x + off[0],
@@ -2250,8 +2327,103 @@ const YachtDice3D = (() => {
       });
     }
 
+    function _spawnShakeSimFromCurrentDice(activeIndices) {
+      if (shakeSim) { shakeSim.free(); shakeSim = null; }
+      const initStates = {};
+      const floorY = cupCurrent.y + CUP_FLOOR_OFFSET + DIE_HALF + 0.008;
+      activeIndices.forEach((idx, rank) => {
+        const off = CUP_DIE_OFFSETS[rank % CUP_DIE_OFFSETS.length];
+        const m = diceMeshes[idx];
+        const restQ = getRestQuatForFace(currentValues[idx] || (idx + 1), (rank - 2) * 0.36);
+        initStates[idx] = {
+          x: m ? m.position.x : (cupCurrent.x + off[0]),
+          y: floorY,
+          z: m ? m.position.z : (cupCurrent.z + off[1]),
+          qx: m ? m.quaternion.x : restQ.x,
+          qy: m ? m.quaternion.y : restQ.y,
+          qz: m ? m.quaternion.z : restQ.z,
+          qw: m ? m.quaternion.w : restQ.w,
+          vx: 0, vy: 0, vz: 0,
+          wx: 0, wy: 0, wz: 0
+        };
+      });
+      shakeSim = _createSimWorld(activeIndices, initStates, false, cupCurrent);
+    }
+
+    function _startCupEnterAnim(mode, kept, values, providedSlots, captureFromOverlay) {
+      if (shakeSim) { shakeSim.free(); shakeSim = null; }
+      currentValues = [...(values || currentValues)];
+      _syncKeeperSlotsArray(kept, providedSlots);
+
+      const startCup = {
+        x: 6.4,
+        y: CUP_SHAKE_Y + 1.05,
+        z: FELT_CENTER_Z - 1.15,
+        rotX: 0.14,
+        rotZ: -0.34
+      };
+      cupCurrent = { ...startCup };
+      cupGroup.visible = true;
+      cupGroup.position.set(cupCurrent.x, cupCurrent.y, cupCurrent.z);
+      cupGroup.rotation.set(cupCurrent.rotX, 0, cupCurrent.rotZ);
+      cupGroup.scale.set(1, 1, 1);
+
+      const kGround = (CAM_POS.y - DIE_HALF) / CAM_POS.y;
+      const activeIndices = [];
+      const dieStarts = {};
+      const floorYStart = cupCurrent.y + CUP_FLOOR_OFFSET + DIE_HALF + 0.01;
+
+      for (let i = 0; i < 5; i++) {
+        if (keptMask[i]) {
+          diceMeshes[i].visible = false;
+        } else {
+          const rank = activeIndices.length;
+          activeIndices.push(i);
+          const off = CUP_DIE_OFFSETS[rank % CUP_DIE_OFFSETS.length];
+          const targetQ = getRestQuatForFace(currentValues[i] || (i + 1), (rank - 2) * 0.36);
+
+          const ovM = overlayDiceMeshes[i];
+          const useOverlay = captureFromOverlay && ovM && ovM.visible;
+          const startPos = useOverlay
+            ? { x: ovM.position.x * kGround, y: DIE_HALF, z: ovM.position.z * kGround }
+            : { x: cupCurrent.x + off[0], y: floorYStart, z: cupCurrent.z + off[1] };
+          const startQ = useOverlay
+            ? { x: ovM.quaternion.x, y: ovM.quaternion.y, z: ovM.quaternion.z, w: ovM.quaternion.w }
+            : { ...targetQ };
+
+          overlayDiceMeshes[i].visible = false;
+          if (overlayShadows[i]) overlayShadows[i].visible = false;
+          dieTweens[i] = null;
+
+          diceMeshes[i].visible = true;
+          diceMeshes[i].scale.set(1, 1, 1);
+          diceMeshes[i].position.set(startPos.x, startPos.y, startPos.z);
+          diceMeshes[i].quaternion.set(startQ.x, startQ.y, startQ.z, startQ.w);
+
+          dieStarts[i] = {
+            pos: startPos,
+            q: startQ,
+            targetQ,
+            off,
+            inCupRide: !useOverlay
+          };
+        }
+      }
+      _syncKeptDiceOnDock(false);
+
+      cupEnterAnim = {
+        mode,
+        startTime: performance.now(),
+        durationMs: CUP_ENTER_DURATION_MS,
+        startCup,
+        activeIndices,
+        dieStarts
+      };
+    }
+
     const _projV = new THREE.Vector3();
     function _beginShowcase(kept, values, onShowcaseReady, fromPour, providedSlots) {
+      cupEnterAnim = null;
       phase = 'SHOWCASE';
       cupGroup.visible = false;
       currentValues = [...values];
@@ -2317,6 +2489,7 @@ const YachtDice3D = (() => {
     }
 
     function _playPourSequence(frames, impacts, kept, values, cupStartPose, onComplete, pourDir, providedSlots) {
+      cupEnterAnim = null;
       phase = 'POURING';
       currentValues = [...values];
       _syncKeeperSlotsArray(kept, providedSlots);
@@ -2335,8 +2508,8 @@ const YachtDice3D = (() => {
       _syncKeptDiceOnDock(false);
 
       cupGroup.visible = true;
-      const pdx = pourDir && typeof pourDir.x === 'number' ? pourDir.x : 0.35;
-      const pdz = pourDir && typeof pourDir.z === 'number' ? pourDir.z : 0.94;
+      const pdx = pourDir && typeof pourDir.x === 'number' ? pourDir.x : -0.76;
+      const pdz = pourDir && typeof pourDir.z === 'number' ? pourDir.z : 0.65;
       const plen = Math.hypot(pdx, pdz) || 1;
       pourAnim = {
         startTime: performance.now(),
@@ -2369,7 +2542,69 @@ const YachtDice3D = (() => {
       const dt = Math.min(0.035, Math.max(0.004, (now - lastFrameMs) / 1000));
       lastFrameMs = now;
 
-      if (phase === 'SHAKING' && shakeSim) {
+      if (cupEnterAnim) {
+        const elapsed = Math.max(0, now - cupEnterAnim.startTime);
+        const t = Math.min(1, elapsed / cupEnterAnim.durationMs);
+        const ease = 1 - Math.pow(1 - t, 3);
+        const destX = cupEnterAnim.mode === 'SHAKE' ? cupTarget.x : CUP_IDLE_X;
+        const destZ = cupEnterAnim.mode === 'SHAKE' ? cupTarget.z : CUP_IDLE_Z;
+        const sc = cupEnterAnim.startCup;
+
+        cupCurrent.x = sc.x + (destX - sc.x) * ease;
+        cupCurrent.y = sc.y + (CUP_SHAKE_Y - sc.y) * ease;
+        cupCurrent.z = sc.z + (destZ - sc.z) * ease;
+        cupCurrent.rotX = sc.rotX * (1 - ease);
+        cupCurrent.rotZ = sc.rotZ * (1 - ease);
+
+        cupGroup.visible = true;
+        cupGroup.position.set(cupCurrent.x, cupCurrent.y, cupCurrent.z);
+        cupGroup.rotation.set(cupCurrent.rotX, 0, cupCurrent.rotZ);
+        cupGroup.scale.set(1, 1, 1);
+
+        const floorY = cupCurrent.y + CUP_FLOOR_OFFSET + DIE_HALF + 0.01;
+        cupEnterAnim.activeIndices.forEach((idx) => {
+          const ds = cupEnterAnim.dieStarts[idx];
+          if (!ds || keptMask[idx]) return;
+          const tx = cupCurrent.x + ds.off[0];
+          const ty = floorY;
+          const tz = cupCurrent.z + ds.off[1];
+          if (ds.inCupRide) {
+            diceMeshes[idx].position.set(tx, ty, tz);
+            diceMeshes[idx].quaternion.set(ds.targetQ.x, ds.targetQ.y, ds.targetQ.z, ds.targetQ.w);
+          } else {
+            const hop = Math.sin(t * Math.PI) * 1.05;
+            diceMeshes[idx].position.set(
+              ds.pos.x + (tx - ds.pos.x) * ease,
+              ds.pos.y + (ty - ds.pos.y) * ease + hop,
+              ds.pos.z + (tz - ds.pos.z) * ease
+            );
+            qA.set(ds.q.x, ds.q.y, ds.q.z, ds.q.w);
+            qB.set(ds.targetQ.x, ds.targetQ.y, ds.targetQ.z, ds.targetQ.w);
+            qA.slerp(qB, ease);
+            diceMeshes[idx].quaternion.copy(qA);
+          }
+        });
+
+        if (t >= 1) {
+          const finishedMode = cupEnterAnim.mode;
+          const activeIndices = cupEnterAnim.activeIndices;
+          const starts = cupEnterAnim.dieStarts;
+          cupEnterAnim = null;
+          cupCurrent = { x: destX, y: CUP_SHAKE_Y, z: destZ, rotX: 0, rotZ: 0 };
+          cupGroup.position.set(destX, CUP_SHAKE_Y, destZ);
+          cupGroup.rotation.set(0, 0, 0);
+          const snapFloorY = CUP_SHAKE_Y + CUP_FLOOR_OFFSET + DIE_HALF + 0.01;
+          activeIndices.forEach((idx) => {
+            const ds = starts[idx];
+            if (!ds || keptMask[idx]) return;
+            diceMeshes[idx].position.set(destX + ds.off[0], snapFloorY, destZ + ds.off[1]);
+            diceMeshes[idx].quaternion.set(ds.targetQ.x, ds.targetQ.y, ds.targetQ.z, ds.targetQ.w);
+          });
+          if (finishedMode === 'SHAKE' && phase === 'SHAKING') {
+            _spawnShakeSimFromCurrentDice(activeIndices);
+          }
+        }
+      } else if (phase === 'SHAKING' && shakeSim) {
         const prevX = cupCurrent.x;
         const prevZ = cupCurrent.z;
         // 빠르고 경쾌한 바구니 추종 (정지 상태에서 미세 잔류 오차 0으로 스냅)
@@ -2386,8 +2621,8 @@ const YachtDice3D = (() => {
           const stepLen = Math.hypot(rawDx, rawDz);
           const maxStep = 0.56;
           const stepScale = stepLen > maxStep ? (maxStep / stepLen) : 1;
-          cupCurrent.x = Math.max(-2.05, Math.min(2.05, cupCurrent.x + rawDx * stepScale));
-          cupCurrent.z = Math.max(FELT_MIN_Z + 2.02, Math.min(FELT_MAX_Z - 2.02, cupCurrent.z + rawDz * stepScale));
+          cupCurrent.x = Math.max(-CUP_DRAG_MAX_X, Math.min(CUP_DRAG_MAX_X, cupCurrent.x + rawDx * stepScale));
+          cupCurrent.z = Math.max(CUP_DRAG_MIN_Z, Math.min(CUP_DRAG_MAX_Z, cupCurrent.z + rawDz * stepScale));
           vx = (cupCurrent.x - prevX) / dt;
           vz = (cupCurrent.z - prevZ) / dt;
         }
@@ -2528,15 +2763,24 @@ const YachtDice3D = (() => {
       getPhase() { return phase; },
 
       setTurnStart(kept, values, providedSlots) {
+        const shouldAnimateIn = hasInitializedOnce && !cupGroup.visible;
+        hasInitializedOnce = true;
         if (shakeSim) { shakeSim.free(); shakeSim = null; }
         pourAnim = null;
         showcaseReadyCb = null;
         dieTweens = [null, null, null, null, null];
         phase = 'IDLE_IN_CUP';
-        _layoutIdleCup(kept, values, providedSlots);
+        if (shouldAnimateIn) {
+          cupTarget = { x: CUP_IDLE_X, z: CUP_IDLE_Z, vx: 0, vz: 0 };
+          _startCupEnterAnim('IDLE', kept, values, providedSlots, false);
+        } else {
+          _layoutIdleCup(kept, values, providedSlots);
+        }
       },
 
       startShake(kept, values, providedSlots) {
+        const wasOverlay = (phase === 'SHOWCASE');
+        const wasCupHidden = !cupGroup.visible || phase === 'SHOWCASE' || phase === 'POURING';
         if (shakeSim) { shakeSim.free(); shakeSim = null; }
         pourAnim = null;
         showcaseReadyCb = null;
@@ -2544,19 +2788,23 @@ const YachtDice3D = (() => {
         currentValues = [...(values || currentValues)];
         _syncKeeperSlotsArray(kept, providedSlots);
 
-        cupTarget = { x: 0, z: FELT_CENTER_Z, vx: 0, vz: 0 };
-        cupCurrent = { x: 0, y: CUP_SHAKE_Y, z: FELT_CENTER_Z, rotX: 0, rotZ: 0 };
+        if (cupEnterAnim) {
+          cupEnterAnim.mode = 'SHAKE';
+          return;
+        }
+
+        if (wasCupHidden) {
+          cupTarget = { x: CUP_IDLE_X, z: CUP_IDLE_Z, vx: 0, vz: 0 };
+          _startCupEnterAnim('SHAKE', kept, currentValues, keeperSlots, wasOverlay);
+          return;
+        }
+
+        cupCurrent = { x: cupCurrent.x, y: CUP_SHAKE_Y, z: cupCurrent.z, rotX: 0, rotZ: 0 };
+        cupTarget = { x: cupCurrent.x, z: cupCurrent.z, vx: 0, vz: 0 };
 
         const activeIndices = [];
         const initStates = {};
-        const floorY = CUP_SHAKE_Y + CUP_FLOOR_OFFSET + DIE_HALF + 0.008;
-        const offsets = [
-          [-0.68, -0.46],
-          [0.64, -0.48],
-          [0.0, 0.04],
-          [-0.64, 0.56],
-          [0.66, 0.52]
-        ];
+        const floorY = cupCurrent.y + CUP_FLOOR_OFFSET + DIE_HALF + 0.008;
         for (let i = 0; i < 5; i++) {
           if (keptMask[i]) {
             diceMeshes[i].visible = false;
@@ -2569,13 +2817,13 @@ const YachtDice3D = (() => {
 
             activeIndices.push(i);
             const rank = activeIndices.length - 1;
-            const off = offsets[rank % offsets.length];
+            const off = CUP_DIE_OFFSETS[rank % CUP_DIE_OFFSETS.length];
             const restQ = getRestQuatForFace(currentValues[i] || (i + 1), (rank - 2) * 0.36);
             // 사용자가 움직이기 전까지는 제자리 정지 상태로 대기 (누르고만 있어도 흔들리지 않음)
             initStates[i] = {
-              x: off[0],
+              x: cupCurrent.x + off[0],
               y: floorY,
-              z: FELT_CENTER_Z + off[1],
+              z: cupCurrent.z + off[1],
               qx: restQ.x, qy: restQ.y, qz: restQ.z, qw: restQ.w,
               vx: 0, vy: 0, vz: 0,
               wx: 0, wy: 0, wz: 0
@@ -2584,19 +2832,37 @@ const YachtDice3D = (() => {
           }
         }
         _syncKeptDiceOnDock(false);
-        shakeSim = _createSimWorld(activeIndices, initStates, false);
+        shakeSim = _createSimWorld(activeIndices, initStates, false, cupCurrent);
       },
 
       setCupDragTarget(nx, nz, vx, vz) {
-        // nx, nz ∈ [-1, 1] -> 펠트 플레이 영역 내 넓은 반경으로 경쾌하게 흔들기
-        cupTarget.x = Math.max(-2.05, Math.min(2.05, (nx || 0) * 1.95));
-        cupTarget.z = Math.max(FELT_MIN_Z + 2.02, Math.min(FELT_MAX_Z - 2.02, FELT_CENTER_Z + (nz || 0) * 1.02));
+        // nx, nz ∈ [-1, 1] -> 레드 천 영역 내 넓은 반경으로 경쾌하게 흔들기
+        cupTarget.x = Math.max(-CUP_DRAG_MAX_X, Math.min(CUP_DRAG_MAX_X, (nx || 0) * CUP_DRAG_MAX_X));
+        cupTarget.z = Math.max(CUP_DRAG_MIN_Z, Math.min(CUP_DRAG_MAX_Z, FELT_CENTER_Z + (nz || 0) * 0.90));
         cupTarget.vx = Math.max(-22, Math.min(22, vx || 0));
         cupTarget.vz = Math.max(-22, Math.min(22, vz || 0));
       },
 
       releaseAndSimulatePour(kept, throwVx, throwVz, onComplete, providedSlots) {
         _syncKeeperSlotsArray(kept, providedSlots);
+        if (cupEnterAnim) {
+          const activeOnEnter = cupEnterAnim.activeIndices;
+          const starts = cupEnterAnim.dieStarts;
+          cupEnterAnim = null;
+          cupCurrent = {
+            x: Math.max(-CUP_DRAG_MAX_X, Math.min(CUP_DRAG_MAX_X, cupTarget.x)),
+            y: CUP_SHAKE_Y,
+            z: Math.max(CUP_DRAG_MIN_Z, Math.min(CUP_DRAG_MAX_Z, cupTarget.z)),
+            rotX: 0,
+            rotZ: 0
+          };
+          const floorY = cupCurrent.y + CUP_FLOOR_OFFSET + DIE_HALF + 0.01;
+          activeOnEnter.forEach((idx, rank) => {
+            const ds = starts[idx];
+            const off = (ds && ds.off) ? ds.off : CUP_DIE_OFFSETS[rank % CUP_DIE_OFFSETS.length];
+            diceMeshes[idx].position.set(cupCurrent.x + off[0], floorY, cupCurrent.z + off[1]);
+          });
+        }
         const activeIndices = [];
         const snapStates = {};
         for (let i = 0; i < 5; i++) {
@@ -2607,11 +2873,12 @@ const YachtDice3D = (() => {
               snapStates[i] = st;
             } else {
               const rq = _randomUniformQuat();
-              const m = diceMeshes[i];
+              const rank = activeIndices.length - 1;
+              const off = CUP_DIE_OFFSETS[rank % CUP_DIE_OFFSETS.length];
               snapStates[i] = {
-                x: m.position.x,
-                y: Math.max(CUP_SHAKE_Y + CUP_FLOOR_OFFSET + DIE_HALF + 0.15, m.position.y),
-                z: Math.min(FELT_MAX_Z - 0.8, Math.max(FELT_MIN_Z + 0.8, m.position.z)),
+                x: Math.max(-FELT_HALF_W + DIE_HALF + 0.35, Math.min(FELT_HALF_W - DIE_HALF - 0.35, cupCurrent.x + off[0])),
+                y: CUP_SHAKE_Y + CUP_FLOOR_OFFSET + DIE_HALF + 0.15,
+                z: Math.min(FELT_MAX_Z - 0.85, Math.max(FELT_MIN_Z + 0.85, cupCurrent.z + off[1])),
                 qx: rq.x, qy: rq.y, qz: rq.z, qw: rq.w,
                 vx: _randRange(-1.5, 1.5), vy: 0, vz: _randRange(-1.5, 1.5),
                 wx: _randRange(-14, 14), wy: _randRange(-12, 12), wz: _randRange(-14, 14)
@@ -2621,17 +2888,17 @@ const YachtDice3D = (() => {
         }
         if (shakeSim) { shakeSim.free(); shakeSim = null; }
 
-        const sim = _createSimWorld(activeIndices, snapStates, true);
+        const sim = _createSimWorld(activeIndices, snapStates, true, cupCurrent);
         const clampedVx = Math.max(-8, Math.min(8, throwVx || 0));
         const clampedVz = Math.max(-8, Math.min(8, throwVz || 0));
         const pSpeed = Math.hypot(clampedVx, clampedVz);
-        let pdx = pSpeed > 1.0 ? clampedVx / pSpeed : 0.35;
-        let pdz = pSpeed > 1.0 ? clampedVz / pSpeed : 0.94;
-        // 벽 바로 앞에서 벽 쪽으로 쏟을 때 펠트 중앙 쪽으로 자연스럽게 유도해 충분한 구름 공간 확보
-        if (cupCurrent.x > FELT_HALF_W - 2.3 && pdx > 0.25) pdx = -Math.abs(pdx) * 0.5;
-        if (cupCurrent.x < -FELT_HALF_W + 2.3 && pdx < -0.25) pdx = Math.abs(pdx) * 0.5;
-        if (cupCurrent.z > FELT_MAX_Z - 1.9 && pdz > 0.25) pdz = -Math.abs(pdz) * 0.5;
-        if (cupCurrent.z < FELT_MIN_Z + 1.9 && pdz < -0.25) pdz = Math.abs(pdz) * 0.5;
+        let pdx = pSpeed > 1.0 ? clampedVx / pSpeed : -0.76;
+        let pdz = pSpeed > 1.0 ? clampedVz / pSpeed : 0.65;
+        // 벽 바로 앞에서 벽 쪽으로 쏟을 때 레드 천 중앙 쪽으로 자연스럽게 유도해 충분한 구름 공간 확보
+        if (cupCurrent.x > FELT_HALF_W - 1.95 && pdx > 0.25) pdx = -Math.abs(pdx) * 0.5;
+        if (cupCurrent.x < -FELT_HALF_W + 1.95 && pdx < -0.25) pdx = Math.abs(pdx) * 0.5;
+        if (cupCurrent.z > FELT_MAX_Z - 1.65 && pdz > 0.25) pdz = -Math.abs(pdz) * 0.5;
+        if (cupCurrent.z < FELT_MIN_Z + 1.65 && pdz < -0.25) pdz = Math.abs(pdz) * 0.5;
         const pdLen = Math.hypot(pdx, pdz) || 1;
         const pourDir = { x: pdx / pdLen, z: pdz / pdLen };
 
@@ -2715,6 +2982,7 @@ const YachtDice3D = (() => {
       },
 
       playRemotePour(kept, values, payload, onComplete, providedSlots) {
+        cupEnterAnim = null;
         if (shakeSim) { shakeSim.free(); shakeSim = null; }
         const slots = providedSlots || (payload && payload.keeperSlotOfDie) || null;
         if (payload && Array.isArray(payload.pourFrames) && payload.pourFrames.length > 1) {
@@ -2766,6 +3034,7 @@ const YachtDice3D = (() => {
 
       destroy() {
         isDestroyed = true;
+        cupEnterAnim = null;
         if (rafId) {
           cancelAnimationFrame(rafId);
           rafId = null;

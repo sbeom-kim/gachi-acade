@@ -24,11 +24,13 @@ const GomokuGame = (() => {
 
     const players = _context.players || [];
     const myId = _context.myId || '';
+    const isDev = !!(_context && _context.isDevMode);
     const isPlayer0Me = (players.length > 0 && String(players[0].id) === String(myId));
+    const isPlayer1Me = (players.length > 1 && String(players[1].id) === String(myId));
 
     // 🎯 0번 플레이어가 무조건 흑(1, 선공), 1번 플레이어가 백(2, 후공)
-    const amISpectator = !!(_context && _context.isSpectator) || (!isPlayer0Me && !(players.length > 1 && String(players[1].id) === String(myId)));
-    myColor = amISpectator ? 0 : (isPlayer0Me ? 1 : 2);
+    const amISpectator = !isDev && (!!(_context && _context.isSpectator) || (!isPlayer0Me && !isPlayer1Me));
+    myColor = amISpectator ? 0 : (isPlayer1Me ? 2 : 1);
     currentTurn = 1; // 1 = 흑 선공
     gameOver = false;
     board = Array.from({ length: BOARD_SIZE }, () => new Array(BOARD_SIZE).fill(0));
@@ -232,7 +234,7 @@ const GomokuGame = (() => {
     const isDev = !!(_context && _context.isDevMode);
     const colorToPlace = isDev ? currentTurn : myColor;
     _placeStone(row, col, colorToPlace);
-    P2P.send({ type: 'gomoku_move', row, col });
+    if (!isDev) P2P.send({ type: 'gomoku_move', row, col });
   }
 
   function _placeStone(row, col, color) {
@@ -242,7 +244,11 @@ const GomokuGame = (() => {
 
     const won = _checkWin(row, col, color);
     if (won) {
-      _finishGame(color === myColor);
+      const isDev = !!(_context && _context.isDevMode);
+      const players = (_context && _context.players) || [];
+      const winnerName = color === 1 ? (players[0]?.name || '흑') : (players[1]?.name || '백');
+      const colorLabel = color === 1 ? '흑' : '백';
+      _finishGame(color === myColor, isDev ? `${winnerName}(${colorLabel}) 5목 완성 승리!` : undefined);
       return;
     }
 
@@ -264,8 +270,11 @@ const GomokuGame = (() => {
 
   function _resign(isLocal) {
     if (isLocal) {
-      P2P.send({ type: 'gomoku_resign', resignerColor: myColor });
-      _finishGame(false, '기권하여 패배했습니다.');
+      const isDev = !!(_context && _context.isDevMode);
+      const resignerColor = isDev ? currentTurn : myColor;
+      if (!isDev) P2P.send({ type: 'gomoku_resign', resignerColor });
+      const iWon = (resignerColor !== myColor);
+      _finishGame(iWon, iWon ? '상대방이 기권하여 승리했습니다!' : '기권하여 패배했습니다.');
     }
   }
 
@@ -296,10 +305,17 @@ const GomokuGame = (() => {
       window.App.updateInGameTurn(currentTurn === 1 ? 'black' : 'white');
     }
 
+    const isDev = !!(_context && _context.isDevMode);
     const isMyTurn = currentTurn === myColor;
-    label.className = 'turn-label ' + (isMyTurn ? 'my-turn' : 'opp-turn');
     const colorName = currentTurn === 1 ? '흑' : '백';
-    label.innerHTML = `<i class="fa-solid fa-circle"></i> <span>${myColor === 0 ? colorName + ' 턴' : (isMyTurn ? '내 턴' : '상대 턴')}</span>`;
+    const players = (_context && _context.players) || [];
+    const turnName = currentTurn === 1 ? (players[0]?.name || '플레이어1') : (players[1]?.name || '플레이어2');
+    label.className = 'turn-label ' + ((isDev || isMyTurn) ? 'my-turn' : 'opp-turn');
+    const text = isDev
+      ? `${isMyTurn ? '내' : turnName} 턴 (${colorName})`
+      : (myColor === 0 ? `${colorName} 턴` : (isMyTurn ? '내 턴' : '상대 턴'));
+    label.innerHTML = `<i class="fa-solid fa-circle"></i> <span></span>`;
+    label.querySelector('span').textContent = text;
   }
 
   function _onMessage(data) {

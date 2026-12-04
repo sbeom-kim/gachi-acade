@@ -8777,21 +8777,28 @@ html, body {
 .yh-rolls-inline {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
-  font-size: 0.82rem;
+  gap: 6px;
+  font-size: 0.88rem;
   font-weight: 800;
-  color: var(--t2);
+  color: var(--t1);
   background: none;
   border: none;
   padding: 0;
+}
+.yh-rolls-die-icon {
+  width: 22px;
+  height: 22px;
+  flex-shrink: 0;
+  display: block;
+  filter: drop-shadow(0 1px 0 rgba(0, 0, 0, 0.18));
 }
 .yh-rolls-inline strong {
   background: none;
   border: none;
   padding: 0;
-  font-size: 0.86rem;
+  font-size: 0.96rem;
   font-weight: 900;
-  line-height: 1.2;
+  line-height: 1.15;
 }
 .rolls-3 { color: var(--green-deep); }
 .rolls-2 { color: #1d4ed8; }
@@ -8839,14 +8846,14 @@ html, body {
   padding-bottom: 8px;
 }
 
-/* ── 🌟 일체형 원목 3D 주사위 트레이 테이블 (컨테이너 비율 자동 스케일링으로 5개 주사위 잘림 원천 차단) ── */
+/* ── 🌟 일체형 3D 주사위 트레이 테이블 (상단 5칸 플라스틱 보관함 + 하단 레드 천 롤링 존) ── */
 .dice-tray-table {
   position: relative;
   overflow: hidden;
   display: flex;
   flex-direction: column;
-  background: #5c270c;
-  border: 3px solid #111111;
+  background: #22252b;
+  border: 3px solid #181a1f;
   border-radius: 18px;
   box-shadow: var(--shadow-clean-card);
   box-sizing: border-box;
@@ -8861,7 +8868,7 @@ html, body {
   --pip-size: clamp(5px, calc(var(--die-size) * 0.175), 9px);
   --pip-red-size: clamp(9px, calc(var(--die-size) * 0.29), 15px);}
 
-/* 상단 롤링 벨벳 존 */
+/* 하단 레드 천 롤링 존 */
 .dice-felt-area {
   position: relative;
   overflow: hidden;
@@ -8869,15 +8876,16 @@ html, body {
   align-items: center;
   justify-content: center;
   padding: clamp(16px, 5cqi, 24px) var(--dice-pad-x);
-  background: #1e293b;
+  background: #9c1b1d;
   box-shadow: none;
   min-height: clamp(106px, 31cqi, 138px);
   box-sizing: border-box;
 }
 
 .dice-tray-table.is-3d-active {
-  background: #2c150a;
-  border-color: #1f1008;
+  background: #181a1f;
+  border-color: #181a1f;
+  border-radius: 10.8%;
 }
 .dice-tray-table.is-3d-active .dice-wood-shelf {
   display: none;
@@ -8889,7 +8897,7 @@ html, body {
   height: auto;
   min-height: 0;
   aspect-ratio: 104 / 100;
-  background: #2c150a;
+  background: #181a1f;
   touch-action: pan-y;
   user-select: none;
   -webkit-user-select: none;
@@ -8983,16 +8991,16 @@ html, body {
   100% { transform: scale(1); opacity: 1; }
 }
 
-/* 🌟 하단 자연스럽게 붙은 일체형 원목 5칸 수납 슬롯 존 */
+/* 🌟 상단 일체형 블랙 플라스틱 5칸 수납 슬롯 존 (2D 폴백) */
 .dice-wood-shelf {
   display: flex;
   align-items: center;
   justify-content: center;
   gap: var(--dice-slot-gap);
-  background: #3d1b08;
-  border-top: 3px solid #111111;
+  background: #262a31;
+  border-bottom: 3px solid #111111;
   box-shadow: none;
-  padding: clamp(8px, 2.5cqi, 10px) var(--dice-pad-x) clamp(10px, 3cqi, 12px);
+  padding: clamp(10px, 3cqi, 12px) var(--dice-pad-x) clamp(8px, 2.5cqi, 10px);
   box-sizing: border-box;
   width: 100%;
 }
@@ -9001,7 +9009,7 @@ html, body {
   width: var(--wood-size);
   height: var(--wood-size);
   border-radius: clamp(8px, 2.5cqi, 10px);
-  background: #230f04;
+  background: #181a1f;
   border: 2px solid #111111;
   display: flex;
   align-items: center;
@@ -9014,7 +9022,7 @@ html, body {
 }
 .wood-slot.has-die {
   border-color: #111111;
-  background: #2e1505;
+  background: #2b3038;
   box-shadow: none;
 }
 
@@ -15231,22 +15239,25 @@ html, body {
   }
 
   /* ── ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-     🌬️ 1-1. 상단바와 카드 사이 여백 + 그림자 잘림 방지 여백 (Spacious Layout)
+     🌬️ 1-1. 상단바와 카드 사이 여백 + 전체 로비 폭 축소 및 하단 여백 (PC 전용)
      ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ ── */
   .home-body-wrap {
-    padding: 14px 24px 18px 24px !important;
-    gap: 20px !important;
+    width: 100% !important;
+    max-width: 1620px !important;
+    margin: 0 auto !important;
+    padding: 14px clamp(20px, 2.2vw, 36px) clamp(32px, 4.4vh, 52px) clamp(20px, 2.2vw, 36px) !important;
+    gap: 16px !important;
     box-sizing: border-box !important;
     overflow: hidden !important;
   }
 
   /* ── ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-     🧭 2. 좌측 컬럼: 내 프로필 + 실시간 접속자 (스폰서 제거로 깔끔한 풀 하이트 정렬)
+     🧭 2. 좌측 컬럼: 내 프로필 + 실시간 접속자 (방 목록 좌측에 밀착 배치)
      ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ ── */
   .home-sidebar {
-    width: clamp(280px, 21vw, 340px) !important;
-    min-width: 280px !important;
-    max-width: 340px !important;
+    width: clamp(260px, 19.5vw, 310px) !important;
+    min-width: 260px !important;
+    max-width: 310px !important;
     height: 100% !important;
     background: transparent !important;
     border: none !important;
@@ -15436,22 +15447,27 @@ html, body {
 
   .home-lobby-container {
     display: grid !important;
-    grid-template-columns: 1fr clamp(310px, 23vw, 380px) !important;
-    gap: 20px !important;
+    grid-template-columns: 1fr clamp(290px, 21vw, 340px) !important;
+    gap: 16px !important;
+    max-width: none !important;
     height: 100% !important;
     max-height: 100% !important;
     box-sizing: border-box !important;
     overflow: visible !important;
   }
 
-  /* 🌟 좌측 컬럼: [방 목록 | 상점] 독립 세그먼트 바 & 4면 온전 라운딩 카드 🌟 */
+  /* 🌟 좌측 컬럼: [방 목록 | 상점] 독립 세그먼트 바 & 4면 온전 라운딩 카드 (양옆 카드와 적당한 간격 유지) 🌟 */
   .lobby-card-col {
     display: flex !important;
     flex-direction: column !important;
     height: 100% !important;
     min-height: 0 !important;
+    padding: 0 !important;
     overflow: visible !important;
     box-sizing: border-box !important;
+  }
+  .lobby-card-col .lobby-list {
+    grid-template-columns: repeat(auto-fill, minmax(225px, 1fr)) !important;
   }
 
   /* 🌟 상단 대형 탭: [방 목록] | [상점] (4면 온전 14px 라운딩, 그림자 잘림 없는 독립 세그먼트) 🌟 */
@@ -15693,7 +15709,7 @@ html, body {
     flex: 1 1 0% !important;
     height: auto !important;
     max-height: none !important;
-    min-height: 220px !important;
+    min-height: 170px !important;
     border-radius: 16px !important;
     border: 2.5px solid var(--border-ink) !important;
     box-shadow: var(--shadow-clean-card) !important;

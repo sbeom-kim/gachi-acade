@@ -125,8 +125,8 @@ const AlkkagiGame = (() => {
     _onResult = onResult;
     _context = context || {};
 
-    isHost = P2P.isHost();
-    myId = String(P2P.getMyId() || _context.myId || '');
+    isHost = !!(P2P.isHost() || _context.isHost || _context.isDevMode);
+    myId = String(_context.myId || P2P.getMyId() || '');
     players = (_context.players && _context.players.length > 0)
       ? _context.players
       : [{ id: myId, name: _context.myNickname || '플레이어', isHost: true }];
@@ -279,15 +279,18 @@ const AlkkagiGame = (() => {
      DOM 레이아웃 렌더링
      ═══════════════════════════════════════════════════════════════ */
   function _getTurnDisplayInfo() {
+    const isDev = !!(_context && _context.isDevMode);
     const turnIdx = (currentTurn === 'cho') ? 0 : 1;
     const turnPlayer = players[turnIdx] || null;
     const oppPlayer = players.find(p => String(p.id) !== String(myId)) || null;
-    const isSpectator = !!(_context && _context.isSpectator);
+    const isSpectator = !isDev && !!(_context && _context.isSpectator);
     const isMySideTurn = !isSpectator && (currentTurn === mySide);
-    const labelText = isMySideTurn
-      ? '내 턴'
-      : `${(turnPlayer && turnPlayer.name) || (oppPlayer && oppPlayer.name) || '상대방'} 턴`;
-    return { isMySideTurn, labelText, turnIdx };
+    const sideLabel = (currentTurn === 'cho') ? '초' : '한';
+    const turnName = (turnPlayer && turnPlayer.name) || (oppPlayer && oppPlayer.name) || '상대방';
+    const labelText = isDev
+      ? `${isMySideTurn ? '내' : turnName} 턴 (${sideLabel})`
+      : (isMySideTurn ? '내 턴' : `${turnName} 턴`);
+    return { isMySideTurn: isDev || isMySideTurn, labelText, turnIdx };
   }
 
   function _renderLayout() {
@@ -485,13 +488,14 @@ const AlkkagiGame = (() => {
   }
 
   function _onPointerMove(e) {
-    if (!lockedPiece || !isDragging || isSimulating) return;
+    if (!lockedPiece || !isDragging || isSimulating || isGameOver) return;
     if (e.cancelable) e.preventDefault();
     e.stopPropagation();
     currentDragPos = _getLogicalCoords(e);
     _requestRender();
 
     // 🌟 상대방에게 내 실시간 드래그 좌표 전송 (75ms 쓰로틀 + 미세 중복 좌표 생략)
+    if (_context && _context.isDevMode) return;
     const now = performance.now();
     if (now - lastAimSendTime > 75) {
       const moved = isNaN(lastAimSentX) || Math.hypot(currentDragPos.x - lastAimSentX, currentDragPos.y - lastAimSentY) >= 1.5;
@@ -653,7 +657,7 @@ const AlkkagiGame = (() => {
       Sound.playAlkkagiFlick(powerRatio);
     }
 
-    if (isLocal) {
+    if (isLocal && !(_context && _context.isDevMode)) {
       P2P.send({
         type: 'ALKKAGI_SHOOT',
         shotId: myShotId,
@@ -1006,16 +1010,17 @@ const AlkkagiGame = (() => {
       x: p.x, y: p.y, isDead: p.isDead
     }));
 
+    const isDev = !!(_context && _context.isDevMode);
     if (hanCount === 0 && choCount > 0) {
-      P2P.send({ type: 'ALKKAGI_TURN_END', shotId: activeShotId, nextTurn: currentTurn, pieces: packedPieces });
+      if (!isDev) P2P.send({ type: 'ALKKAGI_TURN_END', shotId: activeShotId, nextTurn: currentTurn, pieces: packedPieces });
       _finishGame(mySide === 'cho', '한(漢)의 모든 기물을 떨어뜨려 초(楚) 승리!');
       return;
     } else if (choCount === 0 && hanCount > 0) {
-      P2P.send({ type: 'ALKKAGI_TURN_END', shotId: activeShotId, nextTurn: currentTurn, pieces: packedPieces });
+      if (!isDev) P2P.send({ type: 'ALKKAGI_TURN_END', shotId: activeShotId, nextTurn: currentTurn, pieces: packedPieces });
       _finishGame(mySide === 'han', '초(楚)의 모든 기물을 떨어뜨려 한(漢) 승리!');
       return;
     } else if (choCount === 0 && hanCount === 0) {
-      P2P.send({ type: 'ALKKAGI_TURN_END', shotId: activeShotId, nextTurn: currentTurn, pieces: packedPieces });
+      if (!isDev) P2P.send({ type: 'ALKKAGI_TURN_END', shotId: activeShotId, nextTurn: currentTurn, pieces: packedPieces });
       _finishGame(false, '모든 기물이 떨어져 무승부입니다!');
       return;
     }
@@ -1023,12 +1028,14 @@ const AlkkagiGame = (() => {
     const nextTurn = (currentTurn === 'cho') ? 'han' : 'cho';
     currentTurn = nextTurn;
 
-    P2P.send({
-      type: 'ALKKAGI_TURN_END',
-      shotId: activeShotId,
-      nextTurn: nextTurn,
-      pieces: packedPieces
-    });
+    if (!isDev) {
+      P2P.send({
+        type: 'ALKKAGI_TURN_END',
+        shotId: activeShotId,
+        nextTurn: nextTurn,
+        pieces: packedPieces
+      });
+    }
 
     _updateTurnUI();
     _requestRender();
@@ -1093,11 +1100,16 @@ const AlkkagiGame = (() => {
 
   function _resign(isLocal) {
     if (isLocal) {
-      P2P.send({
-        type: 'ALKKAGI_RESIGN',
-        resignerSide: mySide
-      });
-      _finishGame(false, '기권하여 패배했습니다.');
+      const isDev = !!(_context && _context.isDevMode);
+      const resignerSide = isDev ? currentTurn : mySide;
+      if (!isDev) {
+        P2P.send({
+          type: 'ALKKAGI_RESIGN',
+          resignerSide
+        });
+      }
+      const iWon = (resignerSide !== mySide);
+      _finishGame(iWon, iWon ? '상대방이 기권하여 승리했습니다!' : '기권하여 패배했습니다.');
     }
   }
 

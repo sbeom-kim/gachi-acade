@@ -49,8 +49,8 @@ const JanggiGame = (() => {
     _onResult = onResult;
     _context = context || {};
 
-    isHost = P2P.isHost();
-    myId = String(P2P.getMyId() || '');
+    isHost = !!(P2P.isHost() || _context.isHost || _context.isDevMode);
+    myId = String(_context.myId || P2P.getMyId() || '');
     players = (_context.players && _context.players.length > 0)
       ? _context.players
       : [{ id: myId, name: _context.myNickname || '플레이어', isHost: true }];
@@ -73,6 +73,7 @@ const JanggiGame = (() => {
     // 표준 마상상마(안상차림) 초기 배치 생성
     _buildStandardBoard();
     _renderLayout();
+    _updateTurnUI();
 
     P2P.offMessage(_onMessage);
     P2P.onMessage(_onMessage);
@@ -419,7 +420,7 @@ const JanggiGame = (() => {
     isCheck = _isKingUnderAttack(oppSide);
 
     // 🌟 P2P 동기화 (왕이 잡혔을 때도 반드시 상대방에게 패킷 전송 후 승패 처리!)
-    if (isLocal) {
+    if (isLocal && !(_context && _context.isDevMode)) {
       P2P.send({
         type: 'JANGGI_MOVE',
         from: { r: fromR, c: fromC },
@@ -443,11 +444,16 @@ const JanggiGame = (() => {
 
   function _resign(isLocal) {
     if (isLocal) {
-      P2P.send({
-        type: 'JANGGI_RESIGN',
-        resignerSide: mySide
-      });
-      _finishGame(false, '기권하여 패배했습니다.');
+      const isDev = !!(_context && _context.isDevMode);
+      const resignerSide = isDev ? currentTurn : mySide;
+      if (!isDev) {
+        P2P.send({
+          type: 'JANGGI_RESIGN',
+          resignerSide
+        });
+      }
+      const iWon = (resignerSide !== mySide);
+      _finishGame(iWon, iWon ? '상대방이 기권하여 승리했습니다!' : '기권하여 패배했습니다.');
     }
   }
 
@@ -468,16 +474,22 @@ const JanggiGame = (() => {
   function _updateTurnUI() {
     const turnLabel = document.getElementById('jg-turn-label');
     const turnText  = document.getElementById('jg-turn-text');
-    const isMine = _isMyTurn();
-    const oppName = (players.length >= 2)
-      ? (players.find(p => String(p.id) !== String(myId))?.name || '상대방')
-      : '상대방';
+    const isDev = !!(_context && _context.isDevMode);
+    const isSpectator = !isDev && !!(_context && _context.isSpectator);
+    const turnIdx = (currentTurn === 'cho') ? 0 : 1;
+    const turnPlayer = players[turnIdx] || null;
+    const sideLabel = (currentTurn === 'cho') ? '초' : '한';
+    const isMySideTurn = !isSpectator && (currentTurn === mySide);
+    const oppName = (turnPlayer && turnPlayer.name)
+      || ((players.length >= 2) ? (players.find(p => String(p.id) !== String(myId))?.name || '상대방') : '상대방');
 
     if (turnLabel) {
-      turnLabel.className = 'turn-label ' + (isMine ? 'my-turn' : 'opp-turn');
+      turnLabel.className = 'turn-label ' + ((isDev || isMySideTurn) ? 'my-turn' : 'opp-turn');
     }
     if (turnText) {
-      turnText.textContent = isMine ? '내 턴' : `${oppName} 턴`;
+      turnText.textContent = isDev
+        ? `${isMySideTurn ? '내' : oppName} 턴 (${sideLabel})`
+        : (isMySideTurn ? '내 턴' : `${oppName} 턴`);
     }
 
     // 🌟 담백한 '장군' 배지 알림

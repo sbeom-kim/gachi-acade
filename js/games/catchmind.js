@@ -912,19 +912,31 @@ const CatchmindGame = (() => {
   let isDrawingLocked      = false;
   let isTransitioningRound = false;
   let lastCursorSendTime   = 0;
+  const _pendingTimers     = new Set();
+
+  function _setGameTimeout(fn, ms) {
+    const id = setTimeout(() => {
+      _pendingTimers.delete(id);
+      fn();
+    }, ms);
+    _pendingTimers.add(id);
+    return id;
+  }
 
   /* ═══════════════════════════════════════════════════════════════
      초기화 & DOM 빌드
      ═══════════════════════════════════════════════════════════════ */
   function init(container, onResult, context) {
+    _clearAllTimers();
     _container = container;
     _onResult  = onResult;
     _context   = context || {};
 
-    isHost  = P2P.isHost();
-    myId    = String(P2P.getMyId() || '');
+    const isDev = Boolean(_context && _context.isDevMode);
+    isHost  = Boolean((_context && (_context.isHost || _context.isDevMode)) || P2P.isHost());
+    myId    = String((_context && _context.myId) || P2P.getMyId() || (isDev ? 'dev-player' : ''));
     players = (_context.players && _context.players.length > 0)
-      ? _context.players
+      ? [..._context.players]
       : [{ id: myId, name: _context.myNickname || '호스트', isHost: true }];
 
     round       = 1;
@@ -951,7 +963,7 @@ const CatchmindGame = (() => {
     _updateSidebarRoles();
 
     if (isHost) {
-      setTimeout(() => { _hostStartRound(); }, 300);
+      _setGameTimeout(() => { _hostStartRound(); }, 300);
     }
   }
 
@@ -1106,6 +1118,20 @@ const CatchmindGame = (() => {
             </div>
           </div>
         </div>
+
+        ${_isDevMode() ? `
+        <div class="cm-dev-bar card" id="cm-dev-bar" style="display:none;">
+          <div class="cm-dev-actor">
+            <span class="cm-dev-badge">DEV</span>
+            <label for="cm-dev-guesser-select">정답자</label>
+            <select id="cm-dev-guesser-select" class="cm-dev-select"></select>
+          </div>
+          <div class="cm-dev-actions">
+            <button type="button" class="cm-dev-btn is-solve" id="cm-dev-solve-btn"><i class="fa-solid fa-check"></i> 정답 제출</button>
+            <button type="button" class="cm-dev-btn" id="cm-dev-hint-btn"><i class="fa-solid fa-lightbulb"></i> 힌트 단계</button>
+            <button type="button" class="cm-dev-btn is-warn" id="cm-dev-timeout-btn"><i class="fa-solid fa-clock"></i> 시간초과</button>
+          </div>
+        </div>` : ''}
 
         <div class="cm-guess-bar card" id="cm-guess-bar">
           <input type="text" id="cm-guess-input" class="cm-guess-input"
@@ -1798,12 +1824,57 @@ const CatchmindGame = (() => {
     }
   }
 
+  function _getUnsolvedGuessers() {
+    const curDrawer = _getCurrentDrawer();
+    const drawerId = curDrawer ? String(curDrawer.id) : '';
+    return players.filter(p => String(p.id) !== drawerId && !solvedPlayers.has(p.id));
+  }
+
+  function _refreshDevGuesserSelect() {
+    if (!_isDevMode()) return;
+    const sel = document.getElementById('cm-dev-guesser-select');
+    if (!sel) return;
+    const prevVal = sel.value;
+    const unsolved = _getUnsolvedGuessers();
+    sel.innerHTML = '';
+    if (unsolved.length === 0) {
+      const opt = document.createElement('option');
+      opt.value = '';
+      opt.textContent = '모두 정답 완료';
+      sel.appendChild(opt);
+      sel.disabled = true;
+      return;
+    }
+    sel.disabled = false;
+    unsolved.forEach(p => {
+      const opt = document.createElement('option');
+      opt.value = String(p.id);
+      opt.textContent = (String(p.id) === String(myId)) ? `${p.name} (나)` : p.name;
+      sel.appendChild(opt);
+    });
+    if (prevVal && unsolved.some(p => String(p.id) === String(prevVal))) {
+      sel.value = prevVal;
+    } else if (unsolved.some(p => String(p.id) === String(myId))) {
+      sel.value = String(myId);
+    } else {
+      sel.value = String(unsolved[0].id);
+    }
+  }
+
+  function _getSelectedDevGuesser() {
+    const unsolved = _getUnsolvedGuessers();
+    if (unsolved.length === 0) return null;
+    const sel = document.getElementById('cm-dev-guesser-select');
+    const chosenId = sel ? sel.value : '';
+    return unsolved.find(p => String(p.id) === String(chosenId)) || unsolved[0];
+  }
+
   function _bindGuessEvents() {
     const input     = document.getElementById('cm-guess-input');
     const submitBtn = document.getElementById('cm-btn-submit');
 
     const doSubmit = () => {
-      if (!input || isGameOver || isDrawingLocked || _isDrawer()) return;
+      if (!input || isGameOver || isDrawingLocked || isWaitingWordChoice || !_canGuess()) return;
       const text = input.value.trim();
       if (!text) return;
       input.value = '';
@@ -1811,7 +1882,36 @@ const CatchmindGame = (() => {
     };
 
     if (submitBtn) submitBtn.addEventListener('click', doSubmit);
-    if (input) input.addEventListener('keydown', e => { if (e.key==='Enter') doSubmit(); });
+    if (input) input.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.isComposing) doSubmit(); });
+
+    if (_isDevMode()) {
+      const devSolveBtn   = document.getElementById('cm-dev-solve-btn');
+      const devHintBtn    = document.getElementById('cm-dev-hint-btn');
+      const devTimeoutBtn = document.getElementById('cm-dev-timeout-btn');
+
+      if (devSolveBtn) {
+        devSolveBtn.addEventListener('click', () => {
+          if (isGameOver || isDrawingLocked || isWaitingWordChoice || !currentWord) return;
+          _clientSubmitGuess(currentWord);
+        });
+      }
+      if (devHintBtn) {
+        devHintBtn.addEventListener('click', () => {
+          if (isGameOver || isDrawingLocked || isWaitingWordChoice) return;
+          if (timeLeft > 60) timeLeft = 60;
+          else if (timeLeft > 30) timeLeft = 30;
+          else if (timeLeft > 15) timeLeft = 15;
+          else timeLeft = 5;
+          _updateTimerDisplay(timeLeft);
+        });
+      }
+      if (devTimeoutBtn) {
+        devTimeoutBtn.addEventListener('click', () => {
+          if (isGameOver || isDrawingLocked || isWaitingWordChoice) return;
+          _hostTimeOver();
+        });
+      }
+    }
   }
 
   /* ═══════════════════════════════════════════════════════════════
@@ -1847,17 +1947,19 @@ const CatchmindGame = (() => {
     wordChoices = _pickWordChoices();
     isWaitingWordChoice = true;
 
-    const amIDrawer = (String(curDrawer.id) === String(myId)) || (curDrawer.isHost && isHost);
+    const amIDrawer = _isDevMode() || _isActualDrawer();
     if (amIDrawer) {
-      // 1) 호스트 본인이 출제자: 3지선다 선택 오버레이 표시
+      // 1) 호스트 본인이 출제자 (또는 개발자 모드 대리 출제): 3지선다 선택 오버레이 표시
       _showWordChoiceOverlay(wordChoices, curDrawer);
       // 다른 플레이어들에게 대기 화면 안내 패킷 전송
-      P2P.send({
-        type: 'WAIT_WORD_CHOICE',
-        round, totalRounds, drawerIdx,
-        drawerId: curDrawer.id,
-        drawerName: curDrawer.name
-      });
+      if (!_isDevMode()) {
+        P2P.send({
+          type: 'WAIT_WORD_CHOICE',
+          round, totalRounds, drawerIdx,
+          drawerId: curDrawer.id,
+          drawerName: curDrawer.name
+        });
+      }
       return;
     }
 
@@ -1897,7 +1999,7 @@ const CatchmindGame = (() => {
       }
 
       timeLeft = Math.max(0, timeLeft - 1);
-      P2P.send({ type:'TIMER_TICK', timeLeft });
+      if (!_isDevMode()) P2P.send({ type:'TIMER_TICK', timeLeft });
       _updateTimerDisplay(timeLeft);
 
       if (timeLeft <= 0) {
@@ -1916,7 +2018,7 @@ const CatchmindGame = (() => {
       wordLength
     };
 
-    P2P.send(startPacket);
+    if (!_isDevMode()) P2P.send(startPacket);
     _handleStartRound(startPacket);
   }
 
@@ -1926,7 +2028,9 @@ const CatchmindGame = (() => {
     const btnsWrap = document.getElementById('cm-word-choice-btns');
     const sub = document.getElementById('cm-word-choice-sub');
     const guessBar = document.getElementById('cm-guess-bar');
+    const devBar = document.getElementById('cm-dev-bar');
     if (guessBar) guessBar.style.display = 'none';
+    if (devBar) devBar.style.display = 'none';
     if (!overlay || !btnsWrap) {
       if (isHost) {
         _hostStartTimerWithWord(choices[0] || _pickNextWord(), curDrawer);
@@ -1937,7 +2041,10 @@ const CatchmindGame = (() => {
     }
 
     if (title) {
-      title.innerHTML = '<i class="fa-solid fa-palette" style="color:var(--green); margin-right:8px;"></i><span>제시어를 선택하세요!</span>';
+      const labelText = (_isDevMode() && !_isActualDrawer())
+        ? `[${_escapeHtml(curDrawer.name)} 대리 출제] 제시어를 선택하세요!`
+        : '제시어를 선택하세요!';
+      title.innerHTML = `<i class="fa-solid fa-palette" style="color:var(--green); margin-right:8px;"></i><span>${labelText}</span>`;
     }
     if (sub) {
       sub.innerHTML = '⏱️ 15초 안에 선택하지 않으면 자동으로 첫 번째 단어가 선택됩니다.';
@@ -2017,7 +2124,7 @@ const CatchmindGame = (() => {
     }
 
     const pkt = { type:'ROUND_TIMEOUT', word: currentWord };
-    P2P.send(pkt);
+    if (!_isDevMode()) P2P.send(pkt);
     _handleRoundTimeout(pkt);
   }
 
@@ -2067,7 +2174,7 @@ const CatchmindGame = (() => {
         solvedCount: solvedPlayers.size,
         totalGuessers
       };
-      P2P.send(correctPkt);
+      if (!_isDevMode()) P2P.send(correctPkt);
       _handlePlayerCorrect(correctPkt);
 
       // 2) 만약 출제자 이외 전원이 정답을 맞혔다면 라운드 종료!
@@ -2086,7 +2193,7 @@ const CatchmindGame = (() => {
           scores
         };
 
-        P2P.send(roundOverPkt);
+        if (!_isDevMode()) P2P.send(roundOverPkt);
         _handleRoundOver(roundOverPkt);
       }
 
@@ -2098,7 +2205,7 @@ const CatchmindGame = (() => {
         senderName: guesserName,
         text: guessText
       };
-      P2P.send(pkt);
+      if (!_isDevMode()) P2P.send(pkt);
       _handleWrongGuess(pkt);
     }
   }
@@ -2132,7 +2239,7 @@ const CatchmindGame = (() => {
     });
 
     const pkt = { type:'GAME_OVER', winnerId, scores };
-    P2P.send(pkt);
+    if (!_isDevMode()) P2P.send(pkt);
     _handleGameOver(pkt);
   }
 
@@ -2260,22 +2367,26 @@ const CatchmindGame = (() => {
 
     const safeIdx    = ((drawerIdx % players.length) + players.length) % players.length;
     const curDrawer  = players[safeIdx] || { id: data.drawerId, name: data.drawerName };
-    const isMeDrawer = String(curDrawer.id) === String(myId);
+    const isMeDrawer = _isActualDrawer();
+    const isDev      = _isDevMode();
 
     const roundBadge   = document.getElementById('cm-round-badge');
     const drawerName   = document.getElementById('cm-drawer-name');
     const wordTitle    = document.getElementById('cm-word-title');
     const wordDesc     = document.getElementById('cm-word-desc');
     const toolbar      = document.getElementById('cm-toolbar');
+    const devBar       = document.getElementById('cm-dev-bar');
     const guessBar     = document.getElementById('cm-guess-bar');
     const guessInput   = document.getElementById('cm-guess-input');
     const submitBtn    = document.getElementById('cm-btn-submit');
     const solvedMsg    = document.getElementById('cm-guess-solved-msg');
 
     if (roundBadge) roundBadge.textContent = `Round ${round}/${totalRounds}`;
-    if (drawerName) drawerName.textContent = isMeDrawer
-      ? '내가 그릴 차례입니다!'
-      : `${curDrawer.name}님이 그리는 중`;
+    if (drawerName) {
+      drawerName.textContent = isMeDrawer
+        ? '내가 그릴 차례입니다!'
+        : (isDev ? `[대리 출제] ${curDrawer.name}님이 그리는 중` : `${curDrawer.name}님이 그리는 중`);
+    }
 
     _updateTimerDisplay(ROUND_TIME);
 
@@ -2295,12 +2406,24 @@ const CatchmindGame = (() => {
     const brushCursor = document.getElementById('cm-brush-cursor');
     if (brushCursor) brushCursor.classList.add('hidden');
 
-    if (isMeDrawer) {
+    if (isDev) {
       if (canvasContainer) canvasContainer.classList.add('is-drawer');
       if (wordTitle) wordTitle.innerHTML =
-        `<span style="color:var(--green-deep);font-size:1.5rem;font-weight:900;">제시어: <b>${currentWord}</b></span>`;
+        `<span style="color:var(--green-deep);font-size:1.35rem;font-weight:900;">제시어: <b>${_escapeHtml(currentWord)}</b></span>`;
+      if (wordDesc) wordDesc.innerHTML =
+        `<div style="display:flex;align-items:center;justify-content:center;gap:10px;flex-wrap:wrap;"><span>[DEV] 그리기 &amp; 정답 입력 동시 테스트</span><span id="cm-dev-hint-preview" style="display:inline-flex;align-items:center;gap:4px;">${_getHintDisplayHtml(ROUND_TIME)}</span></div>`;
+      if (toolbar)  toolbar.style.display = 'flex';
+      if (devBar)   devBar.style.display = 'flex';
+      if (guessBar) guessBar.style.display = 'flex';
+      _refreshDevGuesserSelect();
+      if (typeof Sound !== 'undefined' && Sound.playDing) Sound.playDing();
+    } else if (isMeDrawer) {
+      if (canvasContainer) canvasContainer.classList.add('is-drawer');
+      if (wordTitle) wordTitle.innerHTML =
+        `<span style="color:var(--green-deep);font-size:1.5rem;font-weight:900;">제시어: <b>${_escapeHtml(currentWord)}</b></span>`;
       if (wordDesc)  wordDesc.textContent = '그림을 그려 다른 플레이어들이 맞히도록 도와주세요!';
       if (toolbar)   toolbar.style.display = 'flex';
+      if (devBar)    devBar.style.display = 'none';
       if (guessBar)  guessBar.style.display = 'none';
       if (typeof Sound !== 'undefined' && Sound.playDing) Sound.playDing();
     } else {
@@ -2308,8 +2431,9 @@ const CatchmindGame = (() => {
       if (wordTitle) wordTitle.innerHTML = _getHintDisplayHtml(ROUND_TIME);
       if (wordDesc)  wordDesc.textContent = '그림을 보고 정답 단어를 아래에 입력하세요!';
       if (toolbar)   toolbar.style.display = 'none';
+      if (devBar)    devBar.style.display = 'none';
       if (guessBar)  guessBar.style.display = 'flex';
-      if (guessInput && window.innerWidth > 640) setTimeout(() => guessInput.focus(), 100);
+      if (guessInput && window.innerWidth > 640) _setGameTimeout(() => guessInput.focus(), 100);
     }
 
     _updateSidebarRoles();
@@ -2345,11 +2469,16 @@ const CatchmindGame = (() => {
       Sound.playTick();
     }
 
-    // 힌트 실시간 갱신 (출제자가 아닐 때)
-    if (!_isDrawer() && !isGameOver && !isDrawingLocked) {
-      const wordTitle = document.getElementById('cm-word-title');
-      if (wordTitle) {
-        wordTitle.innerHTML = _getHintDisplayHtml(sec);
+    // 힌트 실시간 갱신 (출제자가 아닐 때 또는 개발자 모드 미리보기)
+    if (!isGameOver && !isDrawingLocked) {
+      if (_isDevMode()) {
+        const hintPrev = document.getElementById('cm-dev-hint-preview');
+        if (hintPrev) hintPrev.innerHTML = _getHintDisplayHtml(sec);
+      } else if (!_isActualDrawer()) {
+        const wordTitle = document.getElementById('cm-word-title');
+        if (wordTitle) {
+          wordTitle.innerHTML = _getHintDisplayHtml(sec);
+        }
       }
     }
   }
@@ -2366,6 +2495,21 @@ const CatchmindGame = (() => {
 
     const me = _getMyPlayer();
     const isMe = String(data.guesserId) === String(me.id);
+
+    if (_isDevMode()) {
+      _refreshDevGuesserSelect();
+      const remaining = _getUnsolvedGuessers();
+      if (remaining.length === 0) {
+        const guessInput = document.getElementById('cm-guess-input');
+        const submitBtn  = document.getElementById('cm-btn-submit');
+        const solvedMsg  = document.getElementById('cm-guess-solved-msg');
+        if (guessInput) { guessInput.disabled = true; guessInput.style.display = 'none'; }
+        if (submitBtn)  { submitBtn.disabled  = true; submitBtn.style.display  = 'none'; }
+        if (solvedMsg)  solvedMsg.classList.remove('hidden');
+      }
+      if (typeof Sound !== 'undefined' && Sound.playWordSubmit) Sound.playWordSubmit();
+      return;
+    }
 
     if (isMe) {
       if (typeof Sound !== 'undefined' && Sound.playWordSubmit) Sound.playWordSubmit();
@@ -2399,22 +2543,24 @@ const CatchmindGame = (() => {
       wordDesc.innerHTML = `<span style="color:var(--green-deep);font-weight:900;font-size:1.15rem;"><i class="fa-solid fa-crown" style="color:var(--yellow);margin-right:4px;"></i> 모두 정답!</span>`;
     }
 
+    const devBar     = document.getElementById('cm-dev-bar');
     const guessInput = document.getElementById('cm-guess-input');
     const submitBtn  = document.getElementById('cm-btn-submit');
     const solvedMsg  = document.getElementById('cm-guess-solved-msg');
+    if (devBar)     devBar.style.display = 'none';
     if (guessInput) { guessInput.disabled = true; guessInput.style.display = 'none'; }
     if (submitBtn)  { submitBtn.disabled = true;  submitBtn.style.display = 'none'; }
     if (solvedMsg)  solvedMsg.classList.remove('hidden');
 
     if (isFinalRound) {
-      setTimeout(() => {
+      _setGameTimeout(() => {
         if (isHost) {
           _hostEndGame();
         }
       }, 2000);
     } else {
       // 🌟 2초 정도 정답 및 '모두 정답!' 문구를 확인한 뒤 다음 라운드 카운트다운 시작
-      setTimeout(() => {
+      _setGameTimeout(() => {
         _startCountdownOverlay(() => {
           if (isHost) {
             _hostAdvanceToNextRound();
@@ -2443,8 +2589,10 @@ const CatchmindGame = (() => {
         : '<span style="font-weight:800;color:var(--t2);">3초간 정답 확인 후 다음 라운드가 시작됩니다...</span>';
     }
 
+    const devBar     = document.getElementById('cm-dev-bar');
     const guessInput = document.getElementById('cm-guess-input');
     const submitBtn  = document.getElementById('cm-btn-submit');
+    if (devBar) devBar.style.display = 'none';
     if (guessInput) {
       guessInput.disabled = true;
       guessInput.value = `정답: ${data.word}`;
@@ -2455,13 +2603,13 @@ const CatchmindGame = (() => {
 
     // 🌟 3초간 정답 화면을 그대로 유지하고 멈춰있다가 카운트다운 시작!
     if (isFinalRound) {
-      setTimeout(() => {
+      _setGameTimeout(() => {
         if (isHost) {
           _hostEndGame();
         }
       }, 3000);
     } else {
-      setTimeout(() => {
+      _setGameTimeout(() => {
         _startCountdownOverlay(() => {
           if (isHost) {
             _hostAdvanceToNextRound();
@@ -2505,14 +2653,20 @@ const CatchmindGame = (() => {
       score: (data.scores && data.scores[p.id]) || (scores && scores[p.id]) || 0
     })).sort((a, b) => b.score - a.score);
 
-    setTimeout(() => {
+    _setGameTimeout(() => {
       if (_onResult) _onResult(iWon, null, leaderboard);
     }, 1500);
   }
 
   function _clientSubmitGuess(guessText) {
+    if (!guessText || isDrawingLocked || isGameOver || isWaitingWordChoice) return;
+    if (_isDevMode()) {
+      const guesser = _getSelectedDevGuesser();
+      if (!guesser) return;
+      _hostProcessGuess(guesser.id, guesser.name, guessText);
+      return;
+    }
     const me = _getMyPlayer();
-    if (!guessText || isDrawingLocked || isGameOver) return;
     if (isHost) {
       _hostProcessGuess(me.id, me.name, guessText);
     } else {
@@ -2818,21 +2972,46 @@ const CatchmindGame = (() => {
           solvedPlayers = new Set(data.solvedPlayers);
         }
         _redrawCanvas();
-        _updateUI();
+        {
+          const roundBadge = document.getElementById('cm-round-badge');
+          const drawerName = document.getElementById('cm-drawer-name');
+          const safeIdx = ((drawerIdx % players.length) + players.length) % players.length;
+          const curDr = players[safeIdx];
+          if (roundBadge) roundBadge.textContent = `Round ${round}/${totalRounds}`;
+          if (drawerName && curDr) drawerName.textContent = `${curDr.name}님이 그리는 중`;
+        }
         onSidebarRedrawn();
         break;
     }
   }
 
   /* ─── 헬퍼 ─── */
-  function _isDrawer() {
-    if (_context && _context.isDevMode) return true;
-    if (_context && _context.isSpectator) return false;
-    if (!players || players.length === 0) return false;
+  function _isDevMode() {
+    return Boolean(_context && _context.isDevMode);
+  }
+
+  function _getCurrentDrawer() {
+    if (!players || players.length === 0) return null;
     const safeIdx = ((drawerIdx % players.length) + players.length) % players.length;
-    const cur = players[safeIdx];
+    return players[safeIdx] || null;
+  }
+
+  function _isActualDrawer() {
+    if (_context && _context.isSpectator && !_isDevMode()) return false;
+    const cur = _getCurrentDrawer();
     if (!cur) return false;
     return String(cur.id) === String(myId);
+  }
+
+  function _isDrawer() {
+    if (_isDevMode()) return true;
+    return _isActualDrawer();
+  }
+
+  function _canGuess() {
+    if (_isDevMode()) return true;
+    if (_context && _context.isSpectator) return false;
+    return !_isActualDrawer() && !solvedPlayers.has(myId);
   }
 
   function _getMyPlayer() {
@@ -2844,6 +3023,8 @@ const CatchmindGame = (() => {
     clearInterval(countdownInterval); countdownInterval = null;
     clearTimeout(nextRoundTimeout);    nextRoundTimeout = null;
     clearTimeout(_wordChoiceAutoTimer); _wordChoiceAutoTimer = null;
+    _pendingTimers.forEach(id => clearTimeout(id));
+    _pendingTimers.clear();
   }
 
   function onSidebarRedrawn() {
@@ -2922,22 +3103,39 @@ const CatchmindGame = (() => {
     // 남은 플레이어가 1명이면 게임 종료 처리
     if (players.length <= 1) {
       if (!isHost) return;
+      _clearAllTimers();
       isGameOver = true;
       const winner = players[0];
       if (winner) {
         const iWon = (String(winner.id) === String(myId)) || (winner.isHost && isHost);
-        setTimeout(() => { _onResult && _onResult(iWon); }, 1500);
+        _setGameTimeout(() => { _onResult && _onResult(iWon); }, 1500);
       }
       return;
     }
 
-    // 호스트가 출제자였던 경우 새 라운드 시작 신호
+    _refreshDevGuesserSelect();
+
+    // 출제자가 나간 경우 새 라운드 시작 신호
     if (isHost && wasDrawer) {
-      setTimeout(() => {
+      _clearAllTimers();
+      isDrawingLocked = true;
+      _setGameTimeout(() => {
         if (!isGameOver && typeof _hostStartRound === 'function') {
           _hostStartRound();
         }
       }, 1500);
+    } else if (isHost && !isTransitioningRound && !isWaitingWordChoice) {
+      const totalGuessers = Math.max(1, players.length - 1);
+      const curDrawer = _getCurrentDrawer();
+      const solvedNonDrawerCount = Array.from(solvedPlayers).filter(id => !curDrawer || String(id) !== String(curDrawer.id)).length;
+      if (solvedNonDrawerCount >= totalGuessers) {
+        isTransitioningRound = true;
+        isDrawingLocked = true;
+        _clearAllTimers();
+        const roundOverPkt = { type: 'ROUND_OVER', word: currentWord, scores };
+        if (!_isDevMode()) P2P.send(roundOverPkt);
+        _handleRoundOver(roundOverPkt);
+      }
     }
   }
 

@@ -4915,6 +4915,9 @@
 
       if (isDevMode && target.id !== 'dev-player') {
         _removeDevBotPlayer(target.id);
+        if (isRoomGameActive && currentGameModule && typeof currentGameModule.removePlayer === 'function') {
+          try { currentGameModule.removePlayer(target.id); } catch (_) {}
+        }
         return;
       }
 
@@ -6669,7 +6672,7 @@
 
     if (btnRoundMinus && btnRoundPlus) {
       btnRoundMinus.addEventListener('click', () => {
-        if (!P2P.isHost() && !isHostPlayer) {
+        if (!P2P.isHost() && !isHostPlayer && !isDevMode) {
           showToast('방장만 라운드 수를 변경할 수 있습니다.', 'info');
           return;
         }
@@ -6679,7 +6682,7 @@
       });
 
       btnRoundPlus.addEventListener('click', () => {
-        if (!P2P.isHost() && !isHostPlayer) {
+        if (!P2P.isHost() && !isHostPlayer && !isDevMode) {
           showToast('방장만 라운드 수를 변경할 수 있습니다.', 'info');
           return;
         }
@@ -6691,7 +6694,7 @@
 
     sideButtons.forEach(btn => {
       btn.addEventListener('click', () => {
-        if (!P2P.isHost() && !isHostPlayer) {
+        if (!P2P.isHost() && !isHostPlayer && !isDevMode) {
           showToast('방장만 진영을 변경할 수 있습니다.', 'info');
           return;
         }
@@ -6710,7 +6713,7 @@
     const roundsItem = $('game-rounds-setting');
     const sideItem = $('game-side-setting');
     const roundVal = $('game-round-val');
-    const isHost = P2P.isHost() || isHostPlayer;
+    const isHost = P2P.isHost() || isHostPlayer || isDevMode;
 
     if (!bar || !roundsItem || !sideItem) return;
 
@@ -7443,10 +7446,10 @@
 
     const msgObj = {
       type: 'chat_msg',
-      senderId: P2P.getMyId(),
+      senderId: P2P.getMyId() || (isDevMode ? 'dev-player' : ''),
       senderName: myNickname,
       senderNameColor: myNicknameColor || null,
-      isHost: P2P.isHost(),
+      isHost: P2P.isHost() || isDevMode,
       text: cleanText, // 검열된 텍스트 적용
       time: timeStr,
       chatBubbleClass: myBubbleClassForSend
@@ -7456,7 +7459,7 @@
     _appendChatMessage(msgObj, true);
 
     // P2P 전송
-    P2P.send(msgObj);
+    if (!isDevMode) P2P.send(msgObj);
     return true;
   }
 
@@ -7806,11 +7809,13 @@
     const listEl = $('player-list');
     listEl.innerHTML = '';
 
+    const myEffectiveId = P2P.getMyId() || (isDevMode ? 'dev-player' : '');
     roomPlayers.forEach(p => {
       const isThisHost = !!p.isHost;
-      const isMe = (p.id === P2P.getMyId() || (isThisHost && amIHost));
+      const isThisBot = !!p.isBot;
+      const isMe = (String(p.id) === String(myEffectiveId) || (isThisHost && amIHost));
       const isInActiveGame = isRoomGameActive && activeGamePlayers.some(ap => ap.id === p.id);
-      const isReadyGuest = !isThisHost && !!p.isReady;
+      const isReadyGuest = !isThisHost && !isThisBot && !!p.isReady;
       const canManage = amIHost && !isThisHost && !isMe;
 
       const li = document.createElement('li');
@@ -7829,7 +7834,7 @@
       let readyBadgeHtml = '';
       if (isInActiveGame) {
         readyBadgeHtml = '<div class="ready-badge is-playing">게임 진행 중</div>';
-      } else if (!isThisHost) {
+      } else if (!isThisHost && !isThisBot) {
         readyBadgeHtml = `<div class="ready-badge ${isReadyGuest ? 'is-ready' : ''}">${isReadyGuest ? '준비 완료' : '대기 중'}</div>`;
       }
 
@@ -8069,8 +8074,8 @@
 
     // 🎯 진영 및 턴 순서 결정
     let finalPlayers = [...roomPlayers];
-    if (isDevMode && curGameDef && curGameDef.maxPlayers === 2 && finalPlayers.length > 2) {
-      finalPlayers = finalPlayers.slice(0, 2);
+    if (isDevMode && curGameDef && curGameDef.maxPlayers && finalPlayers.length > curGameDef.maxPlayers) {
+      finalPlayers = finalPlayers.slice(0, curGameDef.maxPlayers);
     }
     if (finalPlayers.length >= 2) {
       const hostP = finalPlayers.find(p => p.isHost) || finalPlayers[0];
@@ -8110,7 +8115,7 @@
           finalPlayers = [hostP, guestP];
         }
       } else if (curGameDef && curGameDef.isTurnBased) {
-        finalPlayers = _shuffleArray([...roomPlayers]);
+        finalPlayers = _shuffleArray([...finalPlayers]);
       }
     }
 
@@ -8172,7 +8177,7 @@
       isDanger: true
     });
     if (ok) {
-      if (!amIHost) {
+      if (!amIHost && !isDevMode) {
         try {
           P2P.send({ type: 'guest_leave_room', name: myNickname });
         } catch (_) {}
@@ -8387,15 +8392,13 @@
         { id: 'dev-bot-alpha', name: '테스트봇 알파', avatarIcon: 'fa-solid fa-robot', avatarColor: '#3182ce', level: 10, exp: 100, isHost: false, isReady: true, isBot: true }
       ];
     }
-    if (isDevMode && gameObj.maxPlayers === 2 && currentActivePlayers.length > 2) {
-      currentActivePlayers = currentActivePlayers.slice(0, 2);
+    if (isDevMode && gameObj.maxPlayers && currentActivePlayers.length > gameObj.maxPlayers) {
+      currentActivePlayers = currentActivePlayers.slice(0, gameObj.maxPlayers);
     }
     activeGamePlayers = currentActivePlayers;
 
-    // 🌟 개발자 모드 시 플레이어 수 만큼 라운드 수 자동 연동
-    const rounds = (isDevMode && roomPlayers.length > 0)
-      ? roomPlayers.length
-      : ((typeof targetRounds === 'number') ? targetRounds : (selectedGameRounds || 3));
+    // 🌟 사용자가 설정한 라운드 수 우선 적용
+    const rounds = (typeof targetRounds === 'number') ? targetRounds : (selectedGameRounds || 3);
     const side = sideMode || selectedGameSideMode || 'shuffle';
 
     currentGameModule = gameObj.module;
@@ -8412,7 +8415,10 @@
     showScreen('game');
     _hideResultOverlay();
 
-    const amISpectator = isSpectator || !currentActivePlayers.some(p => String(p.id) === String(P2P.getMyId()));
+    const myEffectiveId = String(P2P.getMyId() || (isDevMode ? 'dev-player' : ''));
+    const amISpectator = isDevMode
+      ? false
+      : (isSpectator || !currentActivePlayers.some(p => String(p.id) === myEffectiveId));
     const context = {
       players: currentActivePlayers, // 🌟 오직 게임에 참여 중인 플레이어들만 포함 (관전자는 제외되어 턴 넘김 버그 원천 차단)
       myId: P2P.getMyId() || (isDevMode ? 'dev-player' : ''),
@@ -8749,7 +8755,8 @@
 
     if (customLeaderboard && customLeaderboard.length > 0) {
       const winner = customLeaderboard[0];
-      iAmWinner = (winner.name === myNickname) || (winner.id && String(winner.id) === String(P2P.getMyId()));
+      const myEffectiveId = P2P.getMyId() || (isDevMode ? 'dev-player' : '');
+      iAmWinner = (winner.name === myNickname) || (winner.id && String(winner.id) === String(myEffectiveId));
       resultType = iAmWinner ? 'win' : 'lose';
     } else if (drawInfo && typeof drawInfo === 'object') {
       resultType = 'draw';
@@ -8810,7 +8817,7 @@
 
     if (customLeaderboard && customLeaderboard.length > 0) {
       const winner = customLeaderboard[0];
-      const myP2PId = (typeof P2P !== 'undefined' && typeof P2P.getMyId === 'function') ? P2P.getMyId() : '';
+      const myP2PId = ((typeof P2P !== 'undefined' && typeof P2P.getMyId === 'function') ? P2P.getMyId() : '') || (isDevMode ? 'dev-player' : '');
       const iAmWinner = (winner.name === myNickname) || (winner.id && myP2PId && String(winner.id) === String(myP2PId));
 
       iconEl.innerHTML = iAmWinner ? '<i class="fa-solid fa-trophy"></i>' : '<i class="fa-solid fa-medal"></i>';
@@ -8972,6 +8979,10 @@
   });
 
   function _handleBackToRoomClick() {
+    if (isDevMode) {
+      _exitGameToRoom();
+      return;
+    }
     if (P2P.isHost()) {
       // 방장은 모두 함께 방 로비로 복귀
       P2P.send({ type: 'return_to_room' });
@@ -8997,7 +9008,12 @@
     isRoomGameActive = false;
     activeGamePlayers = [];
 
-    if (P2P.isHost()) {
+    if (isDevMode) {
+      isMyReady = true;
+      roomPlayers.forEach(p => {
+        if (p.isBot) p.isReady = true;
+      });
+    } else if (P2P.isHost()) {
       roomPlayers.forEach(p => {
         if (!p.isHost) p.isReady = false;
       });
@@ -9252,7 +9268,7 @@
     const img = btn.querySelector('img');
     if (!img || !img.src) return;
 
-    const myId = String(P2P.getMyId()); // 확실한 문자열 비교를 위해 String 감싸기
+    const myId = String(P2P.getMyId() || (isDevMode ? 'dev-player' : '')); // 확실한 문자열 비교를 위해 String 감싸기
     const emojiSrc = img.src;
     const emojiKey = btn.dataset.emoji || '';
 
@@ -9262,14 +9278,16 @@
     }
 
     // 다른 사람들에게 전송
-    try {
-      P2P.send({
-        type: 'profile_emoji',
-        senderId: myId,
-        emojiSrc: emojiSrc,
-        emojiKey: emojiKey
-      });
-    } catch (_) {}
+    if (!isDevMode) {
+      try {
+        P2P.send({
+          type: 'profile_emoji',
+          senderId: myId,
+          emojiSrc: emojiSrc,
+          emojiKey: emojiKey
+        });
+      } catch (_) {}
+    }
   });
 
   function _resolveEmojiSoundKey(emojiKey, emojiSrc) {
@@ -9454,21 +9472,23 @@
     if (screens['game'] && screens['game'].classList.contains('active')) {
       if (targetScreen === 'room' || targetScreen === 'home') {
         _hideResultOverlay();
-        if (P2P.isHost()) {
-          try { P2P.send({ type: 'return_to_room' }); } catch (_) {}
-        } else {
-          try {
-            P2P.send({
-              type: 'guest_leave_game',
-              playerId: P2P.getMyId(),
-              name: myNickname
-            });
-          } catch (_) {}
+        if (!isDevMode) {
+          if (P2P.isHost()) {
+            try { P2P.send({ type: 'return_to_room' }); } catch (_) {}
+          } else {
+            try {
+              P2P.send({
+                type: 'guest_leave_game',
+                playerId: P2P.getMyId(),
+                name: myNickname
+              });
+            } catch (_) {}
+          }
         }
 
         // 제스처 등으로 인게임에서 곧바로 홈(로비)까지 뒤로가기 된 경우 예외 처리
         if (targetScreen === 'home') {
-          if (!P2P.isHost()) {
+          if (!isDevMode && !P2P.isHost()) {
             try { P2P.send({ type: 'guest_leave_room', name: myNickname }); } catch (_) {}
           }
           _leaveRoom(false);
@@ -9482,7 +9502,7 @@
     // 3. Handle leaving room to home (Currently in 'room' screen)
     if (screens['room'] && screens['room'].classList.contains('active')) {
       if (targetScreen === 'home') {
-        if (!P2P.isHost()) {
+        if (!isDevMode && !P2P.isHost()) {
           try { P2P.send({ type: 'guest_leave_room', name: myNickname }); } catch (_) {}
         }
         _leaveRoom(false);

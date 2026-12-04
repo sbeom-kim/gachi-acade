@@ -39,6 +39,7 @@ const WordchainGame = (() => {
   let timerInterval = null;
   let lastTickTime = 0;
   let isValidating = false;
+  let isTurnTransitioning = false;
   let isRoundEnding = false;
 
   let currentRound = 1;
@@ -49,11 +50,40 @@ const WordchainGame = (() => {
   let playersList = [];
   let _onResult = null;
   let _context = null;
+  const _pendingTimers = new Set();
 
-  
+  function _setGameTimeout(fn, ms) {
+    const id = setTimeout(() => {
+      _pendingTimers.delete(id);
+      fn();
+    }, ms);
+    _pendingTimers.add(id);
+    return id;
+  }
+
+  function _clearAllPendingTimers() {
+    _pendingTimers.forEach(id => clearTimeout(id));
+    _pendingTimers.clear();
+  }
+
+  function _isDevMode() {
+    return Boolean(_context && _context.isDevMode);
+  }
+
+  function _isHost() {
+    return Boolean((_context && (_context.isHost || _context.isDevMode)) || P2P.isHost());
+  }
+
+  function _getCurrentPlayer() {
+    if (!playersList || playersList.length === 0) return null;
+    const safeIdx = ((currentTurnIndex % playersList.length) + playersList.length) % playersList.length;
+    return playersList[safeIdx] || null;
+  }
 
   function init(container, onResult, context) {
     if (typeof KkutuDict !== 'undefined') { KkutuDict.ensureLoaded(); }
+    _stopTimer();
+    _clearAllPendingTimers();
     containerEl = container;
     _onResult = onResult;
     _context = context || {};
@@ -67,12 +97,13 @@ const WordchainGame = (() => {
     gameOver = false;
     currentTurnIndex = 0;
     isValidating = false;
+    isTurnTransitioning = false;
     isRoundEnding = false;
     totalTimeLeft = TOTAL_GAME_TIME;
     currentRound = 1;
 
     playersList = (_context.players && _context.players.length > 0)
-      ? _context.players
+      ? [..._context.players]
       : [{ id: 'host', name: '호스트', isHost: true }];
 
     roundWins = {};
@@ -82,7 +113,7 @@ const WordchainGame = (() => {
     const initialWord = _context.startWord || '하늘';
     usedWords.add(initialWord);
     lastWord = initialWord;
-    words.push({ word: initialWord, playerName: '시작 단어' });
+    words.push({ word: initialWord, playerName: '시작 단어', playerId: '' });
 
     container.innerHTML = `
       <div class="wordchain-wrap">
@@ -95,7 +126,10 @@ const WordchainGame = (() => {
                 <span id="wc-turn-text">턴 준비 중...</span>
               </span>
             </div>
-            <span id="wc-round-badge" class="game-hud-pill is-accent"><i class="fa-solid fa-flag"></i> Round ${currentRound} / ${MAX_ROUNDS}</span>
+            <div class="game-hud-group">
+              ${_isDevMode() ? `<button type="button" id="wc-dev-timeout-btn" class="wc-dev-btn" title="현재 턴 즉시 시간초과 테스트"><i class="fa-solid fa-hourglass-end"></i> 시간초과</button>` : ''}
+              <span id="wc-round-badge" class="game-hud-pill is-accent"><i class="fa-solid fa-flag"></i> Round ${currentRound} / ${MAX_ROUNDS}</span>
+            </div>
           </div>
           <div class="wc-timer-bars">
             <div class="timer-bar-wrap" title="현재 턴 남은 시간">
@@ -141,11 +175,18 @@ const WordchainGame = (() => {
 
     const input = container.querySelector('#wc-input');
     const submit = container.querySelector('#wc-submit');
+    const devTimeoutBtn = container.querySelector('#wc-dev-timeout-btn');
 
     submit.addEventListener('click', _handleSubmit);
     input.addEventListener('keydown', e => {
       if (e.key === 'Enter' && !e.isComposing) _handleSubmit();
     });
+    if (devTimeoutBtn) {
+      devTimeoutBtn.addEventListener('click', () => {
+        if (gameOver || isRoundEnding) return;
+        turnTimeLeft = 0;
+      });
+    }
 
     _renderChain();
     _updateStageDisplay();
@@ -162,13 +203,17 @@ const WordchainGame = (() => {
     P2P.onMessage(_onMessage);
   }
 
-  function _isMyTurn() {
-    if (_context && _context.isDevMode) return true;
-    if (_context && _context.isSpectator) return false;
-    const curPlayer = playersList[currentTurnIndex];
+  function _isActualMyTurn() {
+    if (_context && _context.isSpectator && !_isDevMode()) return false;
+    const curPlayer = _getCurrentPlayer();
     if (!curPlayer) return false;
     const myId = _context.myId || 'me';
-    return (curPlayer.id === myId) || (curPlayer.isHost && P2P.isHost());
+    return (String(curPlayer.id) === String(myId)) || (curPlayer.isHost && _isHost());
+  }
+
+  function _isMyTurn() {
+    if (_isDevMode()) return true;
+    return _isActualMyTurn();
   }
 
   /* ── 턴 제한시간 계산 ── */
@@ -178,7 +223,7 @@ const WordchainGame = (() => {
   }
 
   async function _handleSubmit() {
-    if (gameOver || isValidating) return;
+    if (gameOver || isValidating || isTurnTransitioning) return;
     const input = document.getElementById('wc-input');
     const submit = document.getElementById('wc-submit');
     if (!input) return;
@@ -218,12 +263,14 @@ const WordchainGame = (() => {
       word = lastChar + rawVal;
     }
 
-    const myName = _context.myNickname || '나';
+    const actor = _getCurrentPlayer();
+    const actorName = actor ? actor.name : (_context.myNickname || '나');
+    const actorId = actor ? actor.id : (_context.myId || 'me');
 
     const basicError = _validateBasicWord(word);
     if (basicError) {
       input.value = '';
-      _triggerWordError(word, myName, true, basicError);
+      _triggerWordError(word, actorName, true, basicError);
       return;
     }
 
@@ -236,18 +283,21 @@ const WordchainGame = (() => {
     if (!isDictionaryWord) {
       if (submit) submit.disabled = false;
       input.value = '';
-      _triggerWordError(word, myName, true);
+      _triggerWordError(word, actorName, true);
       return;
     }
 
     input.value = '';
-    _triggerWordSuccess(word, myName, true);
+    _triggerWordSuccess(word, actorName, true, actorId);
   }
 
   /* ── 단어 입력 성공 시: ★ 즉시 타이머 일시정지 ★ 후 1초 팝업 연출 ── */
-  function _triggerWordSuccess(word, playerName, isLocal) {
+  function _triggerWordSuccess(word, playerName, isLocal, actorId) {
     // 🌟 핵심: 단어 제출 성공 즉시 타이머 멈춤 (시간초과 억울한 패배 방지)
     _stopTimer();
+    isTurnTransitioning = true;
+    const submit = document.getElementById('wc-submit');
+    if (submit) submit.disabled = true;
 
     const focusEl = document.getElementById('wc-focus-char');
     const subLabel = document.getElementById('wc-stage-sub-label');
@@ -263,9 +313,9 @@ const WordchainGame = (() => {
     if (typeof Sound !== 'undefined') Sound.playWordSubmit();
 
     // 1초 동안 완성 단어를 팡! 띄워준 후 다음 단어로 넘어가면서 새 턴 타이머 시작
-    setTimeout(() => {
+    _setGameTimeout(() => {
       if (gameOver) return;
-      _addWord(word, playerName, isLocal);
+      _addWord(word, playerName, isLocal, null, actorId);
     }, 1000);
   }
 
@@ -289,7 +339,7 @@ const WordchainGame = (() => {
 
     if (typeof Sound !== 'undefined') Sound.playError();
 
-    if (isLocal) {
+    if (isLocal && !_isDevMode()) {
       P2P.send({
         type: 'wc_invalid_attempt',
         word: word,
@@ -298,7 +348,7 @@ const WordchainGame = (() => {
       });
     }
 
-    setTimeout(() => {
+    _setGameTimeout(() => {
       if (gameOver) return;
       _updateStageDisplay();
       const submit = document.getElementById('wc-submit');
@@ -352,16 +402,18 @@ const WordchainGame = (() => {
     return true;
   }
 
-  function _addWord(word, playerName, isLocal, forcedNextIdx) {
+  function _addWord(word, playerName, isLocal, forcedNextIdx, actorId) {
+    isTurnTransitioning = false;
     usedWords.add(word);
     lastWord = word;
-    words.push({ word, playerName });
+    const curPlayer = _getCurrentPlayer();
+    const scorerId = actorId || (curPlayer ? curPlayer.id : (_context.myId || 'me'));
+    words.push({ word, playerName, playerId: scorerId });
 
     // 🌟 글자 수 기반 점수 계산 (글자수 × 1.5점)
     if (isLocal) {
-      const myId = _context.myId || 'me';
       const wordScore = Math.floor(word.length * 1.5);
-      playerScores[myId] = (playerScores[myId] || 0) + wordScore;
+      playerScores[scorerId] = (playerScores[scorerId] || 0) + wordScore;
     }
 
     _renderChain();
@@ -372,8 +424,7 @@ const WordchainGame = (() => {
       : (currentTurnIndex + 1) % playersList.length;
     currentTurnIndex = nextIdx;
 
-    if (isLocal) {
-      const myId = _context.myId || 'me';
+    if (isLocal && !_isDevMode()) {
       P2P.send({
         type: 'wc_word',
         word: word,
@@ -381,7 +432,7 @@ const WordchainGame = (() => {
         totalTimeLeft: totalTimeLeft,
         whoName: playerName,
         scoreGain: Math.floor(word.length * 1.5),
-        scorerId: myId
+        scorerId: scorerId
       });
     }
 
@@ -395,11 +446,12 @@ const WordchainGame = (() => {
     if (!chain) return;
     chain.innerHTML = '';
     const myName = _context.myNickname || '나';
+    const myId = String(_context.myId || 'me');
 
     for (let idx = words.length - 1; idx >= 0; idx--) {
-      const { word, playerName } = words[idx];
+      const { word, playerName, playerId } = words[idx];
       const isStart = playerName === '시작 단어';
-      const isMe = playerName === myName;
+      const isMe = playerId ? (String(playerId) === myId) : (playerName === myName);
       const isLatest = (idx === words.length - 1 && idx > 0);
 
       const chip = document.createElement('div');
@@ -437,32 +489,40 @@ const WordchainGame = (() => {
     const inputBar = document.getElementById('wc-bottom-input-bar');
     const input    = document.getElementById('wc-input');
     const submit   = document.getElementById('wc-submit');
-    const curPlayer = playersList[currentTurnIndex];
-    const isMine = _isMyTurn();
+    const curPlayer = _getCurrentPlayer();
+    const canAct = _isMyTurn();
+    const isActualMe = _isActualMyTurn();
+    const isDevBotTurn = _isDevMode() && !isActualMe;
 
     if (window.App && typeof window.App.updateInGameTurn === 'function') {
       window.App.updateInGameTurn(currentTurnIndex);
     }
 
-    if (label) label.className = 'turn-label ' + (isMine ? 'my-turn' : 'opp-turn');
-    if (text)  text.textContent = isMine ? '내 턴' : `${curPlayer ? curPlayer.name : '상대'} 턴`;
+    if (label) label.className = 'turn-label ' + (canAct ? 'my-turn' : 'opp-turn');
+    if (text) {
+      text.textContent = isActualMe
+        ? '내 턴'
+        : (isDevBotTurn ? `[대리] ${curPlayer ? curPlayer.name : '봇'} 턴` : `${curPlayer ? curPlayer.name : '상대'} 턴`);
+    }
 
     if (inputBar) {
       inputBar.classList.toggle('hidden', gameOver);
-      inputBar.classList.toggle('is-chat-mode', !isMine && !gameOver);
+      inputBar.classList.toggle('is-chat-mode', !canAct && !gameOver);
     }
 
     if (input) {
       input.disabled = gameOver;
-      input.placeholder = isMine ? '단어를 입력하세요...' : '채팅 입력 또는 다음 단어 미리 입력...';
+      input.placeholder = isDevBotTurn
+        ? `[${curPlayer ? curPlayer.name : '봇'}] 단어를 입력하세요...`
+        : (canAct ? '단어를 입력하세요...' : '채팅 입력 또는 다음 단어 미리 입력...');
       if (gameOver) {
         input.value = '';
-      } else if (isMine) {
+      } else if (canAct) {
         // 미리 입력해 둔 텍스트를 유지한 채 포커스만 이동
-        setTimeout(() => input.focus(), 60);
+        _setGameTimeout(() => input.focus(), 60);
       }
     }
-    if (submit) submit.disabled = gameOver || (isMine && isValidating);
+    if (submit) submit.disabled = gameOver || (canAct && (isValidating || isTurnTransitioning));
   }
 
   /* ── 실시간 턴 타이머 ── */
@@ -502,8 +562,10 @@ const WordchainGame = (() => {
           const loserId   = curPlayer ? curPlayer.id : (_context.myId || '');
 
           if (_isMyTurn()) {
-            P2P.send({ type: 'wc_timeout', loserName: loserName, loserId: loserId });
-            _handleRoundEnd(false, null, loserName);
+            const myId = _context.myId || 'me';
+            const iLost = String(loserId) === String(myId);
+            if (!_isDevMode()) P2P.send({ type: 'wc_timeout', loserName: loserName, loserId: loserId });
+            _handleRoundEnd(!iLost, null, loserName, loserId);
           }
         }
       }
@@ -553,7 +615,7 @@ const WordchainGame = (() => {
   function _onMessage(data, senderId) {
     if (!data || typeof data !== 'object') return;
 
-    if (P2P.isHost() && senderId) {
+    if (_isHost() && !_isDevMode() && senderId) {
       if (['wc_word', 'wc_invalid_attempt', 'wc_timeout'].includes(data.type)) {
         P2P.send(data, null, senderId);
       }
@@ -583,9 +645,9 @@ const WordchainGame = (() => {
       if (focusEl)  { focusEl.textContent = data.word; focusEl.className = 'wc-focus-char bounce-pop'; }
       if (subLabel) subLabel.textContent = `[${data.whoName || '상대방'}] 제출 완료!`;
       if (typeof Sound !== 'undefined') Sound.playWordSubmit();
-      setTimeout(() => {
+      _setGameTimeout(() => {
         if (gameOver) return;
-        _addWord(data.word, data.whoName || '상대방', false, data.nextTurnIndex);
+        _addWord(data.word, data.whoName || '상대방', false, data.nextTurnIndex, data.scorerId);
       }, 1000);
 
     } else if (data.type === 'wc_invalid_attempt') {
@@ -596,19 +658,20 @@ const WordchainGame = (() => {
       const loserId = data.loserId  || '';
       let iLost;
       if (loserId) {
-        iLost = (loserId === myId);
+        iLost = (String(loserId) === String(myId));
       } else {
         iLost = (data.loserName === (_context.myNickname || '나'));
       }
       _stopTimer();
-      _handleRoundEnd(!iLost, iLost ? null : myId, data.loserName || '상대방');
+      _handleRoundEnd(!iLost, iLost ? null : myId, data.loserName || '상대방', loserId);
 
     } else if (data.type === 'wc_round_result') {
       // 호스트가 보내는 라운드 결과 -> 게스트도 새 라운드 시작!
       if (data.roundWins) Object.assign(roundWins, data.roundWins);
       if (data.playerScores) Object.assign(playerScores, data.playerScores);
       _updateSidebarWins();
-      setTimeout(() => {
+      _setGameTimeout(() => {
+        if (gameOver) return;
         _startNextRound(data.nextRound, data.startWord);
       }, 2500);
 
@@ -644,47 +707,51 @@ const WordchainGame = (() => {
         if (inputBar) inputBar.classList.add('hidden');
         if (input)  input.disabled  = true;
         if (submit) submit.disabled = true;
-        setTimeout(() => { _onResult && _onResult(iWon); }, 1500);
+        const leaderboard = playersList.map(p => ({
+          id: p.id,
+          name: p.name,
+          score: playerScores[p.id] || 0
+        })).sort((a, b) => b.score - a.score);
+        _setGameTimeout(() => {
+          _onResult && _onResult(iWon, `${data.winnerName || '우승자'}님 최종 우승!`, leaderboard);
+        }, 1500);
       }
     }
   }
 
   /* ── 라운드 종료 처리 ── */
-  function _handleRoundEnd(iWon, winnerId, loserName) {
+  function _handleRoundEnd(iWon, winnerId, loserName, loserIdParam) {
+    if (isRoundEnding || gameOver) return;
     _stopTimer();
     isRoundEnding = true;
+    isTurnTransitioning = false;
     const myId     = _context.myId || '';
     const myName   = _context.myNickname || '나';
 
-    let actualWinnerId   = winnerId;
-    let actualWinnerName = '';
-    if (actualWinnerId) {
-      const wp = playersList.find(p => String(p.id) === String(actualWinnerId));
-      actualWinnerName = wp ? wp.name : '승리자';
-    } else if (loserName) {
-      const winner = playersList.find(p => p.name !== loserName);
-      actualWinnerId   = winner ? winner.id   : '';
-      actualWinnerName = winner ? winner.name  : '';
-    }
+    // 🌟 탈락자 식별 및 점수 20% 차감 패널티
+    const loserIdActual = loserIdParam
+      || (loserName ? (playersList.find(p => p.name === loserName)?.id || '') : '')
+      || (iWon ? '' : myId);
 
-    // 🌟 탈락자 점수 20% 차감 패널티
-    const loserId = iWon ? (actualWinnerId ? '' : myId) : myId;
-    const loserIdActual = iWon
-      ? playersList.find(p => p.name === loserName)?.id || ''
-      : myId;
     if (loserIdActual && playerScores[loserIdActual] !== undefined) {
       playerScores[loserIdActual] = Math.max(0, Math.floor(playerScores[loserIdActual] * 0.8));
     }
 
-    if (iWon && myId) {
-      roundWins[myId] = (roundWins[myId] || 0) + 1;
-    } else if (actualWinnerId && !iWon) {
-      roundWins[actualWinnerId] = (roundWins[actualWinnerId] || 0) + 1;
-    }
+    // 생존자 전원에게 라운드 승리 1회 부여
+    playersList.forEach(p => {
+      if (!loserIdActual || String(p.id) !== String(loserIdActual)) {
+        roundWins[p.id] = (roundWins[p.id] || 0) + 1;
+      }
+    });
 
     const safeLoserName = loserName || (iWon ? '상대방' : myName);
     _updateSidebarWins();
-    _showStageNotice(iWon ? `<i class="fa-solid fa-award"></i> 라운드 ${currentRound} 승리!` : `<i class="fa-solid fa-hourglass-end"></i> ${safeLoserName}님 시간 초과 (라운드 ${currentRound})`, false);
+    _showStageNotice(
+      _isDevMode()
+        ? `<i class="fa-solid fa-hourglass-end"></i> ${safeLoserName}님 시간 초과 (라운드 ${currentRound})`
+        : (iWon ? `<i class="fa-solid fa-award"></i> 라운드 ${currentRound} 승리!` : `<i class="fa-solid fa-hourglass-end"></i> ${safeLoserName}님 시간 초과 (라운드 ${currentRound})`),
+      false
+    );
 
     const inputBar = document.getElementById('wc-bottom-input-bar');
     const input    = document.getElementById('wc-input');
@@ -700,20 +767,23 @@ const WordchainGame = (() => {
     if (submit) submit.disabled = false;
 
     // 호스트가 다음 라운드 또는 최종 결과 발행
-    if (P2P.isHost()) {
+    if (_isHost()) {
       const snap = JSON.parse(JSON.stringify(roundWins));
       const scoreSnap = JSON.parse(JSON.stringify(playerScores));
       if (currentRound < MAX_ROUNDS) {
         const nextRound = currentRound + 1;
         const nextStartWord = START_WORDS[Math.floor(Math.random() * START_WORDS.length)];
-        P2P.send({
-          type: 'wc_round_result',
-          roundWins: snap,
-          playerScores: scoreSnap,
-          nextRound: nextRound,
-          startWord: nextStartWord
-        });
-        setTimeout(() => {
+        if (!_isDevMode()) {
+          P2P.send({
+            type: 'wc_round_result',
+            roundWins: snap,
+            playerScores: scoreSnap,
+            nextRound: nextRound,
+            startWord: nextStartWord
+          });
+        }
+        _setGameTimeout(() => {
+          if (gameOver) return;
           _startNextRound(nextRound, nextStartWord);
         }, 2500);
       } else {
@@ -728,11 +798,18 @@ const WordchainGame = (() => {
             finalWinnerName = p.name;
           }
         });
-        P2P.send({ type:'wc_final', winnerId:finalWinnerId, winnerName:finalWinnerName, roundWins:snap, playerScores:scoreSnap });
+        if (!_isDevMode()) {
+          P2P.send({ type:'wc_final', winnerId:finalWinnerId, winnerName:finalWinnerName, roundWins:snap, playerScores:scoreSnap });
+        }
         gameOver = true;
-        setTimeout(() => {
+        const leaderboard = playersList.map(p => ({
+          id: p.id,
+          name: p.name,
+          score: playerScores[p.id] || 0
+        })).sort((a, b) => b.score - a.score);
+        _setGameTimeout(() => {
           const myWon = (String(finalWinnerId) === String(myId));
-          _onResult && _onResult(myWon);
+          _onResult && _onResult(myWon, `${finalWinnerName}님 최종 우승!`, leaderboard);
         }, 2000);
       }
     }
@@ -746,12 +823,13 @@ const WordchainGame = (() => {
     currentTurnIndex = 0;
     totalTimeLeft    = TOTAL_GAME_TIME;
     isValidating     = false;
+    isTurnTransitioning = false;
     isRoundEnding    = false;
 
     const initialWord = startWord || START_WORDS[Math.floor(Math.random() * START_WORDS.length)];
     usedWords.add(initialWord);
     lastWord = initialWord;
-    words.push({ word: initialWord, playerName: '시작 단어' });
+    words.push({ word: initialWord, playerName: '시작 단어', playerId: '' });
 
     // 🌟 화면 초기화
     _renderChain();
@@ -781,6 +859,8 @@ const WordchainGame = (() => {
 
   function destroy() {
     _stopTimer();
+    _clearAllPendingTimers();
+    isTurnTransitioning = false;
     if (typeof Sound !== 'undefined') Sound.startBgm('lobby');
     P2P.offMessage(_onMessage);
   }
@@ -802,9 +882,12 @@ const WordchainGame = (() => {
     if (idx === -1) return;
 
     playersList.splice(idx, 1);
+    if (playersList.length === 0) return;
 
     // 턴 인덱스 재조정
-    if (currentTurnIndex >= playersList.length) {
+    if (idx < currentTurnIndex) {
+      currentTurnIndex = Math.max(0, currentTurnIndex - 1);
+    } else if (currentTurnIndex >= playersList.length) {
       currentTurnIndex = 0;
     }
 
@@ -814,9 +897,9 @@ const WordchainGame = (() => {
       gameOver = true;
       const winner = playersList[0];
       const myId = _context.myId || '';
-      const iWon = (String(winner.id) === String(myId)) || (winner.isHost && P2P.isHost());
+      const iWon = (String(winner.id) === String(myId)) || (winner.isHost && _isHost());
       _showStageNotice(iWon ? '<i class="fa-solid fa-trophy"></i> 상대방이 나가서 승리!' : `<i class="fa-solid fa-trophy"></i> ${winner.name}님 자동 승리!`, false);
-      setTimeout(() => { _onResult && _onResult(iWon); }, 2000);
+      _setGameTimeout(() => { _onResult && _onResult(iWon); }, 2000);
       return;
     }
 
@@ -825,7 +908,7 @@ const WordchainGame = (() => {
   }
 
   function sendSnapshotTo(targetPeerId) {
-    if (!P2P.isHost()) return;
+    if (!_isHost()) return;
     P2P.send({
       type: 'wc_snapshot',
       words: words,

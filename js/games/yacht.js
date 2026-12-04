@@ -160,6 +160,7 @@ const YachtGame = (() => {
   let alignTimeoutIds  = [];
   let comboOverlayTimer = null;
   let comboFadeTimer   = null;
+  let finishGameTimer  = null;
 
   // 🌟 3D 물리 무대 & 드래그 쉐이킹 상태
   let dice3D = null;
@@ -192,11 +193,17 @@ const YachtGame = (() => {
     _onResult  = onResult;
     _context   = context || {};
 
-    isHost  = P2P.isHost();
-    myId    = String(P2P.getMyId() || '');
+    const isDev = !!(_context && _context.isDevMode);
+    isHost  = isDev || !!(_context && _context.isHost) || (typeof P2P !== 'undefined' && P2P.isHost());
+    myId    = String((_context && _context.myId) || (typeof P2P !== 'undefined' ? P2P.getMyId() : '') || '');
     players = (_context.players && _context.players.length > 0)
-      ? _context.players
+      ? [..._context.players]
       : [{ id: myId, name: _context.myNickname || '플레이어', isHost: true }];
+
+    if (finishGameTimer) {
+      clearTimeout(finishGameTimer);
+      finishGameTimer = null;
+    }
 
     currentTurnIdx = 0;
     currentRound   = 1;
@@ -292,9 +299,13 @@ const YachtGame = (() => {
       btn.classList.remove('holding');
     }
     if (dice3D) {
-      dice3D.setTurnStart(keptDice, diceValues, keeperSlotOfDie);
+      if (rollsLeft < 3 && typeof dice3D.playRemotePour === 'function') {
+        dice3D.playRemotePour(keptDice, diceValues, null, null, keeperSlotOfDie);
+      } else {
+        dice3D.setTurnStart(keptDice, diceValues, keeperSlotOfDie);
+      }
     }
-    if (isLocal) {
+    if (isLocal && !_isDevMode()) {
       P2P.send({ type: 'YACHT_CANCEL_SHAKE' });
     }
   }
@@ -349,13 +360,33 @@ const YachtGame = (() => {
           <div class="yacht-board card">
             <div class="yacht-section-title">
               <span><i class="fa-solid fa-cubes"></i> 주사위 트레이</span>
-              <span class="yh-rolls-inline" id="yh-rolls-badge">남은 횟수 <strong id="yh-rolls-count" class="rolls-3">3회</strong></span>
+              <span class="yh-rolls-inline" id="yh-rolls-badge" aria-label="남은 굴림 횟수">
+                <svg class="yh-rolls-die-icon" viewBox="0 0 28 28" width="22" height="22" aria-hidden="true">
+                  <polygon points="14,2 25,8 14,14 3,8" fill="#ffffff" stroke="#18181b" stroke-width="1.8" stroke-linejoin="round"/>
+                  <polygon points="3,8 14,14 14,26 3,20" fill="#eef2f6" stroke="#18181b" stroke-width="1.8" stroke-linejoin="round"/>
+                  <polygon points="25,8 14,14 14,26 25,20" fill="#dce3ec" stroke="#18181b" stroke-width="1.8" stroke-linejoin="round"/>
+                  <ellipse cx="14" cy="8" rx="1.8" ry="1.15" fill="#18181b"/>
+                  <circle cx="6.7" cy="13.5" r="1.25" fill="#18181b"/>
+                  <circle cx="10.4" cy="19.6" r="1.25" fill="#18181b"/>
+                  <circle cx="17.4" cy="20.6" r="1.15" fill="#18181b"/>
+                  <circle cx="19.6" cy="17.1" r="1.15" fill="#18181b"/>
+                  <circle cx="21.8" cy="13.6" r="1.15" fill="#18181b"/>
+                </svg>
+                <strong id="yh-rolls-count" class="rolls-3">3회</strong>
+              </span>
             </div>
 
-            <!-- 🌟 일체형 원목 3D 주사위 테이블 (상단 벨벳 롤링 존 + 하단 5칸 일체형 원목 슬롯) -->
+            <!-- 🌟 일체형 3D 주사위 테이블 (상단 5칸 플라스틱 보관함 + 하단 레드 천 롤링 존) -->
             <div class="dice-tray-table" id="dice-tray-table">
-              
-              <!-- 1. 상단 3D 물리 주사위 바구니 & 테이블 존 -->
+
+              <!-- 1. 상단 일체형 5칸 수납 슬롯 존 (2D 폴백 겸용) -->
+              <div class="dice-wood-shelf" id="dice-wood-shelf">
+                ${[0, 1, 2, 3, 4].map(i => `
+                  <div class="wood-slot" id="wood-slot-${i}" data-index="${i}"></div>
+                `).join('')}
+              </div>
+
+              <!-- 2. 하단 3D 물리 주사위 바구니 & 테이블 존 -->
               <div class="dice-felt-area" id="dice-felt-area">
                 <canvas class="yacht-3d-canvas" id="yacht-3d-canvas"></canvas>
                 <div class="dice-rolling-row" id="dice-rolling-row">
@@ -391,13 +422,6 @@ const YachtGame = (() => {
                 </div>
               </div>
 
-              <!-- 2. 하단 자연스럽게 붙은 일체형 원목 5칸 수납 슬롯 존 -->
-              <div class="dice-wood-shelf" id="dice-wood-shelf">
-                ${[0, 1, 2, 3, 4].map(i => `
-                  <div class="wood-slot" id="wood-slot-${i}" data-index="${i}"></div>
-                `).join('')}
-              </div>
-
             </div>
 
             <!-- 주사위 굴리기 버튼 -->
@@ -419,7 +443,7 @@ const YachtGame = (() => {
                   <tr id="st-head-row">
                     <th class="col-category">Categories</th>
                     ${players.map(p => `
-                      <th class="col-player ${String(p.id) === String(myId) ? 'my-col' : ''}">
+                      <th class="col-player ${_isHighlightedCol(p) ? 'my-col' : ''}" data-player="${p.id}">
                         <div class="th-player-name" title="${_escapeHtml(p.name)}">${_escapeHtml(p.name)}</div>
                       </th>
                     `).join('')}
@@ -660,7 +684,7 @@ const YachtGame = (() => {
     }
     if (typeof Sound !== 'undefined' && Sound.playPop) Sound.playPop();
 
-    if (isLocal) {
+    if (isLocal && !_isDevMode()) {
       P2P.send({
         type: 'YACHT_TOGGLE_KEEP',
         idx: idx,
@@ -688,7 +712,7 @@ const YachtGame = (() => {
         dice3D.setCupDragTarget(nx, nz, vx, vz);
       }
       _lastThrowMeta = { vx: vx * 0.2, vz: vz * 0.2 + 1.4 };
-      if (now - _lastShakeSyncAt >= 65) {
+      if (!_isDevMode() && now - _lastShakeSyncAt >= 65) {
         _lastShakeSyncAt = now;
         P2P.send({ type: 'YACHT_SHAKE_MOVE', nx, nz, vx, vz });
       }
@@ -706,8 +730,9 @@ const YachtGame = (() => {
 
   function _triggerQuickRollSequence() {
     if (!_isMyTurn() || rollsLeft <= 0 || isRolling || isShaking || isGameOver) return;
+    const shakeMs = rollsLeft < 3 ? 500 : 360;
     _startShaking(true);
-    _startAutoCupCircleShake(360, () => {
+    _startAutoCupCircleShake(shakeMs, () => {
       if (isShaking && _isMyTurn()) {
         _finishRoll(true, null, null, { vx: (Math.random() - 0.5) * 2.0, vz: 1.8 });
       }
@@ -816,7 +841,7 @@ const YachtGame = (() => {
       if (dice3D) {
         dice3D.setCupDragTarget(nx, nz, vx, vz);
       }
-      if (now - _lastShakeSyncAt >= 50) {
+      if (!_isDevMode() && now - _lastShakeSyncAt >= 50) {
         _lastShakeSyncAt = now;
         P2P.send({ type: 'YACHT_SHAKE_MOVE', nx, nz, vx, vz });
       }
@@ -830,7 +855,7 @@ const YachtGame = (() => {
         if (dice3D) {
           dice3D.setCupDragTarget(lastNx, lastNz, 0, 0);
         }
-        P2P.send({ type: 'YACHT_SHAKE_MOVE', nx: lastNx, nz: lastNz, vx: 0, vz: 0 });
+        if (!_isDevMode()) P2P.send({ type: 'YACHT_SHAKE_MOVE', nx: lastNx, nz: lastNz, vx: 0, vz: 0 });
       }, 75);
     };
 
@@ -853,9 +878,11 @@ const YachtGame = (() => {
         const meta = staleStop ? { vx: 0, vz: 1.4 } : _lastThrowMeta;
         _finishRoll(true, null, null, meta);
       } else if (elapsed < 280 && maxMoveDist < 10) {
-        // 짧은 일반 클릭(탭)은 바로 자동 흔들기 후 쏟기 진행
+        // 짧은 일반 클릭(탭)은 바로 자동 흔들기 후 쏟기 진행 (바구니 복귀 구간 고려)
+        const baseMs = rollsLeft < 3 ? 480 : 340;
+        const minMs = rollsLeft < 3 ? 240 : 180;
         btn.classList.add('shaking');
-        _startAutoCupCircleShake(Math.max(180, 340 - elapsed), () => {
+        _startAutoCupCircleShake(Math.max(minMs, baseMs - elapsed), () => {
           if (isShaking && _isMyTurn()) _finishRoll(true, null, null, _lastThrowMeta);
         });
       } else {
@@ -924,7 +951,7 @@ const YachtGame = (() => {
       animFrameId = requestAnimationFrame(tumbleLoop);
     }
 
-    if (isLocal) {
+    if (isLocal && !_isDevMode()) {
       P2P.send({ type: 'YACHT_START_SHAKE' });
     }
   }
@@ -1004,16 +1031,18 @@ const YachtGame = (() => {
         });
         diceValues = nextVals;
 
-        P2P.send({
-          type: 'YACHT_ROLL_RESULT',
-          diceValues: diceValues,
-          keptDice: keptDice,
-          keeperSlotOfDie: keeperSlotOfDie,
-          rollsLeft: rollsLeft,
-          pourFrames: simRes.pourFrames,
-          impactEvents: simRes.impactEvents,
-          pourDir: simRes.pourDir
-        });
+        if (!_isDevMode()) {
+          P2P.send({
+            type: 'YACHT_ROLL_RESULT',
+            diceValues: diceValues,
+            keptDice: keptDice,
+            keeperSlotOfDie: keeperSlotOfDie,
+            rollsLeft: rollsLeft,
+            pourFrames: simRes.pourFrames,
+            impactEvents: simRes.impactEvents,
+            pourDir: simRes.pourDir
+          });
+        }
       } else {
         const rawValues = [...diceValues];
         if (forcedValues) {
@@ -1041,7 +1070,7 @@ const YachtGame = (() => {
     }
     diceValues = rawValues;
 
-    if (isLocal) {
+    if (isLocal && !_isDevMode()) {
       P2P.send({
         type: 'YACHT_ROLL_RESULT',
         diceValues: diceValues,
@@ -1234,6 +1263,11 @@ const YachtGame = (() => {
     const tbody = document.getElementById('st-body');
     if (!tbody) return;
 
+    const headCells = _container.querySelectorAll('#st-head-row .col-player');
+    headCells.forEach((th, idx) => {
+      th.classList.toggle('my-col', _isHighlightedCol(players[idx]));
+    });
+
     let html = '';
 
     // 1. 상단 6개 항목 (Aces ~ Sixes)
@@ -1263,7 +1297,7 @@ const YachtGame = (() => {
           const sub = _calculateUpperSubtotal(p.id);
           const hasBonus = sub >= 63;
           return `
-            <td class="score-cell subtotal-cell ${String(p.id) === String(myId) ? 'my-col' : ''}">
+            <td class="score-cell subtotal-cell ${_isHighlightedCol(p) ? 'my-col' : ''}">
               <div class="subtotal-val ${hasBonus ? 'bonus-achieved' : ''}">${sub} / 63</div>
             </td>
           `;
@@ -1293,7 +1327,7 @@ const YachtGame = (() => {
           const sub = _calculateUpperSubtotal(p.id);
           const hasBonus = sub >= 63;
           return `
-            <td class="score-cell bonus-cell ${String(p.id) === String(myId) ? 'my-col' : ''}">
+            <td class="score-cell bonus-cell ${_isHighlightedCol(p) ? 'my-col' : ''}">
               ${hasBonus ? '<span class="bonus-val-small">35</span>' : '<span class="bonus-val-empty">-</span>'}
             </td>
           `;
@@ -1315,7 +1349,7 @@ const YachtGame = (() => {
           </div>
         </td>
         ${players.map(p => `
-          <td class="score-cell total-cell ${String(p.id) === String(myId) ? 'my-col' : ''}">
+          <td class="score-cell total-cell ${_isHighlightedCol(p) ? 'my-col' : ''}">
             <strong>${_calculateTotalScore(p.id)}점</strong>
           </td>
         `).join('')}
@@ -1415,16 +1449,20 @@ const YachtGame = (() => {
 
     _container.querySelectorAll('.score-cell.clickable').forEach(cell => {
       cell.addEventListener('click', () => {
+        if (isGameOver || !_isMyTurn() || rollsLeft === 3 || isRolling || isShaking) return;
+        const curPlayer = players[currentTurnIdx];
+        if (!curPlayer || String(cell.dataset.player) !== String(curPlayer.id)) return;
         const catKey = cell.dataset.cat;
-        if (!catKey) return;
+        if (!catKey || !scoreSheets[curPlayer.id] || scoreSheets[curPlayer.id][catKey] !== null) return;
         _confirmScore(catKey, true);
       });
     });
   }
 
   function _confirmScore(catKey, isLocal) {
+    if (isGameOver) return;
     const curPlayer = players[currentTurnIdx];
-    if (!curPlayer) return;
+    if (!curPlayer || !scoreSheets[curPlayer.id] || scoreSheets[curPlayer.id][catKey] !== null) return;
 
     const score = _calculateCategoryScore(catKey, diceValues);
     scoreSheets[curPlayer.id][catKey] = score;
@@ -1434,7 +1472,7 @@ const YachtGame = (() => {
     const nextTurn = (currentTurnIdx + 1) % players.length;
     const nextRound = (nextTurn === 0) ? (currentRound + 1) : currentRound;
 
-    if (isLocal) {
+    if (isLocal && !_isDevMode()) {
       P2P.send({
         type: 'YACHT_CONFIRM_SCORE',
         catKey: catKey,
@@ -1471,7 +1509,13 @@ const YachtGame = (() => {
   }
 
   function _finishGame() {
+    if (isGameOver) return;
     isGameOver = true;
+    _clearAlignTimeouts();
+    _clearAutoRollTimers();
+    _updateRollsUI();
+    _updateDiceDisplay();
+    _renderScoreSheet();
 
     const leaderboard = players.map(p => ({
       id: p.id,
@@ -1480,14 +1524,16 @@ const YachtGame = (() => {
     })).sort((a, b) => b.score - a.score);
 
     const winner = leaderboard[0];
-    const iWon = (String(winner.id) === String(myId));
+    const iWon = !!(winner && String(winner.id) === String(myId));
 
     if (typeof Sound !== 'undefined') {
       if (iWon && Sound.playWin) Sound.playWin();
       else if (Sound.playLose) Sound.playLose();
     }
 
-    setTimeout(() => {
+    if (finishGameTimer) clearTimeout(finishGameTimer);
+    finishGameTimer = setTimeout(() => {
+      finishGameTimer = null;
       if (_onResult) _onResult(iWon, null, leaderboard);
     }, 1500);
   }
@@ -1503,7 +1549,7 @@ const YachtGame = (() => {
     }
 
     if (btn) {
-      const isSpectator = _context && _context.isSpectator;
+      const isSpectator = _isSpectator();
       const canRoll = !isSpectator && _isMyTurn() && rollsLeft > 0 && !isGameOver;
       btn.disabled = !canRoll;
       if (btnText) {
@@ -1522,7 +1568,7 @@ const YachtGame = (() => {
     const turnText   = document.getElementById('yh-turn-text');
     const curPlayer  = players[currentTurnIdx];
     const isMine     = _isMyTurn();
-    const isSpectator = _context && _context.isSpectator;
+    const isSpectator = _isSpectator();
 
     if (roundBadge) roundBadge.innerHTML = `<i class="fa-solid fa-trophy"></i> 라운드 ${currentRound} / ${TOTAL_ROUNDS}`;
 
@@ -1532,6 +1578,9 @@ const YachtGame = (() => {
     if (turnText) {
       if (isSpectator) {
         turnText.textContent = `${curPlayer ? curPlayer.name : '플레이어'} 턴 (관전 중)`;
+      } else if (_isDevMode() && curPlayer) {
+        const isActualMe = String(curPlayer.id) === String(myId);
+        turnText.textContent = isActualMe ? `내 턴 (${curPlayer.name})` : `${curPlayer.name} 턴 (조작)`;
       } else {
         turnText.textContent = isMine ? '내 턴' : `${curPlayer ? curPlayer.name : '상대방'} 턴`;
       }
@@ -1645,9 +1694,25 @@ const YachtGame = (() => {
   }
 
   /* ─── 헬퍼 ─── */
+  function _isDevMode() {
+    return !!(_context && _context.isDevMode);
+  }
+
+  function _isSpectator() {
+    return !_isDevMode() && !!(_context && _context.isSpectator);
+  }
+
+  function _isHighlightedCol(p) {
+    if (!p) return false;
+    if (_isDevMode()) {
+      return String(p.id) === String(players[currentTurnIdx]?.id);
+    }
+    return String(p.id) === String(myId);
+  }
+
   function _isMyTurn() {
-    if (_context && _context.isDevMode) return true;
-    if (_context && _context.isSpectator) return false;
+    if (_isDevMode()) return true;
+    if (_isSpectator()) return false;
     const curPlayer = players[currentTurnIdx];
     if (!curPlayer) return false;
     return String(curPlayer.id) === String(myId);
@@ -1661,6 +1726,10 @@ const YachtGame = (() => {
   function destroy() {
     _clearAlignTimeouts();
     _clearAutoRollTimers();
+    if (finishGameTimer) {
+      clearTimeout(finishGameTimer);
+      finishGameTimer = null;
+    }
     _hideComboOverlay();
     document.removeEventListener('click', _onDocumentClick);
     document.removeEventListener('keydown', _onKeyDown);
@@ -1702,15 +1771,22 @@ const YachtGame = (() => {
 
   /* ── 인게임 탈주 처리 ── */
   function removePlayer(playerId) {
+    if (isGameOver) return;
     const idx = players.findIndex(p => String(p.id) === String(playerId));
     if (idx === -1) return;
     players.splice(idx, 1);
-    if (currentTurnIdx >= players.length) currentTurnIdx = 0;
+    if (players.length === 0) return;
+    if (idx < currentTurnIdx) currentTurnIdx = Math.max(0, currentTurnIdx - 1);
+    else if (currentTurnIdx >= players.length) currentTurnIdx = 0;
     if (players.length === 1) {
+      isGameOver = true;
       const winner = players[0];
-      const myId = (_context && _context.myId) || '';
-      const iWon = String(winner.id) === String(myId) || (winner.isHost && P2P.isHost());
-      setTimeout(() => { _onResult && _onResult(iWon); }, 1500);
+      const iWon = String(winner.id) === String(myId) || (winner.isHost && isHost);
+      if (finishGameTimer) clearTimeout(finishGameTimer);
+      finishGameTimer = setTimeout(() => {
+        finishGameTimer = null;
+        _onResult && _onResult(iWon);
+      }, 1500);
     }
   }
 

@@ -127,6 +127,8 @@ const BlackjackGame = (() => {
   let _nextRoundTimer = null;
   let _pendingActionLock = false;
   let _lastSettledRound = 0;
+  let _isDevMode = false;
+  let _devBetSelectedId = null;
 
   /* ═══════════════════════════════════════════════════════════════════
      1. 초기화 & 생명주기
@@ -136,7 +138,9 @@ const BlackjackGame = (() => {
     _onResult = onResult;
     _context = context || {};
     _myId = String(_context.myId || 'host');
-    _isHost = (typeof P2P !== 'undefined' && typeof P2P.isHost === 'function') ? P2P.isHost() : !!_context.isHost;
+    _isDevMode = !!_context.isDevMode;
+    _isHost = _isDevMode || !!_context.isHost || (typeof P2P !== 'undefined' && typeof P2P.isHost === 'function' && P2P.isHost());
+    _devBetSelectedId = _myId;
 
     if (typeof P2P !== 'undefined' && typeof P2P.onMessage === 'function') {
       P2P.offMessage(_onP2PMessage);
@@ -166,7 +170,7 @@ const BlackjackGame = (() => {
 
     _state.players = rawPlayers.map(p => {
       let assignedName = p.name || '플레이어';
-      if (p.isBot && (!p.name || p.name.startsWith('테스트봇') || p.name.startsWith('봇') || p.name.startsWith('Bot'))) {
+      if (!_isDevMode && p.isBot && (!p.name || p.name.startsWith('테스트봇') || p.name.startsWith('봇') || p.name.startsWith('Bot'))) {
         assignedName = shuffledNicknames[botNickIdx++ % shuffledNicknames.length];
       }
 
@@ -230,13 +234,14 @@ const BlackjackGame = (() => {
   function _renderBettingPhase() {
     _state.phase = 'betting';
     _state.currentTurnIdx = -1;
+    _devBetSelectedId = _myId;
     clearInterval(_turnCountdownTimer);
     clearTimeout(_botTimer);
 
     // 봇은 보유 코인 비율에 맞게 자연스럽게 베팅 결정 & 파산 시 리바이
     if (_isHost) {
       _state.players.forEach(p => {
-        if (p.isBot) {
+        if (!_isDevMode && p.isBot) {
           if (p.coins < MIN_BET) {
             p.coins = 3000 + Math.floor(Math.random() * 3000);
           }
@@ -260,7 +265,9 @@ const BlackjackGame = (() => {
     const betArea = document.getElementById('bj-betting-area');
     if (!betArea) return;
 
-    const me = _state.players.find(p => String(p.id) === _myId);
+    const me = _isDevMode
+      ? (_state.players.find(p => String(p.id) === String(_devBetSelectedId)) || _state.players[0])
+      : _state.players.find(p => String(p.id) === _myId);
     if (!me) return;
 
     const isReady = me.status === 'ready';
@@ -270,14 +277,14 @@ const BlackjackGame = (() => {
     const maxAffordable = Math.floor(me.coins / BET_STEP) * BET_STEP;
 
     // 모든 참가자가 준비되었는지 확인 (호스트 게임 시작 버튼 활성화용)
-    const humanPlayers = _state.players.filter(p => !p.isBot);
-    const allHumansReady = humanPlayers.every(p => p.status === 'ready' || p.coins < MIN_BET);
+    const controllablePlayers = _isDevMode ? _state.players : _state.players.filter(p => !p.isBot);
+    const allHumansReady = controllablePlayers.every(p => p.status === 'ready' || p.coins < MIN_BET);
     const canStartGame = _isHost && allHumansReady && _state.players.some(p => p.bet >= MIN_BET);
 
     betArea.innerHTML = `
       <div class="bj-bet-setup">
         <div class="bj-bet-title">판돈 설정 · Round ${_state.round}</div>
-        <div class="bj-bet-my-coins">보유 코인: <strong>${me.coins.toLocaleString()}</strong></div>
+        <div class="bj-bet-my-coins">${_isDevMode ? `[${_escapeHtml(me.name)}] ` : ''}보유 코인: <strong>${me.coins.toLocaleString()}</strong></div>
 
         ${!hasEnoughCoins ? `
           <div class="bj-bet-warning">
@@ -306,10 +313,10 @@ const BlackjackGame = (() => {
 
         <div class="bj-bet-players-preview">
           ${_state.players.map(p => {
-            const isPMe = String(p.id) === _myId;
+            const isPMe = String(p.id) === (_isDevMode ? String(me.id) : _myId);
             const pReady = p.status === 'ready';
             return `
-              <div class="bj-bet-player-pill ${isPMe ? 'is-me' : ''} ${pReady ? 'ready' : ''}">
+              <div class="bj-bet-player-pill ${isPMe ? 'is-me' : ''} ${pReady ? 'ready' : ''} ${_isDevMode ? 'is-dev-selectable' : ''}" data-pid="${_escapeHtml(p.id)}">
                 <span class="bj-bpp-name">${_escapeHtml(p.name)}</span>
                 <span class="bj-bpp-bet">${p.bet.toLocaleString()}</span>
                 <span class="bj-bpp-status">${pReady ? '준비' : '대기'}</span>
@@ -337,6 +344,15 @@ const BlackjackGame = (() => {
     `;
 
     // 이벤트 리스너 연결
+    if (_isDevMode) {
+      betArea.querySelectorAll('.bj-bet-player-pill.is-dev-selectable').forEach(pill => {
+        pill.addEventListener('click', () => {
+          _devBetSelectedId = pill.dataset.pid;
+          _updateBettingUI();
+        });
+      });
+    }
+
     const minusBtn = document.getElementById('bj-bet-minus');
     const plusBtn = document.getElementById('bj-bet-plus');
     const confirmBtn = document.getElementById('bj-bet-confirm');
@@ -395,6 +411,10 @@ const BlackjackGame = (() => {
         } else {
           if (me.bet < MIN_BET && me.coins >= MIN_BET) me.bet = MIN_BET;
           me.status = 'ready';
+          if (_isDevMode) {
+            const nextPending = _state.players.find(p => p.status !== 'ready' && p.coins >= MIN_BET);
+            if (nextPending) _devBetSelectedId = String(nextPending.id);
+          }
         }
         _notifyBetChange(me);
         _updateBettingUI();
@@ -425,6 +445,7 @@ const BlackjackGame = (() => {
   }
 
   function _saveLocalCoins(newCoins) {
+    if (_isDevMode) return;
     localStorage.setItem('arcade_user_coins', String(newCoins));
     if (_context && typeof _context.updateCoins === 'function') {
       _context.updateCoins(newCoins);
@@ -654,12 +675,14 @@ const BlackjackGame = (() => {
     const me = _state.players.find(p => String(p.id) === _myId);
     if (!me || me.isBot) return;
 
-    _saveLocalCoins(me.coins);
+    if (!_isDevMode) {
+      _saveLocalCoins(me.coins);
 
-    if (typeof AppSupabase !== 'undefined') {
-      const user = AppSupabase.getCurrentUser && AppSupabase.getCurrentUser();
-      if (user && typeof AppSupabase.setCoins === 'function') {
-        AppSupabase.setCoins(user.id, me.coins).catch(() => {});
+      if (typeof AppSupabase !== 'undefined') {
+        const user = AppSupabase.getCurrentUser && AppSupabase.getCurrentUser();
+        if (user && typeof AppSupabase.setCoins === 'function') {
+          AppSupabase.setCoins(user.id, me.coins).catch(() => {});
+        }
       }
     }
 
@@ -742,6 +765,7 @@ const BlackjackGame = (() => {
           p.payout = 0;
           if (p.coins < MIN_BET) p.bet = 0;
           else if (p.bet > p.coins) p.bet = Math.floor(p.coins / BET_STEP) * BET_STEP;
+          else if (p.bet < MIN_BET) p.bet = Math.min(DEFAULT_BET, Math.floor(p.coins / BET_STEP) * BET_STEP);
         });
         _renderBettingPhase();
       }, 4500);
@@ -761,7 +785,7 @@ const BlackjackGame = (() => {
 
     _updateTurnLabel();
 
-    if (curPlayer.isBot && _isHost) {
+    if (!_isDevMode && curPlayer.isBot && _isHost) {
       const thinkDelay = 750 + Math.random() * 850;
       _botTimer = setTimeout(() => {
         _executeBotDecision(curPlayer);
@@ -894,7 +918,10 @@ const BlackjackGame = (() => {
         if (_pendingActionLock) return;
         const act = btn.dataset.act;
         if (_isHost) {
-          handleAction(act, _myId);
+          const actorId = _isDevMode
+            ? (_state.players[_state.currentTurnIdx]?.id || _myId)
+            : _myId;
+          handleAction(act, actorId);
         } else {
           _pendingActionLock = true;
           _updateActionControls();
@@ -986,7 +1013,7 @@ const BlackjackGame = (() => {
 
           // 점수 노출 로직: 내 점수는 항상 보이고, 상대방 점수는 결과 발표 때만 공개!
           const isResultPhase = _state.phase === 'result';
-          const shouldShowScore = isMe || isResultPhase;
+          const shouldShowScore = isMe || isResultPhase || (_isDevMode && isCurTurn);
 
           let scoreText = String(val);
           if (isSoft && val < 21 && _state.phase === 'playing' && p.status === 'playing') {
@@ -1065,7 +1092,7 @@ const BlackjackGame = (() => {
     _updateTurnLabel();
 
     // 호스트면 모든 클라이언트에게 상태 브로드캐스트
-    if (_isHost && typeof P2P !== 'undefined' && typeof P2P.send === 'function') {
+    if (_isHost && !_isDevMode && typeof P2P !== 'undefined' && typeof P2P.send === 'function') {
       P2P.send({
         type: 'blackjack_sync',
         state: _state
@@ -1078,7 +1105,7 @@ const BlackjackGame = (() => {
     if (!controls) return;
 
     const curPlayer = _state.players[_state.currentTurnIdx];
-    const isMyTurn = !_pendingActionLock && curPlayer && String(curPlayer.id) === _myId && curPlayer.status === 'playing' && _state.phase === 'playing';
+    const isMyTurn = !_pendingActionLock && curPlayer && (_isDevMode || String(curPlayer.id) === _myId) && curPlayer.status === 'playing' && _state.phase === 'playing';
 
     if (isMyTurn) {
       controls.classList.remove('controls-disabled');
@@ -1121,9 +1148,11 @@ const BlackjackGame = (() => {
 
     const isMyTurn = String(curPlayer.id) === _myId;
     if (turnLabelEl) {
-      turnLabelEl.className = 'turn-label ' + (isMyTurn ? 'my-turn' : 'opp-turn');
+      turnLabelEl.className = 'turn-label ' + ((_isDevMode || isMyTurn) ? 'my-turn' : 'opp-turn');
     }
-    turnTextEl.textContent = isMyTurn ? `내 차례 (${_turnTimeLeft}s)` : `${curPlayer.name} (${_turnTimeLeft}s)`;
+    turnTextEl.textContent = isMyTurn
+      ? `내 차례 (${_turnTimeLeft}s)`
+      : (_isDevMode ? `${curPlayer.name} 차례 (${_turnTimeLeft}s)` : `${curPlayer.name} (${_turnTimeLeft}s)`);
   }
 
   /* ═══════════════════════════════════════════════════════════════════

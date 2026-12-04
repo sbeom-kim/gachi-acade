@@ -98,6 +98,9 @@ const TileRummyGame = (() => {
   let _resizeTimer = null;
   let _resizeObserver = null;
   let _lastMinRackCols = MIN_RACK_COLS;
+  let _isDevMode = false;
+  let _devRacksByPlayer = {};
+  let _activeRackPlayerId = null;
 
   // 모바일 핀치 줌 & 확대 시 빈 공간 드래그 이동 상태
   let _tableZoom = MIN_TABLE_ZOOM;
@@ -1124,9 +1127,10 @@ const TileRummyGame = (() => {
     _onResult = onResult;
     _context = context || {};
     _myId = String(_context.myId || 'host');
-    _isHost = (typeof P2P !== 'undefined' && typeof P2P.isHost === 'function')
-      ? P2P.isHost()
-      : !!_context.isHost;
+    _isDevMode = !!_context.isDevMode;
+    _isHost = _isDevMode || !!_context.isHost || (typeof P2P !== 'undefined' && typeof P2P.isHost === 'function' && P2P.isHost());
+    _devRacksByPlayer = {};
+    _activeRackPlayerId = null;
 
     if (typeof P2P !== 'undefined' && typeof P2P.onMessage === 'function') {
       P2P.offMessage(_onP2PMessage);
@@ -1168,13 +1172,13 @@ const TileRummyGame = (() => {
 
     _state.players = rawPlayers.map(p => {
       let name = p.name || '플레이어';
-      if (p.isBot && (!p.name || p.name.startsWith('테스트봇') || p.name.startsWith('봇') || p.name.startsWith('Bot'))) {
+      if (!_isDevMode && p.isBot && (!p.name || p.name.startsWith('테스트봇') || p.name.startsWith('봇') || p.name.startsWith('Bot'))) {
         name = shuffledNicks[botNickIdx++ % shuffledNicks.length];
       }
       return {
         id: String(p.id),
         name,
-        isBot: !!p.isBot,
+        isBot: _isDevMode ? false : !!p.isBot,
         avatarIcon: p.avatarIcon || 'fa-solid fa-user',
         avatarColor: p.avatarColor || '#38a169',
         tiles: [],
@@ -1225,6 +1229,8 @@ const TileRummyGame = (() => {
   }
 
   function _setupInitialDeal() {
+    _devRacksByPlayer = {};
+    _activeRackPlayerId = null;
     const { map, deck } = _buildDeck();
     _state.allTilesMap = map;
     _state.deck = deck;
@@ -1261,12 +1267,15 @@ const TileRummyGame = (() => {
   }
 
   function _getMyPlayer() {
+    if (_isDevMode) {
+      return _state.players[_state.currentTurnIdx] || _state.players.find(p => String(p.id) === _myId) || _state.players[0];
+    }
     return _state.players.find(p => String(p.id) === _myId) || _state.players[0];
   }
 
   function _isMyTurn() {
     const cur = _state.players[_state.currentTurnIdx];
-    return !_pendingActionLock && _state.phase === 'playing' && !!cur && String(cur.id) === _myId;
+    return !_pendingActionLock && _state.phase === 'playing' && !!cur && (_isDevMode || String(cur.id) === _myId);
   }
 
   /* ═══════════════════════════════════════════════════════════════════
@@ -1436,7 +1445,7 @@ const TileRummyGame = (() => {
   }
 
   function _broadcastLiveTable(sfxKind = 'drop', movedTileIds = []) {
-    if (typeof P2P !== 'undefined' && typeof P2P.send === 'function') {
+    if (!_isDevMode && typeof P2P !== 'undefined' && typeof P2P.send === 'function') {
       P2P.send({
         type: 'tilerummy_live',
         actorId: _myId,
@@ -1448,7 +1457,7 @@ const TileRummyGame = (() => {
   }
 
   function _broadcastLiveHover(tiles, r, c) {
-    if (typeof P2P === 'undefined' || typeof P2P.send !== 'function') return;
+    if (_isDevMode || typeof P2P === 'undefined' || typeof P2P.send !== 'function') return;
     if (!tiles || tiles.length === 0) {
       if (_lastHoverKey !== '') {
         _lastHoverKey = '';
@@ -1500,7 +1509,7 @@ const TileRummyGame = (() => {
     _lastWarnSec = -1;
     _updateTurnHud();
 
-    if (curPlayer.isBot && _isHost) {
+    if (!_isDevMode && curPlayer.isBot && _isHost) {
       const delay = 900 + Math.random() * 800;
       _botTimer = setTimeout(() => _executeBotTurn(curPlayer), delay);
     }
@@ -1512,7 +1521,7 @@ const TileRummyGame = (() => {
       }
       const remMs = Math.max(0, _turnDeadlineMs - Date.now());
       const nextLeft = Math.max(0, Math.ceil(remMs / 1000));
-      const isMine = String(curPlayer.id) === _myId;
+      const isMine = _isDevMode || String(curPlayer.id) === _myId;
 
       if (nextLeft !== _turnTimeLeft) {
         _turnTimeLeft = nextLeft;
@@ -1529,9 +1538,10 @@ const TileRummyGame = (() => {
 
       if (nextLeft <= 0) {
         clearInterval(_turnTimer);
-        if (curPlayer.isBot) return;
+        if (!_isDevMode && curPlayer.isBot) return;
         const dirty = _undoStack.length > 0;
         if (_isHost) {
+          _cleanupPointerDrag();
           _handleAction({ action: 'timeout_penalty', penaltyCount: dirty ? 3 : 1 }, curPlayer.id);
         } else if (String(curPlayer.id) === _myId) {
           _cleanupPointerDrag();
@@ -1844,6 +1854,35 @@ const TileRummyGame = (() => {
   function _ensureTurnDraftBase(forceSortRack = false) {
     const me = _getMyPlayer();
     if (!me) return;
+
+    if (_isDevMode) {
+      const nextPid = String(me.id);
+      if (_activeRackPlayerId !== nextPid) {
+        if (_activeRackPlayerId !== null) {
+          _devRacksByPlayer[_activeRackPlayerId] = {
+            rackGrid: _cloneGrid(_rackGrid),
+            rackCols: _rackCols,
+            sortMode: _rackSortMode
+          };
+        }
+        _cleanupPointerDrag();
+        _activeRackPlayerId = nextPid;
+        const saved = _devRacksByPlayer[nextPid];
+        if (saved) {
+          _rackGrid = _cloneGrid(saved.rackGrid);
+          _rackCols = saved.rackCols || _getMinRackCols();
+          _rackSortMode = saved.sortMode || 'color';
+          _updateSortButtons();
+        } else {
+          _rackGrid = {};
+          _rackCols = _getMinRackCols();
+          _rackSortMode = 'color';
+          _updateSortButtons();
+          forceSortRack = true;
+        }
+        _draftBaseSeq = -1;
+      }
+    }
 
     if (_draftBaseSeq !== _state.eventSeq) {
       _draftBaseSeq = _state.eventSeq;
@@ -2644,6 +2683,7 @@ const TileRummyGame = (() => {
           <div class="tr-my-rack-card" id="tr-my-rack-card">
             <div class="tr-rack-toolbar" id="tr-rack-toolbar">
               <div class="tr-rack-tools-left">
+                ${_isDevMode ? '<span class="tr-dev-owner" id="tr-dev-owner"></span>' : ''}
                 <button type="button" class="tr-sort-btn active" id="btn-tr-sort-color" title="색상·연속별 2열 정렬">123</button>
                 <button type="button" class="tr-sort-btn" id="btn-tr-sort-num" title="숫자별 2열 정렬">777</button>
               </div>
@@ -2800,7 +2840,7 @@ const TileRummyGame = (() => {
       const turnKey = `${_state.eventSeq}:${curPlayer.id}`;
       if (turnKey !== _lastNotifiedTurnKey) {
         _lastNotifiedTurnKey = turnKey;
-        if (String(curPlayer.id) === _myId && window.Sound && typeof Sound.playTurnNotify === 'function') {
+        if ((_isDevMode || String(curPlayer.id) === _myId) && window.Sound && typeof Sound.playTurnNotify === 'function') {
           const evType = _state.lastEvent && _state.lastEvent.type;
           const delayMs = (isNewEv && evType && evType !== 'deal') ? 190 : 60;
           clearTimeout(_endTimer);
@@ -2830,14 +2870,14 @@ const TileRummyGame = (() => {
       _playedEventSeq = _state.eventSeq;
     }
 
-    if (_isHost && typeof P2P !== 'undefined' && typeof P2P.send === 'function') {
+    if (_isHost && !_isDevMode && typeof P2P !== 'undefined' && typeof P2P.send === 'function') {
       P2P.send({ type: 'tilerummy_sync', state: _state });
     }
   }
 
   function _playSyncedEventSfx(ev) {
     if (!ev || !window.Sound) return;
-    const isRemote = ev.actorId && String(ev.actorId) !== _myId;
+    const isRemote = _isDevMode ? false : (ev.actorId && String(ev.actorId) !== _myId);
     if (ev.type === 'deal') {
       if (typeof Sound.playTileSort === 'function') Sound.playTileSort();
     } else if (ev.type === 'first_meld' || ev.type === 'commit') {
@@ -2876,11 +2916,12 @@ const TileRummyGame = (() => {
     const bar = document.getElementById('tr-players-bar');
     if (!bar) return;
     const curPlayer = _state.players[_state.currentTurnIdx];
+    const viewPlayer = _getMyPlayer();
     const myTurn = _isMyTurn();
 
     bar.innerHTML = _state.players.map(p => {
       const isTurn = _state.phase === 'playing' && curPlayer && String(curPlayer.id) === String(p.id);
-      const isMe = String(p.id) === _myId;
+      const isMe = viewPlayer && String(p.id) === String(viewPlayer.id);
       const isWin = _state.winnerId && String(_state.winnerId) === String(p.id);
       let tileCount = p.tiles.length;
       if (isMe && myTurn) {
@@ -3141,6 +3182,13 @@ const TileRummyGame = (() => {
   }
 
   function _renderRackGrid() {
+    if (_isDevMode) {
+      const ownerEl = document.getElementById('tr-dev-owner');
+      const viewPlayer = _getMyPlayer();
+      if (ownerEl && viewPlayer) {
+        ownerEl.textContent = (String(viewPlayer.id) === _myId) ? '내 랙' : `${viewPlayer.name}`;
+      }
+    }
     const rackEl = document.getElementById('tr-rack-grid');
     if (!rackEl) return;
 
@@ -3276,7 +3324,8 @@ const TileRummyGame = (() => {
     const timerFill = document.getElementById('tr-timer-fill');
 
     const curPlayer = _state.players[_state.currentTurnIdx];
-    const isMine = curPlayer && String(curPlayer.id) === _myId;
+    const isMine = curPlayer && (_isDevMode || String(curPlayer.id) === _myId);
+    const isActualMe = curPlayer && String(curPlayer.id) === _myId;
 
     if (deckPill) {
       deckPill.textContent = `타일 ${_state.deck.length}`;
@@ -3299,7 +3348,9 @@ const TileRummyGame = (() => {
     if (turnLabel) {
       turnLabel.className = `turn-label ${isMine ? 'my-turn' : 'opp-turn'}${isUrgent ? ' is-time-urgent' : ''}`;
     }
-    turnText.textContent = isMine ? `내 턴 ${_turnTimeLeft}초` : `${curPlayer.name} ${_turnTimeLeft}초`;
+    turnText.textContent = isActualMe
+      ? `내 턴 ${_turnTimeLeft}초`
+      : (_isDevMode ? `${curPlayer.name} 턴 ${_turnTimeLeft}초` : `${curPlayer.name} ${_turnTimeLeft}초`);
 
     if (timerFill) {
       const totalMs = TURN_SECONDS * 1000;
@@ -3314,7 +3365,10 @@ const TileRummyGame = (() => {
 
   function _dispatchAction(payload) {
     if (_isHost) {
-      _handleAction(payload, _myId);
+      const actorId = _isDevMode
+        ? (_state.players[_state.currentTurnIdx]?.id || _myId)
+        : _myId;
+      _handleAction(payload, actorId);
     } else if (typeof P2P !== 'undefined' && typeof P2P.send === 'function') {
       _pendingActionLock = true;
       _renderActionControls();

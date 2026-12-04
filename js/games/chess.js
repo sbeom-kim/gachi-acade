@@ -51,7 +51,7 @@ const ChessGame = (() => {
   function init(container, onResult, context) {
     _container = container;
     _onResult = onResult;
-    _context = context;
+    _context = context || {};
 
     const ChessConstructor = (typeof Chess === 'function') ? Chess : window.Chess;
     if (!ChessConstructor) {
@@ -272,6 +272,8 @@ const ChessGame = (() => {
     if (gameOver) return;
 
     const isDev = !!(_context && _context.isDevMode);
+    const isSpectator = !isDev && !!(_context && _context.isSpectator);
+    if (isSpectator) return;
     const isMyTurn = isDev || (chess.turn() === myColor);
     if (!isMyTurn) return;
 
@@ -320,14 +322,16 @@ const ChessGame = (() => {
     }
 
     // P2P 패킷 브로드캐스트 (남은 체스 시계 시간 포함)
-    P2P.send({
-      type: 'chess_move',
-      from: from,
-      to: to,
-      promotion: promotion,
-      whiteTime: whiteTime,
-      blackTime: blackTime
-    });
+    if (!(_context && _context.isDevMode)) {
+      P2P.send({
+        type: 'chess_move',
+        from: from,
+        to: to,
+        promotion: promotion,
+        whiteTime: whiteTime,
+        blackTime: blackTime
+      });
+    }
 
     _renderBoard();
     _updateUI();
@@ -338,9 +342,10 @@ const ChessGame = (() => {
     const modal = document.getElementById('chess-promotion-modal');
     if (!modal) return;
 
+    const promoColor = chess.turn();
     ['q', 'r', 'b', 'n'].forEach(p => {
       const el = document.getElementById(`promo-${p}`);
-      if (el) el.innerHTML = PIECE_SVGS[myColor][p];
+      if (el) el.innerHTML = PIECE_SVGS[promoColor][p];
     });
 
     modal.classList.remove('hidden');
@@ -349,6 +354,10 @@ const ChessGame = (() => {
   function _selectPromotion(piece) {
     const modal = document.getElementById('chess-promotion-modal');
     if (modal) modal.classList.add('hidden');
+    if (gameOver) {
+      pendingPromotion = null;
+      return;
+    }
 
     if (pendingPromotion) {
       const { from, to } = pendingPromotion;
@@ -432,6 +441,9 @@ const ChessGame = (() => {
   function _finishGame(iWon, reason) {
     if (gameOver) return;
     gameOver = true;
+    pendingPromotion = null;
+    const promoModal = document.getElementById('chess-promotion-modal');
+    if (promoModal) promoModal.classList.add('hidden');
     _stopTimer();
 
     if (typeof Sound !== 'undefined') {
@@ -452,8 +464,11 @@ const ChessGame = (() => {
 
   function _resign(isLocal) {
     if (isLocal) {
-      P2P.send({ type: 'chess_resign', resignerColor: myColor });
-      _finishGame(false, '기권하여 패배했습니다.');
+      const isDev = !!(_context && _context.isDevMode);
+      const resignerColor = isDev ? chess.turn() : myColor;
+      if (!isDev) P2P.send({ type: 'chess_resign', resignerColor });
+      const iWon = (resignerColor !== myColor);
+      _finishGame(iWon, iWon ? '상대방이 기권하여 승리했습니다!' : '기권하여 패배했습니다.');
     }
   }
 
@@ -463,23 +478,33 @@ const ChessGame = (() => {
     const statusBadge = document.getElementById('chess-status-badge');
     const statusText = document.getElementById('chess-status-text');
 
+    const isDev = !!(_context && _context.isDevMode);
     const turn = chess.turn(); // 'w' or 'b'
     const isMyTurn = (turn === myColor);
+    const colorLabel = (turn === 'w') ? '백' : '흑';
+    const players = (_context && _context.players) || [];
+    const turnPlayerName = (turn === 'w') ? (players[0]?.name || '백') : (players[1]?.name || '흑');
 
     if (window.App && typeof window.App.updateInGameTurn === 'function') {
       window.App.updateInGameTurn(turn);
     }
 
     if (label) {
-      label.className = 'turn-label ' + (isMyTurn ? 'my-turn' : 'opp-turn');
+      label.className = 'turn-label ' + ((isDev || isMyTurn) ? 'my-turn' : 'opp-turn');
     }
     if (text) {
-      text.textContent = isMyTurn ? '내 턴' : '상대 턴';
+      text.textContent = isDev
+        ? `${isMyTurn ? '내' : turnPlayerName} 턴 (${colorLabel})`
+        : (isMyTurn ? '내 턴' : '상대 턴');
     }
 
     if (chess.in_check() && !chess.in_checkmate()) {
       if (statusBadge) statusBadge.classList.remove('hidden');
-      if (statusText) statusText.textContent = isMyTurn ? '내 킹이 체크당했습니다!' : '상대방 킹 체크!';
+      if (statusText) {
+        statusText.textContent = isDev
+          ? `${colorLabel} 킹 체크!`
+          : (isMyTurn ? '내 킹이 체크당했습니다!' : '상대방 킹 체크!');
+      }
     } else {
       if (statusBadge) statusBadge.classList.add('hidden');
     }

@@ -52,7 +52,8 @@ const QuoridorGame = (() => {
     currentMode = 'move';
     hoveredWall = null;
 
-    const isSpectator = !!(_context && _context.isSpectator);
+    const isDev = !!(_context && _context.isDevMode);
+    const isSpectator = !isDev && !!(_context && _context.isSpectator);
     const players = _context.players || [];
     const myId = _context.myId;
     if (isSpectator) {
@@ -102,7 +103,7 @@ const QuoridorGame = (() => {
           </div>
           <div class="quoridor-header-actions game-hud-group">
             <div class="qd-goal-hint game-hud-pill is-accent" id="qd-walls-pill">
-              벽 개수 <b id="qd-my-walls-count">${myPlayerIdx >= 0 ? wallsLeft[myPlayerIdx] : '-'}</b>
+              벽 개수 <b id="qd-my-walls-count">${(_context && _context.isDevMode) ? wallsLeft[currentTurn] : (myPlayerIdx >= 0 ? wallsLeft[myPlayerIdx] : '-')}</b>
             </div>
             <button type="button" class="btn-game-resign" id="btn-qd-resign" title="대국 기권">
               <i class="fa-regular fa-flag"></i>
@@ -141,8 +142,10 @@ const QuoridorGame = (() => {
     _container.querySelectorAll('.qd-tool-btn').forEach(btn => {
       btn.addEventListener('click', () => {
         if (!_isMyTurn() || gameOver) return;
+        const isDev = !!(_context && _context.isDevMode);
+        const activePlayer = isDev ? currentTurn : myPlayerIdx;
         const mode = btn.dataset.mode;
-        if ((mode === 'wall-h' || mode === 'wall-v') && wallsLeft[myPlayerIdx] <= 0) {
+        if ((mode === 'wall-h' || mode === 'wall-v') && (activePlayer < 0 || wallsLeft[activePlayer] <= 0)) {
           _showNotice('남은 벽이 없습니다!', true);
           if (typeof Sound !== 'undefined') Sound.playError();
           return;
@@ -245,6 +248,7 @@ const QuoridorGame = (() => {
     const coords = _getSnappedWallCoords(clientX, clientY);
     if (!coords) return;
 
+    if (e.type === 'touchend' && e.cancelable) e.preventDefault();
     _handleWallClick(coords.row, coords.col);
   }
 
@@ -268,8 +272,8 @@ const QuoridorGame = (() => {
         cell.dataset.row = r;
         cell.dataset.col = c;
 
-        if (myPlayerIdx === 0 && r === 0) cell.classList.add('goal-p0');
-        if (myPlayerIdx === 1 && r === 8) cell.classList.add('goal-p1');
+        if (activePlayer === 0 && r === 0) cell.classList.add('goal-p0');
+        if (activePlayer === 1 && r === 8) cell.classList.add('goal-p1');
 
         if (pawns[0].row === r && pawns[0].col === c) {
           const pawn0 = document.createElement('div');
@@ -361,17 +365,22 @@ const QuoridorGame = (() => {
 
     if (typeof Sound !== 'undefined') Sound.playStone();
 
-    P2P.send({
-      type: 'quoridor_move',
-      action: 'pawn',
-      playerIdx: activePlayer,
-      row: row,
-      col: col
-    });
+    if (!isDev) {
+      P2P.send({
+        type: 'quoridor_move',
+        action: 'pawn',
+        playerIdx: activePlayer,
+        row: row,
+        col: col
+      });
+    }
 
     _checkWinCondition();
     if (!gameOver) {
       _nextTurn();
+    } else {
+      _renderBoard();
+      _updateUI();
     }
   }
 
@@ -403,14 +412,16 @@ const QuoridorGame = (() => {
 
     if (typeof Sound !== 'undefined') Sound.playApplePop();
 
-    P2P.send({
-      type: 'quoridor_move',
-      action: 'wall',
-      playerIdx: activePlayer,
-      wallType: type,
-      row: row,
-      col: col
-    });
+    if (!isDev) {
+      P2P.send({
+        type: 'quoridor_move',
+        action: 'wall',
+        playerIdx: activePlayer,
+        wallType: type,
+        row: row,
+        col: col
+      });
+    }
 
     _setMode('move');
     _nextTurn();
@@ -606,8 +617,12 @@ const QuoridorGame = (() => {
 
   function _resign(isLocal) {
     if (isLocal) {
-      P2P.send({ type: 'quoridor_resign', resignerIdx: myPlayerIdx });
-      _endGame(1 - myPlayerIdx, '기권하여 패배했습니다.');
+      const isDev = !!(_context && _context.isDevMode);
+      const resignerIdx = isDev ? currentTurn : myPlayerIdx;
+      if (!isDev) P2P.send({ type: 'quoridor_resign', resignerIdx });
+      const winnerIdx = 1 - resignerIdx;
+      const iWon = (winnerIdx === myPlayerIdx);
+      _endGame(winnerIdx, iWon ? '상대방이 기권하여 승리했습니다!' : '기권하여 패배했습니다.');
     }
   }
 
@@ -622,16 +637,25 @@ const QuoridorGame = (() => {
     const text = document.getElementById('qd-turn-text');
     const myWallCount = document.getElementById('qd-my-walls-count');
 
-    const isMine = _isMyTurn();
+    const isDev = !!(_context && _context.isDevMode);
+    const activePlayer = isDev ? currentTurn : myPlayerIdx;
+    const isMySideTurn = (myPlayerIdx >= 0 && currentTurn === myPlayerIdx);
+    const players = (_context && _context.players) || [];
+    const turnName = (players[currentTurn] && players[currentTurn].name) || (currentTurn === 0 ? '파랑' : '빨강');
+    const sideLabel = (currentTurn === 0) ? '파랑' : '빨강';
 
     if (window.App && typeof window.App.updateInGameTurn === 'function') {
       window.App.updateInGameTurn(currentTurn);
     }
 
-    if (label) label.className = 'turn-label ' + (isMine ? 'my-turn' : 'opp-turn');
-    if (text) text.textContent = isMine ? '내 턴' : '상대 턴';
+    if (label) label.className = 'turn-label ' + ((isDev || isMySideTurn) ? 'my-turn' : 'opp-turn');
+    if (text) {
+      text.textContent = isDev
+        ? `${isMySideTurn ? '내' : turnName} 턴 (${sideLabel})`
+        : (myPlayerIdx < 0 ? `${turnName} 턴` : (isMySideTurn ? '내 턴' : '상대 턴'));
+    }
 
-    if (myWallCount) myWallCount.textContent = myPlayerIdx >= 0 ? wallsLeft[myPlayerIdx] : '-';
+    if (myWallCount) myWallCount.textContent = activePlayer >= 0 ? wallsLeft[activePlayer] : '-';
   }
 
   function _showNotice(msg, isError = false) {
@@ -661,6 +685,9 @@ const QuoridorGame = (() => {
         _checkWinCondition();
         if (!gameOver) {
           currentTurn = 1 - playerIdx;
+          _renderBoard();
+          _updateUI();
+        } else {
           _renderBoard();
           _updateUI();
         }

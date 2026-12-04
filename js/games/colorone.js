@@ -74,6 +74,9 @@ const ColorOneGame = (() => {
   let _cleanupDragListeners = null;
   let _resizeObserver = null;
   let _resizeTimer = null;
+  let _isDevMode = false;
+  let _lastViewedHandPlayerId = null;
+  let _botUnoCatchTimer = null;
 
   function _bumpTurnTimerFields(sec = TURN_SECONDS) {
     _state.turnTimerSeq = (_state.turnTimerSeq || 0) + 1;
@@ -228,9 +231,11 @@ const ColorOneGame = (() => {
     _onResult = onResult;
     _context = context || {};
     _myId = String(_context.myId || 'host');
-    _isHost = (typeof P2P !== 'undefined' && typeof P2P.isHost === 'function')
-      ? P2P.isHost()
-      : !!_context.isHost;
+    _isDevMode = !!_context.isDevMode;
+    _isHost = _isDevMode || !!_context.isHost || (typeof P2P !== 'undefined' && typeof P2P.isHost === 'function' && P2P.isHost());
+    _lastViewedHandPlayerId = null;
+    clearTimeout(_botUnoCatchTimer);
+    _botUnoCatchTimer = null;
 
     if (typeof P2P !== 'undefined' && typeof P2P.onMessage === 'function') {
       P2P.offMessage(_onP2PMessage);
@@ -270,6 +275,8 @@ const ColorOneGame = (() => {
   function destroy() {
     clearInterval(_turnTimer);
     clearTimeout(_botTimer);
+    clearTimeout(_botUnoCatchTimer);
+    _botUnoCatchTimer = null;
     clearTimeout(_endTimer);
     _endResultScheduled = false;
     clearTimeout(_turnChimeTimer);
@@ -326,7 +333,7 @@ const ColorOneGame = (() => {
       return {
         id: String(p.id),
         name: p.name || '플레이어',
-        isBot: !!p.isBot,
+        isBot: _isDevMode ? false : !!p.isBot,
         hand: _sortHandIds(dealt),
         unoSafe: false,
         eliminated: false
@@ -392,12 +399,15 @@ const ColorOneGame = (() => {
      3. 호스트 권위 액션 처리
      ═══════════════════════════════════════════════════════════════════ */
   function _getMyPlayer() {
+    if (_isDevMode) {
+      return _state.players[_state.currentTurnIdx] || _state.players.find(p => String(p.id) === _myId) || null;
+    }
     return _state.players.find(p => String(p.id) === _myId) || null;
   }
 
   function _isMyTurn() {
     const cur = _state.players[_state.currentTurnIdx];
-    return _state.phase !== 'gameover' && cur && String(cur.id) === _myId;
+    return _state.phase !== 'gameover' && !!cur && (_isDevMode || String(cur.id) === _myId);
   }
 
   function _handleAction(payload, actorId) {
@@ -602,6 +612,7 @@ const ColorOneGame = (() => {
   }
 
   function _advanceTurnFrom(fromIdx, steps = 1) {
+    _closeColorModal();
     _state.drawnCardId = null;
     _state.phase = 'play';
     _state.currentTurnIdx = _nextAliveIdx(fromIdx, steps);
@@ -659,6 +670,8 @@ const ColorOneGame = (() => {
   function _startTurnTimer(initialSec = TURN_SECONDS) {
     clearInterval(_turnTimer);
     clearTimeout(_botTimer);
+    clearTimeout(_botUnoCatchTimer);
+    _botUnoCatchTimer = null;
     if (_state.phase === 'gameover') return;
 
     const curPlayer = _state.players[_state.currentTurnIdx];
@@ -672,11 +685,11 @@ const ColorOneGame = (() => {
     _updateTurnHud();
 
     // 호스트: 다른 봇이 "원!" 미선언 플레이어를 가끔 잡아내도록 스마트 반응
-    if (_isHost) {
+    if (_isHost && !_isDevMode) {
       _scheduleBotUnoCatchCheck();
     }
 
-    if (curPlayer.isBot && _isHost) {
+    if (!_isDevMode && curPlayer.isBot && _isHost) {
       const thinkDelay = 800 + Math.random() * 800;
       _botTimer = setTimeout(() => _executeBotTurn(curPlayer), thinkDelay);
     }
@@ -710,6 +723,7 @@ const ColorOneGame = (() => {
 
   function _onTurnTimeout(curPlayer) {
     if (!_isHost || _state.phase === 'gameover' || !curPlayer) return;
+    _closeColorModal();
     if (_state.phase === 'choose_start_color') {
       _handleAction({ action: 'choose_start_color', color: _pickDominantColor(curPlayer.hand) }, curPlayer.id);
     } else if (_state.phase === 'drawn_playable') {
@@ -729,6 +743,7 @@ const ColorOneGame = (() => {
   }
 
   function _scheduleBotUnoCatchCheck() {
+    if (_isDevMode) return;
     const bots = _state.players.filter(p => p.isBot && !p.eliminated);
     if (bots.length === 0) return;
     const vulnerable = _state.players.find(p => !p.eliminated && p.hand.length === 1 && !p.unoSafe);
@@ -736,7 +751,9 @@ const ColorOneGame = (() => {
     const catcher = bots.find(b => String(b.id) !== String(vulnerable.id));
     if (!catcher) return;
     // 봇도 인간 플레이어에게 반격 기회를 주면서 일정 시간 후(1.4~2.2초) 적발
-    setTimeout(() => {
+    clearTimeout(_botUnoCatchTimer);
+    _botUnoCatchTimer = setTimeout(() => {
+      _botUnoCatchTimer = null;
       if (_state.phase !== 'gameover' && vulnerable.hand.length === 1 && !vulnerable.unoSafe) {
         _handleAction({ action: 'catch_uno', targetId: vulnerable.id }, catcher.id);
       }
@@ -885,7 +902,7 @@ const ColorOneGame = (() => {
             <div class="co-hand-header">
               <span class="co-hand-title">
                 <i class="fa-solid fa-hand-sparkles"></i>
-                <span>내 카드 (<strong id="co-my-count">0</strong>장)</span>
+                <span><span id="co-hand-owner-label">내 카드</span> (<strong id="co-my-count">0</strong>장)</span>
                 <span class="co-uno-safe-tag hidden" id="co-my-uno-tag">원! 완료</span>
               </span>
               <div class="co-hand-tools">
@@ -955,7 +972,7 @@ const ColorOneGame = (() => {
         const handRowEl = document.getElementById('co-hand-row');
         _triggerClassAnim(handRowEl, 'is-anim-sort');
         if (_isHost) {
-          _handleAction({ action: 'sort_hand' }, _myId);
+          _dispatchAction({ action: 'sort_hand' });
         } else {
           me.hand = _sortHandIds(me.hand);
           _renderHand();
@@ -1310,7 +1327,7 @@ const ColorOneGame = (() => {
       const turnKey = `${_state.eventSeq}:${curPlayer.id}`;
       if (turnKey !== _lastNotifiedTurnKey) {
         _lastNotifiedTurnKey = turnKey;
-        if (String(curPlayer.id) === _myId && window.Sound && typeof Sound.playTurnNotify === 'function') {
+        if ((_isDevMode || String(curPlayer.id) === _myId) && window.Sound && typeof Sound.playTurnNotify === 'function') {
           const delayMs = isNewEv ? 170 : 60;
           clearTimeout(_turnChimeTimer);
           _turnChimeTimer = setTimeout(() => {
@@ -1333,7 +1350,7 @@ const ColorOneGame = (() => {
       _playedEventSeq = _state.eventSeq;
     }
 
-    if (_isHost && typeof P2P !== 'undefined' && typeof P2P.send === 'function') {
+    if (_isHost && !_isDevMode && typeof P2P !== 'undefined' && typeof P2P.send === 'function') {
       P2P.send({ type: 'colorone_sync', state: _state });
     }
   }
@@ -1372,7 +1389,7 @@ const ColorOneGame = (() => {
       _triggerClassAnim(document.getElementById('co-active-color-pill'), 'is-anim-pop');
     } else if (ev.type === 'draw' || ev.type === 'draw_penalty') {
       _triggerClassAnim(document.getElementById('btn-co-draw'), 'is-anim-deck-pop');
-      if (ev.type === 'draw_penalty' && ev.actorId && String(ev.actorId) === _myId) {
+      if (ev.type === 'draw_penalty' && ev.actorId && String(ev.actorId) === String(_getMyPlayer()?.id || _myId)) {
         _triggerClassAnim(document.getElementById('co-my-hand-card'), 'is-anim-impact');
       }
     } else if (ev.type === 'deal') {
@@ -1383,7 +1400,7 @@ const ColorOneGame = (() => {
 
   function _playSyncedSfx(ev) {
     if (!ev || !window.Sound) return;
-    const isRemote = ev.actorId && String(ev.actorId) !== _myId;
+    const isRemote = _isDevMode ? false : (ev.actorId && String(ev.actorId) !== _myId);
     if (ev.type === 'deal') {
       if (typeof Sound.playCardDeal === 'function') Sound.playCardDeal();
       else if (typeof Sound.playTileSort === 'function') Sound.playTileSort();
@@ -1397,7 +1414,7 @@ const ColorOneGame = (() => {
       if (ev.color && typeof Sound.playColorPick === 'function') {
         _scheduleSfxTimeout(() => Sound.playColorPick(ev.color), 140);
       }
-      if (ev.dangerId && String(ev.dangerId) !== _myId && typeof Sound.playUnoDanger === 'function') {
+      if (ev.dangerId && (_isDevMode || String(ev.dangerId) !== _myId) && typeof Sound.playUnoDanger === 'function') {
         _scheduleSfxTimeout(() => Sound.playUnoDanger(), 240);
       }
     } else if (ev.type === 'draw_penalty') {
@@ -1432,7 +1449,8 @@ const ColorOneGame = (() => {
     const grid = document.getElementById('co-opponents-grid');
     if (!grid) return;
 
-    const myIdx = _state.players.findIndex(p => String(p.id) === _myId);
+    const viewPlayer = _getMyPlayer();
+    const myIdx = viewPlayer ? _state.players.findIndex(p => String(p.id) === String(viewPlayer.id)) : -1;
     const ordered = [];
     const total = _state.players.length;
     if (myIdx >= 0) {
@@ -1558,7 +1576,7 @@ const ColorOneGame = (() => {
 
       // 4) 다른 플레이어의 "원" 미선언 적발 버튼 (+2)
       const catchTarget = me
-        ? _state.players.find(p => String(p.id) !== _myId && !p.eliminated && p.hand.length === 1 && !p.unoSafe)
+        ? _state.players.find(p => String(p.id) !== String(me.id) && !p.eliminated && p.hand.length === 1 && !p.unoSafe)
         : null;
       if (catchTarget && _state.phase !== 'gameover') {
         btns.push(`
@@ -1566,6 +1584,13 @@ const ColorOneGame = (() => {
             <i class="fa-solid fa-hand-point-up"></i> ${_escapeHtml(catchTarget.name)} 원 미선언 잡기! (+2)
           </button>
         `);
+        if (_isDevMode) {
+          btns.push(`
+            <button type="button" class="co-act-btn is-uno-shout co-dev-late-uno-btn" id="btn-co-dev-late-uno" data-tid="${_escapeHtml(catchTarget.id)}">
+              <i class="fa-solid fa-bullhorn"></i> ${_escapeHtml(catchTarget.name)} 원! 외치기
+            </button>
+          `);
+        }
       }
 
       actionBar.innerHTML = btns.join('');
@@ -1598,6 +1623,13 @@ const ColorOneGame = (() => {
         else if (window.Sound && typeof Sound.playBomb === 'function') Sound.playBomb();
         _dispatchAction({ action: 'catch_uno', targetId: catchBtn.dataset.tid });
       });
+
+      const lateUnoBtn = document.getElementById('btn-co-dev-late-uno');
+      if (lateUnoBtn) lateUnoBtn.addEventListener('click', () => {
+        if (window.Sound && typeof Sound.playUnoShout === 'function') Sound.playUnoShout();
+        else if (window.Sound && typeof Sound.playComboAnnouncement === 'function') Sound.playComboAnnouncement(2);
+        _dispatchAction({ action: 'call_uno' }, lateUnoBtn.dataset.tid);
+      });
     }
 
     if (goBar) {
@@ -1623,6 +1655,10 @@ const ColorOneGame = (() => {
     if (!handRow) return;
 
     const me = _getMyPlayer();
+    const ownerLabel = document.getElementById('co-hand-owner-label');
+    if (ownerLabel && me) {
+      ownerLabel.textContent = (String(me.id) === _myId) ? '내 카드' : `${me.name}의 카드`;
+    }
     const handIds = me ? me.hand : [];
     if (countEl) countEl.textContent = String(handIds.length);
     if (unoTag) unoTag.classList.toggle('hidden', !(me && me.unoSafe && handIds.length <= 2));
@@ -1632,10 +1668,17 @@ const ColorOneGame = (() => {
       return;
     }
 
+    const meIdStr = String(me.id);
+    const playerSwitched = (_lastViewedHandPlayerId !== meIdStr);
+    if (playerSwitched) {
+      _lastViewedHandPlayerId = meIdStr;
+      _pendingWildCardId = null;
+    }
+
     const newlyDrawnSet = new Set();
     if (activeEv && Array.isArray(activeEv.drawnIds)) {
       const targetActor = activeEv.caughtId ? String(activeEv.caughtId) : String(activeEv.actorId || '');
-      if (targetActor === _myId) {
+      if (targetActor === meIdStr) {
         activeEv.drawnIds.forEach(id => newlyDrawnSet.add(id));
       }
     }
@@ -1669,7 +1712,7 @@ const ColorOneGame = (() => {
 
     if (handScroll && typeof handScroll.scrollLeft === 'number' && layout) {
       let targetIdx = _centerCardIdx;
-      if (!_hasInitCentered || (activeEv && activeEv.type === 'deal')) {
+      if (!_hasInitCentered || (activeEv && activeEv.type === 'deal') || (playerSwitched && newlyDrawnSet.size === 0)) {
         targetIdx = Math.floor(Math.max(0, handIds.length - 1) / 2);
         _hasInitCentered = true;
       } else if (newlyDrawnSet.size > 0) {
@@ -1915,7 +1958,8 @@ const ColorOneGame = (() => {
 
     if (!turnText) return;
     const curPlayer = _state.players[_state.currentTurnIdx];
-    const isMine = curPlayer && String(curPlayer.id) === _myId;
+    const isMine = curPlayer && (_isDevMode || String(curPlayer.id) === _myId);
+    const isActualMe = curPlayer && String(curPlayer.id) === _myId;
 
     if (_state.phase === 'gameover') {
       if (turnLabel) turnLabel.className = 'turn-label';
@@ -1933,7 +1977,9 @@ const ColorOneGame = (() => {
     if (turnLabel) {
       turnLabel.className = `turn-label ${isMine ? 'my-turn' : 'opp-turn'}${isUrgent ? ' is-time-urgent' : ''}`;
     }
-    turnText.textContent = isMine ? `내 턴 ${_turnTimeLeft}초` : `${curPlayer.name} ${_turnTimeLeft}초`;
+    turnText.textContent = isActualMe
+      ? `내 턴 ${_turnTimeLeft}초`
+      : (_isDevMode ? `${curPlayer.name} 턴 ${_turnTimeLeft}초` : `${curPlayer.name} ${_turnTimeLeft}초`);
 
     if (timerFill) {
       const totalMs = TURN_SECONDS * 1000;
@@ -1949,9 +1995,10 @@ const ColorOneGame = (() => {
   /* ═══════════════════════════════════════════════════════════════════
      6. P2P 메시지 & 스냅샷 & 중도 이탈 처리
      ═══════════════════════════════════════════════════════════════════ */
-  function _dispatchAction(payload) {
+  function _dispatchAction(payload, actorIdOverride = null) {
     if (_isHost) {
-      _handleAction(payload, _myId);
+      const actorId = actorIdOverride || (_isDevMode ? (_state.players[_state.currentTurnIdx]?.id || _myId) : _myId);
+      _handleAction(payload, actorId);
     } else if (typeof P2P !== 'undefined' && typeof P2P.send === 'function') {
       if (payload.action !== 'call_uno' && payload.action !== 'catch_uno' && payload.action !== 'sort_hand') {
         _pendingActionLock = true;

@@ -99,6 +99,9 @@ const YutnoriGame = (() => {
   let _isRollingAnim = false;
   let _lastPlayedMoveTime = 0;
   let _lastHandledRollId = 0;
+  let _initBroadcastTimer = null;
+  let _rollAnimTimer = null;
+  let _gameOverReported = false;
 
   let _hostState = null;
 
@@ -151,10 +154,14 @@ const YutnoriGame = (() => {
     const pList = (_context && Array.isArray(_context.players) && _context.players.length > 0)
       ? _context.players
       : [{ id: 'p0', name: '나', isHost: true }];
+    const isDev = !!(_context && _context.isDevMode);
     _localPlayers = pList;
     _myId = String((_context && _context.myId) || (typeof P2P !== 'undefined' ? P2P.getMyId() : '') || '');
     _myNickname = String((_context && _context.myNickname) || '');
-    _isHost = typeof P2P !== 'undefined' ? P2P.isHost() : true;
+    _isHost = isDev || !!(_context && _context.isHost) || (typeof P2P !== 'undefined' ? P2P.isHost() : true);
+    _gameOverReported = false;
+    if (_initBroadcastTimer) { clearTimeout(_initBroadcastTimer); _initBroadcastTimer = null; }
+    if (_rollAnimTimer) { clearTimeout(_rollAnimTimer); _rollAnimTimer = null; }
 
     _lastPlayedMoveTime = 0;
     _lastHandledRollId = 0;
@@ -174,12 +181,14 @@ const YutnoriGame = (() => {
     _renderGameUI();
 
     if (typeof P2P !== 'undefined') {
+      P2P.offMessage(onMessage);
       P2P.onMessage(onMessage);
     }
 
     if (_isHost) {
       _hostBroadcastState();
-      setTimeout(() => {
+      _initBroadcastTimer = setTimeout(() => {
+        _initBroadcastTimer = null;
         if (_hostState) _hostBroadcastState();
       }, 150);
     } else {
@@ -190,6 +199,8 @@ const YutnoriGame = (() => {
   function destroy() {
     _stopGaugeCharge();
     _cleanupGlobalListeners();
+    if (_initBroadcastTimer) { clearTimeout(_initBroadcastTimer); _initBroadcastTimer = null; }
+    if (_rollAnimTimer) { clearTimeout(_rollAnimTimer); _rollAnimTimer = null; }
     if (typeof P2P !== 'undefined') {
       P2P.offMessage(onMessage);
     }
@@ -376,7 +387,7 @@ const YutnoriGame = (() => {
       type: 'SYNC_YUT_STATE',
       state: _hostState
     };
-    if (typeof P2P !== 'undefined') {
+    if (!(_context && _context.isDevMode) && typeof P2P !== 'undefined') {
       P2P.send(packet);
     }
     _applySyncedState(_hostState);
@@ -571,7 +582,7 @@ const YutnoriGame = (() => {
       // 2. 업기 검사
       let hasStacked = false;
       curPlayer.pieces.forEach(myOtherPiece => {
-        if (myOtherPiece.id !== piece.id && !myOtherPiece.isFinished && myOtherPiece.node === dest) {
+        if (myOtherPiece.id !== piece.id && !myOtherPiece.isFinished && myOtherPiece.stacked > 0 && myOtherPiece.node === dest) {
           hasStacked = true;
           piece.stacked += myOtherPiece.stacked;
           myOtherPiece.stacked = 0;
@@ -620,7 +631,7 @@ const YutnoriGame = (() => {
       const steps = YUT_DEFINITIONS[yKey].steps;
 
       for (let p of curPlayer.pieces) {
-        if (!p.isFinished) {
+        if (!p.isFinished && p.stacked > 0) {
           const dest = _calcDestination(p.node, steps, p.route, p.hasMoved);
           if (dest !== 'INVALID') {
             hasAnyValidMove = true;
@@ -661,7 +672,12 @@ const YutnoriGame = (() => {
 
   function _applySyncedState(state) {
     if (!state) return;
+    const prevTurnIdx = _clientState ? _clientState.currentTurnIdx : -1;
     _clientState = state;
+    if (prevTurnIdx !== state.currentTurnIdx || state.rollCountLeft > 0 || state.yutQueue.length === 0 || state.status !== 'PLAYING') {
+      _selectedPieceId = null;
+      _validDestinations = [];
+    }
 
     // 🌟 다른 참가자가 윷을 던졌을 때(새로운 rollId 도착), 모든 사람의 화면에서 3D 롤링 애니메이션과 던지는 효과음(Sound.playYutThrow) 100% 동시 재생!
     if (state.lastRoll && state.lastRoll.rollId && state.lastRoll.rollId !== _lastHandledRollId) {
@@ -686,14 +702,15 @@ const YutnoriGame = (() => {
       }
     }
 
-    _renderGameUI();
     if (window.App && typeof window.App.updateInGameTurn === 'function') {
       window.App.updateInGameTurn(state.currentTurnIdx);
     }
+    _renderGameUI();
 
-    if (state.status === 'GAME_OVER' && state.winner) {
-      const me = _getMyPlayerData();
-      const iAmWinner = me && (String(me.id) === String(state.winner.id));
+    if (state.status === 'GAME_OVER' && state.winner && !_gameOverReported) {
+      _gameOverReported = true;
+      const me = _getRealMe();
+      const iAmWinner = !!(me && (String(me.id) === String(state.winner.id)));
       if (typeof Sound !== 'undefined') {
         if (iAmWinner) Sound.playWin();
         else Sound.playLose();
@@ -706,7 +723,7 @@ const YutnoriGame = (() => {
 
   function _isMe(playerObj) {
     if (!playerObj) return false;
-    if (_context && _context.isSpectator) return false;
+    if (_context && _context.isSpectator && !_context.isDevMode) return false;
 
     // 1. 단독/로컬 테스트 환경 fallback
     if (!_localPlayers || _localPlayers.length <= 1) return true;
@@ -727,6 +744,11 @@ const YutnoriGame = (() => {
     }
 
     return false;
+  }
+
+  function _getRealMe() {
+    if (!_clientState || !_clientState.players) return null;
+    return _clientState.players.find(p => _isMe(p)) || null;
   }
 
   function _isCurrentTurnPlayer(playerObj) {
@@ -789,7 +811,9 @@ const YutnoriGame = (() => {
     _validDestinations = [];
     if (!_clientState || _selectedPieceId === null) return;
 
-    const myPlayerData = _getMyPlayerData() || _clientState.players[_clientState.currentTurnIdx];
+    const myPlayerData = (_context && _context.isDevMode)
+      ? _clientState.players[_clientState.currentTurnIdx]
+      : (_getMyPlayerData() || _clientState.players[_clientState.currentTurnIdx]);
     if (!myPlayerData) return;
 
     const piece = myPlayerData.pieces.find(p => p.id === _selectedPieceId && !p.isFinished);
@@ -819,15 +843,17 @@ const YutnoriGame = (() => {
     if (typeof Sound !== 'undefined' && Sound.playPieceMove) Sound.playPieceMove();
     if (!_clientState || _selectedPieceId === null || !destItem) return;
 
+    const pieceId = _selectedPieceId;
+    _selectedPieceId = null;
+    _validDestinations = [];
+
     _sendAction('MOVE_PIECE', {
-      pieceId: _selectedPieceId,
+      pieceId: pieceId,
       yutIndex: destItem.yutIndex,
       targetDestNode: destItem.destNode
     });
 
-    _selectedPieceId = null;
-    _validDestinations = [];
-    _renderGameUI();
+    if (!_isHost) _renderGameUI();
   }
 
   /* =====================================================================
@@ -934,7 +960,7 @@ const YutnoriGame = (() => {
     if (!btn) return;
 
     const startCharge = (e) => {
-      if (_isRollingAnim || !_clientState) return;
+      if (_isChargingGauge || _isRollingAnim || !_clientState) return;
 
       const curPlayer = _clientState.players[_clientState.currentTurnIdx];
       const isMyTurn = _isCurrentTurnPlayer(curPlayer);
@@ -1041,7 +1067,9 @@ const YutnoriGame = (() => {
     if (typeof Sound !== 'undefined' && Sound.playYutThrow) {
       Sound.playYutThrow();
     }
-    setTimeout(() => {
+    if (_rollAnimTimer) clearTimeout(_rollAnimTimer);
+    _rollAnimTimer = setTimeout(() => {
+      _rollAnimTimer = null;
       _isRollingAnim = false;
       if (_clientState) {
         if (_clientState.lastRoll && typeof Sound !== 'undefined' && Sound.playYutResult) {
@@ -1062,13 +1090,20 @@ const YutnoriGame = (() => {
     const myPlayerData = _getMyPlayerData() || curPlayer;
 
     // 1. 턴 인디케이터
+    const isDev = !!(_context && _context.isDevMode);
     const turnLabelEl = document.getElementById('yut-turn-label');
     const turnTextEl  = document.getElementById('yut-turn-text');
     if (turnLabelEl) {
       turnLabelEl.className = 'turn-label ' + (isMyTurn ? 'my-turn' : 'opp-turn');
     }
     if (turnTextEl) {
-      turnTextEl.textContent = isMyTurn ? '내 턴' : (curPlayer.name + ' 턴');
+      if (isDev) {
+        turnTextEl.textContent = _isMe(curPlayer)
+          ? `내 턴 (${curPlayer.name})`
+          : `${curPlayer.name} 턴 (조작)`;
+      } else {
+        turnTextEl.textContent = isMyTurn ? '내 턴' : (curPlayer.name + ' 턴');
+      }
     }
 
     // 🌟 인게임 프로필 카드의 단일 완주 말 개수 (0/4) 실시간 동기화 (중복 생성 방지)
@@ -1161,6 +1196,12 @@ const YutnoriGame = (() => {
     }
 
     // 7. 대기실 말 (🌟 숫자가 아닌 플레이어 프로필 동물 아이콘 렌더링)
+    const waitingTitleEl = document.querySelector('#yut-waiting-section .yut-wh-title');
+    if (waitingTitleEl) {
+      waitingTitleEl.innerHTML = isDev
+        ? `<i class="fa-solid fa-chess-pawn"></i> ${_escapeHtml(curPlayer.name)} 대기 말`
+        : '<i class="fa-solid fa-chess-pawn"></i> 대기 말';
+    }
     const waitingListEl = document.getElementById('yut-waiting-list');
     if (waitingListEl) {
       waitingListEl.innerHTML = '';
@@ -1258,6 +1299,7 @@ const YutnoriGame = (() => {
     }
 
     // 🌟 보드 위 말 렌더링 (숫자가 아닌 플레이어 프로필 동물 아이콘 렌더링)
+    const curTurnPlayer = state.players[state.currentTurnIdx];
     state.players.forEach(p => {
       const avatarIcon = p.avatarIcon || 'ga-avatar ga-av-dog';
       p.pieces.forEach(piece => {
@@ -1265,14 +1307,19 @@ const YutnoriGame = (() => {
           const coords = BOARD_NODES[piece.node];
           if (!coords) return;
 
-          const isMine = (_context && _context.isDevMode) ? (state.players[state.currentTurnIdx] === p) : _isMe(p);
+          const isMine = (_context && _context.isDevMode)
+            ? (curTurnPlayer && String(curTurnPlayer.id) === String(p.id))
+            : _isMe(p);
           const isSelected = isMine && (_selectedPieceId === piece.id);
           const canSelect = isMine && isMyTurn && state.rollCountLeft === 0 && state.yutQueue.length > 0;
+          const destMatch = (_selectedPieceId !== null && isMyTurn)
+            ? _validDestinations.find(d => d.destNode === piece.node)
+            : null;
 
           const pEl = document.createElement('div');
           pEl.className = 'yut-board-piece' + 
             (isSelected ? ' selected' : '') + 
-            (canSelect ? ' selectable' : '');
+            (destMatch ? ' dest-target-piece' : (canSelect ? ' selectable' : ''));
           pEl.style.left = coords.x + '%';
           pEl.style.top = coords.y + '%';
           pEl.style.backgroundColor = p.theme ? p.theme.color : '#3182ce';
@@ -1281,7 +1328,12 @@ const YutnoriGame = (() => {
             '<i class="' + avatarIcon + ' ybp-animal-icon"></i>' +
             (piece.stacked > 1 ? ('<span class="ybp-stack-badge">' + piece.stacked + '</span>') : '');
 
-          if (canSelect) {
+          if (destMatch) {
+            pEl.addEventListener('click', (e) => {
+              e.stopPropagation();
+              _onDestinationNodeClick(destMatch);
+            });
+          } else if (canSelect) {
             pEl.addEventListener('click', (e) => {
               e.stopPropagation();
               _onPieceSelect(piece.id);
@@ -1312,7 +1364,7 @@ const YutnoriGame = (() => {
   /* ── 인게임 탈주 처리 ── */
   function removePlayer(playerId) {
     // 호스트: 상태 머신에서 제거
-    if (P2P.isHost() && _hostState) {
+    if ((_isHost || (typeof P2P !== 'undefined' && P2P.isHost())) && _hostState) {
       const idx = _hostState.players.findIndex(p => String(p.id) === String(playerId));
       if (idx !== -1) {
         _hostState.players.splice(idx, 1);

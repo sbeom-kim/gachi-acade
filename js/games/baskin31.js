@@ -12,10 +12,23 @@ const Baskin31Game = (() => {
   let calledNums = [];
   let _onResult = null;
   let _context = null;
+  let _resultTimer = null;
 
   const PLAYER_COLORS = ['#48bb78', '#3182ce', '#805ad5', '#dd6b20', '#d69e2e'];
 
+  function _isDevMode() {
+    return Boolean(_context && _context.isDevMode);
+  }
+
+  function _isHost() {
+    return Boolean((_context && (_context.isHost || _context.isDevMode)) || P2P.isHost());
+  }
+
   function init(container, onResult, context) {
+    if (_resultTimer) {
+      clearTimeout(_resultTimer);
+      _resultTimer = null;
+    }
     _onResult = onResult;
     _context = context || {};
     currentNum = 0;
@@ -24,7 +37,7 @@ const Baskin31Game = (() => {
     calledNums = [];
 
     playersList = (_context.players && _context.players.length > 0)
-      ? _context.players
+      ? [..._context.players]
       : [{ id: 'host', name: '호스트', isHost: true }];
 
     let rows = '';
@@ -76,15 +89,19 @@ const Baskin31Game = (() => {
     P2P.onMessage(_onMessage);
   }
 
-  function _isMyTurn() {
-    if (_context && _context.isDevMode) return true;
-    if (_context && _context.isSpectator) return false;
+  function _isActualMyTurn() {
+    if (_context && _context.isSpectator && !_isDevMode()) return false;
     if (!playersList || playersList.length === 0) return false;
     const safeIdx = ((currentTurnIndex % playersList.length) + playersList.length) % playersList.length;
     const curPlayer = playersList[safeIdx];
     if (!curPlayer) return false;
     const myId = _context.myId || 'me';
-    return String(curPlayer.id) === String(myId) || (curPlayer.isHost && P2P.isHost());
+    return String(curPlayer.id) === String(myId) || (curPlayer.isHost && _isHost());
+  }
+
+  function _isMyTurn() {
+    if (_isDevMode()) return true;
+    return _isActualMyTurn();
   }
 
   function _pick(count, isInitiator) {
@@ -109,7 +126,7 @@ const Baskin31Game = (() => {
       _markNum(MAX_NUM, colorIdx, true);
       _updateUI();
 
-      if (isInitiator) {
+      if (isInitiator && !_isDevMode()) {
         P2P.send({
           type: 'br31_pick',
           count: count,
@@ -119,11 +136,15 @@ const Baskin31Game = (() => {
       }
 
       const loserName = curPlayer ? curPlayer.name : '플레이어';
-      const myName = _context.myNickname || '나';
-      const iLost = loserName === myName;
+      const myId = _context.myId || 'me';
+      const iLost = curPlayer
+        ? (String(curPlayer.id) === String(myId) || (curPlayer.isHost && _isHost()))
+        : (loserName === (_context.myNickname || '나'));
 
-      setTimeout(() => {
-        _onResult && _onResult(!iLost);
+      if (_resultTimer) clearTimeout(_resultTimer);
+      _resultTimer = setTimeout(() => {
+        _resultTimer = null;
+        _onResult && _onResult(!iLost, `${loserName}님이 31을 선언하여 패배했습니다!`);
       }, 800);
       return;
     }
@@ -132,7 +153,7 @@ const Baskin31Game = (() => {
     const nextIdx = (currentTurnIndex + 1) % playersList.length;
     currentTurnIndex = nextIdx;
 
-    if (isInitiator) {
+    if (isInitiator && !_isDevMode()) {
       P2P.send({
         type: 'br31_pick',
         count: count,
@@ -163,7 +184,9 @@ const Baskin31Game = (() => {
     const turnText  = document.getElementById('br-turn-text');
 
     const curPlayer = playersList[currentTurnIndex];
-    const isMine = _isMyTurn();
+    const canAct = _isMyTurn();
+    const isActualMe = _isActualMyTurn();
+    const isDevBotTurn = _isDevMode() && !isActualMe;
 
     if (window.App && typeof window.App.updateInGameTurn === 'function') {
       window.App.updateInGameTurn(currentTurnIndex);
@@ -182,23 +205,28 @@ const Baskin31Game = (() => {
       } else {
         const rem  = MAX_NUM - currentNum;
         const maxP = Math.min(3, rem);
-        labelEl.textContent = isMine
-          ? (`남은 숫자: ${rem} | 최대 ${maxP}개까지 선택 가능`)
-          : (`${curPlayer ? curPlayer.name : '상대방'}님이 숫자를 선택 중입니다...`);
+        if (canAct) {
+          const prefix = isDevBotTurn && curPlayer ? `[${curPlayer.name} 차례] ` : '';
+          labelEl.textContent = `${prefix}남은 숫자: ${rem} | 최대 ${maxP}개까지 선택 가능`;
+        } else {
+          labelEl.textContent = `${curPlayer ? curPlayer.name : '상대방'}님이 숫자를 선택 중입니다...`;
+        }
       }
     }
 
     if (turnLabel) {
-      turnLabel.className = 'turn-label ' + (isMine ? 'my-turn' : 'opp-turn');
+      turnLabel.className = 'turn-label ' + (canAct ? 'my-turn' : 'opp-turn');
     }
     if (turnText) {
-      turnText.textContent = isMine ? '내 턴' : `${curPlayer ? curPlayer.name : '상대'} 턴`;
+      turnText.textContent = isActualMe
+        ? '내 턴'
+        : (isDevBotTurn ? `[대리] ${curPlayer ? curPlayer.name : '봇'} 턴` : `${curPlayer ? curPlayer.name : '상대'} 턴`);
     }
 
     const rem2 = MAX_NUM - currentNum;
     for (let i = 1; i <= 3; i++) {
       const btn = document.getElementById('br-btn-' + i);
-      if (btn) btn.disabled = !(isMine && !gameOver && i <= rem2);
+      if (btn) btn.disabled = !(canAct && !gameOver && i <= rem2);
     }
   }
 
@@ -250,21 +278,39 @@ const Baskin31Game = (() => {
   }
 
   function destroy() {
+    if (_resultTimer) {
+      clearTimeout(_resultTimer);
+      _resultTimer = null;
+    }
     P2P.offMessage(_onMessage);
   }
 
   /* ── 인게임 탈주 처리 ── */
   function removePlayer(playerId) {
+    if (gameOver) return;
     const idx = playersList.findIndex(p => String(p.id) === String(playerId));
     if (idx === -1) return;
     playersList.splice(idx, 1);
-    if (currentTurnIndex >= playersList.length) currentTurnIndex = 0;
+    if (playersList.length === 0) return;
+    if (idx < currentTurnIndex) {
+      currentTurnIndex = Math.max(0, currentTurnIndex - 1);
+    } else if (currentTurnIndex >= playersList.length) {
+      currentTurnIndex = 0;
+    }
     if (playersList.length === 1) {
+      gameOver = true;
+      _updateUI();
       const winner = playersList[0];
       const myId = (_context && _context.myId) || '';
-      const iWon = String(winner.id) === String(myId) || (winner.isHost && P2P.isHost());
-      setTimeout(() => { _onResult && _onResult(iWon); }, 1500);
+      const iWon = String(winner.id) === String(myId) || (winner.isHost && _isHost());
+      if (_resultTimer) clearTimeout(_resultTimer);
+      _resultTimer = setTimeout(() => {
+        _resultTimer = null;
+        _onResult && _onResult(iWon);
+      }, 1500);
+      return;
     }
+    _updateUI();
   }
 
   return { init, rematch, destroy, sendSnapshotTo, removePlayer };
