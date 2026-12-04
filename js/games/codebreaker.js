@@ -313,10 +313,9 @@ const CodeBreakerGame = (() => {
         tid = _state.deckWhite.pop();
       }
 
-      clearInterval(_turnTimer);
-      clearTimeout(_botTimer);
-
       if (!tid) {
+        clearInterval(_turnTimer);
+        clearTimeout(_botTimer);
         _state.phase = 'guess';
         _state.drawnTileId = null;
         _state.drawnPendingColor = null;
@@ -329,14 +328,14 @@ const CodeBreakerGame = (() => {
 
       _state.drawnTileId = tid;
       const meta = _state.allTilesMap[tid];
-      if (window.Sound && typeof Sound.playClick === 'function') Sound.playClick();
-
-      // 상대방에게 조커 여부를 절대 노출하지 않기 위해 동일 메시지 사용
       const colorKr = meta.color === 'black' ? '검정' : '흰색';
-      _state.lastActionMsg = `${curPlayer.name} 님이 ${colorKr} 타일을 뽑았습니다.`;
 
       if (meta.isJoker) {
         if (!_isDevMode && curPlayer.isBot) {
+          clearInterval(_turnTimer);
+          clearTimeout(_botTimer);
+          if (window.Sound && typeof Sound.playClick === 'function') Sound.playClick();
+          _state.lastActionMsg = `${curPlayer.name} 님이 ${colorKr} 타일을 뽑았습니다.`;
           const randPos = Math.floor(Math.random() * (curPlayer.tiles.length + 1));
           _insertTileIntoHand(curPlayer, tid, randPos);
           _state.drawnPendingColor = null;
@@ -344,13 +343,21 @@ const CodeBreakerGame = (() => {
           _state.eventSeq = (_state.eventSeq || 0) + 1;
           _state.lastEvent = { seq: _state.eventSeq, type: 'draw', playerId: curPlayer.id, tileId: tid };
         } else {
-          // 상대 화면에서는 조커 여부를 알리지 않고, 위치 선택 완료 시점에 최종 자리에 1회 슬라이드 삽입
-          _state.drawnPendingColor = null;
+          // 상대 화면에서는 조커를 뽑은 사실(단계·덱 수·로그·사운드·타이머)이 전혀 드러나지 않도록
+          // 배치 완료 시점까지 대기 상태를 유지하고, 배치 완료 후 일반 뽑기와 동일하게 1회 반영
+          if ((_isDevMode || String(curPlayer.id) === _myId) && window.Sound && typeof Sound.playClick === 'function') {
+            Sound.playClick();
+          }
+          _state.drawnPendingColor = meta.color;
           _state.phase = 'place_joker';
-          _state.eventSeq = (_state.eventSeq || 0) + 1;
-          _state.lastEvent = { seq: _state.eventSeq, type: 'draw', playerId: curPlayer.id, tileId: '__pending_secret__' };
+          _syncAndRender();
+          return;
         }
       } else {
+        clearInterval(_turnTimer);
+        clearTimeout(_botTimer);
+        if (window.Sound && typeof Sound.playClick === 'function') Sound.playClick();
+        _state.lastActionMsg = `${curPlayer.name} 님이 ${colorKr} 타일을 뽑았습니다.`;
         _state.drawnPendingColor = null;
         _insertTileIntoHand(curPlayer, tid);
         _state.phase = 'guess';
@@ -364,17 +371,23 @@ const CodeBreakerGame = (() => {
       return;
     }
 
-    // 2. 와일드(-) 타일 위치 배치 (완료 시 로그나 HUD 변화로 조커가 드러나지 않도록 유지)
+    // 2. 와일드(-) 타일 위치 배치 (완료 시 일반 타일 뽑기와 완전히 동일한 이벤트로 1회 노출)
     if (act === 'place_joker' && _state.phase === 'place_joker') {
       const idx = parseInt(payload.insertIdx, 10);
       if (isNaN(idx) || !_state.drawnTileId) return;
       clearInterval(_turnTimer);
+      clearTimeout(_botTimer);
+      const placedMeta = _state.allTilesMap[_state.drawnTileId];
+      const colorKr = (placedMeta && placedMeta.color === 'white') ? '흰색' : '검정';
       _insertTileIntoHand(curPlayer, _state.drawnTileId, idx);
       _state.drawnPendingColor = null;
       _state.phase = 'guess';
+      _state.lastActionMsg = `${curPlayer.name} 님이 ${colorKr} 타일을 뽑았습니다.`;
       _state.eventSeq = (_state.eventSeq || 0) + 1;
-      _state.lastEvent = { seq: _state.eventSeq, type: 'place_joker', playerId: curPlayer.id, tileId: _state.drawnTileId };
-      if (window.Sound && typeof Sound.playStone === 'function') Sound.playStone();
+      _state.lastEvent = { seq: _state.eventSeq, type: 'draw', playerId: curPlayer.id, tileId: _state.drawnTileId };
+      if ((_isDevMode || String(curPlayer.id) === _myId) && window.Sound && typeof Sound.playStone === 'function') {
+        Sound.playStone();
+      }
       _bumpTurnTimerFields(TURN_SECONDS);
       _syncAndRender();
       _startTurnTimer(TURN_SECONDS);
@@ -1286,7 +1299,13 @@ const CodeBreakerGame = (() => {
     // 2. 중앙 로그 & 액션 바
     const logBanner = document.getElementById('cb-log-banner');
     if (logBanner) {
-      logBanner.textContent = _state.lastActionMsg || '';
+      if (_state.phase === 'place_joker' && isMyTurn && _state.drawnTileId) {
+        const pm = _state.allTilesMap[_state.drawnTileId];
+        const pColorKr = (pm && pm.color === 'white') ? '흰색' : '검정';
+        logBanner.textContent = `${curPlayer.name} 님이 ${pColorKr} 와일드(-) 타일을 뽑았습니다.`;
+      } else {
+        logBanner.textContent = _state.lastActionMsg || '';
+      }
     }
     _renderActionStrip();
 
@@ -1518,13 +1537,15 @@ const CodeBreakerGame = (() => {
     const isActualMe = curPlayer && String(curPlayer.id) === _myId;
 
     if (deckPill) {
-      deckPill.textContent = `덱: 검정 ${_state.deckBlack.length} · 흰색 ${_state.deckWhite.length}`;
+      const hideBlack = (_state.phase === 'place_joker' && !isMine && _state.drawnPendingColor === 'black') ? 1 : 0;
+      const hideWhite = (_state.phase === 'place_joker' && !isMine && _state.drawnPendingColor === 'white') ? 1 : 0;
+      deckPill.textContent = `덱: 검정 ${_state.deckBlack.length + hideBlack} · 흰색 ${_state.deckWhite.length + hideWhite}`;
     }
 
-    // place_joker 는 본인에게만 '와일드 배치'로 보이고, 상대방에게는 '숫자 추리'와 동일하게 노출
+    // place_joker 는 본인에게만 '와일드 배치'로 보이고, 상대방에게는 아직 '타일 뽑기' 중인 것처럼 노출
     const stageLabels = {
       draw: '타일 뽑기',
-      place_joker: isMine ? '와일드 배치' : '숫자 추리',
+      place_joker: isMine ? '와일드 배치' : '타일 뽑기',
       guess: '숫자 추리',
       continue_or_stop: '연속 추리 / 종료',
       pick_own_reveal: '내 패 공개',

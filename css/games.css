@@ -3221,11 +3221,24 @@
   100% { opacity: 1; transform: translate(-50%, 0) scale(1); }
 }
 
-/* ── ✅ 참가자 정답 맞힘 뱃지 스타일 ── */
-.gsp-item.is-solved {
-  border-color: var(--border-ink) !important;
-  background: var(--green-tint) !important;
-  box-shadow: var(--shadow-ink-sm) !important;
+/* ── ✅ 참가자 정답 맞힘 스타일 (배경 유지, 테두리·그림자만 포인트 색상) ── */
+.gsp-item.is-solved,
+.gsp-item.is-solved:not([class*="pcard-theme-"]),
+.gsp-item[class*="pcard-theme-"].is-solved,
+[data-theme="dark"] .gsp-item.is-solved,
+[data-theme="dark"] .gsp-item.is-solved:not([class*="pcard-theme-"]),
+[data-theme="dark"] .gsp-item[class*="pcard-theme-"].is-solved {
+  border: 2.5px solid var(--green) !important;
+  box-shadow: 3px 3px 0 var(--green) !important;
+}
+.gsp-item.is-solved:hover,
+.gsp-item.is-solved:not([class*="pcard-theme-"]):hover,
+.gsp-item[class*="pcard-theme-"].is-solved:hover,
+[data-theme="dark"] .gsp-item.is-solved:hover,
+[data-theme="dark"] .gsp-item.is-solved:not([class*="pcard-theme-"]):hover,
+[data-theme="dark"] .gsp-item[class*="pcard-theme-"].is-solved:hover {
+  transform: translate(-1.5px, -1.5px);
+  box-shadow: 4px 4px 0 var(--green) !important;
 }
 
 .gsp-solved-badge {
