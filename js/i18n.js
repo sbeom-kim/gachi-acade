@@ -69,6 +69,8 @@ const I18N = (() => {
     '체스': { en:'Chess', es:'Ajedrez', tr:'Satranç', ru:'Шахматы', zh:'国际象棋', ja:'チェス' },
     '실시간 2인 클래식 체스': { en:'Classic Chess 2P', es:'Ajedrez Clásico 2J', tr:'Klasik Satranç 2K', ru:'Шахматы 2И', zh:'2人经典国象', ja:'2人クラシックチェス' },
     '정통 클래식 2인 체스': { en:'Classic 2-Player Chess', es:'Ajedrez Clásico 2J', tr:'Klasik 2K Satranç', ru:'Шахматы 2И', zh:'2人国际象棋', ja:'2人クラシックチェス' },
+    '원 체스': { en:'One Chess', es:'One Chess', tr:'One Chess', ru:'Ван Чесс', zh:'一棋', ja:'ワンチェス' },
+    '우노 카드 변형 체스': { en:'Uno Card Variant Chess', es:'Ajedrez Variante Uno', tr:'Uno Kart Satranç', ru:'Шахматы с Картами Уно', zh:'乌诺卡牌变体国象', ja:'ウノカード変則チェス' },
     '장기': { en:'Janggi', es:'Janggi', tr:'Kore Satrancı', ru:'Чанги', zh:'韩国象棋', ja:'チャンギ' },
     '정통 2인 한국 장기': { en:'Korean Chess 2P', es:'Ajedrez Coreano 2J', tr:'Kore Satrancı 2K', ru:'Корейские Шахматы 2И', zh:'2人韩国象棋', ja:'2人用韓国将棋' },
     '알까기': { en:'Alkkagi', es:'Alkkagi', tr:'Alkkagi', ru:'Алькаги', zh:'弹棋', ja:'アルカギ' },

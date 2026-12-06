@@ -112,6 +112,7 @@
   "games": {
     "gomoku": { "name": "오목", "desc": "15×15 턴제 전략" },
     "chess": { "name": "체스", "desc": "실시간 2인 클래식 체스" },
+    "onechess": { "name": "원 체스", "desc": "우노 카드 변형 체스" },
     "janggi": { "name": "장기", "desc": "정통 2인 한국 장기" },
     "alkkagi": { "name": "알까기", "desc": "실시간 물리 알까기 대결" },
     "quoridor": { "name": "쿼리도", "desc": "미로 탈출 & 벽 세우기" },

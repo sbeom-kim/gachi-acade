@@ -112,6 +112,7 @@
   "games": {
     "gomoku": { "name": "Gomoku", "desc": "15×15 turn-based strategy" },
     "chess": { "name": "Chess", "desc": "Classic 2-player real-time chess" },
+    "onechess": { "name": "One Chess", "desc": "Uno-card variant chess" },
     "janggi": { "name": "Janggi", "desc": "Traditional Korean 2-player chess" },
     "alkkagi": { "name": "Alkkagi", "desc": "Real-time physics flick duel" },
     "quoridor": { "name": "Quoridor", "desc": "Maze escape and wall-building tactics" },

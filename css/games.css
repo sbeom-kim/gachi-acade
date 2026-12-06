@@ -7933,3 +7933,402 @@
   box-shadow: 0 1px 0 #2A1F1D;
 }
 
+/* ═══════════════════════════════════════════════════════════════════
+   원 체스 (One Chess — Chess × ColorOne 하이브리드)
+   ═══════════════════════════════════════════════════════════════════ */
+.onechess-wrap {
+  gap: 8px;
+}
+
+.oc-card-stage {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  background: var(--bg-card);
+  border: 2.5px solid var(--border-ink);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-clean-card);
+  box-sizing: border-box;
+  transition: border-color 0.2s ease, background-color 0.2s ease;
+}
+
+.oc-card-stage.is-card-red    { background: #fef2f2; border-color: #dc2626; }
+.oc-card-stage.is-card-yellow { background: #fefce8; border-color: #ca8a04; }
+.oc-card-stage.is-card-green  { background: #f0fdf4; border-color: #16a34a; }
+.oc-card-stage.is-card-blue   { background: #eff6ff; border-color: #2563eb; }
+.oc-card-stage.is-card-wild   { background: var(--bg-subtle); border-color: var(--border-ink); }
+.oc-card-stage.is-wait-draw-mine { background: var(--green-tint); border-color: var(--green); }
+.oc-card-stage.is-wait-draw      { background: var(--bg-subtle); border-color: var(--border-ink); }
+
+.oc-card-visual-wrap {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  flex-shrink: 0;
+}
+
+.oc-mini-deck {
+  background: transparent;
+  border: none;
+  padding: 0;
+  flex-shrink: 0;
+}
+.oc-mini-deck .co-card-back {
+  width: 46px;
+  height: 66px;
+  border-radius: 8px;
+}
+.oc-mini-deck .co-card-back-stack::before {
+  border-radius: 8px;
+}
+.oc-mini-deck .oc-back-oval {
+  width: 38px;
+  height: 27px;
+  font-size: 0.44rem;
+}
+
+.oc-active-card-slot {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.oc-draw-slot-btn {
+  width: 54px;
+  height: 78px;
+  border-radius: 9px;
+  border: 2.5px solid var(--border-ink);
+  background: linear-gradient(135deg, #22c55e 0%, #16a34a 100%);
+  color: #ffffff;
+  box-shadow: 0 4px 0 #09090b;
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  font-family: var(--font);
+  font-size: 0.68rem;
+  font-weight: 950;
+  line-height: 1.15;
+  text-align: center;
+  word-break: keep-all;
+  cursor: pointer;
+  padding: 4px;
+  box-sizing: border-box;
+  transition: transform 0.12s ease, box-shadow 0.12s ease;
+}
+.oc-draw-slot-btn:hover {
+  transform: translateY(-2px);
+}
+.oc-draw-slot-btn:active {
+  transform: translateY(2px);
+  box-shadow: 0 2px 0 #09090b;
+}
+.oc-draw-slot-btn i {
+  font-size: 1.05rem;
+}
+.oc-draw-slot-btn.is-nudge {
+  animation: coColorPop 0.34s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.oc-draw-wait-slot {
+  width: 54px;
+  height: 78px;
+  border-radius: 9px;
+  border: 2px dashed var(--border-ink);
+  background: var(--bg-card);
+  color: var(--t3);
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  font-size: 0.64rem;
+  font-weight: 850;
+  line-height: 1.15;
+  text-align: center;
+  padding: 4px;
+  box-sizing: border-box;
+}
+.oc-draw-wait-slot i {
+  font-size: 0.95rem;
+}
+
+.co-card.oc-active-card {
+  --co-card-w: 54px;
+  --co-card-h: 78px;
+  --co-card-fs: 1.32rem;
+  border-radius: 9px;
+}
+.co-card.oc-active-card .co-corner {
+  font-size: 0.68rem;
+}
+.co-card.oc-active-card .co-corner.co-top { top: 4px; left: 5px; }
+.co-card.oc-active-card .co-corner.co-bot { bottom: 4px; right: 5px; }
+.co-card.oc-active-card.is-anim-slam {
+  animation: coDiscardSlam 0.32s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.oc-card-info {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.oc-card-info-top {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.oc-card-declare-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 9px;
+  border-radius: 999px;
+  border: 2px solid var(--border-ink);
+  background: var(--bg-card);
+  color: var(--t1);
+  font-size: 0.74rem;
+  font-weight: 900;
+}
+
+.oc-step-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 9px;
+  border-radius: 999px;
+  border: 2px solid var(--border-ink);
+  background: var(--yellow-tint);
+  color: #111111;
+  font-size: 0.72rem;
+  font-weight: 950;
+}
+.oc-step-pill.hidden { display: none !important; }
+
+.oc-card-effect-desc {
+  margin: 0;
+  font-size: 0.8rem;
+  font-weight: 800;
+  line-height: 1.35;
+  color: var(--t1);
+}
+
+.oc-log-line {
+  font-size: 0.71rem;
+  font-weight: 700;
+  color: var(--t3);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.oc-reverse-banner {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 6px 12px;
+  border-radius: var(--radius);
+  border: 2px solid var(--border-ink);
+  background: var(--yellow-tint);
+  color: #111111;
+  font-size: 0.8rem;
+  font-weight: 900;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  animation: coColorPop 0.34s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.oc-reverse-banner.hidden { display: none !important; }
+
+.oc-side-tag {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 7px;
+  border-radius: 999px;
+  border: 1.5px solid var(--border-ink);
+  background: var(--bg-subtle);
+  color: var(--t2);
+  font-size: 0.68rem;
+  font-weight: 850;
+  white-space: nowrap;
+}
+.oc-side-tag.is-mine {
+  background: var(--green-tint);
+  color: var(--green-deep);
+}
+
+/* 와일드(★) 퀸 행마 가능 기물 표시 & +2/+4 폰 부활 칸 표시 */
+.chess-square.oc-wild-ready {
+  box-shadow: inset 0 0 0 2.5px rgba(250, 204, 21, 0.85);
+}
+
+.chess-square.oc-revive-target {
+  background: #d9f99d !important;
+  box-shadow: inset 0 0 0 2px #16a34a;
+}
+.chess-square.oc-revive-target.dark {
+  background: #84cc16 !important;
+}
+.chess-square.oc-revive-target:hover {
+  filter: brightness(1.06);
+}
+.oc-revive-marker {
+  width: 38%;
+  height: 38%;
+  border-radius: 50%;
+  background: rgba(22, 163, 74, 0.85);
+  color: #ffffff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.72rem;
+  font-weight: 900;
+  pointer-events: none;
+  z-index: 4;
+  animation: ringPulse 0.9s infinite alternate;
+}
+
+/* 잡힌 기물 목록 패널 */
+.oc-captured-panel {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 8px 12px;
+  background: var(--bg-card);
+  border: 2px solid var(--border-ink);
+  border-radius: var(--radius-lg);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.oc-captured-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-height: 24px;
+}
+
+.oc-cap-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.75rem;
+  font-weight: 850;
+  color: var(--t1);
+  flex-shrink: 0;
+}
+
+.oc-pawn-count {
+  font-size: 0.67rem;
+  font-weight: 850;
+  padding: 1px 6px;
+  border-radius: 999px;
+  border: 1.5px solid var(--border-ink);
+  background: var(--bg-subtle);
+  color: var(--t3);
+}
+.oc-pawn-count.has-pawns {
+  background: var(--yellow-tint);
+  color: #111111;
+}
+
+.oc-cap-list {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 2px;
+  min-width: 0;
+  flex: 1;
+}
+
+.oc-cap-piece {
+  width: 22px;
+  height: 22px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 5px;
+}
+.oc-cap-piece.is-pawn {
+  background: rgba(250, 204, 21, 0.25);
+}
+.oc-cap-piece .svg-piece {
+  width: 100%;
+  height: 100%;
+}
+
+.oc-cap-empty {
+  font-size: 0.7rem;
+  font-weight: 650;
+  color: var(--t3);
+}
+
+/* 다크모드 보정 */
+[data-theme="dark"] .oc-card-stage,
+[data-theme="dark"] .oc-captured-panel {
+  background: var(--bg-card);
+  border-color: #09090b;
+}
+[data-theme="dark"] .oc-card-stage.is-card-red    { background: rgba(127, 29, 29, 0.34); border-color: #ef4444; }
+[data-theme="dark"] .oc-card-stage.is-card-yellow { background: rgba(113, 63, 18, 0.36); border-color: #facc15; }
+[data-theme="dark"] .oc-card-stage.is-card-green  { background: rgba(20, 83, 45, 0.36); border-color: #22c55e; }
+[data-theme="dark"] .oc-card-stage.is-card-blue   { background: rgba(30, 58, 138, 0.36); border-color: #3b82f6; }
+[data-theme="dark"] .oc-card-stage.is-wait-draw-mine { background: var(--green-tint); border-color: var(--green); }
+[data-theme="dark"] .oc-draw-wait-slot {
+  background: var(--bg-subtle);
+  border-color: var(--border);
+  color: var(--t3);
+}
+[data-theme="dark"] .oc-card-declare-pill,
+[data-theme="dark"] .oc-side-tag,
+[data-theme="dark"] .oc-pawn-count {
+  background: var(--bg-subtle);
+  border-color: #09090b;
+  color: var(--t1);
+}
+[data-theme="dark"] .oc-side-tag.is-mine {
+  background: var(--green-tint);
+  color: var(--green-deep);
+}
+[data-theme="dark"] .oc-pawn-count.has-pawns,
+[data-theme="dark"] .oc-step-pill,
+[data-theme="dark"] .oc-reverse-banner {
+  background: var(--yellow-tint);
+  color: var(--yellow);
+  border-color: #09090b;
+}
+
+@media (max-width: 640px) {
+  .onechess-wrap { gap: 6px; }
+  .oc-card-stage { padding: 8px 9px; gap: 9px; }
+  .oc-mini-deck:not(.is-draw-phase) { display: none; }
+  .oc-mini-deck .co-card-back { width: 42px; height: 60px; }
+  .oc-mini-deck .oc-back-oval { width: 34px; height: 24px; font-size: 0.4rem; }
+  .co-card.oc-active-card {
+    --co-card-w: 48px;
+    --co-card-h: 70px;
+    --co-card-fs: 1.18rem;
+  }
+  .oc-draw-slot-btn,
+  .oc-draw-wait-slot {
+    width: 48px;
+    height: 70px;
+    font-size: 0.62rem;
+  }
+  .oc-card-declare-pill { font-size: 0.7rem; padding: 2px 7px; }
+  .oc-step-pill { font-size: 0.68rem; padding: 2px 7px; }
+  .oc-card-effect-desc { font-size: 0.74rem; }
+  .oc-log-line { font-size: 0.66rem; }
+  .oc-captured-panel { padding: 7px 9px; gap: 4px; }
+  .oc-cap-piece { width: 19px; height: 19px; }
+}
+
+

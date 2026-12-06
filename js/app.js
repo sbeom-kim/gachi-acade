@@ -25,6 +25,7 @@
     codebreaker: { module: CodeBreakerGame, title: '코드 브레이커', maxPlayers: 4, isTurnBased: true },
     tilerummy:   { module: TileRummyGame,   title: '타일 러미',     maxPlayers: 4, isTurnBased: true },
     colorone:    { module: ColorOneGame,    title: '컬러원',        maxPlayers: 6, isTurnBased: true },
+    onechess:    { module: OneChessGame,    title: '원 체스',       maxPlayers: 2, isTurnBased: true },
   };
 
   // 끝말잇기 첫 단어 랜덤 풀
@@ -1977,7 +1978,7 @@
       progressBonus = 25;
     } else if (gameKey === 'wordchain') {
       progressBonus = 20;
-    } else if (gameKey === 'gomoku' || gameKey === 'chess' || gameKey === 'janggi' || gameKey === 'codebreaker' || gameKey === 'tilerummy' || gameKey === 'colorone') {
+    } else if (gameKey === 'gomoku' || gameKey === 'chess' || gameKey === 'onechess' || gameKey === 'janggi' || gameKey === 'codebreaker' || gameKey === 'tilerummy' || gameKey === 'colorone') {
       progressBonus = 22;
     } else if (gameKey === 'othello' || gameKey === 'connect4') {
       progressBonus = 18;
@@ -6062,7 +6063,8 @@
     blackjack: { title: '블랙잭', icon: 'fa-solid fa-diamond' },
     codebreaker: { title: '코드 브레이커', icon: 'fa-solid fa-key' },
     tilerummy: { title: '타일 러미', icon: 'fa-solid fa-layer-group' },
-    colorone: { title: '컬러원', icon: 'fa-solid fa-swatchbook' }
+    colorone: { title: '컬러원', icon: 'fa-solid fa-swatchbook' },
+    onechess: { title: '원 체스', icon: 'fa-solid fa-chess-queen' }
   };
 
   function _createEmptyStats() {
@@ -6741,8 +6743,8 @@
 
     // 라운드 지원 게임: 끝말잇기, 캐치마인드, 타자연습 대결
     const isRoundGame = ['wordchain', 'catchmind', 'typing'].includes(selectedGameKey);
-    // 진영 지원 게임: 오목, 체스, 장기, 알까기
-    const isSideGame = ['gomoku', 'chess', 'janggi', 'alkkagi'].includes(selectedGameKey);
+    // 진영 지원 게임: 오목, 체스, 원 체스, 장기, 알까기
+    const isSideGame = ['gomoku', 'chess', 'onechess', 'janggi', 'alkkagi'].includes(selectedGameKey);
 
     const selectPanel = document.querySelector('.game-select-panel');
     if (selectPanel) {
@@ -8116,8 +8118,8 @@
         } else {
           finalPlayers = [hostP, guestP];
         }
-      } else if (selectedGameKey === 'chess') {
-        // 체스: 0번=백(선공), 1번=흑(후공)
+      } else if (selectedGameKey === 'chess' || selectedGameKey === 'onechess') {
+        // 체스 / 원 체스: 0번=백(선공), 1번=흑(후공)
         if (selectedGameSideMode === 'host_white') {
           finalPlayers = [hostP, guestP];
         } else if (selectedGameSideMode === 'host_black') {
@@ -8656,6 +8658,11 @@
       if (currentTurnPlayerIdOrIdx === 'w' || currentTurnPlayerIdOrIdx === 'white') return (playerIdx === 0);
       if (currentTurnPlayerIdOrIdx === 'b' || currentTurnPlayerIdOrIdx === 'black') return (playerIdx === 1);
       return (playerIdx === Number(currentTurnPlayerIdOrIdx));
+    } else if (gKey === 'onechess') {
+      return (
+        String(playerObj.id) === String(currentTurnPlayerIdOrIdx) ||
+        playerIdx === Number(currentTurnPlayerIdOrIdx)
+      );
     } else {
       // 3인 이상 게임 (야추, 윷놀이, 캐치마인드, 베스킨31, 끝말잇기, 쿼리도 등)
       return (
@@ -8686,6 +8693,19 @@
       const color = idx === 0 ? '#e2e8f0' : '#1a1a1a';
       const border = idx === 0 ? '1px solid #aaa' : '1px solid #555';
       const label = idx === 0 ? '백' : '흑';
+      const stone = `<span style="display:inline-block;width:11px;height:11px;border-radius:50%;background:${color};border:${border};vertical-align:middle;margin-right:4px;"></span>`;
+      return isTurn
+        ? `<span style="${turnStyle}">${turnIcon} ${stone}${label} (턴)</span>`
+        : `<span style="${idleStyle}">${stone}${label}</span>`;
+
+    } else if (gKey === 'onechess') {
+      const sideColor = (window.OneChessGame && typeof window.OneChessGame.getPlayerColor === 'function')
+        ? window.OneChessGame.getPlayerColor(idx)
+        : (idx === 0 ? 'w' : 'b');
+      const isWhite = (sideColor === 'w');
+      const color = isWhite ? '#e2e8f0' : '#1a1a1a';
+      const border = isWhite ? '1px solid #aaa' : '1px solid #555';
+      const label = isWhite ? '백' : '흑';
       const stone = `<span style="display:inline-block;width:11px;height:11px;border-radius:50%;background:${color};border:${border};vertical-align:middle;margin-right:4px;"></span>`;
       return isTurn
         ? `<span style="${turnStyle}">${turnIcon} ${stone}${label} (턴)</span>`
@@ -9223,6 +9243,13 @@
       tag: '2~6인 • 108장 카드 배틀',
       tagClass: 'tag-multi',
       desc: '같은 색 또는 같은 숫자·기호 카드를 내며 손패를 가장 먼저 비우는 2~6인 실시간 카드 배틀입니다. 스킵·리버스·+2·와일드(+4 블러핑 챌린지)와 마지막 한 장 "원!" 외치기·잡기까지 정통 108장 룰을 지원합니다.'
+    },
+    onechess: {
+      title: '원 체스',
+      icon: 'fa-solid fa-chess-queen',
+      tag: '2인 전용 • 카드 변형 체스',
+      tagClass: 'tag-2p',
+      desc: '매 턴 공개되는 우노 카드(1~5 연속 이동, 스킵, 백↔흑 리버스, +2/+4 폰 부활, 와일드 퀸 행마)로 싸우는 변형 체스입니다. 체크 없이 상대 킹을 직접 포획하면 즉시 승리합니다.'
     }
   };
 
@@ -9410,7 +9437,7 @@
 
     gameScreen.addEventListener('mousedown', (e) => {
       if (gameScreen.scrollHeight <= gameScreen.clientHeight + 4) return;
-      if (e.target.closest('button, input, textarea, a, canvas, #ak-canvas, .alkkagi-wrap, .janggi-card, .janggi-wrap, .janggi-piece, .yut-board-node, .yut-board-piece, .yut-waiting-token, .yut-power-btn, .yut-mat-arena, .chess-piece, .board-cell, .apple-box, .q-cell, .q-wall-slot, .palette-color, .btn-manage-trigger, .sidebar-game-bubble')) {
+      if (e.target.closest('button, input, textarea, a, canvas, #ak-canvas, .alkkagi-wrap, .janggi-card, .janggi-wrap, .janggi-piece, .yut-board-node, .yut-board-piece, .yut-waiting-token, .yut-power-btn, .yut-mat-arena, .chess-piece, .chess-square, .oc-card-stage, .board-cell, .apple-box, .q-cell, .q-wall-slot, .palette-color, .btn-manage-trigger, .sidebar-game-bubble')) {
         return;
       }
 
