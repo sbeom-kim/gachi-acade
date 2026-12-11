@@ -1,6 +1,6 @@
 # 가치아케이드 (GachiArcade)
 
-[![Version](https://img.shields.io/badge/version-1.11.4-blue.svg)](https://github.com/mellowhales/gachi-acade)
+[![Version](https://img.shields.io/badge/version-1.11.4-blue.svg)](https://github.com/sbeom-kim/gachi-acade)
 [![License](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
 
 웹 브라우저에서 별도 설치 없이 링크를 통해 즐길 수 있는 실시간 멀티플레이 웹 아케이드 플랫폼입니다.
@@ -42,6 +42,9 @@
 ├── index.html               # SPA 메인 페이지 및 템플릿
 ├── AGRULES.md               # 에이전트 작업 지침 및 버전 관리 규칙
 ├── README.md                # 프로젝트 문서
+├── LICENSE                  # MIT 라이선스
+├── database.rules.json      # Firebase Realtime Database 보안 규칙
+├── security/                # Supabase RLS SQL 및 보안 규칙 적용 안내
 ├── locales/                 # 다국어 JSON 번역 사전 (ko.json, en.json 등)
 ├── css/
 │   ├── style.css            # 공통 스타일, 테마, 반응형 레이아웃
@@ -65,7 +68,7 @@
 
 1. 저장소 복제
    ```bash
-   git clone https://github.com/mellowhales/gachi-acade.git
+   git clone https://github.com/sbeom-kim/gachi-acade.git
    cd gachi-acade
    ```
 

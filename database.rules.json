@@ -1,0 +1,150 @@
+{
+  "rules": {
+    ".read": false,
+    ".write": false,
+
+    "rooms": {
+      ".read": true,
+      ".indexOn": ["lastSeen", "createdAt", "game"],
+      "$roomCode": {
+        ".write": true,
+        ".validate": "newData.hasChild('lastSeen') || newData.hasChild('hostName')",
+        "hostName":        { ".validate": "newData.isString() && newData.val().length <= 24" },
+        "hostPeerId":      { ".validate": "newData.isString() || !newData.exists()" },
+        "hostAvatarIcon":  { ".validate": "newData.isString() && newData.val().length <= 64" },
+        "hostAvatarColor": { ".validate": "newData.isString() && newData.val().length <= 32" },
+        "hostNameColor":   { ".validate": "newData.isString() || !newData.exists()" },
+        "hostProfileCard": { ".validate": "newData.isString() && newData.val().length <= 40" },
+        "hostLevel":       { ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 999" },
+        "game":            { ".validate": "newData.isString() && newData.val().length <= 40" },
+        "status":          { ".validate": "newData.isString() && newData.val().length <= 16" },
+        "playerCount":     { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 8" },
+        "maxPlayers":      { ".validate": "newData.isNumber() && newData.val() >= 2 && newData.val() <= 8" },
+        "isPrivate":       { ".validate": "newData.isBoolean()" },
+        "hasPassword":     { ".validate": "newData.isBoolean()" },
+        "createdAt":       { ".validate": "newData.isNumber()" },
+        "lastSeen":        { ".validate": "newData.isNumber()" }
+      }
+    },
+
+    "online_users": {
+      ".read": true,
+      "$sessionKey": {
+        ".write": true,
+        ".validate": "newData.hasChild('presenceKey') || newData.hasChild('lastSeen')",
+        "presenceKey": { ".validate": "newData.isString() && newData.val() === $sessionKey" },
+        "id":          { ".validate": "newData.isString() && newData.val().length <= 80" },
+        "supabaseId":  { ".validate": "newData.isString() || !newData.exists()" },
+        "name":        { ".validate": "newData.isString() && newData.val().length <= 24" },
+        "nameColor":   { ".validate": "newData.isString() || !newData.exists()" },
+        "avatarIcon":  { ".validate": "newData.isString() && newData.val().length <= 64" },
+        "avatarColor": { ".validate": "newData.isString() && newData.val().length <= 32" },
+        "avatarFrame": { ".validate": "newData.isString() && newData.val().length <= 40" },
+        "profileCard": { ".validate": "newData.isString() && newData.val().length <= 40" },
+        "chatBubble":  { ".validate": "newData.isString() && newData.val().length <= 40" },
+        "victoryEffect": { ".validate": "newData.isString() && newData.val().length <= 40" },
+        "level":       { ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 999" },
+        "exp":         { ".validate": "newData.isNumber() && newData.val() >= 0" },
+        "lastSeen":    { ".validate": "newData.isNumber()" }
+      }
+    },
+
+    "room_invites": {
+      "$inviteKey": {
+        ".read": true,
+        ".write": true,
+        ".validate": "newData.hasChild('roomCode') && newData.hasChild('timestamp')",
+        "roomCode":  { ".validate": "newData.isString() && newData.val().length <= 24" },
+        "fromName":  { ".validate": "newData.isString() && newData.val().length <= 24" },
+        "gameName":  { ".validate": "newData.isString() && newData.val().length <= 60" },
+        "timestamp": { ".validate": "newData.isNumber()" }
+      }
+    },
+
+    "friend_requests": {
+      "$targetKey": {
+        ".read": true,
+        ".write": true,
+        "$fromKey": {
+          ".validate": "newData.hasChild('fromKey') && newData.hasChild('timestamp')",
+          "fromKey":  { ".validate": "newData.isString() && newData.val().length <= 120" },
+          "fromName": { ".validate": "newData.isString() && newData.val().length <= 24" },
+          "timestamp": { ".validate": "newData.isNumber()" }
+        }
+      }
+    },
+
+    "friend_requests_by_name": {
+      "$targetName": {
+        ".read": true,
+        ".write": true,
+        "$fromKey": {
+          ".validate": "newData.hasChild('fromKey') && newData.hasChild('timestamp')",
+          "fromKey":  { ".validate": "newData.isString() && newData.val().length <= 120" },
+          "fromName": { ".validate": "newData.isString() && newData.val().length <= 24" },
+          "timestamp": { ".validate": "newData.isNumber()" }
+        }
+      }
+    },
+
+    "friend_accepts": {
+      "$targetKey": {
+        ".read": true,
+        ".write": true,
+        "$fromKey": {
+          ".validate": "newData.hasChild('fromKey') && newData.hasChild('timestamp')",
+          "fromKey":  { ".validate": "newData.isString() && newData.val().length <= 120" },
+          "fromName": { ".validate": "newData.isString() && newData.val().length <= 24" },
+          "timestamp": { ".validate": "newData.isNumber()" }
+        }
+      }
+    },
+
+    "friend_accepts_by_name": {
+      "$targetName": {
+        ".read": true,
+        ".write": true,
+        "$fromKey": {
+          ".validate": "newData.hasChild('fromKey') && newData.hasChild('timestamp')",
+          "fromKey":  { ".validate": "newData.isString() && newData.val().length <= 120" },
+          "fromName": { ".validate": "newData.isString() && newData.val().length <= 24" },
+          "timestamp": { ".validate": "newData.isNumber()" }
+        }
+      }
+    },
+
+    "friend_removals": {
+      "$targetKey": {
+        ".read": true,
+        ".write": true,
+        "$fromKey": {
+          ".validate": "newData.hasChild('fromKey') && newData.hasChild('timestamp')",
+          "fromKey":  { ".validate": "newData.isString() && newData.val().length <= 120" },
+          "fromName": { ".validate": "newData.isString() && newData.val().length <= 24" },
+          "timestamp": { ".validate": "newData.isNumber()" }
+        }
+      }
+    },
+
+    "friend_removals_by_name": {
+      "$targetName": {
+        ".read": true,
+        ".write": true,
+        "$fromKey": {
+          ".validate": "newData.hasChild('fromKey') && newData.hasChild('timestamp')",
+          "fromKey":  { ".validate": "newData.isString() && newData.val().length <= 120" },
+          "fromName": { ".validate": "newData.isString() && newData.val().length <= 24" },
+          "timestamp": { ".validate": "newData.isNumber()" }
+        }
+      }
+    },
+
+    "bug_reports": {
+      ".indexOn": ["createdAt"],
+      "$reportId": {
+        ".write": "!data.exists()",
+        ".validate": "newData.hasChildren(['content', 'type', 'status', 'createdAt']) && newData.child('type').isString() && newData.child('type').val().length <= 16 && newData.child('title').isString() && newData.child('title').val().length <= 120 && newData.child('content').isString() && newData.child('content').val().length <= 4000 && newData.child('status').val() === 'open' && newData.child('createdAt').isNumber()"
+      }
+    }
+  }
+}
