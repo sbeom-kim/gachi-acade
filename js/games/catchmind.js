@@ -2051,15 +2051,18 @@ const CatchmindGame = (() => {
     }
 
     btnsWrap.style.display = 'flex';
-    btnsWrap.innerHTML = choices.map((word, idx) => `
-      <button type="button" class="btn btn-primary" data-word="${word}" style="
+    btnsWrap.innerHTML = choices.map((word, idx) => {
+      const safeWord = _escapeHtml(word);
+      return `
+      <button type="button" class="btn btn-primary" data-word="${safeWord}" style="
         flex: 1 1 110px; min-width: 100px; max-width: 200px; padding: 14px 16px; font-size: 1.15rem; font-weight: 800;
         border-radius: 12px; letter-spacing: 0.5px;
         background: ${idx===0?'#16a34a':idx===1?'#2563eb':'#7c3aed'};
         color: #ffffff; border: 2.5px solid #111111; cursor: pointer;
         transition: transform 0.15s ease, box-shadow 0.15s ease;
-      ">${word}</button>
-    `).join('');
+      ">${safeWord}</button>
+    `;
+    }).join('');
 
     overlay.style.display = 'flex';
 
@@ -2107,7 +2110,7 @@ const CatchmindGame = (() => {
       btnsWrap.innerHTML = '';
     }
     if (sub) {
-      sub.innerHTML = `<span style="font-size:1rem; color:#e2e8f0;"><b style="color:var(--green); font-size:1.1rem;">${drawerName}</b> 님이 제시어를 고르고 있습니다. 잠시만 기다려주세요!</span>`;
+      sub.innerHTML = `<span style="font-size:1rem; color:#e2e8f0;"><b style="color:var(--green); font-size:1.1rem;">${_escapeHtml(drawerName)}</b> 님이 제시어를 고르고 있습니다. 잠시만 기다려주세요!</span>`;
     }
 
     overlay.style.display = 'flex';
@@ -2536,7 +2539,7 @@ const CatchmindGame = (() => {
     const wordDesc  = document.getElementById('cm-word-desc');
     if (wordTitle) {
       wordTitle.innerHTML =
-        `<span style="color:var(--green-deep);font-size:1.6rem;font-weight:900;"><i class="fa-solid fa-circle-check"></i> 정답: [ <b>${data.word}</b> ]</span>`;
+        `<span style="color:var(--green-deep);font-size:1.6rem;font-weight:900;"><i class="fa-solid fa-circle-check"></i> 정답: [ <b>${_escapeHtml(data.word)}</b> ]</span>`;
     }
     
     if (wordDesc) {
@@ -2580,7 +2583,7 @@ const CatchmindGame = (() => {
     const wordDesc  = document.getElementById('cm-word-desc');
     if (wordTitle) {
       wordTitle.innerHTML =
-        `<span style="color:var(--coral);font-size:1.6rem;font-weight:900;"><i class="fa-solid fa-clock"></i> 시간 초과! 정답은 [ <b style="color:var(--green-deep);">${data.word}</b> ] 였습니다!</span>`;
+        `<span style="color:var(--coral);font-size:1.6rem;font-weight:900;"><i class="fa-solid fa-clock"></i> 시간 초과! 정답은 [ <b style="color:var(--green-deep);">${_escapeHtml(data.word)}</b> ] 였습니다!</span>`;
     }
     
     if (wordDesc) {
@@ -2682,18 +2685,21 @@ const CatchmindGame = (() => {
     const item = document.getElementById(`gsp-item-${idx}`);
 
     // 기존 플레이어의 말풍선 제거
-    const oldBubbles = document.querySelectorAll(`.gsp-speech-bubble[data-bubble-player="${playerId}"]`);
+    const oldBubbles = Array.from(document.querySelectorAll('.gsp-speech-bubble')).filter(
+      b => b.getAttribute('data-bubble-player') === String(playerId)
+    );
     oldBubbles.forEach(b => b.remove());
 
     const isMobile = window.innerWidth <= 900;
     const bub = document.createElement('div');
-    bub.setAttribute('data-bubble-player', playerId);
+    bub.setAttribute('data-bubble-player', String(playerId));
 
     // 🌟 오답/정답 말풍선: PC와 모바일 모두 프로필 카드 옆쪽에 자연스럽게 팝업 🌟
     bub.className = `gsp-speech-bubble fixed-pc ${isCorrect ? 'correct' : 'wrong'}`;
+    const safeBubText = _escapeHtml(String(text || '').slice(0, 64));
     bub.innerHTML = isCorrect
-      ? `<i class="fa-solid fa-circle-check" style="color:#4ade80;"></i> ${text}`
-      : `<i class="fa-solid fa-circle-xmark" style="color:#f87171;"></i> ${text}`;
+      ? `<i class="fa-solid fa-circle-check" style="color:#4ade80;"></i> ${safeBubText}`
+      : `<i class="fa-solid fa-circle-xmark" style="color:#f87171;"></i> ${safeBubText}`;
 
     if (item) {
       const rect = item.getBoundingClientRect();
@@ -2787,15 +2793,30 @@ const CatchmindGame = (() => {
     });
   }
 
+  function _safeStrokeColor(c) {
+    const s = String(c || '').trim();
+    return /^#[0-9a-fA-F]{3,8}$/.test(s) ? s : '#1e293b';
+  }
+  function _safeCanvasPoint(pt) {
+    if (!pt || typeof pt !== 'object') return null;
+    const x = Number(pt.x), y = Number(pt.y);
+    if (!Number.isFinite(x) || !Number.isFinite(y)) return null;
+    return { x: Math.max(-200, Math.min(2500, x)), y: Math.max(-200, Math.min(2500, y)) };
+  }
+
   /* ═══════════════════════════════════════════════════════════════
      P2P 메시지 라우터 & 호스트 릴레이 완벽 보장
      ═══════════════════════════════════════════════════════════════ */
   function _onMessage(data, senderId) {
     if (!data || typeof data !== 'object') return;
 
-    // 🌟 호스트가 게스트로부터 드로잉 / 퀴즈 패킷 수신 시 다른 모든 게스트에게 100% 릴레이!
+    const DRAW_MSG_TYPES = ['DRAW_START', 'DRAW_MOVE', 'DRAW_END', 'DRAW_UNDO', 'DRAW_REDO', 'DRAW_FILL', 'CLEAR_CANVAS', 'DRAWER_CURSOR'];
     if (isHost && senderId && senderId !== 'host') {
-      if (['DRAW_START', 'DRAW_MOVE', 'DRAW_END', 'DRAW_UNDO', 'DRAW_REDO', 'DRAW_FILL', 'CLEAR_CANVAS', 'SUBMIT_GUESS', 'DRAWER_CURSOR'].includes(data.type)) {
+      if (DRAW_MSG_TYPES.includes(data.type)) {
+        const curDrawer = _getDrawer();
+        if (!curDrawer || String(curDrawer.id) !== String(senderId) || isWaitingWordChoice) {
+          return; // 현재 출제자가 아닌 피어의 드로잉 스푸핑/릴레이 차단
+        }
         P2P.send(data, null, senderId);
       }
     }
@@ -2852,10 +2873,13 @@ const CatchmindGame = (() => {
 
       case 'WORD_CHOSEN': {
         if (isHost && isWaitingWordChoice) {
-          clearTimeout(_wordChoiceAutoTimer);
-          _wordChoiceAutoTimer = null;
           const safeIdx = ((drawerIdx % players.length) + players.length) % players.length;
           const curDrawer = players[safeIdx] || { id: myId, name: '출제자' };
+          if (senderId && senderId !== 'host' && String(curDrawer.id) !== String(senderId)) {
+            break; // 출제자 이외의 제시어 강제 선택 차단
+          }
+          clearTimeout(_wordChoiceAutoTimer);
+          _wordChoiceAutoTimer = null;
           _hostStartTimerWithWord(data.word, curDrawer);
         }
         break;
@@ -2870,24 +2894,32 @@ const CatchmindGame = (() => {
         break;
 
       // ── 드로잉 패킷 수신 ──
-      case 'DRAW_START':
+      case 'DRAW_START': {
         if (_isDrawer()) break;
+        const pt = _safeCanvasPoint(data.point);
+        if (!pt) break;
+        const rawSize = Number(data.size);
+        const rawOp = Number(data.opacity);
         activeStroke = {
           id: data.strokeId,
-          color: data.color,
-          size: data.size,
-          opacity: (data.opacity !== undefined ? data.opacity : 1.0),
-          isEraser: data.isEraser,
-          points: [data.point]
+          color: _safeStrokeColor(data.color),
+          size: Number.isFinite(rawSize) ? Math.max(1, Math.min(80, rawSize)) : 6,
+          opacity: Number.isFinite(rawOp) ? Math.max(0.05, Math.min(1.0, rawOp)) : 1.0,
+          isEraser: !!data.isEraser,
+          points: [pt]
         };
         _redrawCanvas();
         break;
+      }
 
-      case 'DRAW_MOVE':
+      case 'DRAW_MOVE': {
         if (_isDrawer() || !activeStroke) break;
-        activeStroke.points.push(data.point);
+        const pt = _safeCanvasPoint(data.point);
+        if (!pt) break;
+        activeStroke.points.push(pt);
         _redrawCanvas();
         break;
+      }
 
       case 'DRAW_END':
         if (_isDrawer()) break;
@@ -2916,16 +2948,19 @@ const CatchmindGame = (() => {
         }
         break;
 
-      case 'DRAW_FILL':
+      case 'DRAW_FILL': {
         if (_isDrawer()) break;
+        const pt = _safeCanvasPoint(data.point);
+        if (!pt) break;
         strokes.push({
           id: data.strokeId,
           type: 'fill',
-          color: data.color,
-          point: data.point
+          color: _safeStrokeColor(data.color),
+          point: pt
         });
         _redrawCanvas();
         break;
+      }
 
       case 'CLEAR_CANVAS':
         strokes = [];
@@ -2940,7 +2975,13 @@ const CatchmindGame = (() => {
         break;
 
       case 'SUBMIT_GUESS':
-        if (isHost) _hostProcessGuess(data.guesserId, data.guesserName, data.guessText);
+        if (isHost) {
+          const actualPlayer = (senderId && senderId !== 'host')
+            ? players.find(p => String(p.id) === String(senderId))
+            : players.find(p => String(p.id) === String(data.guesserId));
+          if (!actualPlayer) break; // 관전자 정답 제출 차단 및 발신자 ID 강제 검증
+          _hostProcessGuess(actualPlayer.id, actualPlayer.name, data.guessText);
+        }
         break;
 
       case 'PLAYER_CORRECT':

@@ -1601,6 +1601,14 @@ const YachtGame = (() => {
 
     if (isHost && senderId && senderId !== 'host') {
       if (['YACHT_START_SHAKE', 'YACHT_SHAKE_MOVE', 'YACHT_CANCEL_SHAKE', 'YACHT_ROLL_RESULT', 'YACHT_TOGGLE_KEEP', 'YACHT_CONFIRM_SCORE'].includes(data.type)) {
+        const curPlayer = players[currentTurnIdx];
+        if (!curPlayer || String(curPlayer.id) !== String(senderId)) return; // 현재 턴 플레이어 외 차단
+        if (data.type === 'YACHT_CONFIRM_SCORE') {
+          const validScore = (typeof data.score === 'number' && Number.isFinite(data.score))
+            ? Math.max(0, Math.min(50, Math.floor(data.score)))
+            : 0;
+          data = { ...data, playerId: curPlayer.id, score: validScore };
+        }
         P2P.send(data, null, senderId);
       }
     }
@@ -1640,27 +1648,34 @@ const YachtGame = (() => {
 
       case 'YACHT_TOGGLE_KEEP':
         if (_isMyTurn()) break;
-        if (typeof data.idx === 'number') {
+        if (Number.isInteger(data.idx) && data.idx >= 0 && data.idx < 5) {
           if (typeof data.kept === 'boolean') {
             keptDice[data.idx] = data.kept;
           }
         }
-        if (Array.isArray(data.keptDice)) keptDice = [...data.keptDice];
-        if (Array.isArray(data.keeperSlotOfDie)) keeperSlotOfDie = [...data.keeperSlotOfDie];
-        _updateDiceDisplay(data.idx, !!keptDice[data.idx]);
+        if (Array.isArray(data.keptDice)) keptDice = data.keptDice.slice(0, 5).map(Boolean);
+        if (Array.isArray(data.keeperSlotOfDie)) keeperSlotOfDie = data.keeperSlotOfDie.slice(0, 5);
+        _updateDiceDisplay(Number.isInteger(data.idx) ? data.idx : 0, !!(Number.isInteger(data.idx) && keptDice[data.idx]));
         if (dice3D) dice3D.syncKeptState(keptDice, diceValues, rollsLeft, keeperSlotOfDie);
         _renderScoreSheet();
         if (typeof Sound !== 'undefined' && Sound.playPop) Sound.playPop();
         break;
 
-      case 'YACHT_CONFIRM_SCORE':
+      case 'YACHT_CONFIRM_SCORE': {
         if (_isMyTurn()) break;
-        if (scoreSheets[data.playerId]) {
-          scoreSheets[data.playerId][data.catKey] = data.score;
+        const curPlayer = players[currentTurnIdx];
+        const targetId = curPlayer ? curPlayer.id : data.playerId;
+        if (targetId && scoreSheets[targetId] && typeof data.catKey === 'string' &&
+            Object.prototype.hasOwnProperty.call(scoreSheets[targetId], data.catKey)) {
+          const safeScore = (typeof data.score === 'number' && Number.isFinite(data.score))
+            ? Math.max(0, Math.min(50, Math.floor(data.score)))
+            : 0;
+          scoreSheets[targetId][data.catKey] = safeScore;
         }
         if (typeof Sound !== 'undefined' && Sound.playWordSubmit) Sound.playWordSubmit();
         _advanceToNextTurn(data.nextTurnIdx, data.round);
         break;
+      }
 
       case 'YACHT_SNAPSHOT':
         if (data.scoreSheets) scoreSheets = data.scoreSheets;

@@ -80,22 +80,27 @@ const ChessGame = (() => {
 
     _renderGameLayout();
 
+    const isSpectator = !(_context && _context.isDevMode) && !!(_context && _context.isSpectator);
     const resignBtn = document.getElementById('btn-chess-resign');
     if (resignBtn) {
-      resignBtn.addEventListener('click', async () => {
-        if (gameOver) return;
-        const ok = window.showConfirmDialog ? await window.showConfirmDialog({
-          title: '기권 확인',
-          message: '정말로 기권하시겠습니까? 즉시 패배 처리됩니다.',
-          confirmText: '기권',
-          cancelText: '취소',
-          icon: 'fa-regular fa-flag',
-          isDanger: true
-        }) : confirm('정말로 기권하시겠습니까?');
-        if (ok) {
-          _resign(true);
-        }
-      });
+      if (isSpectator) {
+        resignBtn.classList.add('hidden');
+      } else {
+        resignBtn.addEventListener('click', async () => {
+          if (gameOver) return;
+          const ok = window.showConfirmDialog ? await window.showConfirmDialog({
+            title: '기권 확인',
+            message: '정말로 기권하시겠습니까? 즉시 패배 처리됩니다.',
+            confirmText: '기권',
+            cancelText: '취소',
+            icon: 'fa-regular fa-flag',
+            isDanger: true
+          }) : confirm('정말로 기권하시겠습니까?');
+          if (ok) {
+            _resign(true);
+          }
+        });
+      }
     }
 
     _updateUI();
@@ -546,20 +551,32 @@ const ChessGame = (() => {
     }
   }
 
-  function _onMessage(data) {
+  function _onMessage(data, senderId) {
     if (!data || typeof data !== 'object') return;
+    const isHost = typeof P2P !== 'undefined' && typeof P2P.isHost === 'function' && P2P.isHost();
+    const players = (_context && _context.players) || [];
 
     if (data.type === 'CHESS_SYNC_STATE') {
       if (data.fen && typeof game !== 'undefined' && game) {
-        game.load(data.fen);
+        try { game.load(data.fen); } catch (_) { return; }
         selectedSquare = null;
         possibleMoves = [];
         _renderBoard();
         _updateTurnIndicator();
       }
     } else if (data.type === 'chess_move') {
-      if (typeof data.whiteTime === 'number') whiteTime = data.whiteTime;
-      if (typeof data.blackTime === 'number') blackTime = data.blackTime;
+      if (gameOver) return;
+      if (isHost && senderId && senderId !== 'host') {
+        const expectedIdx = chess.turn() === 'w' ? 0 : 1;
+        const expectedPlayer = players[expectedIdx];
+        if (!expectedPlayer || String(expectedPlayer.id) !== String(senderId) || chess.turn() === myColor) return;
+      }
+      if (typeof data.whiteTime === 'number' && Number.isFinite(data.whiteTime)) {
+        whiteTime = Math.max(0, Math.min(TOTAL_PLAYER_TIME, Math.floor(data.whiteTime)));
+      }
+      if (typeof data.blackTime === 'number' && Number.isFinite(data.blackTime)) {
+        blackTime = Math.max(0, Math.min(TOTAL_PLAYER_TIME, Math.floor(data.blackTime)));
+      }
 
       const move = chess.move({
         from: data.from,
@@ -583,17 +600,27 @@ const ChessGame = (() => {
       }
     } else if (data.type === 'chess_snapshot') {
       if (data.fen && typeof chess !== 'undefined') {
-        chess.load(data.fen);
+        try { chess.load(data.fen); } catch (_) { return; }
       }
-      whiteTime = (typeof data.whiteTime === 'number') ? data.whiteTime : whiteTime;
-      blackTime = (typeof data.blackTime === 'number') ? data.blackTime : blackTime;
+      whiteTime = (typeof data.whiteTime === 'number' && Number.isFinite(data.whiteTime))
+        ? Math.max(0, Math.min(TOTAL_PLAYER_TIME, Math.floor(data.whiteTime)))
+        : whiteTime;
+      blackTime = (typeof data.blackTime === 'number' && Number.isFinite(data.blackTime))
+        ? Math.max(0, Math.min(TOTAL_PLAYER_TIME, Math.floor(data.blackTime)))
+        : blackTime;
       lastMove = data.lastMove || null;
       gameOver = !!data.gameOver;
       _renderBoard();
       _updateUI();
       if (!gameOver) _startTimer();
     } else if (data.type === 'chess_resign') {
-      _finishGame(data.resignerColor !== myColor, '상대방이 기권하여 승리했습니다!');
+      let resignerColor = data.resignerColor;
+      if (isHost && senderId && senderId !== 'host') {
+        const pIdx = players.findIndex(p => String(p.id) === String(senderId));
+        if (pIdx !== 0 && pIdx !== 1) return; // 관전자/비참여자 기권 위조 차단
+        resignerColor = (pIdx === 0) ? 'w' : 'b';
+      }
+      _finishGame(resignerColor !== myColor, '상대방이 기권하여 승리했습니다!');
     } else if (data.type === 'chess_rematch') {
       _doRematch();
     }

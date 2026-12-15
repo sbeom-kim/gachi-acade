@@ -3388,7 +3388,8 @@ const TileRummyGame = (() => {
 
     if (data.type === 'tilerummy_action') {
       if (_isHost && data.payload) {
-        _handleAction(data.payload, data.playerId || senderId);
+        const verifiedActor = (senderId && senderId !== 'host') ? senderId : data.playerId;
+        _handleAction(data.payload, verifiedActor);
       }
       return;
     }
@@ -3396,7 +3397,7 @@ const TileRummyGame = (() => {
     // 실시간 라이브 테이블 동기화 (모든 참가자가 즉시 이동 과정을 봄!)
     if (data.type === 'tilerummy_live') {
       const curPlayer = _state.players[_state.currentTurnIdx];
-      const actor = String(data.actorId || senderId || '');
+      const actor = (_isHost && senderId && senderId !== 'host') ? String(senderId) : String(data.actorId || senderId || '');
       if (!curPlayer || String(curPlayer.id) !== actor) return;
 
       if (actor !== _myId && data.tableGrid) {
@@ -3429,7 +3430,7 @@ const TileRummyGame = (() => {
     // 실시간 원격 타일 드래그 호버 미리보기
     if (data.type === 'tilerummy_hover') {
       const curPlayer = _state.players[_state.currentTurnIdx];
-      const actor = String(data.actorId || senderId || '');
+      const actor = (_isHost && senderId && senderId !== 'host') ? String(senderId) : String(data.actorId || senderId || '');
       if (!curPlayer || String(curPlayer.id) !== actor) return;
 
       if (actor !== _myId) {

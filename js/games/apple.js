@@ -79,7 +79,7 @@ const AppleGame = (() => {
           <div class="game-hud-row">
             <div class="game-hud-hint apple-live-guide">
               <i class="fa-solid fa-eye"></i>
-              <span>카드 터치로 <strong>관전</strong></span>
+              <span>${(_context && _context.isSpectator && !(_context && _context.isDevMode)) ? '관전 중 · 카드 터치로 <strong>실시간 보기</strong>' : '카드 터치로 <strong>관전</strong>'}</span>
             </div>
             <div class="game-hud-pill apple-sum-pill" id="ap-sel-sum-pill">
               <i class="fa-solid fa-hand-pointer"></i>
@@ -573,7 +573,7 @@ const AppleGame = (() => {
   }
 
   function _onMouseDown(e) {
-    if (gameOver) return;
+    if (gameOver || (_context && _context.isSpectator && !_context.isDevMode)) return;
     isDragging = true;
     dragStart = _getGridPos(e.clientX, e.clientY);
     dragEnd = dragStart;
@@ -596,7 +596,7 @@ const AppleGame = (() => {
   }
 
   function _onTouchStart(e) {
-    if (gameOver) return;
+    if (gameOver || (_context && _context.isSpectator && !_context.isDevMode)) return;
     if (e.cancelable) e.preventDefault();
     const t = (e.touches && e.touches[0]) || (e.changedTouches && e.changedTouches[0]);
     if (!t) return;
@@ -715,30 +715,36 @@ const AppleGame = (() => {
     }, 600);
   }
 
-  function _onMessage(data) {
-    if (!data) return;
+  function _onMessage(data, senderId) {
+    if (!data || typeof data !== 'object') return;
+    const isHost = typeof P2P !== 'undefined' && typeof P2P.isHost === 'function' && P2P.isHost();
 
     if (data.type === 'apple_init_grid') {
       _applyRawGrid(data.rawGrid);
     } else if (data.type === 'apple_req_grid') {
-      if (P2P.isHost() || _context.isHost) {
+      if (isHost || _context.isHost) {
         _broadcastGrid();
       }
     } else if (data.type === 'apple_score') {
-      _updateSingleScore(data.playerId, data.score);
+      const pId = (isHost && senderId && senderId !== 'host') ? senderId : data.playerId;
+      if (!playersScores[pId]) return;
+      const safeScore = Number.isFinite(Number(data.score)) ? Math.max(0, Math.min(2000, Math.floor(Number(data.score)))) : 0;
+      _updateSingleScore(pId, safeScore);
 
       // 상대방의 제거된 셀 저장
-      if (!playersBoards[data.playerId]) {
-        playersBoards[data.playerId] = new Set();
+      if (!playersBoards[pId]) {
+        playersBoards[pId] = new Set();
       }
       if (Array.isArray(data.removedCells)) {
-        data.removedCells.forEach(({ r, c }) => {
-          playersBoards[data.playerId].add(`${r},${c}`);
+        data.removedCells.slice(0, 200).forEach(cell => {
+          if (cell && Number.isInteger(cell.r) && Number.isInteger(cell.c)) {
+            playersBoards[pId].add(`${cell.r},${cell.c}`);
+          }
         });
       }
 
       // 현재 해당 플레이어를 관전 중이라면 즉각 다시 그리기!
-      if (_activeViewerPlayerId === data.playerId) {
+      if (_activeViewerPlayerId === pId) {
         _updateViewerStatsText();
         _drawOpponentBoard();
       }
@@ -772,7 +778,12 @@ const AppleGame = (() => {
 
   function _escapeHtml(str) {
     if (!str) return '';
-    return String(str).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    return String(str)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#039;');
   }
 
   return { init, rematch, destroy, openOpponentViewer };

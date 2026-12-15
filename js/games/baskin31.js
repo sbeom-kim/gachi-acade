@@ -232,15 +232,25 @@ const Baskin31Game = (() => {
 
   function _onMessage(data, senderId) {
     if (!data || typeof data !== 'object') return;
-    // 3인 이상: 호스트가 게스트 패킷을 다른 게스트들에게 릴레이
-    if (P2P.isHost() && senderId) {
-      if (['br31_pick', 'br31_rematch'].includes(data.type)) {
+    // 3인 이상: 호스트가 현재 턴 플레이어 패킷만 검증 후 다른 게스트들에게 릴레이
+    if (P2P.isHost() && senderId && senderId !== 'host') {
+      if (data.type === 'br31_pick') {
+        const curPlayer = playersList[currentTurnIndex];
+        if (!curPlayer || String(curPlayer.id) !== String(senderId)) return;
+        const cnt = Number(data.count);
+        if (!Number.isInteger(cnt) || cnt < 1 || cnt > 3) return;
+        P2P.send(data, null, senderId);
+      } else if (data.type === 'br31_rematch') {
+        const isActive = playersList.some(p => String(p.id) === String(senderId));
+        if (!isActive) return;
         P2P.send(data, null, senderId);
       }
     }
     if (data.type === 'br31_pick') {
       if (gameOver) return;
-      _pick(data.count, false);
+      const cnt = Number(data.count);
+      if (!Number.isInteger(cnt) || cnt < 1 || cnt > 3) return;
+      _pick(cnt, false);
     } else if (data.type === 'br31_snapshot') {
       currentNum = data.currentNum || 0;
       currentTurnIndex = data.currentTurnIndex || 0;

@@ -1027,7 +1027,7 @@ const SeotdaGame = (() => {
       const cur = _state.players[_state.currentTurnIdx];
       if (cur && !cur.folded) return cur;
     }
-    return _state.players.find(p => String(p.id) === String(_myId)) || _state.players[0];
+    return _state.players.find(p => String(p.id) === String(_myId)) || null;
   }
 
   function _sendP2PAction(action) {
@@ -1038,6 +1038,33 @@ const SeotdaGame = (() => {
         playerId: _myId
       });
     }
+  }
+
+  function _safeAvatarIcon(icon) {
+    if (window.ArcadeSanitize && window.ArcadeSanitize.avatarIcon) {
+      return window.ArcadeSanitize.avatarIcon(icon, 'fa-solid fa-user');
+    }
+    const s = String(icon || '').trim();
+    return /^(?:ga-avatar ga-av-[a-z0-9-]{1,24}|fa-(?:solid|regular) fa-[a-z0-9-]{1,24})$/.test(s) ? s : 'fa-solid fa-user';
+  }
+
+  function _maskStateForPeer(state, viewerPeerId) {
+    const cloned = JSON.parse(JSON.stringify(state));
+    cloned.deck = [];
+    const stage = Number(cloned.bettingStage) || 0;
+    const vid = String(viewerPeerId || '');
+    if (Array.isArray(cloned.players)) {
+      cloned.players = cloned.players.map(p => {
+        if (!p || !Array.isArray(p.cards)) return p;
+        const isRecipient = vid && String(p.id) === vid;
+        const isPublicShowdown = stage === 3 && !p.folded;
+        if (!isRecipient && !isPublicShowdown) {
+          p.cards = p.cards.map(() => ({ id: 'hidden', name: '뒷면', img: CARD_BACK_IMG }));
+        }
+        return p;
+      });
+    }
+    return cloned;
   }
 
   function _syncAndRender() {
@@ -1085,7 +1112,7 @@ const SeotdaGame = (() => {
 
         return `
           <div class="seotda-opp-seat ${p.folded ? 'folded' : ''} ${isCur ? 'active-turn' : ''} ${p.isWinner ? 'is-winner' : ''}">
-            <div class="opp-avatar"><i class="${p.avatarIcon || 'fa-solid fa-user'}"></i></div>
+            <div class="opp-avatar"><i class="${_safeAvatarIcon(p.avatarIcon)}"></i></div>
             <div class="opp-name">${_escapeHtml(p.name)}</div>
             <div class="opp-cards">${cardHtml}</div>
             ${handBadge}
@@ -1096,8 +1123,16 @@ const SeotdaGame = (() => {
       }).join('');
     }
 
-    // 3. 내 좌석 렌더링
+    // 3. 내 좌석 렌더링 (관전자면 패를 숨기고 관전 안내 표시)
     const me = viewPlayer;
+    if (!me) {
+      const myCardsWrap = document.getElementById('seotda-my-cards-wrap');
+      if (myCardsWrap) myCardsWrap.innerHTML = '';
+      const handBadgeEl = document.getElementById('seotda-my-hand-badge');
+      if (handBadgeEl) handBadgeEl.innerHTML = '<span class="my-rank-tag"><i class="fa-solid fa-eye"></i> 관전 중 (패 공개 시 확인 가능)</span>';
+      const myInfoBar = document.getElementById('seotda-my-info-bar');
+      if (myInfoBar) myInfoBar.innerHTML = '';
+    }
     if (me) {
       const canSeeSecondCard = _localRevealedIds.has(String(me.id)) || _state.bettingStage === 3 || me.folded;
       const myCardsWrap = document.getElementById('seotda-my-cards-wrap');
@@ -1148,7 +1183,7 @@ const SeotdaGame = (() => {
       const myInfoBar = document.getElementById('seotda-my-info-bar');
       if (myInfoBar) {
         const ownerPill = _isDevMode
-          ? `<div class="my-meta-pill"><i class="${me.avatarIcon || 'fa-solid fa-user'}"></i> <strong>${_escapeHtml(me.name)}</strong></div>`
+          ? `<div class="my-meta-pill"><i class="${_safeAvatarIcon(me.avatarIcon)}"></i> <strong>${_escapeHtml(me.name)}</strong></div>`
           : '';
         myInfoBar.innerHTML = `
           ${ownerPill}
@@ -1162,11 +1197,17 @@ const SeotdaGame = (() => {
     _updateBetControls();
     _updateTurnLabel();
 
-    // 5. 호스트면 전체 상태 브로드캐스트
+    // 5. 호스트면 수신자별 비공개 패 마스킹 후 전송 (봇 및 타인 패 유출 방지)
     if (_isHost && !_isDevMode && typeof P2P !== 'undefined' && typeof P2P.send === 'function') {
-      P2P.send({
-        type: 'seotda_sync',
-        state: _state
+      const peerIds = typeof P2P.getAuthorizedPeers === 'function'
+        ? P2P.getAuthorizedPeers()
+        : _state.players.filter(p => !p.isHost && !p.isBot && p.id).map(p => p.id);
+      peerIds.forEach(peerId => {
+        if (!peerId) return;
+        P2P.send({
+          type: 'seotda_sync',
+          state: _maskStateForPeer(_state, peerId)
+        }, peerId);
       });
     }
   }
@@ -1273,7 +1314,8 @@ const SeotdaGame = (() => {
 
     if (data.type === 'seotda_action') {
       if (_isHost) {
-        handleBetAction(data.action, data.playerId || senderId);
+        const verifiedActor = (senderId && senderId !== 'host') ? senderId : data.playerId;
+        handleBetAction(data.action, verifiedActor);
       }
     } else if (data.type === 'seotda_sync') {
       if (!_isHost && data.state) {
@@ -1300,7 +1342,7 @@ const SeotdaGame = (() => {
     if (typeof P2P !== 'undefined' && typeof P2P.send === 'function') {
       P2P.send({
         type: 'seotda_sync',
-        state: _state
+        state: _maskStateForPeer(_state, targetPeerId)
       }, targetPeerId);
     }
   }

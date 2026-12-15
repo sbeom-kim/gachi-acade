@@ -6,6 +6,8 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
   <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="referrer" content="no-referrer" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval' https://unpkg.com https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://www.gstatic.com https://*.firebaseio.com https://*.firebasedatabase.app; style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://cdnjs.cloudflare.com; font-src 'self' https://cdn.jsdelivr.net https://cdnjs.cloudflare.com data:; img-src 'self' data: blob: https://cdn.jsdelivr.net https://gachiarcade.kro.kr; connect-src 'self' data: blob: https://rhsvvbjbpoyvmyvkfngu.supabase.co wss://rhsvvbjbpoyvmyvkfngu.supabase.co https://*.firebaseio.com wss://*.firebaseio.com https://*.firebasedatabase.app wss://*.firebasedatabase.app https://0.peerjs.com wss://0.peerjs.com https://*.peerjs.com wss://*.peerjs.com https://cdn.jsdelivr.net; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self';" />
   <title>가치아케이드</title>
   
   <!-- 🔍 검색엔진 최적화 (SEO) 메타 태그 -->
@@ -87,11 +89,11 @@
   </script>
 
   <link rel="preconnect" href="https://cdn.jsdelivr.net" />
-  <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css" />
-  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
-  <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
-  <script src="js/i18n.js?v=3.10.0"></script>
-  <link rel="stylesheet" href="css/style.css?v=3.9.12" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css" integrity="sha384-ei/b2Mz3F5J8nqTvpKS89CkzDCuD7Cc+/F+OsaPUKItzHgLNKnGq3rjtYq/B7RnO" crossorigin="anonymous" />
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" integrity="sha384-t1nt8BQoYMLFN5p42tRAtuAAFQaCQODekUVeKKZrEnEyp4H2R0RHFz0KWpmj7i8g" crossorigin="anonymous" />
+  <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js" integrity="sha384-nlUQ8ZqCbvStErob+biJNzSgltf6urV3VGqhfIfzhmg9RXmpeRm76ELw0pYnKlTR" crossorigin="anonymous"></script>
+  <script src="js/i18n.js?v=3.12.0"></script>
+  <link rel="stylesheet" href="css/style.css?v=3.11.0" />
   <link rel="stylesheet" href="css/games.css?v=3.10.1" />
 </head>
 <body>
@@ -1020,6 +1022,10 @@
             <i class="fa-solid fa-play"></i>
             <span>게임 시작</span>
           </button>
+          <button type="button" class="btn btn-spectate" id="btn-spectate" title="게임 시작 전 관전 모드로 참여">
+            <i class="fa-regular fa-eye"></i>
+            <span>관전</span>
+          </button>
         </div>
         <p class="ready-hint" id="ready-hint">모든 참가자가 준비해야 시작할 수 있습니다.</p>
       </div>
@@ -1426,6 +1432,23 @@
             </label>
           </div>
         </div>
+
+        <!-- IP 보호 모드 (TURN 중계 전용) -->
+        <div class="setting-item">
+          <div class="setting-meta">
+            <div class="setting-title">
+              <i class="fa-solid fa-shield-halved" style="color:var(--sky);"></i>
+              <span>IP 보호 모드 (TURN 중계 전용)</span>
+            </div>
+            <label class="toggle-switch">
+              <input type="checkbox" id="chk-p2p-relay-only" />
+              <span class="toggle-slider"></span>
+            </label>
+          </div>
+          <div style="font-size:11.5px; color:var(--text-muted); margin-top:4px; line-height:1.45;">
+            방 접속 시 상대방에게 내 IP 주소가 노출되지 않도록 TURN 중계 서버로만 연결합니다. (약간의 지연 증가 가능 · 다음 방 생성/입장부터 적용)
+          </div>
+        </div>
       </div>
 
       <!-- [탭 4] ℹ️ 정보 & 버전 패널 (v1.1.0) -->
@@ -1438,7 +1461,7 @@
           <div class="about-brand-info">
             <div class="about-title-row">
               <h4 class="about-app-name">GachiArcade</h4>
-              <span class="about-version-tag">v3.10.1</span>
+              <span class="about-version-tag">v3.12.0</span>
             </div>
           </div>
         </div>
@@ -1451,6 +1474,12 @@
           </div>
           <div class="settings-changelog-box" id="settings-changelog-box" style="height: 140px; overflow-y: auto;">
             <div class="changelog-entry current">
+              <span class="changelog-ver">[v3.12.0]</span> 종합 보안 강화 (엄격한 CSP·SRI 무결성 검증·Referrer 차단, 전 구간 XSS/HTML/CSS 인젝션 방어, 비밀번호 브루트포스 차단·세션 하이재킹 방지, P2P 호스트 발신자 검증·섯다 비공개 패 마스킹, Supabase 이메일 미저장·Firebase 방 임의 삭제 제거, 설정 'IP 보호 모드(TURN 중계 전용)' 추가)
+            </div>
+            <div class="changelog-entry">
+              <span class="changelog-ver">[v3.11.0]</span> 게임 시작 전 대기실 '관전' 버튼 추가(방장/게스트 사전 관전 및 전 게임 관전자 보호), 방 입장 시 ICE 후보 큐잉·시도 ID 진단·초기 방 상태 응답 확인 및 지연/실패 시 실패 단계·재시도 UI 개선
+            </div>
+            <div class="changelog-entry">
               <span class="changelog-ver">[v3.10.1]</span> 원 체스 매 턴 시작 시 카드 자동 공개 대신 현재 턴 플레이어가 덱 또는 카드 뽑기 버튼을 클릭해 직접 카드를 뽑도록 방식 개선
             </div>
             <div class="changelog-entry">
@@ -1987,7 +2016,7 @@
     <!-- 모달 푸터: 버전 표시 + 확인/닫기 버튼 -->
     <div class="settings-footer">
       <div class="settings-footer-info">
-        <span class="settings-version-badge">v3.10.1</span>
+        <span class="settings-version-badge">v3.12.0</span>
       </div>
       <button type="button" class="btn btn-primary btn-sm" id="btn-confirm-settings">
         <span data-i18n="settings.close">닫기</span>
@@ -2155,15 +2184,26 @@
      OVERLAY: 로딩
 ═══════════════════════════════════════════════════════════════ -->
 <div id="overlay-loading" class="overlay hidden">
-  <div class="loading-modal card" style="text-align:center;">
-    <div class="loading-ring">
+  <div class="loading-modal card" id="loading-modal" style="text-align:center;">
+    <div class="loading-ring" id="loading-ring">
       <div></div><div></div><div></div><div></div>
     </div>
-    <p id="loading-text" style="margin-bottom:12px;">연결 중...</p>
-    <button type="button" class="btn btn-secondary btn-sm" id="btn-cancel-loading" style="padding:6px 18px;font-size:0.85rem;border-radius:var(--radius-sm);">
-      <i class="fa-solid fa-xmark"></i>
-      <span>연결 취소</span>
-    </button>
+    <div class="loading-error-icon hidden" id="loading-error-icon">
+      <i class="fa-solid fa-triangle-exclamation"></i>
+    </div>
+    <div class="loading-step-badge hidden" id="loading-step-badge"></div>
+    <p id="loading-text" style="margin-bottom:4px;">연결 중...</p>
+    <p class="loading-error-detail hidden" id="loading-error-detail"></p>
+    <div class="loading-actions">
+      <button type="button" class="btn btn-primary btn-sm hidden" id="btn-retry-loading">
+        <i class="fa-solid fa-rotate-right"></i>
+        <span>다시 시도</span>
+      </button>
+      <button type="button" class="btn btn-secondary btn-sm" id="btn-cancel-loading">
+        <i class="fa-solid fa-xmark"></i>
+        <span id="loading-cancel-label">연결 취소</span>
+      </button>
+    </div>
   </div>
 </div>
 
@@ -2333,48 +2373,38 @@
 ═══════════════════════════════════════════════════════════════ -->
 <div class="toast hidden" id="toast"></div>
 
-<script src="https://cdnjs.cloudflare.com/ajax/libs/chess.js/0.10.3/chess.min.js"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
-<script type="module">
-  import RAPIER from 'https://cdn.jsdelivr.net/npm/@dimforge/rapier3d-compat@0.14.0/+esm';
-  try {
-    await RAPIER.init();
-    window.RAPIER = RAPIER;
-    window.dispatchEvent(new CustomEvent('rapier-ready'));
-    console.log('[Rapier3D] WebAssembly 물리 엔진 초기화 완료 (v' + RAPIER.version() + ')');
-  } catch (e) {
-    console.error('[Rapier3D] 초기화 오류:', e);
-  }
-</script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/chess.js/0.10.3/chess.min.js" integrity="sha384-aH7F59TKSh8OEAivbclch9UUnWn/Uy8AQlYYKzpVaQkAp8W6IF2VocW/knEeRwT0" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js" integrity="sha384-CI3ELBVUz9XQO+97x6nwMDPosPR5XvsxW2ua7N1Xeygeh1IxtgqtCkGfQY9WWdHu" crossorigin="anonymous"></script>
+<script type="module" src="js/rapier-init.js?v=3.12.0"></script>
 <script src="js/sound.js?v=3.9.0"></script>
 <script src="js/dict.js"></script>
-<script src="js/p2p.js"></script>
-<script src="js/games/gomoku.js?v=3.6.0"></script>
-<script src="js/games/chess.js?v=3.6.0"></script>
-<script src="js/games/janggi.js?v=3.6.0"></script>
-<script src="js/games/alkkagi.js?v=3.8.0"></script>
-<script src="js/games/quoridor.js?v=3.6.0"></script>
-<script src="js/games/baskin31.js?v=3.6.0"></script>
-<script src="js/games/wordchain.js?v=3.6.0"></script>
-<script src="js/games/apple.js?v=3.2.0"></script>
-<script src="js/games/typing.js?v=2.1.0"></script>
-<script src="js/games/catchmind.js?v=3.6.0"></script>
+<script src="js/p2p.js?v=3.12.0"></script>
+<script src="js/games/gomoku.js?v=3.12.0"></script>
+<script src="js/games/chess.js?v=3.12.0"></script>
+<script src="js/games/janggi.js?v=3.12.0"></script>
+<script src="js/games/alkkagi.js?v=3.12.0"></script>
+<script src="js/games/quoridor.js?v=3.12.0"></script>
+<script src="js/games/baskin31.js?v=3.12.0"></script>
+<script src="js/games/wordchain.js?v=3.12.0"></script>
+<script src="js/games/apple.js?v=3.12.0"></script>
+<script src="js/games/typing.js?v=3.12.0"></script>
+<script src="js/games/catchmind.js?v=3.12.0"></script>
 <script src="js/games/yutnori-3d.js?v=3.9.4"></script>
-<script src="js/games/yutnori.js?v=3.9.2"></script>
+<script src="js/games/yutnori.js?v=3.12.0"></script>
 <script src="js/games/yacht-dice3d.js?v=3.8.2"></script>
-<script src="js/games/yacht.js?v=3.7.0"></script>
-<script src="js/games/seotda.js?v=3.6.0"></script>
-<script src="js/games/minesweeper.js?v=3.2.0"></script>
-<script src="js/games/blackjack.js?v=3.6.0"></script>
-<script src="js/games/codebreaker.js?v=3.9.12"></script>
-<script src="js/games/tilerummy.js?v=3.6.0"></script>
-<script src="js/games/colorone.js?v=3.6.0"></script>
-<script src="js/games/onechess.js?v=3.10.1"></script>
-<script type="module" src="js/firebase.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="js/supabase-config.js"></script>
-<script src="js/supabase.js"></script>
-<script src="js/app.js?v=3.10.0"></script>
+<script src="js/games/yacht.js?v=3.12.0"></script>
+<script src="js/games/seotda.js?v=3.12.0"></script>
+<script src="js/games/minesweeper.js?v=3.12.0"></script>
+<script src="js/games/blackjack.js?v=3.12.0"></script>
+<script src="js/games/codebreaker.js?v=3.12.0"></script>
+<script src="js/games/tilerummy.js?v=3.12.0"></script>
+<script src="js/games/colorone.js?v=3.12.0"></script>
+<script src="js/games/onechess.js?v=3.12.0"></script>
+<script type="module" src="js/firebase.js?v=3.12.0"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.min.js" integrity="sha384-WNkkpSDVun++lc5olg6hk3UJoG6WIndnfdfLtjOTYBJYWqroRMUETn46wGgXAmM5" crossorigin="anonymous"></script>
+<script src="js/supabase-config.js?v=3.12.0"></script>
+<script src="js/supabase.js?v=3.12.0"></script>
+<script src="js/app.js?v=3.12.0"></script>
 
 </body>
 </html>

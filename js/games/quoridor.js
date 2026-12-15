@@ -68,20 +68,24 @@ const QuoridorGame = (() => {
 
     const resignBtn = document.getElementById('btn-qd-resign');
     if (resignBtn) {
-      resignBtn.addEventListener('click', async () => {
-        if (gameOver) return;
-        const ok = window.showConfirmDialog ? await window.showConfirmDialog({
-          title: '기권 확인',
-          message: '정말로 기권하시겠습니까? 즉시 패배 처리됩니다.',
-          confirmText: '기권',
-          cancelText: '취소',
-          icon: 'fa-regular fa-flag',
-          isDanger: true
-        }) : confirm('정말로 기권하시겠습니까?');
-        if (ok) {
-          _resign(true);
-        }
-      });
+      if (isSpectator) {
+        resignBtn.classList.add('hidden');
+      } else {
+        resignBtn.addEventListener('click', async () => {
+          if (gameOver) return;
+          const ok = window.showConfirmDialog ? await window.showConfirmDialog({
+            title: '기권 확인',
+            message: '정말로 기권하시겠습니까? 즉시 패배 처리됩니다.',
+            confirmText: '기권',
+            cancelText: '취소',
+            icon: 'fa-regular fa-flag',
+            isDanger: true
+          }) : confirm('정말로 기권하시겠습니까?');
+          if (ok) {
+            _resign(true);
+          }
+        });
+      }
     }
 
     _updateUI();
@@ -668,19 +672,28 @@ const QuoridorGame = (() => {
     if (!data || typeof data !== 'object') return;
     if (gameOver && data.type !== 'quoridor_rematch') return;
 
-    // 호스트 릴레이: 2인 전용이지만 다인원 환경/일관성 대비
-    if (typeof P2P !== 'undefined' && P2P.isHost && P2P.isHost() && senderId) {
-      if (['quoridor_move', 'quoridor_rematch'].includes(data.type)) {
-        P2P.send(data, null, senderId);
-      }
-    }
+    const isHost = typeof P2P !== 'undefined' && typeof P2P.isHost === 'function' && P2P.isHost();
+    const players = (_context && _context.players) || [];
+    const senderSeatIdx = (isHost && senderId && senderId !== 'host')
+      ? players.findIndex(p => String(p.id) === String(senderId))
+      : -1;
 
     if (data.type === 'quoridor_move') {
-      const playerIdx = (typeof data.playerIdx === 'number') ? data.playerIdx : (1 - myPlayerIdx);
+      if (isHost && senderId && senderId !== 'host') {
+        if ((senderSeatIdx !== 0 && senderSeatIdx !== 1) || senderSeatIdx !== currentTurn) return;
+      }
+      const playerIdx = (senderSeatIdx === 0 || senderSeatIdx === 1)
+        ? senderSeatIdx
+        : ((typeof data.playerIdx === 'number') ? data.playerIdx : (1 - myPlayerIdx));
+      if (playerIdx !== 0 && playerIdx !== 1) return;
       if (playerIdx === myPlayerIdx) return; // 본인의 패킷 에코 방지
 
+      const row = Number(data.row);
+      const col = Number(data.col);
+      if (!Number.isInteger(row) || !Number.isInteger(col) || row < 0 || row >= BOARD_SIZE || col < 0 || col >= BOARD_SIZE) return;
+
       if (data.action === 'pawn') {
-        pawns[playerIdx] = { row: data.row, col: data.col };
+        pawns[playerIdx] = { row, col };
         if (typeof Sound !== 'undefined') Sound.playStone();
         _checkWinCondition();
         if (!gameOver) {
@@ -692,16 +705,25 @@ const QuoridorGame = (() => {
           _updateUI();
         }
       } else if (data.action === 'wall') {
+        if (wallsLeft[playerIdx] <= 0 || row >= BOARD_SIZE - 1 || col >= BOARD_SIZE - 1) return;
         if (data.wallType === 'h') {
-          hWalls.add(`${data.row},${data.col}`);
+          hWalls.add(`${row},${col}`);
         } else if (data.wallType === 'v') {
-          vWalls.add(`${data.row},${data.col}`);
+          vWalls.add(`${row},${col}`);
+        } else {
+          return;
         }
         wallsLeft[playerIdx]--;
         if (typeof Sound !== 'undefined') Sound.playApplePop();
         currentTurn = 1 - playerIdx;
         _renderBoard();
         _updateUI();
+      } else {
+        return;
+      }
+
+      if (isHost && senderId && senderId !== 'host') {
+        P2P.send({ ...data, playerIdx }, null, senderId);
       }
     } else if (data.type === 'quoridor_snapshot') {
       pawns = data.pawns || pawns;
@@ -713,8 +735,16 @@ const QuoridorGame = (() => {
       _renderBoard();
       _updateUI();
     } else if (data.type === 'quoridor_resign') {
+      if (isHost && senderId && senderId !== 'host') {
+        if (senderSeatIdx !== 0 && senderSeatIdx !== 1) return; // 관전자 기권 차단
+        P2P.send(data, null, senderId);
+      }
       _endGame(myPlayerIdx, '상대방이 기권하여 승리했습니다!');
     } else if (data.type === 'quoridor_rematch') {
+      if (isHost && senderId && senderId !== 'host') {
+        if (senderSeatIdx !== 0 && senderSeatIdx !== 1) return;
+        P2P.send(data, null, senderId);
+      }
       _doRematch();
     }
   }

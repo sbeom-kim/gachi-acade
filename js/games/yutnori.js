@@ -726,22 +726,23 @@ const YutnoriGame = (() => {
   /* =====================================================================
      4. 클라이언트 동기화 & 메시지 수신
      ===================================================================== */
+  function _safeYutAvatarIcon(icon) {
+    if (window.ArcadeSanitize && window.ArcadeSanitize.avatarIcon) {
+      return window.ArcadeSanitize.avatarIcon(icon, 'ga-avatar ga-av-dog');
+    }
+    const s = String(icon || '').trim();
+    return /^(?:ga-avatar ga-av-[a-z0-9-]{1,24}|fa-(?:solid|regular) fa-[a-z0-9-]{1,24})$/.test(s) ? s : 'ga-avatar ga-av-dog';
+  }
+
   function onMessage(data, senderId) {
     if (!data || typeof data !== 'object') return;
-
-    if (_isHost && senderId && senderId !== 'host') {
-      if (['YUT_ACTION'].includes(data.type)) {
-        // 호스트에서 액션 처리
-      } else {
-        P2P.send(data, null, senderId);
-      }
-    }
 
     if (data.type === 'SYNC_YUT_STATE') {
       _applySyncedState(data.state);
     } else if (data.type === 'YUT_ACTION') {
       if (_isHost) {
-        _hostHandleAction(data.action, data, senderId || data.senderId);
+        const verifiedSender = (senderId && senderId !== 'host') ? senderId : data.senderId;
+        _hostHandleAction(data.action, data, verifiedSender);
       }
     }
   }
@@ -1266,8 +1267,9 @@ const YutnoriGame = (() => {
     if (state && Array.isArray(state.players)) {
       state.players.forEach((p, idx) => {
         const itemEl = document.getElementById('gsp-item-' + idx) ||
-                       document.querySelector('.gsp-item[data-player-id="' + p.id + '"]') ||
-                       document.querySelector('.gsp-item[data-id="' + p.id + '"]');
+                       Array.from(document.querySelectorAll('.gsp-item')).find(el =>
+                         el.getAttribute('data-player-id') === String(p.id) || el.getAttribute('data-id') === String(p.id)
+                       );
         if (itemEl) {
           let scoreBadge = itemEl.querySelector('.yut-gsp-finished-badge');
           if (!scoreBadge) {
@@ -1375,7 +1377,7 @@ const YutnoriGame = (() => {
         if (unplacedPieces.length === 0) {
           waitingListEl.innerHTML = '<span class="yut-waiting-empty"><i class="fa-solid fa-circle-check"></i> 모든 말이 판 위에 출전했습니다</span>';
         } else {
-          const avatarIcon = myPlayerData.avatarIcon || 'ga-avatar ga-av-dog';
+          const avatarIcon = _safeYutAvatarIcon(myPlayerData.avatarIcon);
           unplacedPieces.forEach(p => {
             const pEl = document.createElement('div');
             const isSelected = (_selectedPieceId === p.id);
@@ -1465,7 +1467,7 @@ const YutnoriGame = (() => {
     // 🌟 보드 위 말 렌더링 (숫자가 아닌 플레이어 프로필 동물 아이콘 렌더링)
     const curTurnPlayer = state.players[state.currentTurnIdx];
     state.players.forEach(p => {
-      const avatarIcon = p.avatarIcon || 'ga-avatar ga-av-dog';
+      const avatarIcon = _safeYutAvatarIcon(p.avatarIcon);
       p.pieces.forEach(piece => {
         if (piece.node !== null && piece.node !== 'FINISH' && piece.stacked > 0) {
           const coords = BOARD_NODES[piece.node];

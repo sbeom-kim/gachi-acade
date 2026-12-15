@@ -2015,7 +2015,8 @@ const ColorOneGame = (() => {
     if (!data || typeof data !== 'object') return;
     if (data.type === 'colorone_action') {
       if (_isHost && data.payload) {
-        _handleAction(data.payload, data.playerId || senderId);
+        const verifiedActor = (senderId && senderId !== 'host') ? senderId : data.playerId;
+        _handleAction(data.payload, verifiedActor);
       }
     } else if (data.type === 'colorone_sync') {
       if (!_isHost && data.state) {

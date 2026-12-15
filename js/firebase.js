@@ -221,19 +221,26 @@ const FirebaseLobby = {
   },
 
   /**
-   * 방장의 프로필 정보 (프로필 카드, 레벨, 닉네임 색상 등) 실시간 업데이트
+   * 방장의 프로필 정보 (프로필 카드, 레벨, 닉네임 색상 등) 실시간 업데이트 (허용 필드 화이트리스트 적용)
    */
   async updateRoomHostProfile(roomCode, hostData) {
     if (!_db) return;
-    const code = roomCode || _myRoomCode;
-    if (!code || !hostData || typeof hostData !== 'object') return;
+    const code = String(roomCode || _myRoomCode || '').trim();
+    if (!/^\d{4}$/.test(code) || !hostData || typeof hostData !== 'object') return;
     try {
       const roomSnap = await get(ref(_db, `rooms/${code}`));
       if (!roomSnap.exists()) return;
-      await update(ref(_db, `rooms/${code}`), {
-        ...hostData,
-        lastSeen: Date.now()
-      });
+      const safeUpdate = { lastSeen: Date.now() };
+      if (typeof hostData.hostName === 'string') safeUpdate.hostName = hostData.hostName.trim().slice(0, 12);
+      if (typeof hostData.hostNameColor === 'string' || hostData.hostNameColor === null) safeUpdate.hostNameColor = hostData.hostNameColor;
+      if (typeof hostData.hostAvatarIcon === 'string') safeUpdate.hostAvatarIcon = hostData.hostAvatarIcon.slice(0, 64);
+      if (typeof hostData.hostAvatarColor === 'string') safeUpdate.hostAvatarColor = hostData.hostAvatarColor.slice(0, 24);
+      if (typeof hostData.hostLevel === 'number' && Number.isFinite(hostData.hostLevel)) {
+        safeUpdate.hostLevel = Math.max(1, Math.min(9999, Math.floor(hostData.hostLevel)));
+      }
+      if (typeof hostData.hostProfileCard === 'string') safeUpdate.hostProfileCard = hostData.hostProfileCard.slice(0, 48);
+      if (typeof hostData.hostPeerId === 'string') safeUpdate.hostPeerId = hostData.hostPeerId.slice(0, 64);
+      await update(ref(_db, `rooms/${code}`), safeUpdate);
       console.log('[Firebase] 방장 프로필 업데이트 완료');
     } catch (err) {
       console.error('[Firebase] 방장 프로필 업데이트 실패:', err);
@@ -273,18 +280,15 @@ const FirebaseLobby = {
       Object.keys(val).forEach(code => {
         const r = val[code];
         if (!r || typeof r !== 'object') return;
-        // 1. 호스트 정보(Peer ID 또는 호스트 이름)가 누락된 유령 방 자동 정리 및 제거
+        // 1. 호스트 정보(Peer ID 또는 호스트 이름)가 누락된 방은 목록에서만 제외 (타 클라이언트 방 임의 삭제 금지)
         if (!r.hostPeerId && !r.hostName) {
-          remove(ref(_db, `rooms/${code}`)).catch(() => {});
           return;
         }
-        // 2. 하트비트가 45초 이상 끊겼거나 6시간 이상 경과한 방 자동 정리 및 제거
+        // 2. 하트비트가 끊겼거나 오래된 방은 로컬 표시에서만 필터링 (클라이언트 시계 오차로 활성 방 삭제 방지)
         if (r.lastSeen && (now - r.lastSeen > 45000)) {
-          remove(ref(_db, `rooms/${code}`)).catch(() => {});
           return;
         }
         if (r.createdAt && (now - r.createdAt > 6 * 60 * 60 * 1000)) {
-          remove(ref(_db, `rooms/${code}`)).catch(() => {});
           return;
         }
         validRooms[code] = r;
@@ -444,14 +448,25 @@ const FirebaseLobby = {
    * 친구 방 초대 전송 (/room_invites/{targetNickname})
    */
   async sendRoomInvite(targetNickname, inviteData) {
-    if (!_db || !targetNickname) return false;
+    if (!_db || !targetNickname || !inviteData || typeof inviteData !== 'object') return false;
+    const roomCode = String(inviteData.roomCode || '').trim();
+    if (!/^\d{4}$/.test(roomCode)) return false;
     try {
-      const cleanKey = encodeURIComponent(String(targetNickname).trim()).replace(/\./g, '%2E');
+      const cleanKey = encodeURIComponent(String(targetNickname).trim().slice(0, 12)).replace(/\./g, '%2E');
       const targetRef = ref(_db, `room_invites/${cleanKey}`);
-      await set(targetRef, {
-        ...inviteData,
+      const safeInvite = {
+        roomCode,
+        gameName: typeof inviteData.gameName === 'string' ? inviteData.gameName.slice(0, 32) : '',
+        fromName: typeof inviteData.fromName === 'string' ? inviteData.fromName.slice(0, 12) : '',
+        fromAvatarIcon: typeof inviteData.fromAvatarIcon === 'string' ? inviteData.fromAvatarIcon.slice(0, 64) : '',
+        fromAvatarColor: typeof inviteData.fromAvatarColor === 'string' ? inviteData.fromAvatarColor.slice(0, 24) : '',
+        fromLevel: (typeof inviteData.fromLevel === 'number' && Number.isFinite(inviteData.fromLevel))
+          ? Math.max(1, Math.min(9999, Math.floor(inviteData.fromLevel)))
+          : 1,
+        fromProfileCard: typeof inviteData.fromProfileCard === 'string' ? inviteData.fromProfileCard.slice(0, 48) : 'default',
         timestamp: Date.now()
-      });
+      };
+      await set(targetRef, safeInvite);
       setTimeout(() => {
         try { remove(targetRef).catch(() => {}); } catch (_) {}
       }, 45000);
@@ -718,16 +733,18 @@ const FirebaseLobby = {
    * 버그 문의 및 피드백 접수 — Firebase /bug_reports/{id} 실시간 저장 + 타임아웃 방어 & 로컬 백업
    */
   async submitBugReport(reportData) {
+    const safeMobile = typeof navigator !== 'undefined' && /Mobi|Android|iPhone|iPad/i.test(navigator.userAgent || '')
+      ? 'mobile'
+      : 'desktop';
     const payload = {
-      userId: reportData.userId || '',
-      userNickname: reportData.userNickname || '익명',
-      type: reportData.type || 'bug',
-      game: reportData.game || 'all',
-      title: reportData.title || '',
-      content: reportData.content || '',
-      deviceInfo: reportData.deviceInfo || (typeof navigator !== 'undefined' ? navigator.userAgent : ''),
+      userNickname: String((reportData && reportData.userNickname) || '익명').slice(0, 12),
+      type: (reportData && reportData.type === 'suggest') ? 'suggest' : 'bug',
+      game: String((reportData && reportData.game) || 'all').slice(0, 32),
+      title: String((reportData && reportData.title) || '').slice(0, 80),
+      content: String((reportData && reportData.content) || '').slice(0, 500),
+      deviceInfo: safeMobile,
       createdAt: Date.now(),
-      version: '1.0.2',
+      version: '3.12.0',
       status: 'open'
     };
 

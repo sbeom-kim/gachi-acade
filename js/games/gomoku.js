@@ -18,6 +18,10 @@ const GomokuGame = (() => {
   let _onResult = null;
   let _context = null;
 
+  const _escHtml = (s) => (window.ArcadeSanitize && window.ArcadeSanitize.escapeHtml)
+    ? window.ArcadeSanitize.escapeHtml(s)
+    : String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#039;');
+
   function init(container, onResult, context) {
     _onResult = onResult;
     _context = context || {};
@@ -35,8 +39,8 @@ const GomokuGame = (() => {
     gameOver = false;
     board = Array.from({ length: BOARD_SIZE }, () => new Array(BOARD_SIZE).fill(0));
 
-    const p0Name = players[0] ? players[0].name : '플레이어1';
-    const p1Name = players[1] ? players[1].name : '플레이어2';
+    const p0Name = _escHtml(players[0] ? players[0].name : '플레이어1');
+    const p1Name = _escHtml(players[1] ? players[1].name : '플레이어2');
 
     container.innerHTML = `
       <div class="gomoku-wrap">
@@ -88,20 +92,24 @@ const GomokuGame = (() => {
 
     const resignBtn = document.getElementById('btn-gm-resign');
     if (resignBtn) {
-      resignBtn.addEventListener('click', async () => {
-        if (gameOver) return;
-        const ok = window.showConfirmDialog ? await window.showConfirmDialog({
-          title: '기권 확인',
-          message: '정말로 기권하시겠습니까? 즉시 패배 처리됩니다.',
-          confirmText: '기권',
-          cancelText: '취소',
-          icon: 'fa-regular fa-flag',
-          isDanger: true
-        }) : confirm('정말로 기권하시겠습니까?');
-        if (ok) {
-          _resign(true);
-        }
-      });
+      if (amISpectator) {
+        resignBtn.classList.add('hidden');
+      } else {
+        resignBtn.addEventListener('click', async () => {
+          if (gameOver) return;
+          const ok = window.showConfirmDialog ? await window.showConfirmDialog({
+            title: '기권 확인',
+            message: '정말로 기권하시겠습니까? 즉시 패배 처리됩니다.',
+            confirmText: '기권',
+            cancelText: '취소',
+            icon: 'fa-regular fa-flag',
+            isDanger: true
+          }) : confirm('정말로 기권하시겠습니까?');
+          if (ok) {
+            _resign(true);
+          }
+        });
+      }
     }
 
     P2P.offMessage(_onMessage);
@@ -318,7 +326,11 @@ const GomokuGame = (() => {
     label.querySelector('span').textContent = text;
   }
 
-  function _onMessage(data) {
+  function _onMessage(data, senderId) {
+    if (!data || typeof data !== 'object') return;
+    const isHost = typeof P2P !== 'undefined' && typeof P2P.isHost === 'function' && P2P.isHost();
+    const players = (_context && _context.players) || [];
+
     if (data.type === 'GOMOKU_SYNC_STATE') {
       if (Array.isArray(data.board)) board = data.board;
       if (typeof data.currentTurn === 'number') currentTurn = data.currentTurn;
@@ -331,9 +343,21 @@ const GomokuGame = (() => {
       _draw();
     } else if (data.type === 'gomoku_move') {
       if (gameOver) return;
+      if (!Number.isInteger(data.row) || !Number.isInteger(data.col) ||
+          data.row < 0 || data.row >= BOARD_SIZE || data.col < 0 || data.col >= BOARD_SIZE) return;
+      if (isHost && senderId && senderId !== 'host') {
+        const expectedPlayer = currentTurn === 1 ? players[0] : players[1];
+        if (!expectedPlayer || String(expectedPlayer.id) !== String(senderId) || currentTurn === myColor) return;
+      }
       _placeStone(data.row, data.col, currentTurn);
     } else if (data.type === 'gomoku_resign') {
-      _finishGame(data.resignerColor !== myColor, '상대방이 기권하여 승리했습니다!');
+      let resignerColor = data.resignerColor;
+      if (isHost && senderId && senderId !== 'host') {
+        const pIdx = players.findIndex(p => String(p.id) === String(senderId));
+        if (pIdx !== 0 && pIdx !== 1) return; // 관전자/제3자 기권 위조 차단
+        resignerColor = (pIdx === 0) ? 1 : 2;
+      }
+      _finishGame(resignerColor !== myColor, '상대방이 기권하여 승리했습니다!');
     } else if (data.type === 'gomoku_rematch') {
       _doRematch();
     }

@@ -229,7 +229,7 @@ const MinesweeperGame = (() => {
           <div class="game-hud-row">
             <div class="game-hud-hint">
               <i class="fa-solid fa-eye"></i>
-              <span>상대방 카드를 클릭하면 <strong>실시간 관전</strong></span>
+              <span>${(_context && _context.isSpectator && !_context.isDevMode) ? '관전 모드 · 카드를 눌러 <strong>실시간 관전</strong>' : '상대방 카드를 클릭하면 <strong>실시간 관전</strong>'}</span>
             </div>
             <div class="game-hud-pill is-timer" id="ms-timer-pill">
               <i class="fa-solid fa-stopwatch"></i>
@@ -295,15 +295,21 @@ const MinesweeperGame = (() => {
 
     boardEl = containerEl.querySelector('#ms-board');
 
-    // 깃발 모드 토글 버튼
+    // 깃발 모드 토글 버튼 (관전자는 비활성)
+    const isSpectator = !!(_context && _context.isSpectator && !_context.isDevMode);
     const flagBtn = containerEl.querySelector('#btn-ms-flag-mode');
     if (flagBtn) {
-      flagBtn.addEventListener('click', () => {
-        isFlagMode = !isFlagMode;
-        flagBtn.classList.toggle('active', isFlagMode);
-        flagBtn.querySelector('span').textContent = isFlagMode ? '깃발 모드 ON' : '깃발 모드 OFF';
-        if (typeof Sound !== 'undefined' && Sound.playClick) Sound.playClick();
-      });
+      if (isSpectator) {
+        flagBtn.disabled = true;
+        flagBtn.classList.add('hidden');
+      } else {
+        flagBtn.addEventListener('click', () => {
+          isFlagMode = !isFlagMode;
+          flagBtn.classList.toggle('active', isFlagMode);
+          flagBtn.querySelector('span').textContent = isFlagMode ? '깃발 모드 ON' : '깃발 모드 OFF';
+          if (typeof Sound !== 'undefined' && Sound.playClick) Sound.playClick();
+        });
+      }
     }
 
     // 모달 닫기
@@ -578,7 +584,7 @@ const MinesweeperGame = (() => {
   }
 
   function _onCellClick(r, c) {
-    if (gameOver || isStunned || myLives <= 0) return;
+    if (gameOver || isStunned || myLives <= 0 || (_context && _context.isSpectator && !_context.isDevMode)) return;
 
     // 깃발 모드가 켜져있다면 깃발 토글
     if (isFlagMode) {
@@ -613,7 +619,7 @@ const MinesweeperGame = (() => {
   }
 
   function _toggleFlag(r, c) {
-    if (gameOver || isStunned || myLives <= 0) return;
+    if (gameOver || isStunned || myLives <= 0 || (_context && _context.isSpectator && !_context.isDevMode)) return;
     const cell = localBoard[r][c];
     if (cell.revealed) return;
 
@@ -1019,39 +1025,47 @@ const MinesweeperGame = (() => {
   }
 
   /* ── 5. P2P 메시지 핸들러 ── */
-  function _onMessage(data) {
-    if (!data) return;
+  function _onMessage(data, senderId) {
+    if (!data || typeof data !== 'object') return;
+    const isHost = typeof P2P !== 'undefined' && typeof P2P.isHost === 'function' && P2P.isHost();
 
     if (data.type === 'ms_init_board') {
       _applyReceivedMines(data.mines);
     } else if (data.type === 'ms_req_board') {
-      if (P2P.isHost() || _context.isHost) {
+      if (isHost || _context.isHost) {
         _broadcastBoard();
       }
     } else if (data.type === 'ms_update') {
-      const pId = data.playerId;
+      const pId = (isHost && senderId && senderId !== 'host') ? senderId : data.playerId;
       if (!playersState[pId]) return;
 
       const st = playersState[pId];
-      if (data.openedCount !== undefined) st.openedCount = data.openedCount;
-      if (data.lives !== undefined) st.lives = data.lives;
-      if (data.status) st.status = data.status;
+      if (data.openedCount !== undefined && Number.isFinite(Number(data.openedCount))) {
+        st.openedCount = Math.max(0, Math.min(TOTAL_SAFE, Math.floor(Number(data.openedCount))));
+      }
+      if (data.lives !== undefined && Number.isFinite(Number(data.lives))) {
+        st.lives = Math.max(0, Math.min(10, Math.floor(Number(data.lives))));
+      }
+      if (typeof data.status === 'string' && ['playing', 'win', 'dead', 'done'].includes(data.status)) {
+        st.status = data.status;
+      }
 
       if (data.action === 'reveal' && Array.isArray(data.openedList)) {
-        data.openedList.forEach(({ r, c, neighborMines }) => {
-          const key = `${r},${c}`;
+        data.openedList.slice(0, 500).forEach(cell => {
+          if (!cell || !Number.isInteger(cell.r) || !Number.isInteger(cell.c)) return;
+          const key = `${cell.r},${cell.c}`;
           st.revealed.add(key);
           st.flags.delete(key);
-          if (typeof neighborMines === 'number') {
+          if (typeof cell.neighborMines === 'number' && Number.isFinite(cell.neighborMines)) {
             if (!st.revealedNeighbors) st.revealedNeighbors = {};
-            st.revealedNeighbors[key] = neighborMines;
+            st.revealedNeighbors[key] = Math.max(0, Math.min(8, Math.floor(cell.neighborMines)));
           }
         });
-      } else if (data.action === 'flag') {
+      } else if (data.action === 'flag' && Number.isInteger(data.r) && Number.isInteger(data.c)) {
         const key = `${data.r},${data.c}`;
         if (data.flagged) st.flags.add(key);
         else st.flags.delete(key);
-      } else if (data.action === 'explode') {
+      } else if (data.action === 'explode' && Number.isInteger(data.r) && Number.isInteger(data.c)) {
         st.explodes.add(`${data.r},${data.c}`);
         st.revealed.add(`${data.r},${data.c}`);
       }

@@ -172,12 +172,15 @@ const TypingGame = (() => {
     _updateRoundBadge();
 
     _renderPrompt();
+    const isSpectator = !!(_context && _context.isSpectator && !_context.isDevMode);
     const inputEl = document.getElementById('typing-input');
     if (inputEl) {
       inputEl.value    = '';
-      inputEl.disabled = false;
-      inputEl.placeholder = '여기에 문장을 정확하게 타이핑하세요...';
-      setTimeout(() => inputEl.focus(), 100);
+      inputEl.disabled = isSpectator;
+      inputEl.placeholder = isSpectator
+        ? '관전 모드입니다 (입력 불가)'
+        : '여기에 문장을 정확하게 타이핑하세요...';
+      if (!isSpectator) setTimeout(() => inputEl.focus(), 100);
     }
   }
 
@@ -199,7 +202,7 @@ const TypingGame = (() => {
   }
 
   function _onInput() {
-    if (gameOver || myDone || roundOver) return;
+    if (gameOver || myDone || roundOver || (_context && _context.isSpectator && !_context.isDevMode)) return;
     const inputEl = document.getElementById('typing-input');
     if (!inputEl) return;
     myTyped = inputEl.value;
@@ -350,9 +353,17 @@ const TypingGame = (() => {
   function _onMessage(data, senderId) {
     if (!data || typeof data !== 'object') return;
 
-    // 3인 이상: 호스트가 게스트 패킷을 릴레이
-    if (P2P.isHost() && senderId) {
-      if (['typing_progress','typing_done'].includes(data.type)) {
+    // 3인 이상: 호스트가 참여 플레이어 패킷만 검증 후 발신자 ID/닉네임 강제 적용 및 릴레이
+    if (P2P.isHost() && senderId && senderId !== 'host') {
+      if (['typing_progress', 'typing_done'].includes(data.type)) {
+        const senderProg = playersProgress[senderId];
+        if (!senderProg) return; // 관전자/제3자 차단
+        if (data.type === 'typing_progress') {
+          const safePct = Number.isFinite(Number(data.percent)) ? Math.max(0, Math.min(100, Math.round(Number(data.percent)))) : 0;
+          data = { ...data, playerId: senderId, percent: safePct, typed: String(data.typed || '').slice(0, 120) };
+        } else if (data.type === 'typing_done') {
+          data = { ...data, winnerId: senderId, winnerName: senderProg.name || '플레이어' };
+        }
         P2P.send(data, null, senderId);
       }
     }
@@ -402,7 +413,12 @@ const TypingGame = (() => {
 
   function _escapeHtml(str) {
     if (!str) return '';
-    return String(str).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+    return String(str)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#039;');
   }
 
   return { init, rematch, destroy };

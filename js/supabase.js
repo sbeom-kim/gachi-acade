@@ -112,9 +112,8 @@ const AppSupabase = (() => {
 
       const user = data.user;
       if (user) {
-        // profiles 테이블에 동기화 저장 시도 (실패해도 무방)
+        // profiles 테이블에 공개 가능한 프로필 정보만 동기화 저장 시도 (email 등 PII 미저장)
         await saveProfile(user.id, {
-          email: user.email,
           nickname: nickname.trim().slice(0, 8),
           avatar_icon: avatarIcon,
           avatar_color: avatarColor
@@ -237,12 +236,12 @@ const AppSupabase = (() => {
     if (!client || !userId) return null;
 
     try {
-      // 1. profiles 테이블 조회 시도
+      // 1. profiles 테이블 조회 시도 (email 등 민감 컬럼 제외하고 명시적 공개/프로필 컬럼만 조회)
       let tableData = null;
       try {
         const { data, error } = await client
           .from('profiles')
-          .select('*')
+          .select('id, nickname, avatar_icon, avatar_color, name_color, purchased_name_colors, profile_card, purchased_profile_cards, chat_bubble, purchased_chat_bubbles, avatar_frame, purchased_avatar_frames, victory_effect, purchased_victory_effects, stats, coins, level, exp')
           .eq('id', userId)
           .maybeSingle();
         if (!error && data) {
@@ -368,6 +367,15 @@ const AppSupabase = (() => {
     const client = getClient();
     if (!client || !userId || !profileData || typeof profileData !== 'object') return false;
 
+    // 본인 계정 세션과 일치할 때만 저장 허용 (교차 계정 쓰기 방어)
+    try {
+      const uid = _currentUser && _currentUser.id;
+      if (uid && String(uid) !== String(userId)) {
+        console.warn('[Supabase] saveProfile 차단: 현재 로그인 사용자와 대상 userId 불일치');
+        return false;
+      }
+    } catch (_) {}
+
     const payload = {
       id: userId,
       updated_at: new Date().toISOString()
@@ -409,11 +417,16 @@ const AppSupabase = (() => {
     if (profileData.purchasedVictoryEffects !== undefined || profileData.purchased_victory_effects !== undefined) {
       payload.purchased_victory_effects = profileData.purchasedVictoryEffects !== undefined ? profileData.purchasedVictoryEffects : profileData.purchased_victory_effects;
     }
-    if (profileData.email) payload.email = profileData.email;
     if (profileData.stats !== undefined) payload.stats = profileData.stats;
-    if (profileData.coins !== undefined) payload.coins = profileData.coins;
-    if (profileData.level !== undefined) payload.level = profileData.level;
-    if (profileData.exp !== undefined) payload.exp = profileData.exp;
+    if (profileData.coins !== undefined && Number.isFinite(Number(profileData.coins))) {
+      payload.coins = Math.max(0, Math.min(10000000, Math.floor(Number(profileData.coins))));
+    }
+    if (profileData.level !== undefined && Number.isFinite(Number(profileData.level))) {
+      payload.level = Math.max(1, Math.min(9999, Math.floor(Number(profileData.level))));
+    }
+    if (profileData.exp !== undefined && Number.isFinite(Number(profileData.exp))) {
+      payload.exp = Math.max(0, Math.min(100000000, Math.floor(Number(profileData.exp))));
+    }
 
     try {
       // 1. user_metadata 부분 업데이트 (전달된 필드만 반영)

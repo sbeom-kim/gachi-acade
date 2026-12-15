@@ -268,7 +268,27 @@ const BlackjackGame = (() => {
     const me = _isDevMode
       ? (_state.players.find(p => String(p.id) === String(_devBetSelectedId)) || _state.players[0])
       : _state.players.find(p => String(p.id) === _myId);
-    if (!me) return;
+    if (!me) {
+      betArea.innerHTML = `
+        <div class="bj-bet-setup">
+          <div class="bj-bet-title">판돈 설정 · Round ${_state.round} (관전 중)</div>
+          <div class="bj-bet-my-coins"><i class="fa-solid fa-eye"></i> 참가자들이 판돈을 설정하고 있습니다...</div>
+          <div class="bj-bet-players-preview">
+            ${_state.players.map(p => {
+              const pReady = p.status === 'ready';
+              return `
+                <div class="bj-bet-player-pill ${pReady ? 'ready' : ''}" data-pid="${_escapeHtml(p.id)}">
+                  <span class="bj-bpp-name">${_escapeHtml(p.name)}</span>
+                  <span class="bj-bpp-bet">${p.bet.toLocaleString()}</span>
+                  <span class="bj-bpp-status">${pReady ? '준비' : '대기'}</span>
+                </div>
+              `;
+            }).join('')}
+          </div>
+        </div>
+      `;
+      return;
+    }
 
     const isReady = me.status === 'ready';
     const canDecrease = !isReady && me.bet > MIN_BET;
@@ -1064,11 +1084,18 @@ const BlackjackGame = (() => {
 
           const cardsHtml = p.cards.map(c => _renderCardSVG(c, false)).join('');
 
+          const safeBg = (window.ArcadeSanitize && window.ArcadeSanitize.color)
+            ? window.ArcadeSanitize.color(p.avatarColor, '#38a169')
+            : (/^#[0-9a-fA-F]{3,8}$/.test(String(p.avatarColor || '').trim()) ? String(p.avatarColor).trim() : '#38a169');
+          const safeAvIcon = (window.ArcadeSanitize && window.ArcadeSanitize.avatarIcon)
+            ? window.ArcadeSanitize.avatarIcon(p.avatarIcon, 'fa-solid fa-user')
+            : (/^(?:ga-avatar ga-av-[a-z0-9-]{1,24}|fa-(?:solid|regular) fa-[a-z0-9-]{1,24})$/.test(String(p.avatarIcon || '').trim()) ? String(p.avatarIcon).trim() : 'fa-solid fa-user');
+
           return `
             <div class="bj-player-seat ${isMe ? 'is-me' : ''} ${isCurTurn ? 'active-turn' : ''} ${p.status === 'bust' ? 'is-bust' : ''}">
               <div class="bj-ps-header">
-                <div class="bj-ps-avatar" style="background:${p.avatarColor || '#38a169'};">
-                  <i class="${p.avatarIcon || 'fa-solid fa-user'}"></i>
+                <div class="bj-ps-avatar" style="background:${safeBg};">
+                  <i class="${safeAvIcon}"></i>
                 </div>
                 <div class="bj-ps-name">${_escapeHtml(p.name)}</div>
               </div>
@@ -1163,15 +1190,23 @@ const BlackjackGame = (() => {
 
     if (data.type === 'blackjack_action') {
       if (_isHost) {
-        handleAction(data.action, data.playerId || senderId);
+        const verifiedActor = (senderId && senderId !== 'host') ? senderId : data.playerId;
+        handleAction(data.action, verifiedActor);
       }
     } else if (data.type === 'blackjack_bet_update') {
-      if (_isHost) {
-        const p = _state.players.find(x => String(x.id) === String(data.playerId || senderId));
+      if (_isHost && _state.phase === 'betting') {
+        const verifiedActor = (senderId && senderId !== 'host') ? senderId : data.playerId;
+        const p = _state.players.find(x => String(x.id) === String(verifiedActor));
         if (p) {
-          if (typeof data.bet === 'number') p.bet = data.bet;
-          if (typeof data.coins === 'number') p.coins = data.coins;
-          if (data.status) p.status = data.status;
+          if (typeof data.coins === 'number' && Number.isFinite(data.coins)) {
+            p.coins = Math.max(0, Math.min(10000000, Math.floor(data.coins)));
+          }
+          if (typeof data.bet === 'number' && Number.isFinite(data.bet)) {
+            p.bet = Math.max(0, Math.min(p.coins, Math.floor(data.bet)));
+          }
+          if (data.status === 'betting' || data.status === 'ready') {
+            p.status = data.status;
+          }
           _updateBettingUI();
           _syncAndRender();
         }

@@ -724,6 +724,176 @@
     }
   ];
 
+  // 🔐 보안 정제 헬퍼 (XSS / CSS 인젝션 / 코스메틱 스푸핑 / 브루트포스 방어)
+  const _VALID_HEX_COLOR_RE = /^#[0-9a-fA-F]{3,8}$/;
+  const _VALID_AVATAR_ICON_RE = /^(?:ga-avatar ga-av-[a-z0-9-]{1,24}|fa-(?:solid|regular) fa-[a-z0-9-]{1,24})$/;
+  const _VALID_PROFILE_CARD_ID_SET = new Set(
+    ['default', ...SHOP_PROFILE_CARDS.map(c => c && c.id).filter(Boolean)]
+  );
+  const _VALID_CHAT_BUBBLE_ID_SET = new Set(
+    ['default', ...SHOP_CHAT_BUBBLES.map(b => b && b.id).filter(Boolean)]
+  );
+  const _VALID_CHAT_BUBBLE_CLASS_SET = new Set(
+    SHOP_CHAT_BUBBLES.map(b => b && b.bubbleClass).filter(cls => cls && cls !== 'bubble-default')
+  );
+  const _VALID_AVATAR_FRAME_ID_SET = new Set(
+    ['default', 'frame_default', ...SHOP_AVATAR_FRAMES.map(f => f && f.id).filter(Boolean)]
+  );
+  const _VALID_VICTORY_EFFECT_ID_SET = new Set(
+    ['default', ...SHOP_VICTORY_EFFECTS.map(v => v && v.id).filter(Boolean)]
+  );
+  const _VALID_TWEMOJI_SRC_RE = /^https:\/\/cdn\.jsdelivr\.net\/gh\/twitter\/twemoji@14\.0\.2\/assets\/svg\/(1f602|1f621|1f62e|1f389)\.svg$/i;
+
+  function _sanitizeHexColor(val, fallback = '#38a169') {
+    const s = String(val || '').trim();
+    return _VALID_HEX_COLOR_RE.test(s) ? s : fallback;
+  }
+
+  function _sanitizeNameColor(val) {
+    if (!val) return '';
+    const s = String(val).trim();
+    if (s === 'rainbow') return 'rainbow';
+    return _VALID_HEX_COLOR_RE.test(s) ? s : '';
+  }
+
+  function _sanitizeAvatarIcon(val, fallback = 'ga-avatar ga-av-dog') {
+    const normalized = _normalizeAvatarIcon(val);
+    if (!normalized) return fallback;
+    return _VALID_AVATAR_ICON_RE.test(normalized) ? normalized : fallback;
+  }
+
+  function _sanitizeProfileCard(val) {
+    const s = String(val || 'default').trim();
+    return _VALID_PROFILE_CARD_ID_SET.has(s) ? s : 'default';
+  }
+
+  function _getProfileCardThemeClass(cardId) {
+    const safeId = _sanitizeProfileCard(cardId);
+    if (!safeId || safeId === 'default') return '';
+    const item = SHOP_PROFILE_CARDS.find(c => c.id === safeId);
+    if (item && item.themeClass && item.themeClass !== 'default') {
+      return item.themeClass;
+    }
+    return `pcard-theme-${safeId}`;
+  }
+
+  function _sanitizeChatBubble(val) {
+    const s = String(val || 'default').trim();
+    return _VALID_CHAT_BUBBLE_ID_SET.has(s) ? s : 'default';
+  }
+
+  function _sanitizeChatBubbleClass(cls) {
+    const s = String(cls || '').trim();
+    return _VALID_CHAT_BUBBLE_CLASS_SET.has(s) ? s : '';
+  }
+
+  function _sanitizeAvatarFrame(val) {
+    const s = String(val || 'default').trim();
+    return _VALID_AVATAR_FRAME_ID_SET.has(s) ? s : 'default';
+  }
+
+  function _sanitizeVictoryEffect(val) {
+    const s = String(val || 'default').trim();
+    return _VALID_VICTORY_EFFECT_ID_SET.has(s) ? s : 'default';
+  }
+
+  function _sanitizeEmojiSrc(src) {
+    const s = String(src || '').trim();
+    return _VALID_TWEMOJI_SRC_RE.test(s) ? s : '';
+  }
+
+  function _sanitizeLevel(val) {
+    const n = Number(val);
+    if (!Number.isFinite(n) || n < 1) return 1;
+    return Math.min(MAX_LEVEL, Math.floor(n));
+  }
+
+  function _sanitizeExp(val) {
+    const n = Number(val);
+    if (!Number.isFinite(n) || n < 0) return 0;
+    return Math.min(100000000, Math.floor(n));
+  }
+
+  function _sanitizeNickname(val, fallback = '익명') {
+    const clean = String(val || '').replace(/[\r\n\t\x00-\x1f\x7f]/g, '').trim().slice(0, 12);
+    return clean || fallback;
+  }
+
+  function _sanitizeStatsObject(raw) {
+    if (!raw || typeof raw !== 'object') return null;
+    const clampCount = (v) => {
+      const n = Number(v);
+      return Number.isFinite(n) && n >= 0 ? Math.min(1000000, Math.floor(n)) : 0;
+    };
+    const cleanGroup = (g) => ({
+      plays: clampCount(g && g.plays),
+      wins: clampCount(g && g.wins),
+      losses: clampCount(g && g.losses),
+      draws: clampCount(g && g.draws)
+    });
+    const safeGames = {};
+    if (raw.games && typeof raw.games === 'object') {
+      Object.keys(raw.games).forEach(k => {
+        if (/^[a-z0-9_]{1,24}$/.test(k) && raw.games[k] && typeof raw.games[k] === 'object') {
+          safeGames[k] = cleanGroup(raw.games[k]);
+        }
+      });
+    }
+    return {
+      total: cleanGroup(raw.total),
+      games: safeGames
+    };
+  }
+
+  function _normalizeIncomingPlayer(raw, fallbackId) {
+    if (!raw || typeof raw !== 'object') return null;
+    return {
+      id: raw.id ? String(raw.id).slice(0, 64) : (fallbackId ? String(fallbackId).slice(0, 64) : ''),
+      name: _sanitizeNickname(raw.name, '익명'),
+      nameColor: _sanitizeNameColor(raw.nameColor) || null,
+      profileCard: _sanitizeProfileCard(raw.profileCard),
+      avatarIcon: _sanitizeAvatarIcon(raw.avatarIcon, _getRandomAvatarIcon()),
+      avatarColor: _sanitizeHexColor(raw.avatarColor, _getRandomAvatarColor()),
+      avatarFrame: _sanitizeAvatarFrame(raw.avatarFrame),
+      chatBubble: _sanitizeChatBubble(raw.chatBubble),
+      victoryEffect: _sanitizeVictoryEffect(raw.victoryEffect),
+      level: _sanitizeLevel(raw.level),
+      exp: _sanitizeExp(raw.exp),
+      isHost: !!raw.isHost,
+      isBot: !!raw.isBot,
+      isReady: !!raw.isReady,
+      isSpectator: !!raw.isSpectator,
+      stats: _sanitizeStatsObject(raw.stats)
+    };
+  }
+
+  if (typeof window !== 'undefined') {
+    window.ArcadeSanitize = {
+      escapeHtml: (s) => _escapeHtml(s),
+      color: _sanitizeHexColor,
+      nameColor: _sanitizeNameColor,
+      avatarIcon: _sanitizeAvatarIcon,
+      profileCard: _sanitizeProfileCard,
+      avatarFrame: _sanitizeAvatarFrame,
+      emojiSrc: _sanitizeEmojiSrc,
+      nickname: _sanitizeNickname,
+      level: _sanitizeLevel
+    };
+  }
+
+  // 호스트 보안 상태 (비밀번호 브루트포스 방어 및 채팅/이모지 쿨타임)
+  const _pwFailByPeer = new Map();
+  let _roomPwFailTimestamps = [];
+  let _roomPwLockUntil = 0;
+  const _peerChatLastTs = new Map();
+
+  function _resetRoomSecurityState() {
+    _pwFailByPeer.clear();
+    _roomPwFailTimestamps = [];
+    _roomPwLockUntil = 0;
+    _peerChatLastTs.clear();
+  }
+
   // 🪙 코인 상태 변수 (로그인 계정 전용, 기본 승리 보상: 50코인)
   let myCoins = parseInt(localStorage.getItem('arcade_user_coins') || '0', 10);
   const WIN_REWARD_COINS = 50;
@@ -757,6 +927,7 @@
   let roomPlayers = [];
   let isHostPlayer = false;
   let isMyReady = false;
+  let isMySpectating = false;
   let isDevMode = false;
   let isRoomGameActive = false;
   let _isMigratingHost = false; // 방장 위임/인계 마이그레이션 진행 플래그
@@ -912,35 +1083,161 @@
     }
   }
 
-  /* ── 로딩 오버레이 & 토스트 ── */
+  /* ── 로딩 오버레이 & 토스트 & 접속 진단/재시도 제어 ── */
   let _isJoinCancelled = false;
+  let _isJoiningRoom = false;
+  let _pendingJoinAttemptId = '';
+  let _pendingJoinAck = null;
+  let _lastJoinRequest = null;
 
-  function showLoading(text = '처리 중...') {
+  function _clearPendingJoinAck() {
+    if (_pendingJoinAck) {
+      if (_pendingJoinAck.timer) clearTimeout(_pendingJoinAck.timer);
+      _pendingJoinAck = null;
+    }
+  }
+
+  function _resolvePendingJoinAck(outcome, type) {
+    if (!_pendingJoinAck) return;
+    const ack = _pendingJoinAck;
+    _clearPendingJoinAck();
+    try { ack.resolve({ outcome, type }); } catch (_) {}
+  }
+
+  function _rejectPendingJoinAck(stage, message) {
+    if (!_pendingJoinAck) return;
+    const ack = _pendingJoinAck;
+    _clearPendingJoinAck();
+    const err = new Error(message || '초기 방 상태 응답을 받지 못했습니다.');
+    err.stage = stage || 'room_ack';
+    err.attemptId = ack.attemptId;
+    try { ack.reject(err); } catch (_) {}
+  }
+
+  function _resetLoadingModalVisual() {
+    const modal = $('loading-modal');
+    const ring = $('loading-ring');
+    const errIcon = $('loading-error-icon');
+    const stepBadge = $('loading-step-badge');
+    const errDetail = $('loading-error-detail');
+    const retryBtn = $('btn-retry-loading');
+    const cancelLbl = $('loading-cancel-label');
+    if (modal) modal.classList.remove('is-error');
+    if (ring) ring.classList.remove('hidden');
+    if (errIcon) errIcon.classList.add('hidden');
+    if (stepBadge) stepBadge.classList.add('hidden');
+    if (errDetail) { errDetail.classList.add('hidden'); errDetail.textContent = ''; }
+    if (retryBtn) retryBtn.classList.add('hidden');
+    if (cancelLbl) cancelLbl.textContent = (typeof I18N !== 'undefined') ? I18N.t('연결 취소') : '연결 취소';
+  }
+
+  function showLoading(text = '처리 중...', stepLabel = '') {
+    _resetLoadingModalVisual();
     const translated = (typeof I18N !== 'undefined') ? I18N.t(text) : text;
     $('loading-text').textContent = translated;
+    const stepBadge = $('loading-step-badge');
+    if (stepBadge) {
+      if (stepLabel) {
+        stepBadge.textContent = (typeof I18N !== 'undefined') ? I18N.t(stepLabel) : stepLabel;
+        stepBadge.classList.remove('hidden');
+      } else {
+        stepBadge.classList.add('hidden');
+      }
+    }
     $('overlay-loading').classList.remove('hidden');
   }
+
+  function showLoadingError(stageLabel, message, detailText = '', canRetry = true) {
+    const modal = $('loading-modal');
+    const ring = $('loading-ring');
+    const errIcon = $('loading-error-icon');
+    const stepBadge = $('loading-step-badge');
+    const errDetail = $('loading-error-detail');
+    const retryBtn = $('btn-retry-loading');
+    const cancelLbl = $('loading-cancel-label');
+
+    if (modal) modal.classList.add('is-error');
+    if (ring) ring.classList.add('hidden');
+    if (errIcon) errIcon.classList.remove('hidden');
+    if (stepBadge) {
+      const prefix = (typeof I18N !== 'undefined') ? I18N.t('실패 단계') : '실패 단계';
+      const st = (typeof I18N !== 'undefined') ? I18N.t(stageLabel) : stageLabel;
+      stepBadge.textContent = `${prefix}: ${st}`;
+      stepBadge.classList.remove('hidden');
+    }
+    $('loading-text').textContent = (typeof I18N !== 'undefined') ? I18N.t(message) : message;
+    if (errDetail) {
+      if (detailText) {
+        errDetail.textContent = detailText;
+        errDetail.classList.remove('hidden');
+      } else {
+        errDetail.classList.add('hidden');
+        errDetail.textContent = '';
+      }
+    }
+    if (retryBtn) {
+      retryBtn.classList.toggle('hidden', !(canRetry && _lastJoinRequest && _lastJoinRequest.code));
+    }
+    if (cancelLbl) {
+      cancelLbl.textContent = (typeof I18N !== 'undefined') ? I18N.t('닫기') : '닫기';
+    }
+    $('overlay-loading').classList.remove('hidden');
+  }
+
   function hideLoading() {
+    _resetLoadingModalVisual();
     $('overlay-loading').classList.add('hidden');
   }
 
-  // 방 접속 중 취소 버튼
+  // 방 접속 중 취소 / 닫기 버튼
   if ($('btn-cancel-loading')) {
     $('btn-cancel-loading').addEventListener('click', () => {
       _cancelPendingConnection();
     });
   }
 
+  // 방 접속 실패 시 재시도 버튼 (기존 연결 완전 정리 후 재시도)
+  if ($('btn-retry-loading')) {
+    $('btn-retry-loading').addEventListener('click', () => {
+      _retryPendingConnection();
+    });
+  }
+
   function _cancelPendingConnection() {
+    const wasErrorMode = $('loading-modal') && $('loading-modal').classList.contains('is-error');
     _isJoinCancelled = true;
+    _isJoiningRoom = false;
+    _clearPendingJoinAck();
     try {
+      if (typeof P2P.cancelJoin === 'function') P2P.cancelJoin();
       P2P.destroy();
     } catch (_) {}
     hideLoading();
     if ($('btn-join-room')) $('btn-join-room').disabled = false;
     currentRoomCode = '';
-    showToast('방 접속이 취소되었습니다.', 'info');
-    showScreen('home');
+    if (!wasErrorMode) {
+      showToast('방 접속이 취소되었습니다.', 'info');
+    }
+    if (!screens.home.classList.contains('active')) {
+      showScreen('home');
+    }
+  }
+
+  function _retryPendingConnection() {
+    const req = _lastJoinRequest;
+    if (!req || !req.code) {
+      _cancelPendingConnection();
+      return;
+    }
+    _isJoinCancelled = false;
+    _isJoiningRoom = false;
+    _clearPendingJoinAck();
+    try {
+      if (typeof P2P.cancelJoin === 'function') P2P.cancelJoin();
+      P2P.destroy();
+    } catch (_) {}
+    currentRoomCode = '';
+    _startJoinRoom(req.code, req.password || '');
   }
 
   let _roomBannerNoticeTimer = null;
@@ -1367,6 +1664,12 @@
     if ($('chk-chat-notify')) {
       $('chk-chat-notify').checked = (localStorage.getItem('arcade_chat_notify') !== 'false');
     }
+    if ($('chk-p2p-relay-only')) {
+      const relayEnabled = (typeof P2P !== 'undefined' && typeof P2P.isRelayOnly === 'function')
+        ? P2P.isRelayOnly()
+        : (localStorage.getItem('arcade_p2p_relay_only') === '1');
+      $('chk-p2p-relay-only').checked = !!relayEnabled;
+    }
 
     _updateSettingsMuteButtons(isBgmMuted, isSfxMuted);
   }
@@ -1401,6 +1704,15 @@
     }
     if ($('chk-chat-notify')) {
       localStorage.setItem('arcade_chat_notify', $('chk-chat-notify').checked ? 'true' : 'false');
+    }
+    if ($('chk-p2p-relay-only')) {
+      const relayOnly = !!$('chk-p2p-relay-only').checked;
+      if (typeof P2P !== 'undefined' && typeof P2P.setRelayOnly === 'function') {
+        P2P.setRelayOnly(relayOnly);
+      } else {
+        if (relayOnly) localStorage.setItem('arcade_p2p_relay_only', '1');
+        else localStorage.removeItem('arcade_p2p_relay_only');
+      }
     }
 
     _applyGlobalSettings();
@@ -1554,14 +1866,14 @@
       }
 
       try {
+        const safeDeviceCategory = /Mobi|Android|iPhone|iPad/i.test(navigator.userAgent || '') ? 'mobile' : 'desktop';
         const reportData = {
-          userId: myPeerId || '',
-          userNickname: myNickname || '익명',
+          userNickname: _sanitizeNickname(myNickname, '익명'),
           type: typeEl ? typeEl.value : 'bug',
           game: gameEl ? gameEl.value : 'all',
           title: title,
           content: content,
-          deviceInfo: `${navigator.platform || ''} / ${navigator.userAgent || ''} (${window.innerWidth}x${window.innerHeight})`
+          deviceInfo: safeDeviceCategory
         };
 
         let res = null;
@@ -1605,8 +1917,7 @@
           const raw = localStorage.getItem('arcade_saved_inquiries') || '[]';
           const list = JSON.parse(raw);
           list.push({
-            userId: myPeerId || '',
-            userNickname: myNickname || '익명',
+            userNickname: _sanitizeNickname(myNickname, '익명'),
             type: typeEl ? typeEl.value : 'bug',
             game: gameEl ? gameEl.value : 'all',
             title: title,
@@ -1646,6 +1957,11 @@
           localStorage.removeItem('arcade_dnd_mode');
           localStorage.removeItem('arcade_show_emojis');
           localStorage.removeItem('arcade_chat_notify');
+          if (typeof P2P !== 'undefined' && typeof P2P.setRelayOnly === 'function') {
+            P2P.setRelayOnly(false);
+          } else {
+            localStorage.removeItem('arcade_p2p_relay_only');
+          }
 
           Sound.setBgmVolume(0.35);
           Sound.setSfxVolume(0.70);
@@ -2518,26 +2834,21 @@
         element.classList.remove(cls);
       }
     });
-    const themeId = cardThemeId || 'default';
-    if (themeId && themeId !== 'default') {
-      const item = (typeof SHOP_PROFILE_CARDS !== 'undefined') ? SHOP_PROFILE_CARDS.find(c => c.id === themeId) : null;
-      const cls = (item && item.themeClass && item.themeClass !== 'default')
-        ? item.themeClass
-        : `pcard-theme-${String(themeId).replace(/_/g, '-')}`;
+    const cls = _getProfileCardThemeClass(cardThemeId);
+    if (cls) {
       element.classList.add(cls);
     }
   }
 
   /* ── 🖼️ 아바타 테두리 클래스 변환 및 테마 적용 ── */
   function _getAvatarFrameClass(frameId) {
-    if (!frameId || frameId === 'default' || frameId === 'frame_default') return '';
-    const item = SHOP_AVATAR_FRAMES.find(f => f.id === frameId);
+    const safeId = _sanitizeAvatarFrame(frameId);
+    if (!safeId || safeId === 'default' || safeId === 'frame_default') return '';
+    const item = SHOP_AVATAR_FRAMES.find(f => f.id === safeId);
     if (item && item.frameClass && item.frameClass !== 'frame-default') {
       return item.frameClass;
     }
-    // fallback: 언더스코어(_)를 하이픈(-)으로 변환
-    const normalized = String(frameId).replace(/^frame[_-]/, '').replace(/_/g, '-');
-    return `frame-${normalized}`;
+    return '';
   }
 
   function _applyAvatarFrame(element, frameId) {
@@ -3458,11 +3769,15 @@
       const isLock = isLockRoom(room);
 
       const isMyHostedRoom = (room.hostPeerId && room.hostPeerId === P2P.getMyId()) || (room.hostName === myNickname);
-      const hostLevel = isMyHostedRoom ? myLevel : (room.hostLevel || 1);
+      const hostLevel = _sanitizeLevel(isMyHostedRoom ? myLevel : room.hostLevel);
       const hostTierClass = _getLevelTierClass(hostLevel);
-      const hostCardTheme = isMyHostedRoom ? myProfileCard : (room.hostProfileCard || 'default');
-      const hostCardThemeClass = (hostCardTheme && hostCardTheme !== 'default') ? `pcard-theme-${hostCardTheme}` : '';
-      const hostNameColor = isMyHostedRoom ? myNicknameColor : (room.hostNameColor || null);
+      const hostCardTheme = _sanitizeProfileCard(isMyHostedRoom ? myProfileCard : room.hostProfileCard);
+      const hostCardThemeClass = _getProfileCardThemeClass(hostCardTheme);
+      const hostNameColor = _sanitizeNameColor(isMyHostedRoom ? myNicknameColor : room.hostNameColor);
+      const safeHostColor = _sanitizeHexColor(room.hostAvatarColor, '#38a169');
+      const safeHostIcon = _sanitizeAvatarIcon(room.hostAvatarIcon, 'ga-avatar ga-av-bear');
+      const safePCount = Math.max(0, Math.min(99, parseInt(pCount, 10) || 0));
+      const safeMaxP = Math.max(1, Math.min(99, parseInt(maxP, 10) || 5));
 
       const roomGameKey = room.game || room.selectedGame || 'gomoku';
       const gameDef = GAMES[roomGameKey];
@@ -3473,23 +3788,23 @@
       card.innerHTML = `
         <div class="lrc-top">
           <div class="lrc-badge-group">
-            <span class="lrc-code-badge"><i class="fa-solid fa-hashtag"></i> ${code}</span>
-            <span class="lrc-game-badge" style="background:var(--sky-tint);color:var(--sky);border:1.5px solid var(--border-ink);font-size:0.75rem;padding:2px 8px;border-radius:6px;font-weight:800;"><i class="fa-solid fa-gamepad"></i> ${gameTitle}</span>
+            <span class="lrc-code-badge"><i class="fa-solid fa-hashtag"></i> ${_escapeHtml(code)}</span>
+            <span class="lrc-game-badge" style="background:var(--sky-tint);color:var(--sky);border:1.5px solid var(--border-ink);font-size:0.75rem;padding:2px 8px;border-radius:6px;font-weight:800;"><i class="fa-solid fa-gamepad"></i> ${_escapeHtml(gameTitle)}</span>
             ${isLock ? '<span class="lrc-lock-badge"><i class="fa-solid fa-lock"></i> 비밀방</span>' : ''}
             <span class="lrc-status-badge ${isPlaying ? 'playing' : (isFull ? 'full' : 'waiting')}">
               ${isPlaying ? '<i class="fa-solid fa-gamepad"></i> 진행 중' : (isFull ? '<i class="fa-solid fa-user-lock"></i> 만원' : '<i class="fa-solid fa-door-open"></i> 대기 중')}
             </span>
           </div>
-          <span class="lrc-count-badge"><i class="fa-solid fa-users"></i> ${pCount}/${maxP}명</span>
+          <span class="lrc-count-badge"><i class="fa-solid fa-users"></i> ${safePCount}/${safeMaxP}명</span>
         </div>
         <div class="lrc-row-bottom">
           <div class="lrc-host-info ${hostCardThemeClass}">
             <div class="user-avatar-wrap">
-              <div class="lrc-host-avatar" style="background:${room.hostAvatarColor || '#38a169'};"><i class="${_normalizeAvatarIcon(room.hostAvatarIcon) || 'ga-avatar ga-av-bear'}"></i></div>
+              <div class="lrc-host-avatar" style="background:${safeHostColor};"><i class="${safeHostIcon}"></i></div>
               <span class="user-level-badge sm ${hostTierClass}">${hostLevel}</span>
             </div>
             <div class="lrc-host-meta">
-              <strong class="lrc-host-name" style="${hostNameColor ? `color:${hostNameColor} !important; font-weight:800;` : ''}">${_escapeHtml(room.hostName || '익명')} <i class="fa-solid fa-crown" style="color:var(--yellow);font-size:0.75rem;"></i></strong>
+              <strong class="lrc-host-name ${hostNameColor === 'rainbow' ? 'nickname-rainbow' : ''}" style="${hostNameColor && hostNameColor !== 'rainbow' ? `color:${hostNameColor} !important; font-weight:800;` : ''}">${_escapeHtml(_sanitizeNickname(room.hostName, '익명'))} <i class="fa-solid fa-crown" style="color:var(--yellow);font-size:0.75rem;"></i></strong>
             </div>
           </div>
           <button type="button" class="btn ${isPlaying ? 'btn-danger is-playing-btn' : 'btn-primary'} btn-sm lrc-join-btn ${isFull ? 'disabled' : ''}">
@@ -3706,16 +4021,16 @@
                    (user.name === myNickname);
 
       // 내 자신은 항상 실시간 로컬 최신 프로필로 렌더링 (새로고침 시 과거 잔여 데이터 노출 방지)
-      const uname = isMe ? myNickname : (user.name || '플레이어');
-      const unameColor = isMe ? myNicknameColor : (user.nameColor || '');
-      const uicon = isMe ? _normalizeAvatarIcon(myAvatarIcon) : (_normalizeAvatarIcon(user.avatarIcon) || 'ga-avatar ga-av-dog');
-      const ucolor = isMe ? myAvatarColor : (user.avatarColor || '#38a169');
-      const ulevel = isMe ? myLevel : (user.level || 1);
+      const uname = _sanitizeNickname(isMe ? myNickname : user.name, '플레이어');
+      const unameColor = _sanitizeNameColor(isMe ? myNicknameColor : user.nameColor);
+      const uicon = _sanitizeAvatarIcon(isMe ? myAvatarIcon : user.avatarIcon, 'ga-avatar ga-av-dog');
+      const ucolor = _sanitizeHexColor(isMe ? myAvatarColor : user.avatarColor, '#38a169');
+      const ulevel = _sanitizeLevel(isMe ? myLevel : user.level);
       const tierClass = _getLevelTierClass(ulevel);
-      const statsObj = isMe ? _getMyStats() : user.stats;
-      const ucard = isMe ? myProfileCard : (user.profileCard || 'default');
-      const cardThemeClass = (ucard && ucard !== 'default') ? `pcard-theme-${ucard}` : '';
-      const uframe = isMe ? myAvatarFrame : (user.avatarFrame || 'default');
+      const statsObj = isMe ? _getMyStats() : _sanitizeStatsObject(user.stats);
+      const ucard = _sanitizeProfileCard(isMe ? myProfileCard : user.profileCard);
+      const cardThemeClass = _getProfileCardThemeClass(ucard);
+      const uframe = _sanitizeAvatarFrame(isMe ? myAvatarFrame : user.avatarFrame);
       const frameClass = _getAvatarFrameClass(uframe);
 
       let winRateStr = '전적 없음';
@@ -3738,7 +4053,7 @@
             <span class="online-user-name ${unameColor === 'rainbow' ? 'nickname-rainbow' : ''}" style="${unameColor && unameColor !== 'rainbow' ? `color:${unameColor} !important; font-weight:800;` : ''}">
               ${_escapeHtml(uname)}
             </span>
-            <span class="online-user-sub">${winRateStr}</span>
+            <span class="online-user-sub">${_escapeHtml(winRateStr)}</span>
           </div>
           <button type="button" class="btn-icon sm btn-view-stats" title="전적 보기">
             <i class="fa-solid fa-chart-simple"></i>
@@ -3975,10 +4290,10 @@
           const onlineUser = (_lastOnlineUsers || []).find(u => u && u.name === friend.name);
           const isOnline = !!onlineUser;
           const statusText = isOnline ? '접속 중 (로비)' : '오프라인';
-          const avatarIcon = _normalizeAvatarIcon((onlineUser && onlineUser.avatarIcon) || friend.avatarIcon) || 'ga-avatar ga-av-dog';
-          const avatarColor = (onlineUser && onlineUser.avatarColor) || friend.avatarColor || '#38a169';
-          const level = (onlineUser && onlineUser.level) || friend.level || 1;
-          const nameColor = (onlineUser && onlineUser.nameColor) || friend.nameColor || '';
+          const avatarIcon = _sanitizeAvatarIcon((onlineUser && onlineUser.avatarIcon) || friend.avatarIcon, 'ga-avatar ga-av-dog');
+          const avatarColor = _sanitizeHexColor((onlineUser && onlineUser.avatarColor) || friend.avatarColor, '#38a169');
+          const level = _sanitizeLevel((onlineUser && onlineUser.level) || friend.level);
+          const nameColor = _sanitizeNameColor((onlineUser && onlineUser.nameColor) || friend.nameColor);
 
           return `
             <div class="friends-item" data-idx="${idx}">
@@ -3995,7 +4310,7 @@
                 </div>
                 <div class="friends-status-text ${isOnline ? 'online' : ''}">
                   <i class="fa-solid ${isOnline ? 'fa-circle-check' : 'fa-circle'}"></i>
-                  <span>${statusText}</span>
+                  <span>${_escapeHtml(statusText)}</span>
                 </div>
               </div>
               <div class="friends-btn-actions">
@@ -4053,32 +4368,39 @@
           </div>
         `;
       } else {
-        reqWrap.innerHTML = validReqs.map(req => `
-          <div class="friends-request-item" data-from-key="${req.fromKey}">
+        reqWrap.innerHTML = validReqs.map(req => {
+          const safeFromKey = _escapeHtml(req.fromKey);
+          const safeAvatarBg = _sanitizeHexColor(req.fromAvatarColor, '#38a169');
+          const safeAvatarIcon = _sanitizeAvatarIcon(req.fromAvatarIcon, 'fa-solid fa-user');
+          const safeNameColor = _sanitizeNameColor(req.fromNameColor);
+          const safeLevel = _sanitizeLevel(req.fromLevel);
+          return `
+          <div class="friends-request-item" data-from-key="${safeFromKey}">
             <div class="friends-avatar-box">
-              <div class="friends-avatar" style="background:${req.fromAvatarColor || '#38a169'};">
-                <i class="${req.fromAvatarIcon || 'fa-solid fa-user'}"></i>
+              <div class="friends-avatar" style="background:${safeAvatarBg};">
+                <i class="${safeAvatarIcon}"></i>
               </div>
             </div>
             <div class="friends-info-box">
               <div class="friends-name-row">
-                <span class="friends-name" style="${req.fromNameColor ? `color:${req.fromNameColor} !important;` : ''}">${_escapeHtml(req.fromName)}</span>
-                <span class="friends-level-pill ${_getLevelTierClass(req.fromLevel || 1)}">Lv.${req.fromLevel || 1}</span>
+                <span class="friends-name ${safeNameColor === 'rainbow' ? 'nickname-rainbow' : ''}" style="${safeNameColor && safeNameColor !== 'rainbow' ? `color:${safeNameColor} !important;` : ''}">${_escapeHtml(req.fromName)}</span>
+                <span class="friends-level-pill ${_getLevelTierClass(safeLevel)}">Lv.${safeLevel}</span>
               </div>
               <div class="friends-status-text">
                 <span>친구 신청이 도착했습니다</span>
               </div>
             </div>
             <div class="friends-request-actions">
-              <button type="button" class="btn btn-success btn-sm btn-friend-accept" data-from-key="${req.fromKey}">
+              <button type="button" class="btn btn-success btn-sm btn-friend-accept" data-from-key="${safeFromKey}">
                 <i class="fa-solid fa-check"></i> 수락
               </button>
-              <button type="button" class="btn btn-outline btn-sm btn-friend-reject" data-from-key="${req.fromKey}">
+              <button type="button" class="btn btn-outline btn-sm btn-friend-reject" data-from-key="${safeFromKey}">
                 <i class="fa-solid fa-xmark"></i> 거절
               </button>
             </div>
           </div>
-        `).join('');
+        `;
+        }).join('');
 
         reqWrap.querySelectorAll('.btn-friend-accept').forEach(btn => {
           btn.addEventListener('click', (e) => {
@@ -4306,27 +4628,31 @@
     if (invite.fromName === myNickname) return;
     if (currentRoomCode && currentRoomCode === invite.roomCode) return;
 
+    const safeInviteCode = String((invite && invite.roomCode) || '').trim();
+    if (!/^\d{4}$/.test(safeInviteCode)) return;
+
     const popup = $('room-invite-popup');
     if (!popup) return;
 
     // 팝업 내용 채우기
     const avEl = $('rip-avatar');
     if (avEl) {
-      avEl.style.background = invite.fromAvatarColor || '#38a169';
-      avEl.innerHTML = `<i class="${invite.fromAvatarIcon || 'fa-solid fa-user'}"></i>`;
+      avEl.style.background = _sanitizeHexColor(invite.fromAvatarColor, '#38a169');
+      avEl.innerHTML = `<i class="${_sanitizeAvatarIcon(invite.fromAvatarIcon, 'fa-solid fa-user')}"></i>`;
     }
     const lvlEl = $('rip-level');
     if (lvlEl) {
-      const fLvl = invite.fromLevel || 1;
+      const fLvl = _sanitizeLevel(invite.fromLevel);
       lvlEl.textContent = fLvl;
       lvlEl.className = `rip-level ${_getLevelTierClass(fLvl)}`;
     }
+    const safeFromName = _sanitizeNickname(invite.fromName, '친구');
     const nameEl = $('rip-sender-name');
-    if (nameEl) nameEl.textContent = invite.fromName || '친구';
+    if (nameEl) nameEl.textContent = safeFromName;
     const gameEl = $('rip-game-name');
-    if (gameEl) gameEl.textContent = invite.gameName || '게임';
+    if (gameEl) gameEl.textContent = _sanitizeNickname(invite.gameName, '게임') || '게임';
     const codeEl = $('rip-room-code');
-    if (codeEl) codeEl.textContent = invite.roomCode;
+    if (codeEl) codeEl.textContent = safeInviteCode;
 
     // 효과음 재생
     if (typeof Sound !== 'undefined' && typeof Sound.playWordSubmit === 'function') {
@@ -4341,8 +4667,8 @@
         if (window.FirebaseLobby && typeof window.FirebaseLobby.removeRoomInvite === 'function') {
           window.FirebaseLobby.removeRoomInvite(myNickname);
         }
-        showToast(`${invite.fromName}님의 방(${invite.roomCode})으로 입장합니다.`, 'info');
-        _startJoinRoom(invite.roomCode);
+        showToast(`${safeFromName}님의 방(${safeInviteCode})으로 입장합니다.`, 'info');
+        _startJoinRoom(safeInviteCode);
       };
     }
 
@@ -4698,7 +5024,7 @@
 
     let myKey = null;
     try { myKey = sessionStorage.getItem('gachi_presence_key'); } catch (_) {}
-    const isMe = isLocal || (myKey && msg.senderKey === myKey) || (msg.name === myNickname);
+    const isMe = isLocal || (myKey && msg.senderKey === myKey);
 
     // 모바일에서 채팅창이 닫혀 있을 때 새 메시지 뱃지 표시
     if (window.innerWidth <= 960 && !isMe) {
@@ -4713,15 +5039,15 @@
       }
     }
 
-    const uname = msg.name || '플레이어';
-    const unameColor = isMe ? myNicknameColor : (msg.nameColor || '');
-    const uicon = isMe ? _normalizeAvatarIcon(myAvatarIcon) : (_normalizeAvatarIcon(msg.avatarIcon) || 'ga-avatar ga-av-dog');
-    const ucolor = isMe ? myAvatarColor : (msg.avatarColor || '#38a169');
-    const ulevel = isMe ? myLevel : (typeof msg.level === 'number' ? msg.level : 1);
+    const uname = _sanitizeNickname(msg.name, '플레이어');
+    const unameColor = _sanitizeNameColor(isMe ? myNicknameColor : msg.nameColor);
+    const uicon = _sanitizeAvatarIcon(isMe ? myAvatarIcon : msg.avatarIcon, 'ga-avatar ga-av-dog');
+    const ucolor = _sanitizeHexColor(isMe ? myAvatarColor : msg.avatarColor, '#38a169');
+    const ulevel = _sanitizeLevel(isMe ? myLevel : msg.level);
     const tierClass = _getLevelTierClass(ulevel);
-    const textSafe = _escapeHtml(msg.text);
+    const textSafe = _escapeHtml(String(msg.text || '').slice(0, 120));
 
-    const uframe = isMe ? myAvatarFrame : (msg.avatarFrame || 'default');
+    const uframe = _sanitizeAvatarFrame(isMe ? myAvatarFrame : msg.avatarFrame);
     const frameClass = _getAvatarFrameClass(uframe);
 
     const msgEl = document.createElement('div');
@@ -5045,7 +5371,7 @@
 
     // roomPlayers 내 방장 권한 인계 반영
     roomPlayers.forEach(p => {
-      if (p.id === targetId || p.name === targetName) {
+      if ((targetId && String(p.id) === String(targetId)) || (!targetId && p.name === targetName)) {
         p.isHost = true;
         p.isReady = true;
       } else {
@@ -5062,7 +5388,7 @@
     }, 1000);
   }
 
-  async function _promoteToHost(roomCode, oldHostLeft = false, oldHostInfo = null) {
+  async function _promoteToHost(roomCode, oldHostLeft = false, oldHostInfo = null, previousMyId = '') {
     showLoading('방장 권한을 인계받아 방을 설정하는 중입니다...');
     _isMigratingHost = true;
     isHostPlayer = true;
@@ -5103,7 +5429,9 @@
 
       // 4. 내 플레이어 엔트리를 방장으로 설정
       const myPeerId = P2P.getMyId();
-      let myEntry = roomPlayers.find(p => p.name === myNickname);
+      let myEntry = roomPlayers.find(p => previousMyId && String(p.id) === String(previousMyId))
+        || roomPlayers.find(p => !p.isHost && p.name === myNickname)
+        || roomPlayers.find(p => p.name === myNickname);
       if (myEntry) {
         myEntry.id = myPeerId;
         myEntry.isHost = true;
@@ -5228,7 +5556,7 @@
 
   function _launchMinecraft() {
     // 🌟 최상의 3D 캔버스 성능, 마우스 360도 포인터 락 및 키보드 조작을 위해 독립 새 탭에서 실행
-    const newWindow = window.open(EAGLERCRAFT_URL, '_blank');
+    const newWindow = window.open(EAGLERCRAFT_URL, '_blank', 'noopener,noreferrer');
     if (!newWindow || newWindow.closed || typeof newWindow.closed === 'undefined') {
       // 팝업 차단 발생 시 대체 이동
       window.location.href = EAGLERCRAFT_URL;
@@ -6135,7 +6463,7 @@
 
     // 1. 닉네임 복원
     if (profile.nickname) {
-      myNickname = profile.nickname;
+      myNickname = _sanitizeNickname(profile.nickname, myNickname || '익명');
       localStorage.setItem('arcade_nick', myNickname);
       if ($('profile-input-nick')) $('profile-input-nick').value = myNickname;
       if ($('home-user-name')) $('home-user-name').textContent = myNickname;
@@ -6143,42 +6471,42 @@
 
     // 2. 아바타 아이콘 복원
     if (profile.avatarIcon) {
-      myAvatarIcon = _normalizeAvatarIcon(profile.avatarIcon);
+      myAvatarIcon = _sanitizeAvatarIcon(profile.avatarIcon, myAvatarIcon || 'ga-avatar ga-av-dog');
       localStorage.setItem('arcade_avatar_icon', myAvatarIcon);
       _tempSelectedIcon = myAvatarIcon;
     }
 
     // 3. 아바타 배경 색상 복원
     if (profile.avatarColor) {
-      myAvatarColor = profile.avatarColor;
+      myAvatarColor = _sanitizeHexColor(profile.avatarColor, myAvatarColor || '#38a169');
       localStorage.setItem('arcade_avatar_color', myAvatarColor);
       _tempSelectedColor = myAvatarColor;
     }
 
     // 4. 보유 코인 복원
-    if (typeof profile.coins === 'number') {
-      myCoins = profile.coins;
+    if (typeof profile.coins === 'number' && Number.isFinite(profile.coins)) {
+      myCoins = Math.max(0, Math.min(10000000, Math.floor(profile.coins)));
       localStorage.setItem('arcade_user_coins', String(myCoins));
     }
 
     // 5. 레벨 & 경험치 복원
     if (typeof profile.level === 'number' && profile.level >= 1) {
-      myLevel = Math.min(MAX_LEVEL, profile.level);
+      myLevel = _sanitizeLevel(profile.level);
       localStorage.setItem('arcade_user_level', String(myLevel));
     }
     if (typeof profile.exp === 'number' && profile.exp >= 0) {
-      myExp = profile.exp;
+      myExp = _sanitizeExp(profile.exp);
       localStorage.setItem('arcade_user_exp', String(myExp));
     }
 
     // 6. 🌟 게임 전적(stats) 복원 & 병합 (쿠키/스토리지 삭제 후 로그인 시 완벽 복원!)
     const localStats = _getMyStats();
-    const mergedStats = _mergeStats(profile.stats, localStats);
+    const mergedStats = _mergeStats(_sanitizeStatsObject(profile.stats), localStats);
     localStorage.setItem(GAME_STATS_KEY, JSON.stringify(mergedStats));
 
     // 7. 닉네임 색상 & 구매한 색상 목록 복원
     if (profile.nameColor !== undefined) {
-      myNicknameColor = profile.nameColor || '';
+      myNicknameColor = _sanitizeNameColor(profile.nameColor) || '';
       if (myNicknameColor) {
         localStorage.setItem('arcade_name_color', myNicknameColor);
       } else {
@@ -6186,13 +6514,13 @@
       }
     }
     if (Array.isArray(profile.purchasedNameColors)) {
-      myPurchasedNameColors = [...profile.purchasedNameColors];
+      myPurchasedNameColors = profile.purchasedNameColors.map(c => _sanitizeNameColor(c)).filter(Boolean);
       localStorage.setItem('arcade_purchased_name_colors', JSON.stringify(myPurchasedNameColors));
     }
 
     // 8. 🎴 프로필 카드 & 구매한 카드 목록 복원
     if (profile.profileCard !== undefined) {
-      myProfileCard = profile.profileCard || 'default';
+      myProfileCard = _sanitizeProfileCard(profile.profileCard);
       if (myProfileCard && myProfileCard !== 'default') {
         localStorage.setItem('arcade_profile_card', myProfileCard);
       } else {
@@ -6200,14 +6528,14 @@
       }
     }
     if (Array.isArray(profile.purchasedProfileCards)) {
-      myPurchasedProfileCards = [...profile.purchasedProfileCards];
+      myPurchasedProfileCards = profile.purchasedProfileCards.map(c => _sanitizeProfileCard(c));
       if (!myPurchasedProfileCards.includes('default')) myPurchasedProfileCards.push('default');
       localStorage.setItem('arcade_purchased_profile_cards', JSON.stringify(myPurchasedProfileCards));
     }
 
     // 9. 💬 말풍선 스킨 & 구매 목록 복원
     if (profile.chatBubble !== undefined) {
-      myChatBubble = profile.chatBubble || 'default';
+      myChatBubble = _sanitizeChatBubble(profile.chatBubble);
       if (myChatBubble && myChatBubble !== 'default') {
         localStorage.setItem('arcade_user_chat_bubble', myChatBubble);
       } else {
@@ -6215,14 +6543,14 @@
       }
     }
     if (Array.isArray(profile.purchasedChatBubbles)) {
-      myPurchasedChatBubbles = [...profile.purchasedChatBubbles];
+      myPurchasedChatBubbles = profile.purchasedChatBubbles.map(b => _sanitizeChatBubble(b));
       if (!myPurchasedChatBubbles.includes('default')) myPurchasedChatBubbles.push('default');
       localStorage.setItem('arcade_purchased_chat_bubbles', JSON.stringify(myPurchasedChatBubbles));
     }
 
     // 10. 🖼️ 아바타 테두리 & 구매 목록 복원
     if (profile.avatarFrame !== undefined) {
-      myAvatarFrame = profile.avatarFrame || 'default';
+      myAvatarFrame = _sanitizeAvatarFrame(profile.avatarFrame);
       if (myAvatarFrame && myAvatarFrame !== 'default') {
         localStorage.setItem('arcade_user_avatar_frame', myAvatarFrame);
       } else {
@@ -6230,14 +6558,14 @@
       }
     }
     if (Array.isArray(profile.purchasedAvatarFrames)) {
-      myPurchasedAvatarFrames = [...profile.purchasedAvatarFrames];
+      myPurchasedAvatarFrames = profile.purchasedAvatarFrames.map(f => _sanitizeAvatarFrame(f));
       if (!myPurchasedAvatarFrames.includes('default')) myPurchasedAvatarFrames.push('default');
       localStorage.setItem('arcade_purchased_avatar_frames', JSON.stringify(myPurchasedAvatarFrames));
     }
 
     // 11. 🎆 승리 세레머니 연출 & 구매 목록 복원
     if (profile.victoryEffect !== undefined) {
-      myVictoryEffect = profile.victoryEffect || 'default';
+      myVictoryEffect = _sanitizeVictoryEffect(profile.victoryEffect);
       if (myVictoryEffect && myVictoryEffect !== 'default') {
         localStorage.setItem('arcade_user_victory_effect', myVictoryEffect);
       } else {
@@ -6245,7 +6573,7 @@
       }
     }
     if (Array.isArray(profile.purchasedVictoryEffects)) {
-      myPurchasedVictoryEffects = [...profile.purchasedVictoryEffects];
+      myPurchasedVictoryEffects = profile.purchasedVictoryEffects.map(v => _sanitizeVictoryEffect(v));
       if (!myPurchasedVictoryEffects.includes('default')) myPurchasedVictoryEffects.push('default');
       localStorage.setItem('arcade_purchased_victory_effects', JSON.stringify(myPurchasedVictoryEffects));
     }
@@ -6373,7 +6701,7 @@
     const profileCardEl = document.querySelector('.stats-user-profile');
     if (profileCardEl) _applyProfileCardTheme(profileCardEl, profileCard);
 
-    const s = stats || _createEmptyStats();
+    const s = _sanitizeStatsObject(stats) || _createEmptyStats();
     const tot = s.total || { plays: 0, wins: 0, losses: 0, draws: 0 };
     const plays = tot.plays || 0;
     const wins = tot.wins || 0;
@@ -6385,15 +6713,15 @@
     const nameEl = $('stats-user-name');
     const tagEl = $('stats-user-tag');
     if (avEl) {
-      avEl.style.background = avatarColor || '#38a169';
-      avEl.innerHTML = `<i class="${_normalizeAvatarIcon(avatarIcon) || 'ga-avatar ga-av-dog'}"></i>`;
+      avEl.style.background = _sanitizeHexColor(avatarColor, '#38a169');
+      avEl.innerHTML = `<i class="${_sanitizeAvatarIcon(avatarIcon, 'ga-avatar ga-av-dog')}"></i>`;
       if (typeof _applyAvatarFrame === 'function') {
         _applyAvatarFrame(avEl, avatarFrame || (isMe ? myAvatarFrame : 'default'));
       }
     }
     if (nameEl) {
-      nameEl.textContent = name || '플레이어';
-      const actualNameColor = isMe ? myNicknameColor : (nameColor || '');
+      nameEl.textContent = _sanitizeNickname(name, '플레이어');
+      const actualNameColor = _sanitizeNameColor(isMe ? myNicknameColor : nameColor);
       if (actualNameColor === 'rainbow') {
         nameEl.classList.add('nickname-rainbow');
         nameEl.style.removeProperty('color');
@@ -6820,6 +7148,7 @@
 
     currentRoomMaxPlayers = createRoomCapacity || 5;
     currentRoomPassword = isPrivate ? roomPwd : '';
+    _resetRoomSecurityState();
 
     showLoading('방을 생성하고 있습니다...');
     isDevMode = false;
@@ -6833,6 +7162,8 @@
       hideLoading();
 
       isHostPlayer = true;
+      isMyReady = true;
+      isMySpectating = false;
       roomPlayers = [{
         id: P2P.getMyId(),
         name: myNickname || '익명',
@@ -6847,6 +7178,7 @@
         exp: myExp,
         isHost: true,
         isReady: true,
+        isSpectator: false,
         stats: _getMyStats()
       }];
       selectedGameKey = 'gomoku';
@@ -6882,7 +7214,26 @@
     }
   }
 
-  /* ── 방 참가 실행 (게스트) ── */
+  /* ── 방 참가 실행 (게스트 - 시도 ID 추적, 초기 상태 ACK 대기, 실패 단계/재시도 지원) ── */
+  function _getJoinStageLabel(stage) {
+    switch (stage) {
+      case 'signaling_init':
+      case 'signaling_open':
+        return '시그널링 서버 연결';
+      case 'signaling_peer_lookup':
+        return '방장 조회 (방 코드 확인)';
+      case 'webrtc_offer':
+        return 'WebRTC 연결 요청';
+      case 'webrtc_ice':
+      case 'webrtc_connect':
+        return 'WebRTC 연결 준비';
+      case 'room_ack':
+        return '초기 방 상태 수신';
+      default:
+        return '연결 준비';
+    }
+  }
+
   async function _startJoinRoom(code, inputPassword = '') {
     const cleanCode = String(code || '').replace(/\s+/g, '').trim();
 
@@ -6891,6 +7242,7 @@
       isDevMode = true;
       currentRoomCode = '0000';
       currentRoomMaxPlayers = 8;
+      isMySpectating = false;
       roomPlayers = [{
         id: 'dev-player',
         name: myNickname || '개발자',
@@ -6899,7 +7251,8 @@
         level: myLevel || 99,
         exp: myExp || 999,
         isHost: true,
-        isReady: true
+        isReady: true,
+        isSpectator: false
       }];
       selectedGameKey = 'wordchain';
       selectedGameRounds = 1;
@@ -6911,19 +7264,48 @@
       return;
     }
 
+    // 기존 진행 중이던 접속 시도가 있으면 먼저 정리 (중복 클릭/레이스 방지)
+    if (_isJoiningRoom) {
+      _clearPendingJoinAck();
+      try {
+        if (typeof P2P.cancelJoin === 'function') P2P.cancelJoin();
+        P2P.destroy();
+      } catch (_) {}
+    }
+
+    const attemptId = 'join-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 6);
+    _lastJoinRequest = { code: cleanCode, password: inputPassword || '' };
+    _pendingJoinAttemptId = attemptId;
     isDevMode = false;
     _isJoinCancelled = false;
-    showLoading(`방(${cleanCode})에 접속하는 중...`);
-    $('btn-join-room').disabled = true;
+    _isJoiningRoom = true;
+    isMySpectating = false;
+
+    console.log(`[App][${attemptId}] join_start`, JSON.stringify({ ts: new Date().toISOString(), roomCode: cleanCode }));
+    showLoading(`방(${cleanCode})에 접속하는 중...`, '1/3 시그널링 서버 확인 중...');
+    if ($('btn-join-room')) $('btn-join-room').disabled = true;
 
     try {
       // 메시지 리스너를 join 이전에 미리 등록하여 초기 room_state 유실 방지
       P2P.onMessage(_onGuestReceiveMessage);
       P2P.onDisconnect(_onGuestDisconnect);
 
-      await P2P.join(cleanCode);
+      await P2P.join(cleanCode, {
+        attemptId,
+        onProgress: (prog) => {
+          if (_isJoinCancelled || _pendingJoinAttemptId !== attemptId) return;
+          if (prog.stage === 'signaling_init') {
+            showLoading(`방(${cleanCode})에 접속하는 중...`, `1/3 시그널링 서버 연결 중... (${prog.attempt}/${prog.maxAttempts})`);
+          } else if (prog.stage === 'signaling_open' || prog.stage === 'webrtc_offer') {
+            showLoading(`방(${cleanCode})에 접속하는 중...`, `2/3 방장 P2P 연결 준비 중... (${prog.attempt}/${prog.maxAttempts})`);
+          } else if (prog.stage === 'datachannel_open') {
+            showLoading(`방(${cleanCode})에 접속하는 중...`, '3/3 초기 방 상태 수신 중...');
+          }
+        }
+      });
 
-      if (_isJoinCancelled) {
+      if (_isJoinCancelled || _pendingJoinAttemptId !== attemptId) {
+        if (typeof P2P.cancelJoin === 'function') P2P.cancelJoin();
         P2P.destroy();
         return;
       }
@@ -6932,14 +7314,22 @@
       currentRoomPassword = inputPassword || '';
       isHostPlayer = false;
       isMyReady = false;
+      isMySpectating = false;
 
       _resetChatLogs();
 
-      // 🌟 방 화면으로 즉시 전환하여 홈 화면에 멈추는 현상 방지
-      _enterRoomScreen();
+      // 초기 방 상태(room_state / start_spectate / password_required / wrong_password / room_full) ACK 대기
+      const ackPromise = new Promise((resolve, reject) => {
+        _clearPendingJoinAck();
+        const timer = setTimeout(() => {
+          _rejectPendingJoinAck('room_ack', '방장으로부터 초기 방 상태 응답을 받지 못했습니다.');
+        }, 5000);
+        _pendingJoinAck = { attemptId, resolve, reject, timer };
+      });
 
-      P2P.send({
+      const sentHello = P2P.send({
         type: 'guest_hello',
+        attemptId,
         id: P2P.getMyId(),
         name: myNickname || '익명',
         nameColor: myNicknameColor || null,
@@ -6952,19 +7342,55 @@
         level: myLevel,
         exp: myExp,
         password: inputPassword || '',
+        isSpectator: false,
         stats: _getMyStats()
       });
 
+      if (!sentHello) {
+        _rejectPendingJoinAck('room_ack', '방장과의 데이터 채널이 아직 열리지 않았습니다.');
+      }
+
+      const ackResult = await ackPromise;
+
+      if (_isJoinCancelled || _pendingJoinAttemptId !== attemptId) {
+        P2P.destroy();
+        return;
+      }
+
+      _isJoiningRoom = false;
+      if ($('btn-join-room')) $('btn-join-room').disabled = false;
+
+      if (ackResult && ackResult.outcome === 'handled_exit') {
+        console.log(`[App][${attemptId}] join_handled_exit`, JSON.stringify({ ts: new Date().toISOString(), type: ackResult.type }));
+        return;
+      }
+
       hideLoading();
-      $('btn-join-room').disabled = false;
+      console.log(`[App][${attemptId}] screen_transition_complete`, JSON.stringify({ ts: new Date().toISOString(), roomCode: cleanCode }));
 
     } catch (err) {
+      _isJoiningRoom = false;
+      _clearPendingJoinAck();
       currentRoomCode = '';
+      if ($('btn-join-room')) $('btn-join-room').disabled = false;
+
+      try {
+        if (typeof P2P.cancelJoin === 'function') P2P.cancelJoin();
+        P2P.destroy();
+      } catch (_) {}
+
       if (_isJoinCancelled) return;
-      hideLoading();
-      $('btn-join-room').disabled = false;
-      const msg = err.message || '호스트를 찾을 수 없거나 응답하지 않습니다';
-      showToast(msg, 'error');
+
+      const stage = (err && err.stage) ? err.stage : 'webrtc_connect';
+      const stageLabel = _getJoinStageLabel(stage);
+      const msg = (err && err.message) ? err.message : '호스트를 찾을 수 없거나 응답하지 않습니다.';
+      const relayInfo = (err && err.pcStats)
+        ? ` · relay:${(err.pcStats.relayProtocols && err.pcStats.relayProtocols.length > 0) ? err.pcStats.relayProtocols.join('/') : 'none'}`
+        : '';
+      const detailText = `시도 ID: ${attemptId}${relayInfo}`;
+
+      console.warn(`[App][${attemptId}] join_failed`, JSON.stringify({ ts: new Date().toISOString(), stage, errType: err && err.errType, pcStats: err && err.pcStats }));
+      showLoadingError(stageLabel, msg, detailText, true);
     }
   }
 
@@ -6982,8 +7408,10 @@
       return;
     }
 
-    const leftName = explicitName || (leftPlayer ? leftPlayer.name : '플레이어');
+    const leftName = _sanitizeNickname(explicitName || (leftPlayer ? leftPlayer.name : ''), '플레이어');
     console.log('[Host] 게스트 퇴장 처리:', leftName, peerId);
+    _pwFailByPeer.delete(peerId);
+    _peerChatLastTs.delete(peerId);
 
     // 참가자 배열에서 즉시 제거
     roomPlayers = roomPlayers.filter(p => p.id !== peerId);
@@ -7016,21 +7444,52 @@
     if (!data || typeof data !== 'object') return;
 
     if (data.type === 'guest_hello') {
-      // 🔒 비밀번호 검증
+      // 🔒 비밀번호 검증 + 브루트포스(반복 오류) 차단
       if (currentRoomPassword) {
+        const now = Date.now();
+        if (now < _roomPwLockUntil) {
+          P2P.send({
+            type: 'wrong_password',
+            locked: true,
+            message: '비밀번호 입력 오류가 반복되어 잠시 입장이 제한되었습니다. 잠시 후 다시 시도하세요.'
+          }, senderPeerId);
+          setTimeout(() => { try { P2P.kickGuest(senderPeerId); } catch (_) {} }, 120);
+          return;
+        }
         if (!data.password) {
           // 비밀번호를 입력하지 않고 입장 시도 -> 비밀번호 입력 팝업 띄우도록 요청
           P2P.send({ type: 'password_required', roomCode: currentRoomCode }, senderPeerId);
           return;
-        } else if (data.password !== currentRoomPassword) {
-          // 비밀번호 불일치
-          P2P.send({ type: 'wrong_password', message: '비밀번호가 일치하지 않습니다.' }, senderPeerId);
+        } else if (String(data.password) !== currentRoomPassword) {
+          const peerFails = (_pwFailByPeer.get(senderPeerId) || 0) + 1;
+          _pwFailByPeer.set(senderPeerId, peerFails);
+          _roomPwFailTimestamps = _roomPwFailTimestamps.filter(ts => now - ts < 60000);
+          _roomPwFailTimestamps.push(now);
+
+          const globalLocked = _roomPwFailTimestamps.length >= 8;
+          if (globalLocked) {
+            _roomPwLockUntil = now + 30000;
+            showToast('비밀번호 입력 오류가 반복되어 30초간 입장이 잠겼습니다.', 'warn');
+          }
+          const isLocked = globalLocked || peerFails >= 3;
+          P2P.send({
+            type: 'wrong_password',
+            locked: isLocked,
+            message: isLocked
+              ? '비밀번호 입력 오류가 반복되어 잠시 연결이 제한되었습니다.'
+              : '비밀번호가 일치하지 않습니다.'
+          }, senderPeerId);
+          if (isLocked) {
+            setTimeout(() => { try { P2P.kickGuest(senderPeerId); } catch (_) {} }, 120);
+          }
           return;
         }
+        _pwFailByPeer.delete(senderPeerId);
       }
 
       const isJoiningMidGame = isRoomGameActive && activeGamePlayers.length > 0;
-      const existingIdx = roomPlayers.findIndex(p => String(p.id) === String(senderPeerId) || (!p.isHost && p.name === data.name));
+      // ⚠️ 닉네임 기반 슬롯 탈취 방지: WebRTC 인증 peerId로만 기존 슬롯 일치 확인
+      const existingIdx = roomPlayers.findIndex(p => String(p.id) === String(senderPeerId));
 
       // 👥 최대 정원 검증 (신규 입장 시에만 검사, 재연결 유저는 기존 자리 유지)
       if (existingIdx === -1 && roomPlayers.length >= currentRoomMaxPlayers) {
@@ -7038,23 +7497,18 @@
         return;
       }
 
-      const newPlayerObj = {
+      if (typeof P2P.authorizeGuest === 'function') {
+        P2P.authorizeGuest(senderPeerId);
+      }
+
+      const newPlayerObj = _normalizeIncomingPlayer({
+        ...data,
         id: senderPeerId,
-        name: data.name || '익명',
-        nameColor: data.nameColor || null,
-        profileCard: data.profileCard || 'default',
-        avatarIcon: data.avatarIcon || _getRandomAvatarIcon(),
-        avatarColor: data.avatarColor || _getRandomAvatarColor(),
-        avatarFrame: data.avatarFrame || 'default',
-        chatBubble: data.chatBubble || 'default',
-        victoryEffect: data.victoryEffect || 'default',
-        level: typeof data.level === 'number' ? data.level : 1,
-        exp: typeof data.exp === 'number' ? data.exp : 0,
         isHost: false,
+        isBot: false,
         isReady: false,
-        isSpectator: isJoiningMidGame,
-        stats: data.stats || null
-      };
+        isSpectator: isJoiningMidGame || !!data.isSpectator
+      }, senderPeerId);
 
       if (existingIdx !== -1) {
         roomPlayers[existingIdx] = newPlayerObj;
@@ -7101,31 +7555,31 @@
       showToast(`${data.name || '새 플레이어'}님이 참가했습니다!`, 'success');
 
     } else if (data.type === 'guest_update_profile') {
-      const player = roomPlayers.find(p => p.id === senderPeerId);
+      const player = roomPlayers.find(p => String(p.id) === String(senderPeerId));
       if (player) {
-        if (data.name) player.name = data.name;
-        if (data.nameColor !== undefined) player.nameColor = data.nameColor;
-        if (data.profileCard !== undefined) player.profileCard = data.profileCard;
-        if (data.avatarIcon) player.avatarIcon = data.avatarIcon;
-        if (data.avatarColor) player.avatarColor = data.avatarColor;
-        if (data.avatarFrame !== undefined) player.avatarFrame = data.avatarFrame;
-        if (data.chatBubble !== undefined) player.chatBubble = data.chatBubble;
-        if (data.victoryEffect !== undefined) player.victoryEffect = data.victoryEffect;
-        if (typeof data.level === 'number') player.level = data.level;
-        if (typeof data.exp === 'number') player.exp = data.exp;
-        if (data.stats) player.stats = data.stats;
+        if (data.name) player.name = _sanitizeNickname(data.name, player.name || '익명');
+        if (data.nameColor !== undefined) player.nameColor = _sanitizeNameColor(data.nameColor) || null;
+        if (data.profileCard !== undefined) player.profileCard = _sanitizeProfileCard(data.profileCard);
+        if (data.avatarIcon) player.avatarIcon = _sanitizeAvatarIcon(data.avatarIcon, player.avatarIcon);
+        if (data.avatarColor) player.avatarColor = _sanitizeHexColor(data.avatarColor, player.avatarColor);
+        if (data.avatarFrame !== undefined) player.avatarFrame = _sanitizeAvatarFrame(data.avatarFrame);
+        if (data.chatBubble !== undefined) player.chatBubble = _sanitizeChatBubble(data.chatBubble);
+        if (data.victoryEffect !== undefined) player.victoryEffect = _sanitizeVictoryEffect(data.victoryEffect);
+        if (typeof data.level === 'number') player.level = _sanitizeLevel(data.level);
+        if (typeof data.exp === 'number') player.exp = _sanitizeExp(data.exp);
+        if (data.stats) player.stats = _sanitizeStatsObject(data.stats);
 
         // 인게임 진행 중이면 활성 플레이어 정보도 갱신
-        const ap = activeGamePlayers.find(p => p.id === senderPeerId);
+        const ap = activeGamePlayers.find(p => String(p.id) === String(senderPeerId));
         if (ap) {
-          if (data.name) ap.name = data.name;
-          if (data.nameColor !== undefined) ap.nameColor = data.nameColor;
-          if (data.profileCard !== undefined) ap.profileCard = data.profileCard;
-          if (data.avatarIcon) ap.avatarIcon = data.avatarIcon;
-          if (data.avatarColor) ap.avatarColor = data.avatarColor;
-          if (data.avatarFrame !== undefined) ap.avatarFrame = data.avatarFrame;
-          if (data.chatBubble !== undefined) ap.chatBubble = data.chatBubble;
-          if (data.victoryEffect !== undefined) ap.victoryEffect = data.victoryEffect;
+          ap.name = player.name;
+          ap.nameColor = player.nameColor;
+          ap.profileCard = player.profileCard;
+          ap.avatarIcon = player.avatarIcon;
+          ap.avatarColor = player.avatarColor;
+          ap.avatarFrame = player.avatarFrame;
+          ap.chatBubble = player.chatBubble;
+          ap.victoryEffect = player.victoryEffect;
         }
 
         _broadcastRoomState();
@@ -7143,19 +7597,37 @@
         } else {
           player.isReady = !player.isReady;
         }
+        if (player.isReady) {
+          player.isSpectator = false;
+        }
+        _checkGomokuPlayerCount();
+        _broadcastRoomState();
+        _updateRoomUI();
+      }
+
+    } else if (data.type === 'toggle_spectate') {
+      const player = roomPlayers.find(p => p.id === senderPeerId);
+      if (player) {
+        player.isSpectator = (typeof data.isSpectator === 'boolean') ? data.isSpectator : !player.isSpectator;
+        if (player.isSpectator) {
+          player.isReady = false;
+        }
+        _checkGomokuPlayerCount();
         _broadcastRoomState();
         _updateRoomUI();
       }
 
     } else if (data.type === 'guest_leave_game') {
+      const player = roomPlayers.find(p => String(p.id) === String(senderPeerId));
+      if (!player) return;
       // 게스트가 게임 도중 [방으로 돌아가기]를 누름
-      const leaverName = data.name || '플레이어';
+      const leaverName = player.name || _sanitizeNickname(data.name, '플레이어');
       console.log('[Host] 게스트가 게임에서 나감:', leaverName, senderPeerId);
 
-      activeGamePlayers = activeGamePlayers.filter(p => p.id !== senderPeerId);
+      activeGamePlayers = activeGamePlayers.filter(p => String(p.id) !== String(senderPeerId));
 
-      const rPlayer = roomPlayers.find(p => p.id === senderPeerId);
-      if (rPlayer) { rPlayer.isReady = false; rPlayer.isSpectating = false; }
+      player.isReady = false;
+      player.isSpectating = false;
 
       // 🌟 게임 모듈에 탈주자 제거 알림 → 남은 인원끼리 게임 계속
       if (currentGameModule && typeof currentGameModule.removePlayer === 'function') {
@@ -7175,20 +7647,53 @@
       _broadcastRoomState();
 
     } else if (data.type === 'chat_msg') {
-      // 호스트가 게스트로부터 채팅 수신 -> 호스트 화면에 표시
-      _appendChatMessage(data, false);
-      // 메시지를 보낸 게스트를 제외한 다른 게스트들에게만 릴레이 브로드캐스트
-      P2P.send(data, null, senderPeerId);
-    }else if (data.type === 'profile_emoji') {
-      // 🌟 호스트 화면에 이모지 표시
-      _showProfileEmoji(data.senderId, data.emojiSrc, data.emojiKey);
-      // 🌟 메시지를 보낸 게스트를 제외한 다른 게스트들에게 릴레이 전송!
-      P2P.send(data, null, senderPeerId);
+      const verifiedPlayer = roomPlayers.find(p => String(p.id) === String(senderPeerId));
+      if (!verifiedPlayer) return;
+      const nowTs = Date.now();
+      const lastTs = _peerChatLastTs.get(senderPeerId) || 0;
+      if (nowTs - lastTs < 650) return;
+      let cleanText = String(data.text || '').replace(/[\r\n\t\x00-\x1f\x7f]/g, ' ').trim().slice(0, 120);
+      if (!cleanText) return;
+      _peerChatLastTs.set(senderPeerId, nowTs);
+      BAD_WORDS.forEach(word => {
+        cleanText = cleanText.replace(new RegExp(word, 'gi'), '***');
+      });
+      const bubbleItem = SHOP_CHAT_BUBBLES.find(b => b.id === _sanitizeChatBubble(verifiedPlayer.chatBubble));
+      const verifiedBubbleCls = (bubbleItem && bubbleItem.bubbleClass && bubbleItem.bubbleClass !== 'bubble-default') ? bubbleItem.bubbleClass : '';
+      const nowD = new Date();
+      const verifiedMsg = {
+        type: 'chat_msg',
+        senderId: senderPeerId,
+        senderName: verifiedPlayer.name,
+        senderNameColor: _sanitizeNameColor(verifiedPlayer.nameColor) || null,
+        isHost: false,
+        text: cleanText,
+        time: `${String(nowD.getHours()).padStart(2, '0')}:${String(nowD.getMinutes()).padStart(2, '0')}`,
+        chatBubbleClass: verifiedBubbleCls
+      };
+      // 호스트 화면에 표시 후 다른 게스트들에게만 릴레이 브로드캐스트
+      _appendChatMessage(verifiedMsg, false);
+      P2P.send(verifiedMsg, null, senderPeerId);
+    } else if (data.type === 'profile_emoji') {
+      const verifiedPlayer = roomPlayers.find(p => String(p.id) === String(senderPeerId));
+      if (!verifiedPlayer) return;
+      const safeEmojiSrc = _sanitizeEmojiSrc(data.emojiSrc);
+      if (!safeEmojiSrc) return;
+      const verifiedEmojiMsg = {
+        type: 'profile_emoji',
+        senderId: senderPeerId,
+        emojiSrc: safeEmojiSrc,
+        emojiKey: String(data.emojiKey || '').slice(0, 8)
+      };
+      // 🌟 호스트 화면에 이모지 표시 후 다른 게스트들에게 릴레이 전송!
+      _showProfileEmoji(senderPeerId, safeEmojiSrc, verifiedEmojiMsg.emojiKey);
+      P2P.send(verifiedEmojiMsg, null, senderPeerId);
     }
   }
 
   function _checkGomokuPlayerCount() {
-    if (roomPlayers.length >= 3 && selectedGameKey === 'gomoku') {
+    const activeCandidateCount = roomPlayers.filter(p => !p.isSpectator).length;
+    if (activeCandidateCount >= 3 && selectedGameKey === 'gomoku') {
       selectedGameKey = 'baskin31';
       showToast('참가자가 3명 이상이 되어 오목 대신 베스킨라빈스 31로 변경되었습니다.', 'warn');
     }
@@ -7225,6 +7730,7 @@
     if (!data || typeof data !== 'object') return;
 
     if (data.type === 'password_required') {
+      _resolvePendingJoinAck('handled_exit', 'password_required');
       hideLoading();
       const targetCode = data.roomCode || currentRoomCode;
       currentRoomCode = '';
@@ -7233,6 +7739,7 @@
       return;
 
     } else if (data.type === 'wrong_password') {
+      _resolvePendingJoinAck('handled_exit', 'wrong_password');
       hideLoading();
       currentRoomCode = '';
       P2P.destroy();
@@ -7243,7 +7750,9 @@
     } else if (data.type === 'room_state') {
       const prevGameKey = selectedGameKey;
       currentRoomCode = data.roomCode;
-      roomPlayers = data.players || [];
+      roomPlayers = Array.isArray(data.players)
+        ? data.players.map(p => _normalizeIncomingPlayer(p)).filter(Boolean)
+        : [];
       if (data.maxPlayers) currentRoomMaxPlayers = data.maxPlayers;
       selectedGameKey = data.selectedGame || 'gomoku';
       if (prevGameKey && selectedGameKey && prevGameKey !== selectedGameKey && screens.room && screens.room.classList.contains('active')) {
@@ -7262,8 +7771,9 @@
       }
 
       const myId = P2P.getMyId();
-      const me = roomPlayers.find(p => !p.isHost && (p.id === myId || (p.name === myNickname && !myId)));
+      const me = roomPlayers.find(p => !p.isHost && (myId ? String(p.id) === String(myId) : (p.name === myNickname)));
       isMyReady = me ? !!me.isReady : false;
+      isMySpectating = me ? !!me.isSpectator : false;
 
       if ($('room-code-display')) $('room-code-display').textContent = currentRoomCode;
 
@@ -7275,11 +7785,12 @@
       } else {
         _updateRoomUI();
       }
+      _resolvePendingJoinAck('entered', 'room_state');
 
     } else if (data.type === 'UPDATE_PARTICIPANTS') {
       // 👥 실시간 참가자 목록 동기화 수신
       if (Array.isArray(data.list)) {
-        roomPlayers = data.list;
+        roomPlayers = data.list.map(p => _normalizeIncomingPlayer(p)).filter(Boolean);
         if (typeof data.isGameActive === 'boolean') {
           isRoomGameActive = data.isGameActive;
         }
@@ -7291,9 +7802,10 @@
         }
 
         const myId = P2P.getMyId();
-        const me = roomPlayers.find(p => !p.isHost && (p.id === myId || (p.name === myNickname && !myId)));
+        const me = roomPlayers.find(p => !p.isHost && (myId ? String(p.id) === String(myId) : (p.name === myNickname)));
         if (me) {
           isMyReady = !!me.isReady;
+          isMySpectating = !!me.isSpectator;
         }
         
         if (screens.game.classList.contains('active')) {
@@ -7304,6 +7816,7 @@
       }
 
     } else if (data.type === 'room_full') {
+      _resolvePendingJoinAck('handled_exit', 'room_full');
       hideLoading();
       currentRoomCode = '';
       showToast(data.message || '방이 가득 찼습니다.', 'error');
@@ -7311,6 +7824,7 @@
       showScreen('home');
 
     } else if (data.type === 'start_spectate') {
+      _resolvePendingJoinAck('entered', 'start_spectate');
       console.log('[Guest] start_spectate 수신 -> 관전 모드로 게임 진입:', data.game);
       selectedGameKey = data.game;
       activeGamePlayers = data.players || [];
@@ -7370,14 +7884,14 @@
 
       const myId = String(P2P.getMyId() || '');
       const targetHostId = data.targetHostId ? String(data.targetHostId) : '';
-      const targetHostName = data.targetHostName;
+      const targetHostName = _sanitizeNickname(data.targetHostName, '방장');
       const roomCode = data.roomCode || currentRoomCode;
       const oldHostLeft = !!data.oldHostLeft;
-      const guests = roomPlayers.filter(p => !p.isHost && (oldHostLeft ? (p.name !== data.oldHostName && p.id !== data.oldHostId) : true));
-      const myIdxInGuests = guests.findIndex(p => (p.id && String(p.id) === myId) || p.name === myNickname);
-      const amINewHost = (targetHostId && targetHostId === myId) || 
-                         (targetHostName && targetHostName === myNickname) ||
-                         (myIdxInGuests === 0);
+      const guests = roomPlayers.filter(p => !p.isHost && (oldHostLeft ? (data.oldHostId ? String(p.id) !== String(data.oldHostId) : p.name !== data.oldHostName) : true));
+      const myIdxInGuests = guests.findIndex(p => (myId && p.id) ? String(p.id) === myId : (p.name === myNickname));
+      const amINewHost = (targetHostId && myId)
+        ? (targetHostId === myId)
+        : ((targetHostName && targetHostName === myNickname) || (myIdxInGuests === 0));
 
       // 인게임 중인 경우 안전하게 대기실로 복귀
       if (currentGameModule) {
@@ -7422,9 +7936,11 @@
       // 상대방이 보낸 채팅 메시지 수신 및 렌더링
       _appendChatMessage(data, false);
     } else if (data.type === 'profile_emoji') {
-      // 🌟 게스트 수신부: 내가 보낸 이모지의 에코 반사는 무시하고 화면에 표시
+      // 🌟 게스트 수신부: 내가 보낸 이모지의 에코 반사는 무시하고 허용 URL만 표시
       if (data.senderId && data.senderId === P2P.getMyId()) return;
-      _showProfileEmoji(data.senderId, data.emojiSrc, data.emojiKey);
+      const safeEmojiSrc = _sanitizeEmojiSrc(data.emojiSrc);
+      if (!safeEmojiSrc) return;
+      _showProfileEmoji(data.senderId, safeEmojiSrc, data.emojiKey);
     }
   }
 
@@ -7519,15 +8035,15 @@
       return;
     }
 
-    const isHost = data.isHost;
-    const senderName = data.senderName || '플레이어';
-    const senderColor = isMe ? myNicknameColor : data.senderNameColor;
-    const time = data.time || '';
+    const isHost = !!data.isHost;
+    const senderName = _sanitizeNickname(data.senderName, '플레이어');
+    const senderColor = _sanitizeNameColor(isMe ? myNicknameColor : data.senderNameColor);
+    const time = String(data.time || '').slice(0, 16);
 
-    // 말풍선 스킨 클래스 - 내 메시지면 내 설정, 상대 메시지면 상대가 보낸 bubbleClass 사용
+    // 말풍선 스킨 클래스 - 내 메시지면 내 설정, 상대 메시지면 허용된 bubbleClass만 사용
     const myBubbleItem = SHOP_CHAT_BUBBLES.find(b => b.id === myChatBubble);
     const myBubbleClass = (myBubbleItem && myBubbleItem.bubbleClass && myBubbleItem.bubbleClass !== 'bubble-default') ? myBubbleItem.bubbleClass : '';
-    const senderBubbleClass = data.chatBubbleClass || '';
+    const senderBubbleClass = _sanitizeChatBubbleClass(data.chatBubbleClass);
 
     targetContainers.forEach(container => {
       if (!container) return;
@@ -7699,10 +8215,10 @@
     const remainingGuests = roomPlayers.filter(p => !p.isHost);
     if (remainingGuests.length > 0) {
       const nextHost = remainingGuests[0];
-      const myIdxInGuests = remainingGuests.findIndex(p => (p.id && String(p.id) === myId) || p.name === myNickname);
-      const amINextHost = (nextHost.id && String(nextHost.id) === myId) || 
-                         (nextHost.name === myNickname) || 
-                         (myIdxInGuests === 0);
+      const myIdxInGuests = remainingGuests.findIndex(p => (myId && p.id) ? String(p.id) === myId : (p.name === myNickname));
+      const amINextHost = (nextHost.id && myId)
+        ? (String(nextHost.id) === myId)
+        : ((nextHost.name === myNickname) || (myIdxInGuests === 0));
 
       // 인게임 정리
       if (currentGameModule) {
@@ -7724,13 +8240,14 @@
         showToast('방장의 연결이 끊어졌습니다. 방장 권한을 자동으로 이어받습니다...', 'warn');
         _appendChatMessage({ isSystem: true, text: `⚠️ 방장의 연결이 끊겨 ${myNickname}님이 새로운 방장이 되었습니다.` });
         P2P.destroy();
-        _promoteToHost(roomCode, true, { name: '이전 방장' });
+        _promoteToHost(roomCode, true, { name: '이전 방장' }, myId);
       } else {
-        showToast(`방장의 연결이 끊어졌습니다. ${nextHost.name}님에게 방장이 위임됩니다. 재연결 중...`, 'warn');
-        _appendChatMessage({ isSystem: true, text: `⚠️ 방장의 연결이 끊겨 ${nextHost.name}님이 새로운 방장이 되었습니다.` });
+        const safeNextHostName = _sanitizeNickname(nextHost.name, '방장');
+        showToast(`방장의 연결이 끊어졌습니다. ${safeNextHostName}님에게 방장이 위임됩니다. 재연결 중...`, 'warn');
+        _appendChatMessage({ isSystem: true, text: `⚠️ 방장의 연결이 끊겨 ${safeNextHostName}님이 새로운 방장이 되었습니다.` });
         P2P.destroy();
         setTimeout(() => {
-          _reconnectAsGuest(roomCode, nextHost.name);
+          _reconnectAsGuest(roomCode, safeNextHostName);
         }, 1500);
       }
       return;
@@ -7814,6 +8331,8 @@
   function _updateRoomUI() {
     const amIHost = P2P.isHost() || isHostPlayer || isDevMode;
     const playerCount = roomPlayers.length;
+    const activeCandidatePlayers = roomPlayers.filter(p => !p.isSpectator);
+    const activeCandidateCount = activeCandidatePlayers.length;
 
     if ($('room-capacity-text')) {
       $('room-capacity-text').textContent = `${playerCount} / ${currentRoomMaxPlayers}`;
@@ -7841,7 +8360,8 @@
       const isThisBot = !!p.isBot;
       const isMe = (String(p.id) === String(myEffectiveId) || (isThisHost && amIHost));
       const isInActiveGame = isRoomGameActive && activeGamePlayers.some(ap => ap.id === p.id);
-      const isReadyGuest = !isThisHost && !isThisBot && !!p.isReady;
+      const isSpectatingMember = !!p.isSpectator;
+      const isReadyGuest = !isThisHost && !isThisBot && !isSpectatingMember && !!p.isReady;
       const canManage = amIHost && !isThisHost && !isMe;
 
       const li = document.createElement('li');
@@ -7853,31 +8373,38 @@
       const frameClass = _getAvatarFrameClass(pFrame);
       li.className = 'player-item' + 
         (isMe ? ' is-me' : '') +
-        (isInActiveGame ? ' is-in-game' : (isReadyGuest ? ' ready' : (isThisHost ? ' host-item' : ''))) + 
+        (isInActiveGame ? ' is-in-game' : (isSpectatingMember ? ' is-spectating' : (isReadyGuest ? ' ready' : (isThisHost ? ' host-item' : '')))) + 
         (canManage ? ' can-manage' : '');
       _applyProfileCardTheme(li, cardTheme);
 
       let readyBadgeHtml = '';
       if (isInActiveGame) {
         readyBadgeHtml = '<div class="ready-badge is-playing">게임 진행 중</div>';
+      } else if (isSpectatingMember) {
+        readyBadgeHtml = '<div class="ready-badge is-spectator"><i class="fa-solid fa-eye"></i> 관전</div>';
       } else if (!isThisHost && !isThisBot) {
         readyBadgeHtml = `<div class="ready-badge ${isReadyGuest ? 'is-ready' : ''}">${isReadyGuest ? '준비 완료' : '대기 중'}</div>`;
       }
 
+      const safeAvatarColor = _sanitizeHexColor(p.avatarColor, '#38a169');
+      const safeAvatarIcon = _sanitizeAvatarIcon(p.avatarIcon, 'ga-avatar ga-av-dog');
+      const safeLevel = _sanitizeLevel(p.level);
+      const safeNameColor = _sanitizeNameColor(p.nameColor);
+
       li.innerHTML = `
         <div class="player-avatar-wrap">
-          <div class="player-avatar ${frameClass}" style="background:${p.avatarColor || '#38a169'};"><i class="${_normalizeAvatarIcon(p.avatarIcon) || 'ga-avatar ga-av-dog'}"></i></div>
-          <span class="player-level-badge ${_getLevelTierClass(p.level || 1)}">${p.level || 1}</span>
+          <div class="player-avatar ${frameClass}" style="background:${safeAvatarColor};"><i class="${safeAvatarIcon}"></i></div>
+          <span class="player-level-badge ${_getLevelTierClass(safeLevel)}">${safeLevel}</span>
         </div>
         <div class="player-meta">
-          <div class="player-name ${p.nameColor === 'rainbow' ? 'nickname-rainbow' : ''}" style="${p.nameColor && p.nameColor !== 'rainbow' ? `color:${p.nameColor}; font-weight:800;` : ''}">
-            ${_escapeHtml(p.name)}
+          <div class="player-name ${safeNameColor === 'rainbow' ? 'nickname-rainbow' : ''}" style="${safeNameColor && safeNameColor !== 'rainbow' ? `color:${safeNameColor}; font-weight:800;` : ''}">
+            ${_escapeHtml(_sanitizeNickname(p.name, '익명'))}
             ${isThisHost ? '<i class="fa-solid fa-crown crown-icon"></i>' : ''}
           </div>
           <div class="player-role"></div>
         </div>
         ${readyBadgeHtml}
-        ${(isDevMode && !isThisHost) ? `<button type="button" class="btn-dev-kick-bot" data-bot-id="${p.id}" title="추방하기" style="background:var(--coral-tint); color:var(--coral); border:1.5px solid var(--border-ink); border-radius:6px; font-size:0.75rem; font-weight:800; cursor:pointer; padding:3px 8px; margin-left:8px; z-index:2; display:inline-flex; align-items:center; gap:4px;"><i class="fa-solid fa-user-minus"></i> 추방</button>` : ''}
+        ${(isDevMode && !isThisHost) ? `<button type="button" class="btn-dev-kick-bot" data-bot-id="${_escapeHtml(p.id)}" title="추방하기" style="background:var(--coral-tint); color:var(--coral); border:1.5px solid var(--border-ink); border-radius:6px; font-size:0.75rem; font-weight:800; cursor:pointer; padding:3px 8px; margin-left:8px; z-index:2; display:inline-flex; align-items:center; gap:4px;"><i class="fa-solid fa-user-minus"></i> 추방</button>` : ''}
       `;
 
       // 🌟 참가자 클릭 이벤트 (전적 보기 & 방장 관리 메뉴)
@@ -7948,11 +8475,11 @@
       btn.classList.toggle('selected', gKey === selectedGameKey);
 
       const gDef = GAMES[gKey];
-      const isOverCap = !isDevMode && gDef && gDef.maxPlayers && playerCount > gDef.maxPlayers;
+      const isOverCap = !isDevMode && gDef && gDef.maxPlayers && activeCandidateCount > gDef.maxPlayers;
 
       if (isOverCap) {
         btn.classList.add('disabled-3p');
-        btn.title = `${gDef.title}은(는) ${gDef.maxPlayers}인 전용 게임입니다 (현재 ${playerCount}명 접속 중)`;
+        btn.title = `${gDef.title}은(는) ${gDef.maxPlayers}인 전용 게임입니다 (현재 참여 ${activeCandidateCount}명)`;
       } else {
         btn.classList.remove('disabled-3p');
         btn.title = '';
@@ -7982,7 +8509,7 @@
     if (selectPanelEl && selectPanelEl.scrollTop !== 0) selectPanelEl.scrollTop = 0;
 
     if ($('game-select-role-hint')) {
-      if (playerCount >= 3) {
+      if (activeCandidateCount >= 3) {
         $('game-select-role-hint').textContent = amIHost ? '3인 이상은 2~5인 게임만 선택 가능' : '방장만 변경 가능';
       } else {
         $('game-select-role-hint').textContent = amIHost ? '클릭하여 게임 변경' : '방장만 변경 가능';
@@ -7991,8 +8518,17 @@
 
     const btnReady = $('btn-ready');
     const btnStart = $('btn-start-game');
+    const btnSpectate = $('btn-spectate');
     const readyHint = $('ready-hint');
     const guestWaitHint = $('guest-wait-hint');
+
+    if (btnSpectate) {
+      btnSpectate.classList.toggle('hidden', !!isDevMode);
+      btnSpectate.classList.toggle('is-spectating', !!isMySpectating);
+      btnSpectate.innerHTML = isMySpectating
+        ? '<i class="fa-solid fa-eye"></i><span>관전 중</span>'
+        : '<i class="fa-regular fa-eye"></i><span>관전</span>';
+    }
 
     if (amIHost || isDevMode) {
       btnReady.classList.add('hidden');
@@ -8004,26 +8540,32 @@
         btnStart.classList.add('ready-pulse');
         readyHint.textContent = '개발자 모드: 1인 테스트 시작 가능';
       } else {
-        const guests = roomPlayers.filter(p => !p.isHost);
-        const allGuestsReady = guests.length >= 1 && guests.every(p => !!p.isReady);
-        const isSelectedOverCapacity = selGameObj && selGameObj.maxPlayers && playerCount > selGameObj.maxPlayers;
+        const activeGuests = roomPlayers.filter(p => !p.isHost && !p.isSpectator);
+        const allGuestsReady = activeGuests.every(p => !!p.isReady);
+        const hasEnoughPlayers = activeCandidateCount >= 2;
+        const isSelectedOverCapacity = selGameObj && selGameObj.maxPlayers && activeCandidateCount > selGameObj.maxPlayers;
 
-        btnStart.disabled = !allGuestsReady || isSelectedOverCapacity;
-        if (allGuestsReady && !isSelectedOverCapacity) {
+        btnStart.disabled = !hasEnoughPlayers || !allGuestsReady || isSelectedOverCapacity;
+        if (hasEnoughPlayers && allGuestsReady && !isSelectedOverCapacity) {
           btnStart.classList.add('ready-pulse');
         } else {
           btnStart.classList.remove('ready-pulse');
         }
 
-        if (guests.length === 0) {
+        if (roomPlayers.length < 2) {
           readyHint.textContent = '게임을 시작하려면 최소 1명의 참가자가 필요합니다.';
+        } else if (!hasEnoughPlayers) {
+          readyHint.textContent = '게임을 시작하려면 관전자 외 최소 2명의 참가자가 필요합니다.';
         } else if (isSelectedOverCapacity) {
           readyHint.textContent = `${selGameObj.title}은(는) ${selGameObj.maxPlayers}인 전용 게임입니다. 다른 게임을 선택해 주세요.`;
         } else if (!allGuestsReady) {
-          const notReadyCount = guests.filter(p => !p.isReady).length;
+          const notReadyCount = activeGuests.filter(p => !p.isReady).length;
           readyHint.textContent = `모든 참가자가 준비 완료되어야 시작할 수 있습니다. (${notReadyCount}명 준비 중)`;
         } else {
-          readyHint.textContent = `모든 참가자(${playerCount}명) 준비 완료! 게임을 시작하세요.`;
+          const specCount = playerCount - activeCandidateCount;
+          readyHint.textContent = specCount > 0
+            ? `참가자(${activeCandidateCount}명) 준비 완료 · 관전 ${specCount}명! 게임을 시작하세요.`
+            : `모든 참가자(${activeCandidateCount}명) 준비 완료! 게임을 시작하세요.`;
         }
       }
 
@@ -8032,13 +8574,15 @@
       btnStart.classList.add('hidden');
       guestWaitHint.classList.remove('hidden');
 
-      btnReady.className = 'btn btn-ready' + (isMyReady ? ' is-ready' : '');
-      btnReady.querySelector('span').textContent = isMyReady ? '준비 완료' : '준비하기';
-      btnReady.querySelector('i').className = isMyReady ? 'fa-solid fa-circle-check' : 'fa-regular fa-circle';
+      btnReady.className = 'btn btn-ready' + (!isMySpectating && isMyReady ? ' is-ready' : '');
+      btnReady.querySelector('span').textContent = isMySpectating ? '참가하기' : (isMyReady ? '준비 완료' : '준비하기');
+      btnReady.querySelector('i').className = (!isMySpectating && isMyReady) ? 'fa-solid fa-circle-check' : 'fa-regular fa-circle';
 
-      readyHint.textContent = isMyReady
-        ? '준비 완료! 방장이 게임을 시작할 때까지 기다려 주세요.'
-        : '준비하기 버튼을 눌러 게임에 참여하세요.';
+      readyHint.textContent = isMySpectating
+        ? '관전 모드가 선택되었습니다. 게임이 시작되면 관전자로 입장합니다.'
+        : (isMyReady
+          ? '준비 완료! 방장이 게임을 시작할 때까지 기다려 주세요.'
+          : '준비하기 또는 관전 버튼을 눌러 상태를 선택하세요.');
     }
 
     _updateGameExtraSettingsUI();
@@ -8054,8 +8598,9 @@
       }
       const gKey = btn.dataset.game;
       const gDef = GAMES[gKey];
-      if (!isDevMode && gDef && gDef.maxPlayers && roomPlayers.length > gDef.maxPlayers) {
-        showToast(`${gDef.title}은(는) ${gDef.maxPlayers}인 전용 게임입니다 (현재 ${roomPlayers.length}명).`, 'warn');
+      const activeCandidateCount = roomPlayers.filter(p => !p.isSpectator).length;
+      if (!isDevMode && gDef && gDef.maxPlayers && activeCandidateCount > gDef.maxPlayers) {
+        showToast(`${gDef.title}은(는) ${gDef.maxPlayers}인 전용 게임입니다 (현재 참여 ${activeCandidateCount}명).`, 'warn');
         return;
       }
 
@@ -8072,12 +8617,17 @@
     });
   });
 
-  // 게스트 준비 버튼 토글
+  // 게스트 준비 버튼 토글 (관전 상태였으면 참가로 복귀 + 준비 완료)
   $('btn-ready').addEventListener('click', (e) => {
     if (e) e.preventDefault();
     const amIHost = P2P.isHost() || isHostPlayer;
     if (amIHost) return;
-    isMyReady = !isMyReady;
+    if (isMySpectating) {
+      isMySpectating = false;
+      isMyReady = true;
+    } else {
+      isMyReady = !isMyReady;
+    }
     Sound.playReady();
     P2P.send({ type: 'toggle_ready', isReady: isMyReady });
     _updateRoomUI();
@@ -8087,19 +8637,52 @@
     if (sp && sp.scrollTop !== 0) sp.scrollTop = 0;
   });
 
+  // 게임 시작 전 관전 모드 토글 버튼 (게스트 & 방장 모두 지원)
+  if ($('btn-spectate')) {
+    $('btn-spectate').addEventListener('click', (e) => {
+      if (e) e.preventDefault();
+      if (isDevMode) return;
+      const amIHost = P2P.isHost() || isHostPlayer;
+      isMySpectating = !isMySpectating;
+      if (isMySpectating) {
+        isMyReady = false;
+      }
+      if (typeof Sound !== 'undefined' && Sound.playClick) Sound.playClick();
+
+      const myId = String(P2P.getMyId() || '');
+      const me = roomPlayers.find(p => (myId && String(p.id) === myId) || (amIHost && p.isHost));
+      if (me) {
+        me.isSpectator = isMySpectating;
+        if (isMySpectating && !me.isHost) me.isReady = false;
+      }
+
+      if (amIHost) {
+        _checkGomokuPlayerCount();
+        _broadcastRoomState();
+      } else {
+        P2P.send({ type: 'toggle_spectate', isSpectator: isMySpectating });
+      }
+      _updateRoomUI();
+    });
+  }
+
   // 방장 게임 시작 (개발자 모드 포함)
   $('btn-start-game').addEventListener('click', () => {
     const amIHost = P2P.isHost() || isHostPlayer;
     if (!amIHost && !isDevMode) return;
     Sound.playStart();
     const curGameDef = GAMES[selectedGameKey];
-    if (!isDevMode && curGameDef && curGameDef.maxPlayers && roomPlayers.length > curGameDef.maxPlayers) {
+    let finalPlayers = isDevMode ? [...roomPlayers] : roomPlayers.filter(p => !p.isSpectator);
+    if (!isDevMode && finalPlayers.length < 2) {
+      showToast('게임을 시작하려면 관전자 외 최소 2명의 참가자가 필요합니다.', 'warn');
+      return;
+    }
+    if (!isDevMode && curGameDef && curGameDef.maxPlayers && finalPlayers.length > curGameDef.maxPlayers) {
       showToast(`${curGameDef.title}은(는) ${curGameDef.maxPlayers}인 전용 게임입니다.`, 'warn');
       return;
     }
 
     // 🎯 진영 및 턴 순서 결정
-    let finalPlayers = [...roomPlayers];
     if (isDevMode && curGameDef && curGameDef.maxPlayers && finalPlayers.length > curGameDef.maxPlayers) {
       finalPlayers = finalPlayers.slice(0, curGameDef.maxPlayers);
     }
@@ -8174,7 +8757,7 @@
       }
     }
 
-    _launchGame(selectedGameKey, finalPlayers, startWord, currentRounds, currentSide);
+    _launchGame(selectedGameKey, finalPlayers, startWord, currentRounds, currentSide, isMySpectating);
   });
 
   function _shuffleArray(arr) {
@@ -8285,11 +8868,15 @@
     const overlayRes = $('overlay-game-result');
     if (overlayRes) overlayRes.classList.add('hidden');
 
+    _resetRoomSecurityState();
+    _clearPendingJoinAck();
+    _isJoiningRoom = false;
     P2P.destroy();
     roomPlayers = [];
     activeGamePlayers = [];
     isHostPlayer = false;
     isMyReady = false;
+    isMySpectating = false;
     isDevMode = false;
     currentRoomCode = '';
     _isMigratingHost = false;
@@ -8550,11 +9137,15 @@
       li.className = 'gsp-item' + (isMe ? ' is-me' : '') + (isTurn ? ' is-current-turn' : '') + (canManage ? ' can-manage' : '');
       _applyProfileCardTheme(li, cardTheme);
 
+      const safeGspColor = _sanitizeHexColor(p.avatarColor, '#38a169');
+      const safeGspIcon = _sanitizeAvatarIcon(p.avatarIcon, 'ga-avatar ga-av-dog');
+      const safeGspNameColor = _sanitizeNameColor(p.nameColor);
+
       li.innerHTML = `
-        <div class="gsp-avatar ${frameClass}" style="background:${p.avatarColor || '#38a169'};"><i class="${_normalizeAvatarIcon(p.avatarIcon) || 'ga-avatar ga-av-dog'}"></i></div>
+        <div class="gsp-avatar ${frameClass}" style="background:${safeGspColor};"><i class="${safeGspIcon}"></i></div>
         <div class="gsp-meta">
-          <div class="gsp-name ${p.nameColor === 'rainbow' ? 'nickname-rainbow' : ''}" style="${p.nameColor && p.nameColor !== 'rainbow' ? `color:${p.nameColor}; font-weight:800;` : ''}">
-            ${_escapeHtml(p.name)}
+          <div class="gsp-name ${safeGspNameColor === 'rainbow' ? 'nickname-rainbow' : ''}" style="${safeGspNameColor && safeGspNameColor !== 'rainbow' ? `color:${safeGspNameColor}; font-weight:800;` : ''}">
+            ${_escapeHtml(_sanitizeNickname(p.name, '익명'))}
             ${p.isHost ? '<i class="fa-solid fa-crown" style="color:var(--yellow);font-size:0.75rem;"></i>' : ''}
           </div>
           <div class="gsp-tag" style="font-weight:700;">${orderTag}</div>
@@ -8603,11 +9194,15 @@
         li.className = 'gsp-item gsp-spectator-item' + (isMe ? ' is-me' : '') + (canManage ? ' can-manage' : '');
         _applyProfileCardTheme(li, cardTheme);
 
+        const safeSpColor = _sanitizeHexColor(sp.avatarColor, '#718096');
+        const safeSpIcon = _sanitizeAvatarIcon(sp.avatarIcon, 'ga-avatar ga-av-dog');
+        const safeSpNameColor = _sanitizeNameColor(sp.nameColor);
+
         li.innerHTML = `
-          <div class="gsp-avatar ${spFrameClass}" style="background:${sp.avatarColor || '#718096'}; opacity:0.85;"><i class="${_normalizeAvatarIcon(sp.avatarIcon) || 'ga-avatar ga-av-dog'}"></i></div>
+          <div class="gsp-avatar ${spFrameClass}" style="background:${safeSpColor}; opacity:0.85;"><i class="${safeSpIcon}"></i></div>
           <div class="gsp-meta">
-            <div class="gsp-name ${sp.nameColor === 'rainbow' ? 'nickname-rainbow' : ''}" style="${sp.nameColor && sp.nameColor !== 'rainbow' ? `color:${sp.nameColor}; font-weight:800;` : ''}">
-              ${_escapeHtml(sp.name)}
+            <div class="gsp-name ${safeSpNameColor === 'rainbow' ? 'nickname-rainbow' : ''}" style="${safeSpNameColor && safeSpNameColor !== 'rainbow' ? `color:${safeSpNameColor}; font-weight:800;` : ''}">
+              ${_escapeHtml(_sanitizeNickname(sp.name, '관전자'))}
             </div>
             <div class="gsp-tag" style="color:var(--t3);font-size:0.7rem;"><i class="fa-regular fa-eye"></i> 실시간 관전 중</div>
           </div>
@@ -8812,13 +9407,21 @@
 
   // 게임 결과 콜백
   function _handleGameResult(win, drawInfo, customLeaderboard) {
+    const myEffectiveId = P2P.getMyId() || (isDevMode ? 'dev-player' : '');
+    const isSpectatorResult = !isDevMode && activeGamePlayers.length > 0 && !activeGamePlayers.some(p => String(p.id) === String(myEffectiveId));
+    if (isSpectatorResult) {
+      _showResultOverlay(win, drawInfo, customLeaderboard, null, null, true);
+      return;
+    }
+
     let resultType = 'lose';
     let iAmWinner = false;
 
     if (customLeaderboard && customLeaderboard.length > 0) {
       const winner = customLeaderboard[0];
-      const myEffectiveId = P2P.getMyId() || (isDevMode ? 'dev-player' : '');
-      iAmWinner = (winner.name === myNickname) || (winner.id && String(winner.id) === String(myEffectiveId));
+      iAmWinner = (winner.id && myEffectiveId)
+        ? (String(winner.id) === String(myEffectiveId))
+        : (winner.name === myNickname);
       resultType = iAmWinner ? 'win' : 'lose';
     } else if (drawInfo && typeof drawInfo === 'object') {
       resultType = 'draw';
@@ -8863,10 +9466,10 @@
       console.warn('[EXP] 경험치 지급 오류:', e);
     }
 
-    _showResultOverlay(win, drawInfo, customLeaderboard, coinRewardInfo, expRewardInfo);
+    _showResultOverlay(win, drawInfo, customLeaderboard, coinRewardInfo, expRewardInfo, false);
   }
 
-  function _showResultOverlay(win, drawInfo, customLeaderboard, coinRewardInfo = null, expRewardInfo = null) {
+  function _showResultOverlay(win, drawInfo, customLeaderboard, coinRewardInfo = null, expRewardInfo = null, isSpectatorResult = false) {
     const iconEl = $('result-icon');
     const titleEl = $('result-title');
     const msgEl = $('result-message');
@@ -8880,21 +9483,25 @@
     if (customLeaderboard && customLeaderboard.length > 0) {
       const winner = customLeaderboard[0];
       const myP2PId = ((typeof P2P !== 'undefined' && typeof P2P.getMyId === 'function') ? P2P.getMyId() : '') || (isDevMode ? 'dev-player' : '');
-      const iAmWinner = (winner.name === myNickname) || (winner.id && myP2PId && String(winner.id) === String(myP2PId));
+      const iAmWinner = !isSpectatorResult && ((winner.id && myP2PId) ? (String(winner.id) === String(myP2PId)) : (winner.name === myNickname));
 
-      iconEl.innerHTML = iAmWinner ? '<i class="fa-solid fa-trophy"></i>' : '<i class="fa-solid fa-medal"></i>';
-      iconEl.style.color = iAmWinner ? 'var(--green)' : 'var(--yellow)';
-      iconEl.style.background = iAmWinner ? 'var(--green-tint)' : 'var(--yellow-tint)';
-      iconEl.style.borderColor = iAmWinner ? 'var(--green-border)' : 'var(--yellow-border)';
+      iconEl.innerHTML = isSpectatorResult
+        ? '<i class="fa-solid fa-eye"></i>'
+        : (iAmWinner ? '<i class="fa-solid fa-trophy"></i>' : '<i class="fa-solid fa-medal"></i>');
+      iconEl.style.color = isSpectatorResult ? 'var(--sky)' : (iAmWinner ? 'var(--green)' : 'var(--yellow)');
+      iconEl.style.background = isSpectatorResult ? 'var(--sky-tint)' : (iAmWinner ? 'var(--green-tint)' : 'var(--yellow-tint)');
+      iconEl.style.borderColor = isSpectatorResult ? 'var(--sky-border)' : (iAmWinner ? 'var(--green-border)' : 'var(--yellow-border)');
 
-      titleEl.textContent = iAmWinner ? '1위 달성! 우승!' : `${winner.name}님 우승!`;
+      titleEl.textContent = iAmWinner ? '1위 달성! 우승!' : `${_sanitizeNickname(winner.name, '우승자')}님 우승!`;
       titleEl.style.color = iAmWinner ? 'var(--green-deep)' : 'var(--t1)';
-      msgEl.textContent = reasonMsg || '게임이 종료되었습니다. 최종 순위표를 확인하세요.';
+      msgEl.textContent = isSpectatorResult
+        ? (reasonMsg || '관전하던 게임이 종료되었습니다. 최종 순위표를 확인하세요.')
+        : (reasonMsg || '게임이 종료되었습니다. 최종 순위표를 확인하세요.');
 
       let rowsHtml = '';
       customLeaderboard.forEach((item, idx) => {
         const medal = idx === 0 ? '<i class="fa-solid fa-trophy" style="color:#ecc94b;"></i> 1위' : (idx === 1 ? '<i class="fa-solid fa-medal" style="color:#a0aec0;"></i> 2위' : (idx === 2 ? '<i class="fa-solid fa-medal" style="color:#ed8936;"></i> 3위' : `${idx + 1}위`));
-        const valDisplay = item.scoreText ? item.scoreText : `${item.score || 0}점`;
+        const valDisplay = item.scoreText ? _escapeHtml(item.scoreText) : `${Number(item.score) || 0}점`;
         rowsHtml += `
           <div style="display:flex;justify-content:space-between;align-items:center;padding:8px 0;border-bottom:1px solid var(--border-sub);">
             <span><b>${medal}</b> ${_escapeHtml(item.name)}</span>
@@ -8909,9 +9516,23 @@
         Sound.playWin();
         _triggerVictoryEffect(myVictoryEffect);
       } else {
-        Sound.playLose();
+        if (!isSpectatorResult) Sound.playLose();
+        else Sound.playClick();
         _stopVictoryEffect();
       }
+
+    } else if (isSpectatorResult) {
+      iconEl.innerHTML = '<i class="fa-solid fa-eye"></i>';
+      iconEl.style.color = 'var(--sky)';
+      iconEl.style.background = 'var(--sky-tint)';
+      iconEl.style.borderColor = 'var(--sky-border)';
+
+      titleEl.textContent = '관전 종료';
+      titleEl.style.color = 'var(--t1)';
+      msgEl.textContent = reasonMsg || '관전하던 게임이 종료되었습니다.';
+      scoreRowEl.classList.add('hidden');
+      Sound.playClick();
+      _stopVictoryEffect();
 
     } else if (isDrawObject) {
       iconEl.innerHTML = '<i class="fa-solid fa-handshake"></i>';
@@ -9072,12 +9693,15 @@
 
     if (isDevMode) {
       isMyReady = true;
+      isMySpectating = false;
       roomPlayers.forEach(p => {
         if (p.isBot) p.isReady = true;
       });
     } else if (P2P.isHost()) {
+      isMySpectating = false;
       roomPlayers.forEach(p => {
         if (!p.isHost) p.isReady = false;
+        p.isSpectator = false;
       });
       _broadcastRoomState();
       // 🌐 Firebase에 대기 상태 복귀 기록
@@ -9085,6 +9709,7 @@
         window.FirebaseLobby.updateRoomStatus(currentRoomCode, 'waiting');
       }
     } else {
+      isMySpectating = false;
       // 🌟 자동 준비: 설정이 켜진 경우 방으로 돌아오자마자 자동 준비 전환
       const autoReady = localStorage.getItem('arcade_auto_ready') === 'true';
       if (autoReady) {
@@ -9370,10 +9995,11 @@
 
 // 1. 프로필 이모지 실행 및 상태 관리 함수
   function _showProfileEmoji(playerId, emojiSrc, emojiKey) {
-    if (!playerId || !emojiSrc) return;
+    const safeEmojiSrc = _sanitizeEmojiSrc(emojiSrc);
+    if (!playerId || !safeEmojiSrc) return;
 
     if (localStorage.getItem('arcade_show_emojis') !== 'false' && typeof Sound !== 'undefined' && typeof Sound.playEmoji === 'function') {
-      const sfxKey = _resolveEmojiSoundKey(emojiKey, emojiSrc);
+      const sfxKey = _resolveEmojiSoundKey(emojiKey, safeEmojiSrc);
       if (sfxKey) Sound.playEmoji(sfxKey);
     }
 
@@ -9388,17 +10014,27 @@
       _removeProfileEmojiDOM(playerId);
     }, 1800);
 
-    activeProfileEmojis[playerId] = { emojiSrc, timeoutId };
+    activeProfileEmojis[playerId] = { emojiSrc: safeEmojiSrc, timeoutId };
 
     // DOM에 이모지 출력
-    _renderProfileEmojiDOM(playerId, emojiSrc);
+    _renderProfileEmojiDOM(playerId, safeEmojiSrc);
+  }
+
+  function _findPlayerElementsById(playerId) {
+    const pid = String(playerId || '');
+    if (!pid) return [];
+    return Array.from(document.querySelectorAll('[data-player-id], [data-id]')).filter(el =>
+      el.getAttribute('data-player-id') === pid || el.getAttribute('data-id') === pid
+    );
   }
 
   // 2. DOM 요소에 실제 이모지 버블 생성하는 보조 함수
   function _renderProfileEmojiDOM(playerId, emojiSrc) {
     if (localStorage.getItem('arcade_show_emojis') === 'false') return;
-    const targets = document.querySelectorAll(`[data-player-id="${playerId}"], [data-id="${playerId}"]`);
-    
+    const safeEmojiSrc = _sanitizeEmojiSrc(emojiSrc);
+    if (!safeEmojiSrc) return;
+    const targets = _findPlayerElementsById(playerId);
+
     targets.forEach(playerEl => {
       const avatarEl = playerEl.querySelector('.player-avatar') || 
                        playerEl.querySelector('.gsp-avatar') || 
@@ -9412,7 +10048,10 @@
 
       const bubble = document.createElement('div');
       bubble.className = 'profile-emoji-bubble';
-      bubble.innerHTML = `<img src="${_escapeHtml(emojiSrc)}" alt="emoji">`;
+      const img = document.createElement('img');
+      img.src = safeEmojiSrc;
+      img.alt = 'emoji';
+      bubble.appendChild(img);
 
       avatarEl.appendChild(bubble);
     });
@@ -9420,7 +10059,7 @@
 
   // 3. 이모지 버블 제거 보조 함수
   function _removeProfileEmojiDOM(playerId) {
-    const targets = document.querySelectorAll(`[data-player-id="${playerId}"], [data-id="${playerId}"]`);
+    const targets = _findPlayerElementsById(playerId);
     targets.forEach(playerEl => {
       const bubble = playerEl.querySelector('.profile-emoji-bubble');
       if (bubble) bubble.remove();

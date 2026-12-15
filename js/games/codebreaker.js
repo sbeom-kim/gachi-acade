@@ -1594,7 +1594,8 @@ const CodeBreakerGame = (() => {
     if (!data || typeof data !== 'object') return;
     if (data.type === 'codebreaker_action') {
       if (_isHost && data.payload) {
-        _handleAction(data.payload, data.playerId || senderId);
+        const verifiedActor = (senderId && senderId !== 'host') ? senderId : data.playerId;
+        _handleAction(data.payload, verifiedActor);
       }
     } else if (data.type === 'codebreaker_sync') {
       if (!_isHost && data.state) {

@@ -291,9 +291,13 @@ const AlkkagiGame = (() => {
     const isMySideTurn = !isSpectator && (currentTurn === mySide);
     const sideLabel = (currentTurn === 'cho') ? '초' : '한';
     const turnName = (turnPlayer && turnPlayer.name) || (oppPlayer && oppPlayer.name) || '상대방';
+    const _esc = (window.ArcadeSanitize && window.ArcadeSanitize.escapeHtml)
+      ? window.ArcadeSanitize.escapeHtml
+      : (s) => String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#039;');
+    const safeTurnName = _esc(turnName);
     const labelText = isDev
-      ? `${isMySideTurn ? '내' : turnName} 턴 (${sideLabel})`
-      : (isMySideTurn ? '내 턴' : `${turnName} 턴`);
+      ? `${isMySideTurn ? '내' : safeTurnName} 턴 (${sideLabel})`
+      : (isMySideTurn ? '내 턴' : `${safeTurnName} 턴`);
     return { isMySideTurn: isDev || isMySideTurn, labelText, turnIdx };
   }
 
@@ -333,22 +337,27 @@ const AlkkagiGame = (() => {
   }
 
   function _bindEvents() {
+    const isSpectator = !(_context && _context.isDevMode) && !!(_context && _context.isSpectator);
     const resignBtn = document.getElementById('btn-ak-resign');
     if (resignBtn) {
-      resignBtn.addEventListener('click', async () => {
-        if (isGameOver) return;
-        const ok = window.showConfirmDialog ? await window.showConfirmDialog({
-          title: '기권 확인',
-          message: '정말로 기권하시겠습니까? 즉시 패배 처리됩니다.',
-          confirmText: '기권',
-          cancelText: '취소',
-          icon: 'fa-solid fa-flag',
-          isDanger: true
-        }) : confirm('정말로 기권하시겠습니까?');
-        if (ok) {
-          _resign(true);
-        }
-      });
+      if (isSpectator) {
+        resignBtn.classList.add('hidden');
+      } else {
+        resignBtn.addEventListener('click', async () => {
+          if (isGameOver) return;
+          const ok = window.showConfirmDialog ? await window.showConfirmDialog({
+            title: '기권 확인',
+            message: '정말로 기권하시겠습니까? 즉시 패배 처리됩니다.',
+            confirmText: '기권',
+            cancelText: '취소',
+            icon: 'fa-solid fa-flag',
+            isDanger: true
+          }) : confirm('정말로 기권하시겠습니까?');
+          if (ok) {
+            _resign(true);
+          }
+        });
+      }
     }
   }
 
@@ -1513,26 +1522,41 @@ const AlkkagiGame = (() => {
     if (!data || typeof data !== 'object') return;
 
     if (isHost && senderId && senderId !== 'host') {
-      if (['ALKKAGI_SHOOT', 'ALKKAGI_AIM_MOVE', 'ALKKAGI_TURN_END', 'ALKKAGI_SYNC', 'ALKKAGI_RESIGN'].includes(data.type)) {
+      const senderIdx = players.findIndex(p => String(p.id) === String(senderId));
+      if (senderIdx !== 0 && senderIdx !== 1) return; // 관전자/제3자 패킷 차단
+      const senderSide = senderIdx === 0 ? 'cho' : 'han';
+      if (['ALKKAGI_SHOOT', 'ALKKAGI_AIM_MOVE', 'ALKKAGI_TURN_END', 'ALKKAGI_SYNC'].includes(data.type)) {
+        if (senderSide !== currentTurn && data.type !== 'ALKKAGI_TURN_END' && data.type !== 'ALKKAGI_SYNC') {
+          return; // 현재 턴 플레이어가 아닌 조준/발사 차단
+        }
+        P2P.send(data, null, senderId);
+      } else if (data.type === 'ALKKAGI_RESIGN') {
+        data = { ...data, resignerSide: senderSide };
         P2P.send(data, null, senderId);
       }
     }
 
     switch (data.type) {
-      case 'ALKKAGI_AIM_MOVE':
+      case 'ALKKAGI_AIM_MOVE': {
+        const dx = Number(data.dragX), dy = Number(data.dragY);
+        if (!Number.isFinite(dx) || !Number.isFinite(dy)) break;
         oppAimPieceId = data.pieceId;
-        oppDragPos = { x: data.dragX, y: data.dragY };
+        oppDragPos = { x: dx, y: dy };
         _requestRender();
         break;
+      }
 
-      case 'ALKKAGI_SHOOT':
+      case 'ALKKAGI_SHOOT': {
+        const vx = Number(data.vx), vy = Number(data.vy), pr = Number(data.powerRatio);
+        if (!Number.isFinite(vx) || !Number.isFinite(vy) || !Number.isFinite(pr)) break;
         oppAimPieceId = null;
         oppDragPos = null;
-        _shoot(data.pieceId, data.vx, data.vy, data.powerRatio, false, {
+        _shoot(data.pieceId, vx, vy, Math.max(0, Math.min(2, pr)), false, {
           shotId: data.shotId,
           initPos: data.initPos
         });
         break;
+      }
 
       case 'ALKKAGI_TURN_END':
         // 이미 지난 오래된 샷의 지연 패킷은 무시

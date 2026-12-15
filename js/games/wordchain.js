@@ -615,8 +615,26 @@ const WordchainGame = (() => {
   function _onMessage(data, senderId) {
     if (!data || typeof data !== 'object') return;
 
-    if (_isHost() && !_isDevMode() && senderId) {
+    if (_isHost() && !_isDevMode() && senderId && senderId !== 'host') {
       if (['wc_word', 'wc_invalid_attempt', 'wc_timeout'].includes(data.type)) {
+        const curPlayer = playersList[currentTurnIndex];
+        if (!curPlayer || String(curPlayer.id) !== String(senderId)) {
+          return; // 현재 턴 플레이어가 아닌 발신자의 제출/시간초과 스푸핑 차단
+        }
+        if (data.type === 'wc_word') {
+          const safeWord = String(data.word || '').trim().slice(0, 32);
+          data = {
+            ...data,
+            word: safeWord,
+            whoName: curPlayer.name,
+            scorerId: curPlayer.id,
+            scoreGain: Math.floor(safeWord.length * 1.5)
+          };
+        } else if (data.type === 'wc_invalid_attempt') {
+          data = { ...data, playerName: curPlayer.name };
+        } else if (data.type === 'wc_timeout') {
+          data = { ...data, loserId: curPlayer.id, loserName: curPlayer.name };
+        }
         P2P.send(data, null, senderId);
       }
     }
@@ -700,7 +718,7 @@ const WordchainGame = (() => {
         const iWon = (String(data.winnerId) === String(myId));
         _stopTimer();
         _updateSidebarWins();
-        _showStageNotice(iWon ? '<i class="fa-solid fa-trophy"></i> 최종 승리!' : `<i class="fa-solid fa-trophy"></i> ${data.winnerName}님 최종 우승!`, false);
+        _showStageNotice(iWon ? '<i class="fa-solid fa-trophy"></i> 최종 승리!' : `<i class="fa-solid fa-trophy"></i> ${_escapeHtml(data.winnerName)}님 최종 우승!`, false);
         const inputBar = document.getElementById('wc-bottom-input-bar');
         const input    = document.getElementById('wc-input');
         const submit   = document.getElementById('wc-submit');
@@ -744,7 +762,7 @@ const WordchainGame = (() => {
       }
     });
 
-    const safeLoserName = loserName || (iWon ? '상대방' : myName);
+    const safeLoserName = _escapeHtml(loserName || (iWon ? '상대방' : myName));
     _updateSidebarWins();
     _showStageNotice(
       _isDevMode()
@@ -898,7 +916,7 @@ const WordchainGame = (() => {
       const winner = playersList[0];
       const myId = _context.myId || '';
       const iWon = (String(winner.id) === String(myId)) || (winner.isHost && _isHost());
-      _showStageNotice(iWon ? '<i class="fa-solid fa-trophy"></i> 상대방이 나가서 승리!' : `<i class="fa-solid fa-trophy"></i> ${winner.name}님 자동 승리!`, false);
+      _showStageNotice(iWon ? '<i class="fa-solid fa-trophy"></i> 상대방이 나가서 승리!' : `<i class="fa-solid fa-trophy"></i> ${_escapeHtml(winner.name)}님 자동 승리!`, false);
       _setGameTimeout(() => { _onResult && _onResult(iWon); }, 2000);
       return;
     }

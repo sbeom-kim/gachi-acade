@@ -1779,7 +1779,8 @@ const OneChessGame = (() => {
       if (_isHost && senderId) sendSnapshotTo(senderId);
     } else if (data.type === 'onechess_action') {
       if (_isHost && data.payload) {
-        _handleAction(data.payload, data.playerId || senderId);
+        const verifiedActor = (senderId && senderId !== 'host') ? senderId : data.playerId;
+        _handleAction(data.payload, verifiedActor);
       }
     } else if (data.type === 'onechess_sync') {
       if (!_isHost && data.state) {

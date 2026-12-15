@@ -119,9 +119,12 @@ const JanggiGame = (() => {
   }
 
   function _renderLayout() {
-    const oppName = (players.length >= 2)
+    const _esc = (window.ArcadeSanitize && window.ArcadeSanitize.escapeHtml)
+      ? window.ArcadeSanitize.escapeHtml
+      : (s) => String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#039;');
+    const oppName = _esc((players.length >= 2)
       ? (players.find(p => String(p.id) !== String(myId))?.name || '상대방')
-      : '상대방';
+      : '상대방');
 
     // 화점(성점) 위치 좌표 목록: 졸/병(rows 3, 6, cols 0,2,4,6,8) 및 포(rows 2, 7, cols 1,7)
     const starPoints = [
@@ -231,22 +234,27 @@ const JanggiGame = (() => {
      이벤트 바인딩
      ═══════════════════════════════════════════════════════════════ */
   function _bindEvents() {
+    const isSpectator = !(_context && _context.isDevMode) && !!(_context && _context.isSpectator);
     const resignBtn = document.getElementById('btn-jg-resign');
     if (resignBtn) {
-      resignBtn.addEventListener('click', async () => {
-        if (isGameOver) return;
-        const ok = window.showConfirmDialog ? await window.showConfirmDialog({
-          title: '기권 확인',
-          message: '정말로 기권하시겠습니까? 즉시 패배 처리됩니다.',
-          confirmText: '기권',
-          cancelText: '취소',
-          icon: 'fa-solid fa-flag',
-          isDanger: true
-        }) : confirm('정말로 기권하시겠습니까?');
-        if (ok) {
-          _resign(true);
-        }
-      });
+      if (isSpectator) {
+        resignBtn.classList.add('hidden');
+      } else {
+        resignBtn.addEventListener('click', async () => {
+          if (isGameOver) return;
+          const ok = window.showConfirmDialog ? await window.showConfirmDialog({
+            title: '기권 확인',
+            message: '정말로 기권하시겠습니까? 즉시 패배 처리됩니다.',
+            confirmText: '기권',
+            cancelText: '취소',
+            icon: 'fa-solid fa-flag',
+            isDanger: true
+          }) : confirm('정말로 기권하시겠습니까?');
+          if (ok) {
+            _resign(true);
+          }
+        });
+      }
     }
   }
 
@@ -804,13 +812,23 @@ const JanggiGame = (() => {
     if (!data || typeof data !== 'object') return;
 
     if (isHost && senderId && senderId !== 'host') {
-      if (['JANGGI_MOVE', 'JANGGI_RESIGN'].includes(data.type)) {
+      const senderIdx = players.findIndex(p => String(p.id) === String(senderId));
+      if (senderIdx !== 0 && senderIdx !== 1) return; // 관전자/제3자 메시지 차단
+      const senderSide = senderIdx === 0 ? 'cho' : 'han';
+      if (data.type === 'JANGGI_MOVE') {
+        if (senderSide !== currentTurn) return; // 본인 턴이 아닌 이동 차단
+        P2P.send(data, null, senderId);
+      } else if (data.type === 'JANGGI_RESIGN') {
+        data = { ...data, resignerSide: senderSide }; // 기권 주체 강제 덮어쓰기
         P2P.send(data, null, senderId);
       }
     }
 
     switch (data.type) {
       case 'JANGGI_MOVE':
+        if (isGameOver || !data.from || !data.to) break;
+        if (!Number.isInteger(data.from.r) || !Number.isInteger(data.from.c) ||
+            !Number.isInteger(data.to.r) || !Number.isInteger(data.to.c)) break;
         _makeMove(data.from.r, data.from.c, data.to.r, data.to.c, false);
         break;
 

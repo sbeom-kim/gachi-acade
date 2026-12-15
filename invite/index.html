@@ -6,6 +6,8 @@
   <title>가치아케이드 - 게임 방 초대</title>
   <meta name="description" content="친구가 가치아케이드 게임 방에 초대했습니다! 링크를 눌러 바로 참가해보세요." />
   <meta name="robots" content="noindex, nofollow" />
+  <meta name="referrer" content="no-referrer" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' https://gachiarcade.kro.kr; base-uri 'self'; form-action 'self'; object-src 'none';" />
 
   <link rel="shortcut icon" href="https://gachiarcade.kro.kr/favicon.ico?v=3.1.1" />
   <link rel="icon" type="image/svg+xml" href="https://gachiarcade.kro.kr/favicon.svg?v=3.1.1" />
@@ -73,23 +75,7 @@
       font-size: 0.92rem;
     }
   </style>
-  <script>
-    (function () {
-      try {
-        var params = new URLSearchParams(window.location.search || '');
-        var room = (params.get('room') || '').replace(/\s+/g, '').trim();
-        var path = window.location.pathname || '/';
-        var basePath = path
-          .replace(/\/invite\/index\.html?$/i, '/')
-          .replace(/\/invite\/?$/i, '/');
-        if (!basePath.endsWith('/')) basePath += '/';
-        var target = basePath + (room ? ('?room=' + encodeURIComponent(room)) : '');
-        window.location.replace(target);
-      } catch (_) {
-        window.location.replace('../');
-      }
-    })();
-  </script>
+  <script src="invite.js?v=3.12.0"></script>
 </head>
 <body>
   <main class="invite-box">
@@ -97,15 +83,5 @@
     <p>초대받은 방으로 이동하고 있습니다...</p>
     <a class="invite-btn" id="invite-fallback-link" href="../">바로 입장하기</a>
   </main>
-  <script>
-    (function () {
-      try {
-        var params = new URLSearchParams(window.location.search || '');
-        var room = (params.get('room') || '').replace(/\s+/g, '').trim();
-        var link = document.getElementById('invite-fallback-link');
-        if (link && room) link.href = '../?room=' + encodeURIComponent(room);
-      } catch (_) {}
-    })();
-  </script>
 </body>
 </html>
