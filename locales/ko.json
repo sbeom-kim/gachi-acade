@@ -121,6 +121,7 @@
     "apple": { "name": "사과게임", "desc": "60초 숫자 퍼즐" },
     "typing": { "name": "타자연습 대결", "desc": "실시간 속타 배틀" },
     "catchmind": { "name": "캐치마인드", "desc": "실시간 그림 퀴즈 배틀" },
+    "twentyq": { "name": "스무고개", "desc": "O/X 질문 추리 퀴즈" },
     "yutnori": { "name": "윷놀이", "desc": "전통 윷놀이 말판 배틀" },
     "yacht": { "name": "야추 다이스", "desc": "3D 주사위 족보 배틀" },
     "seotda": { "name": "섯다", "desc": "2장 섯다 & 베팅 배틀" },

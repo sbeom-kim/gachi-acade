@@ -161,10 +161,7 @@ const KkutuDict = (() => {
     return _wordSet.size;
   }
 
-  // 브라우저 로딩 시 즉시 백그라운드 로드 시작
-  if (typeof window !== 'undefined') {
-    setTimeout(init, 50);
-  }
+  // 초기화는 끝말잇기 등 사전이 실제로 필요한 게임 진입 시 ensureLoaded()로 지연 실행됩니다.
 
   return {
     init,

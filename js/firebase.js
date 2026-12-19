@@ -744,7 +744,7 @@ const FirebaseLobby = {
       content: String((reportData && reportData.content) || '').slice(0, 500),
       deviceInfo: safeMobile,
       createdAt: Date.now(),
-      version: '3.12.0',
+      version: '3.13.0',
       status: 'open'
     };
 

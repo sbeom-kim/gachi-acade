@@ -88,6 +88,8 @@ const I18N = (() => {
     '실시간 속타 배틀': { en:'Real-time Typing Duel', es:'Duelo de Velocidad', tr:'Hız Kapışması', ru:'Скоростной Набор', zh:'实时速打对决', ja:'リアルタイム打鍵バトル' },
     '캐치마인드': { en:'Catch Mind', es:'Adivina el Dibujo', tr:'Çizim Tahmin', ru:'Угадай Рисунок', zh:'你画我猜', ja:'キャッチマインド' },
     '실시간 그림 퀴즈 배틀': { en:'Draw & Guess Party', es:'Dibuja y Adivina', tr:'Çiz & Tahmin Et', ru:'Рисуй и Угадывай', zh:'你画我猜趣味赛', ja:'お絵かきクイズバトル' },
+    '스무고개': { en:'Twenty Questions', es:'20 Preguntas', tr:'20 Soru', ru:'20 Вопросов', zh:'二十问', ja:'20の扉' },
+    'O/X 질문 추리 퀴즈': { en:'Yes/No Deduction Quiz', es:'Quiz Sí/No', tr:'Evet/Hayır Tahmin', ru:'Викторина Да/Нет', zh:'O/X 推理问答', ja:'O/X 推理クイズ' },
     '윷놀이': { en:'Yutnori', es:'Yutnori', tr:'Yutnori', ru:'Ютнори', zh:'跳棋游戏', ja:'ユンノリ' },
     '전통 윷놀이 말판 배틀': { en:'Traditional Korean Board Game', es:'Juego de Mesa Tradicional', tr:'Geleneksel Masa Oyunu', ru:'Корейская Настольная Игра', zh:'传统韩国棋盘对决', ja:'伝統韓国ボードゲーム' },
     '요트': { en:'Yacht Dice', es:'Yate (Dados)', tr:'Yat Zarı', ru:'Яхта (Кости)', zh:'快艇骰子', ja:'ヤッツー' },

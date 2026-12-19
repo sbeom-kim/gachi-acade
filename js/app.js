@@ -5,27 +5,146 @@
 (() => {
   'use strict';
 
+  /* ── 동적 지연 로더 (초기 진입 로딩 속도 최적화) ── */
+  const GAMES_CSS_URL = 'css/games.css?v=3.13.0';
+  const CHESS_JS_DEP = {
+    src: 'https://cdnjs.cloudflare.com/ajax/libs/chess.js/0.10.3/chess.min.js',
+    integrity: 'sha384-aH7F59TKSh8OEAivbclch9UUnWn/Uy8AQlYYKzpVaQkAp8W6IF2VocW/knEeRwT0',
+    crossorigin: 'anonymous'
+  };
+  const THREE_JS_DEP = {
+    src: 'https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js',
+    integrity: 'sha384-CI3ELBVUz9XQO+97x6nwMDPosPR5XvsxW2ua7N1Xeygeh1IxtgqtCkGfQY9WWdHu',
+    crossorigin: 'anonymous'
+  };
+
+  const _scriptLoadCache = new Map();
+  let _gamesCssPromise = null;
+  let _gameLaunchSeq = 0;
+
+  function _loadAssetScript(entry, isModule = false) {
+    const spec = (typeof entry === 'string') ? { src: entry } : entry;
+    if (!spec || !spec.src) return Promise.resolve();
+    if (_scriptLoadCache.has(spec.src)) return _scriptLoadCache.get(spec.src);
+
+    const p = new Promise((resolve, reject) => {
+      const existing = document.querySelector(`script[src="${spec.src}"]`);
+      if (existing) {
+        if (existing.dataset.loaded === '1') {
+          resolve();
+          return;
+        }
+        existing.addEventListener('load', () => resolve(), { once: true });
+        existing.addEventListener('error', () => {
+          _scriptLoadCache.delete(spec.src);
+          reject(new Error(`Script load failed: ${spec.src}`));
+        }, { once: true });
+        return;
+      }
+      const s = document.createElement('script');
+      if (isModule) s.type = 'module';
+      s.src = spec.src;
+      if (spec.integrity) s.integrity = spec.integrity;
+      if (spec.crossorigin) s.crossOrigin = spec.crossorigin;
+      s.async = false;
+      s.addEventListener('load', () => {
+        s.dataset.loaded = '1';
+        resolve();
+      }, { once: true });
+      s.addEventListener('error', () => {
+        _scriptLoadCache.delete(spec.src);
+        s.remove();
+        reject(new Error(`Script load failed: ${spec.src}`));
+      }, { once: true });
+      document.head.appendChild(s);
+    });
+
+    _scriptLoadCache.set(spec.src, p);
+    return p;
+  }
+
+  function _ensureGamesCss() {
+    if (_gamesCssPromise) return _gamesCssPromise;
+    const existing = document.querySelector(`link[rel="stylesheet"][href="${GAMES_CSS_URL}"]`);
+    if (existing) {
+      _gamesCssPromise = Promise.resolve();
+      return _gamesCssPromise;
+    }
+    _gamesCssPromise = new Promise((resolve) => {
+      const link = document.createElement('link');
+      link.rel = 'stylesheet';
+      link.href = GAMES_CSS_URL;
+      link.addEventListener('load', () => resolve(), { once: true });
+      link.addEventListener('error', () => {
+        _gamesCssPromise = null;
+        resolve();
+      }, { once: true });
+      document.head.appendChild(link);
+    });
+    return _gamesCssPromise;
+  }
+
+  function _ensureGameLoaded(gameKey) {
+    const def = GAMES[gameKey];
+    if (!def) return Promise.resolve(null);
+
+    const cssPromise = _ensureGamesCss();
+    const existingMod = def.getModule ? def.getModule() : def.module;
+    if (existingMod) {
+      return cssPromise.then(() => existingMod);
+    }
+
+    if (Array.isArray(def.moduleDeps)) {
+      def.moduleDeps.forEach(m => {
+        _loadAssetScript(m, true).catch(err => console.warn('[LazyLoad] 선택 모듈 로드 실패:', m, err));
+      });
+    }
+
+    const loadSeq = async () => {
+      if (Array.isArray(def.deps)) {
+        for (const dep of def.deps) {
+          await _loadAssetScript(dep, false);
+        }
+      }
+      if (Array.isArray(def.scripts)) {
+        for (const sc of def.scripts) {
+          await _loadAssetScript(sc, false);
+        }
+      }
+      await cssPromise;
+      return def.getModule ? def.getModule() : def.module;
+    };
+
+    return loadSeq();
+  }
+
+  function _prefetchGameAssets(gameKey) {
+    if (!gameKey || !GAMES[gameKey]) return;
+    _ensureGameLoaded(gameKey).catch(() => {});
+  }
+
   /* ── 게임 목록 정의 ── */
   const GAMES = {
-    gomoku:       { module: GomokuGame,       title: '오목',          maxPlayers: 2, isTurnBased: true },
-    chess:        { module: ChessGame,        title: '체스',          maxPlayers: 2, isTurnBased: true },
-    janggi:       { module: JanggiGame,       title: '장기',          maxPlayers: 2, isTurnBased: true },
-    alkkagi:   { module: AlkkagiGame,   title: '알까기',        maxPlayers: 2, isTurnBased: true },
-    quoridor:  { module: QuoridorGame,  title: '쿼리도',        maxPlayers: 2, isTurnBased: true },
-    baskin31:  { module: Baskin31Game,  title: '베스킨라빈스 31', maxPlayers: 8, isTurnBased: true },
-    wordchain: { module: WordchainGame, title: '끝말잇기',      maxPlayers: 8, isTurnBased: true },
-    apple:     { module: AppleGame,     title: '사과게임',        maxPlayers: 8, isTurnBased: false },
-    typing:    { module: TypingGame,    title: '타자연습 대결',    maxPlayers: 8, isTurnBased: false },
-    catchmind: { module: CatchmindGame, title: '캐치마인드',      maxPlayers: 8, isTurnBased: true },
-    yutnori:   { module: YutnoriGame,   title: '윷놀이',          maxPlayers: 4, isTurnBased: true },
-    yacht:     { module: YachtGame,     title: '요트 다이스',      maxPlayers: 4, isTurnBased: true },
-    seotda:    { module: SeotdaGame,    title: '섯다',            maxPlayers: 5, isTurnBased: true },
-    minesweeper: { module: MinesweeperGame, title: '지뢰찾기',      maxPlayers: 8, isTurnBased: false },
-    blackjack:   { module: BlackjackGame,   title: '블랙잭',        maxPlayers: 5, isTurnBased: true },
-    codebreaker: { module: CodeBreakerGame, title: '코드 브레이커', maxPlayers: 4, isTurnBased: true },
-    tilerummy:   { module: TileRummyGame,   title: '타일 러미',     maxPlayers: 4, isTurnBased: true },
-    colorone:    { module: ColorOneGame,    title: '컬러원',        maxPlayers: 6, isTurnBased: true },
-    onechess:    { module: OneChessGame,    title: '원 체스',       maxPlayers: 2, isTurnBased: true },
+    gomoku:      { getModule: () => (typeof GomokuGame !== 'undefined' ? GomokuGame : window.GomokuGame),           scripts: ['js/games/gomoku.js?v=3.12.0'],                                         title: '오목',          maxPlayers: 2, isTurnBased: true },
+    chess:       { getModule: () => (typeof ChessGame !== 'undefined' ? ChessGame : window.ChessGame),              deps: [CHESS_JS_DEP], scripts: ['js/games/chess.js?v=3.12.0'],                   title: '체스',          maxPlayers: 2, isTurnBased: true },
+    janggi:      { getModule: () => (typeof JanggiGame !== 'undefined' ? JanggiGame : window.JanggiGame),           scripts: ['js/games/janggi.js?v=3.12.0'],                                         title: '장기',          maxPlayers: 2, isTurnBased: true },
+    alkkagi:     { getModule: () => (typeof AlkkagiGame !== 'undefined' ? AlkkagiGame : window.AlkkagiGame),        scripts: ['js/games/alkkagi.js?v=3.12.0'],                                        title: '알까기',        maxPlayers: 2, isTurnBased: true },
+    quoridor:    { getModule: () => (typeof QuoridorGame !== 'undefined' ? QuoridorGame : window.QuoridorGame),     scripts: ['js/games/quoridor.js?v=3.12.0'],                                       title: '쿼리도',        maxPlayers: 2, isTurnBased: true },
+    baskin31:    { getModule: () => (typeof Baskin31Game !== 'undefined' ? Baskin31Game : window.Baskin31Game),     scripts: ['js/games/baskin31.js?v=3.12.0'],                                       title: '베스킨라빈스 31', maxPlayers: 8, isTurnBased: true },
+    wordchain:   { getModule: () => (typeof WordchainGame !== 'undefined' ? WordchainGame : window.WordchainGame),  deps: ['js/dict.js?v=3.13.0'], scripts: ['js/games/wordchain.js?v=3.12.0'],      title: '끝말잇기',      maxPlayers: 8, isTurnBased: true },
+    apple:       { getModule: () => (typeof AppleGame !== 'undefined' ? AppleGame : window.AppleGame),              scripts: ['js/games/apple.js?v=3.12.0'],                                          title: '사과게임',        maxPlayers: 8, isTurnBased: false },
+    typing:      { getModule: () => (typeof TypingGame !== 'undefined' ? TypingGame : window.TypingGame),           scripts: ['js/games/typing.js?v=3.12.0'],                                         title: '타자연습 대결',    maxPlayers: 8, isTurnBased: false },
+    catchmind:   { getModule: () => (typeof CatchmindGame !== 'undefined' ? CatchmindGame : window.CatchmindGame),  scripts: ['js/games/catchmind.js?v=3.12.0'],                                      title: '캐치마인드',      maxPlayers: 8, isTurnBased: true },
+    twentyq:     { getModule: () => (typeof TwentyQGame !== 'undefined' ? TwentyQGame : window.TwentyQGame),        scripts: ['js/games/twentyq.js?v=3.13.0'],                                        title: '스무고개',        maxPlayers: 8, isTurnBased: true },
+    yutnori:     { getModule: () => (typeof YutnoriGame !== 'undefined' ? YutnoriGame : window.YutnoriGame),        deps: [THREE_JS_DEP, 'js/games/yutnori-3d.js?v=3.9.4'], scripts: ['js/games/yutnori.js?v=3.12.0'], title: '윷놀이', maxPlayers: 4, isTurnBased: true },
+    yacht:       { getModule: () => (typeof YachtGame !== 'undefined' ? YachtGame : window.YachtGame),              deps: [THREE_JS_DEP, 'js/games/yacht-dice3d.js?v=3.8.2'], moduleDeps: ['js/rapier-init.js?v=3.12.0'], scripts: ['js/games/yacht.js?v=3.12.0'], title: '요트 다이스', maxPlayers: 4, isTurnBased: true },
+    seotda:      { getModule: () => (typeof SeotdaGame !== 'undefined' ? SeotdaGame : window.SeotdaGame),           scripts: ['js/games/seotda.js?v=3.12.0'],                                         title: '섯다',            maxPlayers: 5, isTurnBased: true },
+    minesweeper: { getModule: () => (typeof MinesweeperGame !== 'undefined' ? MinesweeperGame : window.MinesweeperGame), scripts: ['js/games/minesweeper.js?v=3.12.0'],                               title: '지뢰찾기',      maxPlayers: 8, isTurnBased: false },
+    blackjack:   { getModule: () => (typeof BlackjackGame !== 'undefined' ? BlackjackGame : window.BlackjackGame),  scripts: ['js/games/blackjack.js?v=3.12.0'],                                      title: '블랙잭',        maxPlayers: 5, isTurnBased: true },
+    codebreaker: { getModule: () => (typeof CodeBreakerGame !== 'undefined' ? CodeBreakerGame : window.CodeBreakerGame), scripts: ['js/games/codebreaker.js?v=3.12.0'],                               title: '코드 브레이커', maxPlayers: 4, isTurnBased: true },
+    tilerummy:   { getModule: () => (typeof TileRummyGame !== 'undefined' ? TileRummyGame : window.TileRummyGame),  scripts: ['js/games/tilerummy.js?v=3.12.0'],                                      title: '타일 러미',     maxPlayers: 4, isTurnBased: true },
+    colorone:    { getModule: () => (typeof ColorOneGame !== 'undefined' ? ColorOneGame : window.ColorOneGame),     scripts: ['js/games/colorone.js?v=3.12.0'],                                       title: '컬러원',        maxPlayers: 6, isTurnBased: true },
+    onechess:    { getModule: () => (typeof OneChessGame !== 'undefined' ? OneChessGame : window.OneChessGame),     scripts: ['js/games/onechess.js?v=3.12.0'],                                       title: '원 체스',       maxPlayers: 2, isTurnBased: true },
   };
 
   // 끝말잇기 첫 단어 랜덤 풀
@@ -2290,7 +2409,7 @@
 
     // 3. 게임별 진취도 보너스 (5 ~ 35 EXP)
     let progressBonus = 15;
-    if (gameKey === 'catchmind') {
+    if (gameKey === 'catchmind' || gameKey === 'twentyq') {
       progressBonus = 25;
     } else if (gameKey === 'wordchain') {
       progressBonus = 20;
@@ -5334,6 +5453,7 @@
     }
 
     // 2. 인게임 중이었다면 게임 모듈 종료 및 대기실 상태로 초기화
+    _gameLaunchSeq += 1;
     if (currentGameModule) {
       try { currentGameModule.destroy(); } catch (_) {}
       currentGameModule = null;
@@ -6384,6 +6504,7 @@
     apple: { title: '사과게임', icon: 'fa-solid fa-apple-whole' },
     typing: { title: '타자연습', icon: 'fa-solid fa-keyboard' },
     catchmind: { title: '캐치마인드', icon: 'fa-solid fa-palette' },
+    twentyq: { title: '스무고개', icon: 'fa-solid fa-circle-question' },
     yutnori: { title: '윷놀이', icon: 'fa-solid fa-dice' },
     yacht: { title: '요트 다이스', icon: 'fa-solid fa-dice-five' },
     seotda: { title: '섯다', icon: 'fa-solid fa-clone' },
@@ -7069,8 +7190,8 @@
 
     if (!bar || !roundsItem || !sideItem) return;
 
-    // 라운드 지원 게임: 끝말잇기, 캐치마인드, 타자연습 대결
-    const isRoundGame = ['wordchain', 'catchmind', 'typing'].includes(selectedGameKey);
+    // 라운드 지원 게임: 끝말잇기, 캐치마인드, 스무고개, 타자연습 대결
+    const isRoundGame = ['wordchain', 'catchmind', 'twentyq', 'typing'].includes(selectedGameKey);
     // 진영 지원 게임: 오목, 체스, 원 체스, 장기, 알까기
     const isSideGame = ['gomoku', 'chess', 'onechess', 'janggi', 'alkkagi'].includes(selectedGameKey);
 
@@ -7755,6 +7876,7 @@
         : [];
       if (data.maxPlayers) currentRoomMaxPlayers = data.maxPlayers;
       selectedGameKey = data.selectedGame || 'gomoku';
+      _prefetchGameAssets(selectedGameKey);
       if (prevGameKey && selectedGameKey && prevGameKey !== selectedGameKey && screens.room && screens.room.classList.contains('active')) {
         const gameName = GAMES[selectedGameKey] ? GAMES[selectedGameKey].title : selectedGameKey;
         showToast(`방장이 게임을 [${gameName}](으)로 변경했습니다.`, 'info');
@@ -8607,6 +8729,7 @@
       if (gKey && GAMES[gKey]) {
         Sound.playClick();
         selectedGameKey = gKey;
+        _prefetchGameAssets(selectedGameKey);
         _clearRoomBannerNotice(false);
         _broadcastRoomState();
         _updateRoomUI();
@@ -8858,6 +8981,7 @@
       }
     }
 
+    _gameLaunchSeq += 1;
     if (currentGameModule) {
       try { currentGameModule.destroy(); } catch (_) {}
       currentGameModule = null;
@@ -9010,6 +9134,8 @@
     const gameObj = GAMES[gameKey];
     if (!gameObj) return;
 
+    const myLaunchSeq = ++_gameLaunchSeq;
+
     if (currentGameModule) {
       try { currentGameModule.destroy(); } catch (_) {}
       currentGameModule = null;
@@ -9032,10 +9158,8 @@
     const rounds = (typeof targetRounds === 'number') ? targetRounds : (selectedGameRounds || 3);
     const side = sideMode || selectedGameSideMode || 'shuffle';
 
-    currentGameModule = gameObj.module;
     $('current-game-title').textContent = gameObj.title;
     $('game-room-code').textContent = currentRoomCode;
-    $('game-content').innerHTML = '';
 
     // 인게임 사이드바 알림 영역 초기화
     if ($('gsp-alert-container')) $('gsp-alert-container').innerHTML = '';
@@ -9076,16 +9200,53 @@
         : currentRoomCode;
     }
 
-    console.log('[App] 게임 런치 context:', gameKey, 'targetRounds:', rounds, 'sideMode:', side, 'players:', currentActivePlayers.map(p=>p.name));
+    const startLoadedModule = (mod) => {
+      if (myLaunchSeq !== _gameLaunchSeq) return;
+      if (!mod || typeof mod.init !== 'function') {
+        if ($('game-content')) {
+          $('game-content').innerHTML = `<div style="padding:36px 20px;text-align:center;color:var(--t2);font-weight:800;">게임을 불러오지 못했습니다. 네트워크를 확인한 뒤 다시 시도해 주세요.</div>`;
+        }
+        showToast(`[${gameObj.title}] 게임 모듈을 불러오지 못했습니다.`, 'error');
+        return;
+      }
 
-    const needCountdown = ['apple', 'wordchain', 'typing', 'minesweeper'].includes(gameKey);
-    if (needCountdown) {
-      _runCountdown(() => {
+      currentGameModule = mod;
+      if ($('game-content')) $('game-content').innerHTML = '';
+      console.log('[App] 게임 런치 context:', gameKey, 'targetRounds:', rounds, 'sideMode:', side, 'players:', currentActivePlayers.map(p=>p.name));
+
+      const needCountdown = ['apple', 'wordchain', 'typing', 'minesweeper'].includes(gameKey);
+      if (needCountdown) {
+        _runCountdown(() => {
+          if (myLaunchSeq !== _gameLaunchSeq) return;
+          currentGameModule.init($('game-content'), _handleGameResult, context);
+        });
+      } else {
         currentGameModule.init($('game-content'), _handleGameResult, context);
-      });
-    } else {
-      currentGameModule.init($('game-content'), _handleGameResult, context);
+      }
+    };
+
+    const alreadyLoaded = gameObj.getModule ? gameObj.getModule() : gameObj.module;
+    if (alreadyLoaded) {
+      _ensureGamesCss().then(() => startLoadedModule(alreadyLoaded));
+      return;
     }
+
+    if ($('game-content')) {
+      $('game-content').innerHTML = `
+        <div style="display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:64px 20px;color:var(--t2);font-weight:800;">
+          <div class="loading-ring"><div></div><div></div><div></div><div></div></div>
+          <span>${_escapeHtml ? _escapeHtml(gameObj.title) : gameObj.title} 불러오는 중...</span>
+        </div>
+      `;
+    }
+
+    _ensureGameLoaded(gameKey)
+      .then(mod => startLoadedModule(mod))
+      .catch(err => {
+        console.error('[LazyLoad] 게임 로드 실패:', gameKey, err);
+        if (myLaunchSeq !== _gameLaunchSeq) return;
+        startLoadedModule(null);
+      });
   }
 
   // ── 인게임 참가자 사이드바 렌더링 ──
@@ -9328,6 +9489,11 @@
       return isTurn
         ? `<span style="color:#ea580c;font-weight:900;"><i class="fa-solid fa-paintbrush" style="font-size:0.8rem;"></i> 출제자</span>`
         : `<span style="${idleStyle}"><i class="fa-solid fa-magnifying-glass" style="font-size:0.75rem;"></i> 맞히는 중</span>`;
+
+    } else if (gKey === 'twentyq') {
+      return isTurn
+        ? `<span style="color:#ea580c;font-weight:900;"><i class="fa-solid fa-lightbulb" style="font-size:0.8rem;"></i> 출제자</span>`
+        : `<span style="${idleStyle}"><i class="fa-solid fa-magnifying-glass" style="font-size:0.75rem;"></i> 추리 중</span>`;
 
     } else if (gKey === 'yutnori') {
       const colors = ['#e53e3e', '#3182ce', '#38a169', '#d69e2e'];
@@ -9682,6 +9848,7 @@
   }
 
   function _exitGameToRoom(pushState = true) {
+    _gameLaunchSeq += 1;
     if (currentGameModule) {
       try { currentGameModule.destroy(); } catch (_) {}
       currentGameModule = null;
@@ -9798,6 +9965,13 @@
       tag: '2~5인 • 그림 퀴즈',
       tagClass: 'tag-multi',
       desc: '출제자가 캔버스에 실시간으로 그리는 기발한 그림을 보고, 채팅창에 정답을 가장 먼저 맞히는 유쾌한 실시간 드로잉 퀴즈 배틀입니다.'
+    },
+    twentyq: {
+      title: '스무고개',
+      icon: 'fa-solid fa-circle-question',
+      tag: '2~8인 • O/X 추리 퀴즈',
+      tagClass: 'tag-multi',
+      desc: '출제자가 비밀 정답을 먼저 입력하면, 나머지 플레이어가 한 명씩 돌아가며 질문하고 출제자가 O / X 버튼으로 답합니다. 20번 안에 맞히면 점수 획득!'
     },
     yutnori: {
       title: '윷놀이',
@@ -10126,6 +10300,12 @@
   _initOnlineUsersPresence();
   _initLobbyChat();
   _initFriendsSystem();
+  // 초기 첫 화면 렌더링을 방해하지 않도록 게임 전용 CSS를 유휴 시점에 미리 로드
+  if (typeof window.requestIdleCallback === 'function') {
+    window.requestIdleCallback(() => { _ensureGamesCss(); }, { timeout: 1500 });
+  } else {
+    setTimeout(() => { _ensureGamesCss(); }, 300);
+  }
   console.log('[App] P2P 아케이드 플랫폼 시작 완료 (PC 인게임 드래그 스크롤 & Firebase 로비 연동 & Supabase 인증 & 전적 시스템 & 실시간 접속자 & 로비 채팅 & 친구 시스템)');
 
 

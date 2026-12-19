@@ -121,6 +121,7 @@
     "apple": { "name": "Apple Game", "desc": "60-second sum-to-10 number puzzle" },
     "typing": { "name": "Typing Battle", "desc": "Speed keystroke typing challenge" },
     "catchmind": { "name": "Catch Mind", "desc": "Real-time sketch & guess party game" },
+    "twentyq": { "name": "Twenty Questions", "desc": "Yes/No deduction quiz game" },
     "yutnori": { "name": "Yutnori", "desc": "Traditional Korean stick-tossing board game" },
     "yacht": { "name": "Yacht Dice", "desc": "3D dice combination score battle" },
     "seotda": { "name": "Seotda", "desc": "2-card Korean poker & betting battle" },
