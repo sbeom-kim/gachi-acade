@@ -6875,12 +6875,13 @@
   [data-theme="dark"] .game-main-layout:has(.wordchain-wrap) .game-play-area,
   [data-theme="dark"] .game-main-layout:has(.catchmind-wrap) .game-play-area,
   [data-theme="dark"] .game-main-layout:has(.twentyq-wrap) .game-play-area {
-    padding: 0 !important;
+    padding: 10px 8px 24px 8px !important;
     border: none !important;
     border-radius: 0 !important;
     background: transparent !important;
     box-shadow: none !important;
-    overflow: visible !important;
+    overflow-y: auto !important;
+    overflow-x: hidden !important;
     min-width: 0 !important;
     max-width: 100% !important;
   }

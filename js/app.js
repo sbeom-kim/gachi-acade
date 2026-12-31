@@ -11,7 +11,7 @@
   }
 
   /* ── 동적 지연 로더 (초기 진입 로딩 속도 최적화) ── */
-  const GAMES_CSS_URL = 'css/games.css?v=5.0.0';
+  const GAMES_CSS_URL = 'css/games.css?v=5.4.0';
   const CHESS_JS_DEP = {
     src: 'https://cdnjs.cloudflare.com/ajax/libs/chess.js/0.10.3/chess.min.js',
     integrity: 'sha384-aH7F59TKSh8OEAivbclch9UUnWn/Uy8AQlYYKzpVaQkAp8W6IF2VocW/knEeRwT0',
@@ -1564,7 +1564,7 @@
     return safe === 'system' ? (prefersDark ? 'dark' : 'light') : safe;
   }
 
-  let currentTheme = _normalizeThemePref(localStorage.getItem('kr_arcade_theme') || 'system');
+  let currentTheme = _normalizeThemePref(localStorage.getItem('kr_arcade_theme') || 'light');
 
   /* ── 포인트 색상 (5종 정제 액센트 — tokens.css 단일 소스 연동) ── */
   const ACCENT_PRESETS = {
@@ -3945,9 +3945,7 @@
             <span class="lrc-code-badge"><i class="fa-solid fa-hashtag"></i> ${_escapeHtml(code)}</span>
             <span class="lrc-game-badge">${_escapeHtml(gameTitle)}</span>
             ${isLock ? '<span class="lrc-lock-badge"><i class="fa-solid fa-lock"></i> 비밀</span>' : ''}
-            ${(isPlaying || isFull) ? `<span class="lrc-status-badge ${isPlaying ? 'playing' : 'full'}">${isPlaying ? '진행 중' : '만원'}</span>` : ''}
           </div>
-          <span class="lrc-count-badge">${seatDotsHtml}<span>${safePCount}/${safeMaxP}</span></span>
         </div>
         <div class="lrc-row-bottom">
           <div class="lrc-host-info ${hostCardThemeClass}" data-card-tone="${_getProfileCardTone(room.hostProfileCard)}">
@@ -3959,6 +3957,7 @@
               <strong class="lrc-host-name ${hostNameColor === 'rainbow' ? 'nickname-rainbow' : ''}" style="${hostNameColor && hostNameColor !== 'rainbow' ? `color:${hostNameColor}; font-weight:800;` : ''}">${_escapeHtml(_sanitizeNickname(room.hostName, '익명'))} <i class="fa-solid fa-crown" style="color:var(--yellow);font-size:0.75rem;"></i></strong>
             </div>
           </div>
+          <span class="lrc-count-badge" aria-label="${safePCount}/${safeMaxP}명">${seatDotsHtml}</span>
           <button type="button" class="btn ${isPlaying ? 'btn-danger is-playing-btn' : 'btn-primary'} btn-sm lrc-join-btn ${isFull ? 'disabled' : ''}">
             <span>${isPlaying ? '진행 중 | 관전' : (isFull ? '마감' : (isLock ? '비밀번호' : '입장'))}</span>
             <i class="fa-solid ${isLock ? 'fa-lock' : 'fa-arrow-right-to-bracket'}"></i>
@@ -5390,7 +5389,15 @@
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') {
       _closeHostActionMenu();
-      if ($('overlay-confirm-modal') && !$('overlay-confirm-modal').classList.contains('hidden')) return;
+      if ($('confirm-modal') && !$('confirm-modal').classList.contains('hidden')) return;
+      if ($('game-picker-modal') && !$('game-picker-modal').classList.contains('hidden')) {
+        $('game-picker-modal').classList.add('hidden');
+        return;
+      }
+      if ($('setup-modal') && !$('setup-modal').classList.contains('hidden')) {
+        $('setup-modal').classList.add('hidden');
+        return;
+      }
       if ($('overlay-room-password') && !$('overlay-room-password').classList.contains('hidden')) {
         $('overlay-room-password').classList.add('hidden');
         return;
@@ -5415,7 +5422,7 @@
         _closeStatsModal();
         return;
       }
-      if ($('lobby-profile-card') && !$('lobby-profile-card').classList.contains('hidden')) {
+      if ($('profile-modal-backdrop') && !$('profile-modal-backdrop').classList.contains('hidden')) {
         _closeProfileModal();
         return;
       }
@@ -10424,10 +10431,7 @@
     const targets = _findPlayerElementsById(playerId);
 
     targets.forEach(playerEl => {
-      const mountEl = playerEl.querySelector('.player-avatar-wrap') ||
-                      playerEl.querySelector('.gsp-avatar') ||
-                      playerEl.querySelector('.player-avatar') ||
-                      playerEl;
+      const mountEl = playerEl;
 
       if (!mountEl) return;
 
@@ -10529,8 +10533,20 @@
      ===================================================================== */
   window.addEventListener('popstate', (e) => {
     // 1. Close modals if they are open
-    if ($('lobby-profile-card') && !$('lobby-profile-card').classList.contains('hidden')) {
+    if ($('profile-modal-backdrop') && !$('profile-modal-backdrop').classList.contains('hidden')) {
       _closeProfileModal(true);
+      return;
+    }
+    if ($('game-picker-modal') && !$('game-picker-modal').classList.contains('hidden')) {
+      $('game-picker-modal').classList.add('hidden');
+      return;
+    }
+    if ($('setup-modal') && !$('setup-modal').classList.contains('hidden')) {
+      $('setup-modal').classList.add('hidden');
+      return;
+    }
+    if ($('overlay-mobile-code-join') && !$('overlay-mobile-code-join').classList.contains('hidden')) {
+      _closeMobileCodeJoinModal();
       return;
     }
     if ($('modal-friends') && !$('modal-friends').classList.contains('hidden')) {

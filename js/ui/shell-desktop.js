@@ -233,8 +233,8 @@
     if (!_isDesktopViewport()) return;
     const drawer = $('lobby-chat-card');
     if (drawer && !_userToggledLobbyChat) {
-      // Keep global lobby chat closed by default across all desktop widths
-      drawer.classList.remove('is-open');
+      // Open PC global lobby chat by default until the user explicitly toggles it off
+      drawer.classList.add('is-open');
       _syncChatButtonState();
     }
     const gScreen = $('screen-game');
@@ -451,7 +451,9 @@
     b.on('rooms:updated', _syncRoomCount);
     b.on('shop:updated', () => _syncShopPreview(null));
     b.on('screen:changed', (payload) => {
-      if (payload && payload.screen === 'game') {
+      if (payload && payload.screen === 'home') {
+        _applyDefaultChatVisibility();
+      } else if (payload && payload.screen === 'game') {
         const gScreen = $('screen-game');
         const zenBtn = $('btn-pc-zen-toggle');
         if (gScreen && zenBtn) zenBtn.classList.toggle('active', gScreen.classList.contains('rail-collapsed'));

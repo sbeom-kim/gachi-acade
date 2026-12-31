@@ -17,7 +17,7 @@
 })(typeof globalThis !== 'undefined' ? globalThis : window, function () {
   'use strict';
 
-  const ASSET_VERSION = '5.2.0'; // Unified 20-cover SVG version
+  const ASSET_VERSION = '5.4.0'; // Unified 20-cover SVG version (faithful in-game UI covers)
 
   const FEATURED_KEYS = Object.freeze([
     'gomoku', 'yutnori', 'catchmind', 'chess',

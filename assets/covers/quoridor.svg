@@ -1,21 +1,22 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 300" width="960" height="600">
-  <rect width="480" height="300" fill="#efe2cc"/>
-  <!-- Soft warm wooden Quoridor board -->
-  <rect x="116" y="28" width="248" height="248" rx="18" fill="#5c422c"/>
-  <g fill="#755539">
-    <rect x="132" y="44" width="66" height="66" rx="10"/>
-    <rect x="207" y="44" width="66" height="66" rx="10"/>
-    <rect x="282" y="44" width="66" height="66" rx="10"/>
-    <rect x="132" y="119" width="66" height="66" rx="10"/>
-    <rect x="207" y="119" width="66" height="66" rx="10"/>
-    <rect x="282" y="119" width="66" height="66" rx="10"/>
-    <rect x="132" y="194" width="66" height="66" rx="10"/>
-    <rect x="207" y="194" width="66" height="66" rx="10"/>
-    <rect x="282" y="194" width="66" height="66" rx="10"/>
+  <rect width="480" height="300" fill="#5c3a21"/>
+  <g transform="translate(120 30)">
+    <rect x="0" y="0" width="72" height="72" rx="8" fill="#deb887" stroke="#4a2e16" stroke-width="2.5"/>
+    <rect x="84" y="0" width="72" height="72" rx="8" fill="#deb887" stroke="#4a2e16" stroke-width="2.5"/>
+    <rect x="168" y="0" width="72" height="72" rx="8" fill="#fee2e2" stroke="#dc2626" stroke-width="2.5" stroke-dasharray="5 3"/>
+    <rect x="0" y="84" width="72" height="72" rx="8" fill="#deb887" stroke="#4a2e16" stroke-width="2.5"/>
+    <rect x="84" y="84" width="72" height="72" rx="8" fill="#deb887" stroke="#4a2e16" stroke-width="2.5"/>
+    <rect x="168" y="84" width="72" height="72" rx="8" fill="#deb887" stroke="#4a2e16" stroke-width="2.5"/>
+    <rect x="0" y="168" width="72" height="72" rx="8" fill="#dcfce7" stroke="#16a34a" stroke-width="2.5" stroke-dasharray="5 3"/>
+    <rect x="84" y="168" width="72" height="72" rx="8" fill="#deb887" stroke="#4a2e16" stroke-width="2.5"/>
+    <rect x="168" y="168" width="72" height="72" rx="8" fill="#deb887" stroke="#4a2e16" stroke-width="2.5"/>
+    <!-- Wood wall (.qd-placed-wall) -->
+    <rect x="84" y="157" width="156" height="10" rx="4" fill="#a0522d" stroke="#4a2e16" stroke-width="1.5"/>
+    <!-- P1 pawn (.pawn-p1) -->
+    <circle cx="204" cy="36" r="24" fill="#dc2626" stroke="#191f28" stroke-width="2"/>
+    <circle cx="204" cy="36" r="8.5" fill="#ffffff" stroke="#191f28" stroke-width="1.5"/>
+    <!-- P0 pawn (.pawn-p0) -->
+    <circle cx="36" cy="204" r="24" fill="#2563eb" stroke="#191f28" stroke-width="2"/>
+    <circle cx="36" cy="204" r="8.5" fill="#ffffff" stroke="#191f28" stroke-width="1.5"/>
   </g>
-  <!-- Wooden blocker wall -->
-  <rect x="207" y="183" width="141" height="12" rx="6" fill="#f3d8a7"/>
-  <!-- Player pawns -->
-  <circle cx="315" cy="77" r="20" fill="#e5534b" stroke="#ffffff" stroke-width="3.5"/>
-  <circle cx="165" cy="227" r="20" fill="#2563eb" stroke="#ffffff" stroke-width="3.5"/>
 </svg>

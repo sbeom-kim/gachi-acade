@@ -1,19 +1,9 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 300" width="960" height="600" font-family="'Pretendard', 'Noto Sans KR', sans-serif">
-  <rect width="480" height="300" fill="#fdf2f4"/>
-  <!-- 3 casual stacked rounded ice-cream / number scoops-tiles -->
-  <g transform="translate(120 156) rotate(-7)">
-    <rect x="-44" y="-44" width="88" height="88" rx="22" fill="rgba(180,80,100,0.10)" transform="translate(2 5)"/>
-    <rect x="-44" y="-44" width="88" height="88" rx="22" fill="#ffffff" stroke="#f0d5dc" stroke-width="2"/>
-    <text x="0" y="12" text-anchor="middle" font-size="34" font-weight="800" fill="#475569">29</text>
-  </g>
-  <g transform="translate(240 148)">
-    <rect x="-48" y="-48" width="96" height="96" rx="24" fill="rgba(30,80,170,0.14)" transform="translate(2 6)"/>
-    <rect x="-48" y="-48" width="96" height="96" rx="24" fill="#3b82f6"/>
-    <text x="0" y="13" text-anchor="middle" font-size="38" font-weight="800" fill="#ffffff">30</text>
-  </g>
-  <g transform="translate(360 156) rotate(7)">
-    <rect x="-46" y="-46" width="92" height="92" rx="22" fill="rgba(210,50,70,0.16)" transform="translate(2 6)"/>
-    <rect x="-46" y="-46" width="92" height="92" rx="22" fill="#e54d5e"/>
-    <text x="0" y="13" text-anchor="middle" font-size="36" font-weight="800" fill="#ffffff">31</text>
-  </g>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 300" width="960" height="600" font-family="'Pretendard', sans-serif">
+  <rect width="480" height="300" fill="#f4f5f7"/>
+  <rect x="86" y="102" width="92" height="92" rx="18" fill="#dcfce7" stroke="#166534" stroke-width="2.5"/>
+  <text x="132" y="160" text-anchor="middle" font-size="36" font-weight="800" fill="#166534">29</text>
+  <rect x="194" y="102" width="92" height="92" rx="18" fill="#dbeafe" stroke="#1e40af" stroke-width="2.5"/>
+  <text x="240" y="160" text-anchor="middle" font-size="36" font-weight="800" fill="#1e40af">30</text>
+  <rect x="302" y="102" width="92" height="92" rx="18" fill="#d9383c" stroke="#991b1b" stroke-width="2.5"/>
+  <text x="348" y="160" text-anchor="middle" font-size="36" font-weight="800" fill="#ffffff">31</text>
 </svg>

@@ -1,18 +1,9 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 300" width="960" height="600" font-family="'Pretendard', 'Noto Sans KR', sans-serif">
-  <rect width="480" height="300" fill="#eff4fb"/>
-  <!-- Left speech pill -->
-  <g transform="translate(136 146) rotate(-4)">
-    <rect x="-74" y="-38" width="148" height="72" rx="22" fill="rgba(30,50,90,0.08)" transform="translate(2 5)"/>
-    <rect x="-74" y="-38" width="148" height="72" rx="22" fill="#ffffff" stroke="#d5e0ee" stroke-width="2"/>
-    <text x="0" y="9" text-anchor="middle" font-size="30" font-weight="800" fill="#1e293b">사과</text>
-  </g>
-  <!-- Friendly arrow -->
-  <path d="M 222 148 L 254 148" stroke="#64748b" stroke-width="4.5" stroke-linecap="round"/>
-  <polyline points="244,138 256,148 244,158" fill="none" stroke="#64748b" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>
-  <!-- Right highlighted speech pill -->
-  <g transform="translate(344 150) rotate(4)">
-    <rect x="-74" y="-38" width="148" height="72" rx="22" fill="rgba(27,100,218,0.16)" transform="translate(2 5)"/>
-    <rect x="-74" y="-38" width="148" height="72" rx="22" fill="#2563eb"/>
-    <text x="0" y="9" text-anchor="middle" font-size="30" font-weight="800" fill="#ffffff">과일</text>
-  </g>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 300" width="960" height="600" font-family="'Pretendard', sans-serif">
+  <rect width="480" height="300" fill="#f4f5f7"/>
+  <rect x="40" y="96" width="400" height="108" rx="20" fill="#ffffff" stroke="#d1d6db" stroke-width="2"/>
+  <rect x="66" y="122" width="142" height="56" rx="28" fill="#e6f4ee" stroke="#00875a" stroke-width="2.5"/>
+  <text x="137" y="159" text-anchor="middle" font-size="26" font-weight="800" fill="#006644">사과</text>
+  <path d="M 222 150 L 254 150 M 244 140 L 256 150 L 244 160" fill="none" stroke="#6b7684" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+  <rect x="272" y="122" width="142" height="56" rx="28" fill="#eff6ff" stroke="#2563eb" stroke-width="2.5"/>
+  <text x="343" y="159" text-anchor="middle" font-size="26" font-weight="800" fill="#2563eb">과일</text>
 </svg>
