@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 300" width="960" height="600" shape-rendering="geometricPrecision" font-family="Pretendard, 'Malgun Gothic', -apple-system, sans-serif">
+    <rect width="480" height="300" fill="#243040"/>
+    <g transform="translate(114 78) rotate(-13)">
+      <rect width="98" height="148" rx="14" fill="#ef4444" stroke="#ffffff" stroke-width="5"/>
+      <ellipse cx="49" cy="74" rx="33" ry="50" transform="rotate(-18 49 74)" fill="#ffffff"/>
+      <text x="49" y="90" text-anchor="middle" font-size="48" font-weight="800" fill="#ef4444">7</text>
+    </g>
+    <g transform="translate(192 64) rotate(0)">
+      <rect width="98" height="148" rx="14" fill="#2563eb" stroke="#ffffff" stroke-width="5"/>
+      <ellipse cx="49" cy="74" rx="33" ry="50" transform="rotate(-18 49 74)" fill="#ffffff"/>
+      <text x="49" y="88" text-anchor="middle" font-size="38" font-weight="800" fill="#2563eb">+2</text>
+    </g>
+    <g transform="translate(274 82) rotate(13)">
+      <rect width="98" height="148" rx="14" fill="#10b981" stroke="#ffffff" stroke-width="5"/>
+      <ellipse cx="49" cy="74" rx="33" ry="50" transform="rotate(-18 49 74)" fill="#ffffff"/>
+      <text x="49" y="90" text-anchor="middle" font-size="44" font-weight="800" fill="#059669">↺</text>
+    </g>
+  </svg>

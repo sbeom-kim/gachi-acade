@@ -33,7 +33,7 @@
       "victory": "승리!",
       "defeat": "패배",
       "draw": "무승부",
-      "connecting": "연결 중..."
+      "connecting": "연결하고 있어요..."
     },
     "filter": {
       "all": "전체",
@@ -48,22 +48,23 @@
     }
   },
   "nav": {
-    "shop": "상점 열기",
-    "friends": "친구 목록",
-    "settings": "환경 설정",
+    "lobby": "로비",
+    "shop": "상점",
+    "friends": "친구",
+    "settings": "설정",
     "chat": "채팅",
-    "games": "게임 목록"
+    "games": "게임"
   },
   "lobby": {
-    "roomsTitle": "방 목록",
+    "roomsTitle": "열린 방",
     "createRoom": "방 만들기",
     "joinRoom": "방 참가",
-    "joinWithCode": "방 코드로 참가",
-    "noRooms": "현재 열린 방이 없습니다",
-    "noRoomsDesc": "현재 열려있는 공개방이 없습니다.\n새로운 방을 직접 만들어 보세요!",
+    "joinWithCode": "코드 입장",
+    "noRooms": "열린 방이 없어요.",
+    "noRoomsDesc": "열린 공개방이 없어요.\n새로운 방을 만들어 보세요.",
     "onlinePlayers": "접속 중인 플레이어 ({count}명)",
-    "chatPlaceholder": "메시지 입력 (최대 80자)...",
-    "chatWelcome": "로비 전체 채팅방입니다. 자유롭게 대화해보세요!",
+    "chatPlaceholder": "메시지 입력",
+    "chatWelcome": "첫 메시지를 남겨보세요.",
     "refreshList": "목록 새로고침",
     "refreshPlayers": "접속자 새로고침"
   },

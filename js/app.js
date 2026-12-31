@@ -5,8 +5,13 @@
 (() => {
   'use strict';
 
+  const _bridge = (typeof window !== 'undefined' && window.UIBridge) ? window.UIBridge : null;
+  if (typeof window !== 'undefined' && window.ViewportMode && typeof window.ViewportMode.init === 'function') {
+    window.ViewportMode.init({ manageTheme: false });
+  }
+
   /* ── 동적 지연 로더 (초기 진입 로딩 속도 최적화) ── */
-  const GAMES_CSS_URL = 'css/games.css?v=3.13.0';
+  const GAMES_CSS_URL = 'css/games.css?v=5.0.0';
   const CHESS_JS_DEP = {
     src: 'https://cdnjs.cloudflare.com/ajax/libs/chess.js/0.10.3/chess.min.js',
     integrity: 'sha384-aH7F59TKSh8OEAivbclch9UUnWn/Uy8AQlYYKzpVaQkAp8W6IF2VocW/knEeRwT0',
@@ -380,6 +385,7 @@
       id: 'default',
       name: '기본',
       themeClass: 'default',
+      tone: 'auto',
       price: 0,
       icon: 'fa-solid fa-id-badge',
       isDefault: true
@@ -388,6 +394,7 @@
       id: 'sunset',
       name: '선셋',
       themeClass: 'pcard-theme-sunset',
+      tone: 'dark',
       price: 500,
       icon: 'fa-solid fa-sun'
     },
@@ -395,6 +402,7 @@
       id: 'ocean',
       name: '오션',
       themeClass: 'pcard-theme-ocean',
+      tone: 'dark',
       price: 500,
       icon: 'fa-solid fa-water'
     },
@@ -402,6 +410,7 @@
       id: 'emerald',
       name: '민트',
       themeClass: 'pcard-theme-emerald',
+      tone: 'dark',
       price: 500,
       icon: 'fa-solid fa-leaf'
     },
@@ -409,6 +418,7 @@
       id: 'midnight',
       name: '퍼플',
       themeClass: 'pcard-theme-midnight',
+      tone: 'dark',
       price: 500,
       icon: 'fa-solid fa-moon'
     },
@@ -416,6 +426,7 @@
       id: 'sakura',
       name: '핑크',
       themeClass: 'pcard-theme-sakura',
+      tone: 'dark',
       price: 500,
       icon: 'fa-solid fa-fan'
     },
@@ -423,6 +434,7 @@
       id: 'carbon',
       name: '카본',
       themeClass: 'pcard-theme-carbon',
+      tone: 'dark',
       price: 700,
       icon: 'fa-solid fa-chess-board'
     },
@@ -430,6 +442,7 @@
       id: 'retro-pixel',
       name: '픽셀 도트',
       themeClass: 'pcard-theme-retro-pixel',
+      tone: 'dark',
       price: 700,
       icon: 'fa-solid fa-gamepad'
     },
@@ -437,6 +450,7 @@
       id: 'galaxy',
       name: '은하수',
       themeClass: 'pcard-theme-galaxy',
+      tone: 'dark',
       price: 700,
       icon: 'fa-solid fa-meteor'
     },
@@ -444,6 +458,7 @@
       id: 'hologram',
       name: '프리즘',
       themeClass: 'pcard-theme-hologram',
+      tone: 'dark',
       price: 1000,
       icon: 'fa-solid fa-wand-magic-sparkles'
     },
@@ -451,6 +466,7 @@
       id: 'royal-gold',
       name: '골드',
       themeClass: 'pcard-theme-royal-gold',
+      tone: 'light',
       price: 1000,
       icon: 'fa-solid fa-crown'
     },
@@ -458,6 +474,7 @@
       id: 'matrix',
       name: '매트릭스',
       themeClass: 'pcard-theme-matrix',
+      tone: 'dark',
       price: 1000,
       icon: 'fa-solid fa-terminal'
     },
@@ -465,6 +482,7 @@
       id: 'aurora',
       name: '오로라',
       themeClass: 'pcard-theme-aurora',
+      tone: 'dark',
       price: 1200,
       icon: 'fa-solid fa-wind'
     },
@@ -472,6 +490,7 @@
       id: 'space',
       name: '스페이스',
       themeClass: 'pcard-theme-space',
+      tone: 'dark',
       price: 1200,
       icon: 'fa-solid fa-globe'
     },
@@ -479,6 +498,7 @@
       id: 'arcade-neon',
       name: '아케이드',
       themeClass: 'pcard-theme-arcade-neon',
+      tone: 'dark',
       price: 1500,
       icon: 'fa-solid fa-gamepad'
     },
@@ -486,6 +506,7 @@
       id: 'rainbow',
       name: '무지개',
       themeClass: 'pcard-theme-rainbow',
+      tone: 'light',
       price: 1500,
       icon: 'fa-solid fa-rainbow'
     },
@@ -493,6 +514,7 @@
       id: 'cloud-sky',
       name: '구름 하늘',
       themeClass: 'pcard-theme-cloud-sky',
+      tone: 'light',
       price: 700,
       icon: 'fa-solid fa-cloud'
     },
@@ -500,6 +522,7 @@
       id: 'black-stripe',
       name: '검정 줄무늬',
       themeClass: 'pcard-theme-black-stripe',
+      tone: 'dark',
       price: 700,
       icon: 'fa-solid fa-grip-lines'
     },
@@ -507,6 +530,7 @@
       id: 'check-gingham',
       name: '피크닉 체크',
       themeClass: 'pcard-theme-check-gingham',
+      tone: 'light',
       price: 800,
       icon: 'fa-solid fa-table-cells'
     },
@@ -514,6 +538,7 @@
       id: 'polka-mint',
       name: '민트 도트',
       themeClass: 'pcard-theme-polka-mint',
+      tone: 'light',
       price: 600,
       icon: 'fa-solid fa-circle-dot'
     },
@@ -521,6 +546,7 @@
       id: 'butter-cream',
       name: '버터 체크',
       themeClass: 'pcard-theme-butter-cream',
+      tone: 'light',
       price: 700,
       icon: 'fa-solid fa-lemon'
     },
@@ -528,6 +554,7 @@
       id: 'peach-cloud',
       name: '노을 구름',
       themeClass: 'pcard-theme-peach-cloud',
+      tone: 'light',
       price: 900,
       icon: 'fa-solid fa-cloud-sun'
     },
@@ -535,6 +562,7 @@
       id: 'night-stars',
       name: '별밤 구름',
       themeClass: 'pcard-theme-night-stars',
+      tone: 'dark',
       price: 1000,
       icon: 'fa-solid fa-cloud-moon'
     },
@@ -542,6 +570,7 @@
       id: 'wave-marine',
       name: '마린 웨이브',
       themeClass: 'pcard-theme-wave-marine',
+      tone: 'dark',
       price: 800,
       icon: 'fa-solid fa-water'
     },
@@ -549,6 +578,7 @@
       id: 'confetti-party',
       name: '파티 컨페티',
       themeClass: 'pcard-theme-confetti-party',
+      tone: 'light',
       price: 1200,
       icon: 'fa-solid fa-gifts'
     },
@@ -556,6 +586,7 @@
       id: 'cherry-berry',
       name: '체리 도트',
       themeClass: 'pcard-theme-cherry-berry',
+      tone: 'light',
       price: 1000,
       icon: 'fa-solid fa-heart'
     }
@@ -861,7 +892,7 @@
   const _VALID_VICTORY_EFFECT_ID_SET = new Set(
     ['default', ...SHOP_VICTORY_EFFECTS.map(v => v && v.id).filter(Boolean)]
   );
-  const _VALID_TWEMOJI_SRC_RE = /^https:\/\/cdn\.jsdelivr\.net\/gh\/twitter\/twemoji@14\.0\.2\/assets\/svg\/(1f602|1f621|1f62e|1f389)\.svg$/i;
+  const _VALID_TWEMOJI_SRC_RE = /^(assets\/emoji\/(1f602|1f621|1f62e|1f389)\.svg|https:\/\/cdn\.jsdelivr\.net\/gh\/twitter\/twemoji@14\.0\.2\/assets\/svg\/(1f602|1f621|1f62e|1f389)\.svg)$/i;
 
   function _sanitizeHexColor(val, fallback = '#38a169') {
     const s = String(val || '').trim();
@@ -1030,6 +1061,11 @@
 
   let currentRoomCode = '';
   let selectedGameKey = 'gomoku';
+  window.__GA_setPendingGame = (g) => {
+    if (g && GAMES && GAMES[g]) {
+      selectedGameKey = g;
+    }
+  };
   let currentGameModule = null;
 
   // 방 설정 옵션 상태
@@ -1200,6 +1236,8 @@
     } else {
       _stopRoomTipRotation();
     }
+
+    if (_bridge) _bridge.emit('screen:changed', { screen: name });
   }
 
   /* ── 로딩 오버레이 & 토스트 & 접속 진단/재시도 제어 ── */
@@ -1388,7 +1426,7 @@
     if (!bannerEl) return;
 
     bannerEl.classList.remove('hidden', 'is-notice', 'notice-info', 'notice-success', 'notice-warn', 'notice-error');
-    bannerEl.style.display = 'flex';
+    bannerEl.style.display = '';
     bannerEl.style.visibility = 'visible';
     bannerEl.style.opacity = '1';
 
@@ -1405,7 +1443,8 @@
         if (titleEl) titleEl.textContent = selGameObj.title;
         if (tagEl) {
           tagEl.textContent = is2P ? '2인' : (selGameObj.maxPlayers ? `2~${selGameObj.maxPlayers}인` : '다인원');
-          tagEl.className = `rsgb-tag ${is2P ? 'tag-2p' : 'tag-multi'}`;
+          tagEl.className = `sgc-tag ${is2P ? 'tag-2p' : 'tag-multi'}`;
+          tagEl.classList.remove('hidden');
         }
         if (descEl) descEl.textContent = (tooltipMeta && tooltipMeta.desc) || selGameObj.desc || '';
       } catch (e) {
@@ -1436,7 +1475,7 @@
 
     bannerEl.classList.remove('hidden', 'notice-info', 'notice-success', 'notice-warn', 'notice-error');
     bannerEl.classList.add('is-notice', `notice-${safeType}`);
-    bannerEl.style.display = 'flex';
+    bannerEl.style.display = '';
     bannerEl.style.visibility = 'visible';
     bannerEl.style.opacity = '1';
 
@@ -1449,7 +1488,7 @@
     if (titleEl) titleEl.textContent = msg;
     if (tagEl) {
       tagEl.textContent = '';
-      tagEl.className = 'rsgb-tag';
+      tagEl.className = 'sgc-tag hidden';
     }
     if (descEl) descEl.textContent = '잠시 후 선택된 게임 정보로 돌아갑니다.';
 
@@ -1479,6 +1518,7 @@
     el.className = 'toast ' + type;
     clearTimeout(_toastTimer);
     _toastTimer = setTimeout(() => el.classList.add('hidden'), 3000);
+    if (_bridge) _bridge.emit('ui:toast', { message: translated, tone: type || 'info', durationMs: 3000 });
   }
 
   /* ── 인게임 좌측 미니 알림 ── */
@@ -1500,206 +1540,110 @@
     }, 3800);
   }
 
-  /* ── 화면 테마 (다크/라이트 모드) 시스템 ── */
-  let currentTheme = localStorage.getItem('kr_arcade_theme') || 'light';
-
-  /* ── 🎨 포인트 색상 (액센트 테마) 시스템 ── */
-  const ACCENT_PRESETS = {
-    classic: {
-      name: '클래식 에메랄드',
-      color: '#10b981',
-      light: {
-        '--green': '#10b981',
-        '--green-hover': '#059669',
-        '--green-deep': '#047857',
-        '--green-tint': '#dcfce7',
-        '--green-tint-hi': '#bbf7d0',
-        '--green-border': 'var(--border-ink)',
-        '--shadow-green': 'var(--shadow-ink-sm)',
-      },
-      dark: {
-        '--green': '#10b981',
-        '--green-hover': '#34d399',
-        '--green-deep': '#6ee7b7',
-        '--green-tint': '#133a2c',
-        '--green-tint-hi': '#194d3b',
-        '--green-border': 'var(--border-ink)',
-        '--shadow-green': 'var(--shadow-ink-sm)',
-      }
-    },
-    apple: {
-      name: '애플 연두',
-      color: '#83c774',
-      light: {
-        '--green': '#83c774',
-        '--green-hover': '#72b863',
-        '--green-deep': '#509941',
-        '--green-tint': '#ecfccb',
-        '--green-tint-hi': '#d9f99d',
-        '--green-border': 'var(--border-ink)',
-        '--shadow-green': 'var(--shadow-ink-sm)',
-      },
-      dark: {
-        '--green': '#83c774',
-        '--green-hover': '#9ae08c',
-        '--green-deep': '#a5e897',
-        '--green-tint': '#213a1c',
-        '--green-tint-hi': '#2c4d25',
-        '--green-border': 'var(--border-ink)',
-        '--shadow-green': 'var(--shadow-ink-sm)',
-      }
-    },
-    blue: {
-      name: '오션 블루',
-      color: '#2563eb',
-      light: {
-        '--green': '#2563eb',
-        '--green-hover': '#1d4ed8',
-        '--green-deep': '#1e40af',
-        '--green-tint': '#dbeafe',
-        '--green-tint-hi': '#bfdbfe',
-        '--green-border': 'var(--border-ink)',
-        '--shadow-green': 'var(--shadow-ink-sm)',
-      },
-      dark: {
-        '--green': '#3b82f6',
-        '--green-hover': '#60a5fa',
-        '--green-deep': '#93c5fd',
-        '--green-tint': '#1a2f52',
-        '--green-tint-hi': '#233f6e',
-        '--green-border': 'var(--border-ink)',
-        '--shadow-green': 'var(--shadow-ink-sm)',
-      }
-    },
-    purple: {
-      name: '네온 바이올렛',
-      color: '#8b5cf6',
-      light: {
-        '--green': '#8b5cf6',
-        '--green-hover': '#7c3aed',
-        '--green-deep': '#6d28d9',
-        '--green-tint': '#ede9fe',
-        '--green-tint-hi': '#ddd6fe',
-        '--green-border': 'var(--border-ink)',
-        '--shadow-green': 'var(--shadow-ink-sm)',
-      },
-      dark: {
-        '--green': '#a78bfa',
-        '--green-hover': '#c4b5fd',
-        '--green-deep': '#ddd6fe',
-        '--green-tint': '#2e214d',
-        '--green-tint-hi': '#3d2c66',
-        '--green-border': 'var(--border-ink)',
-        '--shadow-green': 'var(--shadow-ink-sm)',
-      }
-    },
-    rose: {
-      name: '코랄 로즈',
-      color: '#f43f5e',
-      light: {
-        '--green': '#f43f5e',
-        '--green-hover': '#e11d48',
-        '--green-deep': '#be123c',
-        '--green-tint': '#ffe4e6',
-        '--green-tint-hi': '#fecdd3',
-        '--green-border': 'var(--border-ink)',
-        '--shadow-green': 'var(--shadow-ink-sm)',
-      },
-      dark: {
-        '--green': '#fb7185',
-        '--green-hover': '#fda4af',
-        '--green-deep': '#fecdd3',
-        '--green-tint': '#4a1d28',
-        '--green-tint-hi': '#612634',
-        '--green-border': 'var(--border-ink)',
-        '--shadow-green': 'var(--shadow-ink-sm)',
-      }
-    },
-    amber: {
-      name: '선셋 오렌지',
-      color: '#f59e0b',
-      light: {
-        '--green': '#f59e0b',
-        '--green-hover': '#d97706',
-        '--green-deep': '#b45309',
-        '--green-tint': '#fef3c7',
-        '--green-tint-hi': '#fde68a',
-        '--green-border': 'var(--border-ink)',
-        '--shadow-green': 'var(--shadow-ink-sm)',
-      },
-      dark: {
-        '--green': '#fbbf24',
-        '--green-hover': '#fcd34d',
-        '--green-deep': '#fef08a',
-        '--green-tint': '#423110',
-        '--green-tint-hi': '#594216',
-        '--green-border': 'var(--border-ink)',
-        '--shadow-green': 'var(--shadow-ink-sm)',
-      }
+  /* ── 화면 테마 (라이트 / 다크 / 시스템) 시스템 ── */
+  function _normalizeThemePref(raw) {
+    if (typeof window !== 'undefined' && window.ViewportMode && typeof window.ViewportMode.normalizeThemePref === 'function') {
+      return window.ViewportMode.normalizeThemePref(raw);
     }
+    const key = String(raw || '').trim().toLowerCase();
+    return (key === 'light' || key === 'dark' || key === 'system') ? key : 'system';
+  }
+
+  function _resolveEffectiveTheme(pref) {
+    const prefersDark = (typeof window !== 'undefined' && typeof window.matchMedia === 'function')
+      ? window.matchMedia('(prefers-color-scheme: dark)').matches
+      : false;
+    if (typeof window !== 'undefined' && window.ViewportMode && typeof window.ViewportMode.resolveTheme === 'function') {
+      return window.ViewportMode.resolveTheme(pref, prefersDark);
+    }
+    const safe = _normalizeThemePref(pref);
+    return safe === 'system' ? (prefersDark ? 'dark' : 'light') : safe;
+  }
+
+  let currentTheme = _normalizeThemePref(localStorage.getItem('kr_arcade_theme') || 'system');
+
+  /* ── 포인트 색상 (5종 정제 액센트 — tokens.css 단일 소스 연동) ── */
+  const ACCENT_PRESETS = {
+    emerald: { name: '에메랄드' },
+    blue:    { name: '코발트 블루' },
+    indigo:  { name: '딥 인디고' },
+    coral:   { name: '코랄' },
+    amber:   { name: '앰버' }
   };
 
-  let currentAccentColor = localStorage.getItem('kr_arcade_accent') || 'classic';
+  function _normalizeAccentKey(raw) {
+    if (typeof window !== 'undefined' && window.ViewportMode && typeof window.ViewportMode.normalizeAccent === 'function') {
+      return window.ViewportMode.normalizeAccent(raw);
+    }
+    const legacy = { classic: 'emerald', apple: 'emerald', purple: 'indigo', rose: 'coral' };
+    const k = String(raw || '').trim().toLowerCase();
+    return ACCENT_PRESETS[legacy[k] || k] ? (legacy[k] || k) : 'emerald';
+  }
+
+  let currentAccentColor = _normalizeAccentKey(localStorage.getItem('kr_arcade_accent') || 'emerald');
 
   function _applyAccentColor(accentKey) {
-    if (!ACCENT_PRESETS[accentKey]) accentKey = 'classic';
-    currentAccentColor = accentKey;
-    localStorage.setItem('kr_arcade_accent', accentKey);
-    document.documentElement.setAttribute('data-accent', accentKey);
+    const safeKey = _normalizeAccentKey(accentKey);
+    currentAccentColor = safeKey;
+    localStorage.setItem('kr_arcade_accent', safeKey);
+    document.documentElement.setAttribute('data-accent', safeKey);
+    document.documentElement.setAttribute('data-accent-v5', safeKey);
 
-    const preset = ACCENT_PRESETS[accentKey];
-    const mode = (currentTheme === 'dark') ? 'dark' : 'light';
-    const vars = preset[mode];
+    // Clear legacy inline variable overrides so css/tokens.css stays single source of truth
+    ['--green', '--green-hover', '--green-deep', '--green-tint', '--green-tint-hi', '--green-border', '--shadow-green'].forEach(prop => {
+      document.documentElement.style.removeProperty(prop);
+    });
 
-    for (const [key, val] of Object.entries(vars)) {
-      document.documentElement.style.setProperty(key, val);
-    }
-
+    const preset = ACCENT_PRESETS[safeKey] || ACCENT_PRESETS.emerald;
     const nameEl = $('accent-color-name');
     if (nameEl) {
       nameEl.textContent = preset.name;
-      nameEl.style.color = vars['--green'];
+      nameEl.style.color = '';
     }
 
     const paletteEl = $('accent-color-palette');
     if (paletteEl) {
       paletteEl.querySelectorAll('.accent-chip').forEach(btn => {
-        btn.classList.toggle('active', btn.getAttribute('data-accent') === accentKey);
+        const isActive = btn.getAttribute('data-accent') === safeKey;
+        btn.classList.toggle('active', isActive);
+        btn.setAttribute('aria-pressed', isActive ? 'true' : 'false');
       });
     }
   }
 
   function _applyTheme(theme) {
-    currentTheme = theme;
-    localStorage.setItem('kr_arcade_theme', theme);
-    if (theme === 'dark') {
+    currentTheme = _normalizeThemePref(theme);
+    localStorage.setItem('kr_arcade_theme', currentTheme);
+    const effective = _resolveEffectiveTheme(currentTheme);
+
+    document.documentElement.setAttribute('data-theme-pref', currentTheme);
+    if (effective === 'dark') {
       document.documentElement.setAttribute('data-theme', 'dark');
-      document.body.setAttribute('data-theme', 'dark');
     } else {
       document.documentElement.removeAttribute('data-theme');
-      document.body.removeAttribute('data-theme');
     }
+    document.body.removeAttribute('data-theme');
 
     _applyAccentColor(currentAccentColor);
 
-    const targetColor = theme === 'dark' ? '#151821' : '#f6f4ec';
+    const targetColor = effective === 'dark' ? '#111317' : '#f4f5f7';
     document.querySelectorAll('meta[name="theme-color"]').forEach(el => {
       el.setAttribute('content', targetColor);
     });
     const msNavColor = document.querySelector('meta[name="msapplication-navbutton-color"]');
     if (msNavColor) msNavColor.setAttribute('content', targetColor);
 
-    const btnLight = $('btn-theme-light');
-    const btnDark = $('btn-theme-dark');
-    if (btnLight && btnDark) {
-      if (theme === 'dark') {
-        btnLight.classList.remove('active');
-        btnDark.classList.add('active');
-      } else {
-        btnLight.classList.add('active');
-        btnDark.classList.remove('active');
-      }
-    }
+    const themeButtons = [
+      { el: $('btn-theme-light'), key: 'light' },
+      { el: $('btn-theme-dark'), key: 'dark' },
+      { el: $('btn-theme-system'), key: 'system' }
+    ];
+    themeButtons.forEach(({ el, key }) => {
+      if (!el) return;
+      const isActive = currentTheme === key;
+      el.classList.toggle('active', isActive);
+      el.setAttribute('aria-pressed', isActive ? 'true' : 'false');
+    });
   }
 
   function _initAccentColors() {
@@ -1709,7 +1653,7 @@
       paletteEl.addEventListener('click', (e) => {
         const chip = e.target.closest('.accent-chip');
         if (!chip) return;
-        const accent = chip.getAttribute('data-accent');
+        const accent = _normalizeAccentKey(chip.getAttribute('data-accent'));
         if (accent && ACCENT_PRESETS[accent]) {
           _applyAccentColor(accent);
           if (typeof Sound !== 'undefined' && Sound.playPop) Sound.playPop();
@@ -1721,19 +1665,26 @@
   function _initTheme() {
     _applyTheme(currentTheme);
     _initAccentColors();
-    const btnLight = $('btn-theme-light');
-    const btnDark = $('btn-theme-dark');
-    if (btnLight) {
-      btnLight.addEventListener('click', () => {
-        _applyTheme('light');
+    [
+      { el: $('btn-theme-light'), key: 'light' },
+      { el: $('btn-theme-dark'), key: 'dark' },
+      { el: $('btn-theme-system'), key: 'system' }
+    ].forEach(({ el, key }) => {
+      if (!el) return;
+      el.addEventListener('click', () => {
+        _applyTheme(key);
         if (typeof Sound !== 'undefined' && Sound.playPop) Sound.playPop();
       });
-    }
-    if (btnDark) {
-      btnDark.addEventListener('click', () => {
-        _applyTheme('dark');
-        if (typeof Sound !== 'undefined' && Sound.playPop) Sound.playPop();
-      });
+    });
+
+    if (typeof window !== 'undefined' && typeof window.matchMedia === 'function') {
+      const darkMql = window.matchMedia('(prefers-color-scheme: dark)');
+      const onOsThemeChange = () => {
+        if (currentTheme === 'system') _applyTheme('system');
+      };
+      if (typeof darkMql.addEventListener === 'function') {
+        darkMql.addEventListener('change', onOsThemeChange);
+      }
     }
   }
 
@@ -1906,6 +1857,18 @@
   function _initLanguageTab() {
     if (typeof I18N === 'undefined') return;
 
+    const langSelect = $('select-app-lang');
+    if (langSelect && !langSelect.dataset.ready) {
+      langSelect.dataset.ready = '1';
+      const langs = I18N.getLanguages();
+      const cur = I18N.getCurrentLang();
+      langSelect.innerHTML = langs.map(l => `<option value="${l.code}"${l.code === cur ? ' selected' : ''}>${l.label}</option>`).join('');
+      langSelect.addEventListener('change', () => {
+        I18N.setLanguage(langSelect.value);
+        if (typeof Sound !== 'undefined' && Sound.playPop) Sound.playPop();
+      });
+    }
+
     const grid = $('lang-choice-grid');
     if (!grid) return;
 
@@ -2068,7 +2031,7 @@
     const resetBtn = $('btn-reset-settings');
     if (resetBtn) {
       resetBtn.addEventListener('click', () => {
-        showConfirmModal('환경 설정을 기본값으로 초기화하시겠습니까?', () => {
+        showConfirmModal('설정을 기본값으로 되돌릴까요?', () => {
           localStorage.removeItem('arcade_auto_ready');
           localStorage.removeItem('arcade_anim_enabled');
           localStorage.removeItem('arcade_shake_enabled');
@@ -2089,7 +2052,7 @@
 
           _applyGlobalSettings();
           _syncSettingsUI();
-          showToast('환경 설정이 기본값으로 초기화되었습니다.', 'success');
+          showToast('설정을 기본값으로 되돌렸어요.', 'success');
         });
       });
     }
@@ -2296,6 +2259,10 @@
         ? `최고 레벨 (Lv.${MAX_LEVEL} MAX)`
         : `Lv.${myLevel} 경험치: ${myExp.toLocaleString()} / ${reqExp.toLocaleString()} EXP (${pct}%)`;
     }
+    const homeExpText = $('home-user-exp-text');
+    if (homeExpText) {
+      homeExpText.textContent = isMax ? `Lv.${MAX_LEVEL} · MAX` : `Lv.${myLevel} · ${pct}%`;
+    }
 
     // 2. 프로필 편집 말풍선 팝업 레벨 뱃지
     const profileTag = $('profile-level-tag');
@@ -2449,6 +2416,27 @@
     _updateCoinsUI();
     _updateLevelUI();
     if (typeof _syncOnlinePresence === 'function') _syncOnlinePresence();
+
+    if (_bridge) {
+      const nextExp = (typeof _getRequiredExpForNextLevel === 'function') ? _getRequiredExpForNextLevel(myLevel) : 60;
+      _bridge.emit('profile:updated', {
+        nickname: myNickname || '익명',
+        level: myLevel || 1,
+        exp: myExp || 0,
+        expNext: nextExp,
+        coins: myCoins || 0,
+        avatarIcon: _normalizeAvatarIcon(myAvatarIcon) || 'ga-avatar ga-av-dog',
+        avatarColor: myAvatarColor || '#38a169',
+        nameColor: myNicknameColor || '',
+        profileCard: myProfileCard || 'default',
+        profileCardClass: _getProfileCardThemeClass(myProfileCard),
+        profileCardTone: _getProfileCardTone(myProfileCard),
+        levelTierClass: _getLevelTierClass(myLevel || 1),
+        avatarFrame: myAvatarFrame || 'default',
+        avatarFrameClass: _getAvatarFrameClass(myAvatarFrame),
+        victoryEffect: myVictoryEffect || 'default'
+      });
+    }
   }
 
   /* ═══════════════════════════════════════════════════════════════
@@ -2628,6 +2616,27 @@
     const balanceEl = $('shop-coin-balance');
     if (balanceEl) balanceEl.textContent = (myCoins || 0).toLocaleString();
 
+    if (_bridge) {
+      _bridge.emit('shop:updated', {
+        activeTab: _currentShopTab,
+        coins: myCoins || 0,
+        equipped: {
+          nicknameColor: myNicknameColor || '',
+          profileCard: myProfileCard || 'default',
+          chatBubble: myChatBubble || 'default',
+          avatarFrame: myAvatarFrame || 'default',
+          victoryEffect: myVictoryEffect || 'default'
+        },
+        owned: {
+          nickname: myPurchasedNameColors.slice(),
+          profile_card: myPurchasedProfileCards.slice(),
+          chat_bubble: myPurchasedChatBubbles.slice(),
+          avatar_frame: myPurchasedAvatarFrames.slice(),
+          victory_effect: myPurchasedVictoryEffects.slice()
+        }
+      });
+    }
+
     const allTabDefs = [
       { id: 'tab-shop-nickname',       key: 'nickname' },
       { id: 'tab-shop-profile-card',   key: 'profile_card' },
@@ -2658,17 +2667,16 @@
           actionBtnHtml = `<button type="button" class="btn-shop-action btn-buy ${canBuy ? '' : 'insufficient'}" data-shop-type="chat_bubble" data-item-id="${item.id}">구매</button>`;
         }
         return `
-          <div class="shop-item-card ${isEquipped ? 'is-equipped' : ''}">
+          <div class="shop-item-card ${isEquipped ? 'is-equipped' : ''}" data-shop-type="chat_bubble" data-item-id="${item.id}">
             <div class="shop-item-top">
               <span class="shop-item-name"><i class="${item.icon}"></i> ${_escapeHtml(item.name)}</span>
             </div>
             <div class="shop-bubble-preview">
               <div class="chat-bubble ${item.bubbleClass || ''}">안녕하세요!</div>
             </div>
-            <div class="shop-item-desc">${_escapeHtml(item.desc || '')}</div>
             <div class="shop-item-bottom">
               <span class="shop-price-tag">
-                ${item.isDefault ? '<span style="color:var(--t3);font-size:0.75rem;">기본 제공</span>' : `<i class="fa-solid fa-coins"></i> ${item.price} 코인`}
+                ${item.isDefault ? '<span class="shop-free-label">기본 제공</span>' : `<i class="fa-solid fa-coins"></i> ${item.price} 코인`}
               </span>
               ${actionBtnHtml}
             </div>
@@ -2693,7 +2701,7 @@
           actionBtnHtml = `<button type="button" class="btn-shop-action btn-buy ${canBuy ? '' : 'insufficient'}" data-shop-type="avatar_frame" data-item-id="${item.id}">구매</button>`;
         }
         return `
-          <div class="shop-item-card ${isEquipped ? 'is-equipped' : ''}">
+          <div class="shop-item-card ${isEquipped ? 'is-equipped' : ''}" data-shop-type="avatar_frame" data-item-id="${item.id}">
             <div class="shop-item-top">
               <span class="shop-item-name"><i class="${item.icon}"></i> ${_escapeHtml(item.name)}</span>
             </div>
@@ -2702,10 +2710,9 @@
                 <i class="${_normalizeAvatarIcon(myAvatarIcon) || 'ga-avatar ga-av-dog'}"></i>
               </div>
             </div>
-            <div class="shop-item-desc">${_escapeHtml(item.desc || '')}</div>
             <div class="shop-item-bottom">
               <span class="shop-price-tag">
-                ${item.isDefault ? '<span style="color:var(--t3);font-size:0.75rem;">기본 제공</span>' : `<i class="fa-solid fa-coins"></i> ${item.price} 코인`}
+                ${item.isDefault ? '<span class="shop-free-label">기본 제공</span>' : `<i class="fa-solid fa-coins"></i> ${item.price} 코인`}
               </span>
               ${actionBtnHtml}
             </div>
@@ -2730,7 +2737,7 @@
           actionBtnHtml = `<button type="button" class="btn-shop-action btn-buy ${canBuy ? '' : 'insufficient'}" data-shop-type="victory_effect" data-item-id="${item.id}">구매</button>`;
         }
         return `
-          <div class="shop-item-card ${isEquipped ? 'is-equipped' : ''}">
+          <div class="shop-item-card ${isEquipped ? 'is-equipped' : ''}" data-shop-type="victory_effect" data-item-id="${item.id}">
             <div class="shop-item-top">
               <span class="shop-item-name"><i class="${item.icon}"></i> ${_escapeHtml(item.name)}</span>
               <button type="button" class="btn-fx-preview-test" data-effect="${item.effectKey}" title="연출 미리보기">
@@ -2740,10 +2747,9 @@
             <div class="shop-fx-preview">
               <i class="${item.icon}" style="font-size:2.2rem;opacity:0.85;"></i>
             </div>
-            <div class="shop-item-desc">${_escapeHtml(item.desc || '')}</div>
             <div class="shop-item-bottom">
               <span class="shop-price-tag">
-                ${item.isDefault ? '<span style="color:var(--t3);font-size:0.75rem;">기본 제공</span>' : `<i class="fa-solid fa-coins"></i> ${item.price} 코인`}
+                ${item.isDefault ? '<span class="shop-free-label">기본 제공</span>' : `<i class="fa-solid fa-coins"></i> ${item.price} 코인`}
               </span>
               ${actionBtnHtml}
             </div>
@@ -2774,12 +2780,12 @@
         const themeClass = (item.themeClass && item.themeClass !== 'default') ? item.themeClass : '';
 
         return `
-          <div class="shop-item-card ${isEquipped ? 'is-equipped' : ''}">
+          <div class="shop-item-card ${isEquipped ? 'is-equipped' : ''}" data-shop-type="profile_card" data-item-id="${item.id}">
             <div class="shop-item-top">
               <span class="shop-item-name"><i class="${item.icon}"></i> ${item.name}</span>
             </div>
             <!-- 실시간 미니 프리뷰 -->
-            <div class="shop-card-preview ${themeClass}">
+            <div class="shop-card-preview ${themeClass}" data-card-tone="${_escapeHtml(item.tone || 'auto')}">
               <div class="shop-card-preview-avatar" style="background:${myAvatarColor || '#38a169'};">
                 <i class="${_normalizeAvatarIcon(myAvatarIcon) || 'ga-avatar ga-av-dog'}"></i>
               </div>
@@ -2789,7 +2795,7 @@
             </div>
             <div class="shop-item-bottom">
               <span class="shop-price-tag">
-                ${item.isDefault ? '<span style="color:var(--t3);font-size:0.75rem;">기본 제공</span>' : `<i class="fa-solid fa-coins"></i> ${item.price} 코인`}
+                ${item.isDefault ? '<span class="shop-free-label">기본 제공</span>' : `<i class="fa-solid fa-coins"></i> ${item.price} 코인`}
               </span>
               ${actionBtnHtml}
             </div>
@@ -2823,7 +2829,7 @@
       }
 
       return `
-        <div class="shop-item-card ${isEquipped ? 'is-equipped' : ''}">
+        <div class="shop-item-card ${isEquipped ? 'is-equipped' : ''}" data-shop-type="nickname" data-item-id="${item.id}">
           <div class="shop-item-top">
             <span class="shop-item-name"><i class="${item.icon}" style="color:${iconColor};"></i> ${item.name}</span>
             <span class="shop-color-preview-text ${isRainbow ? 'nickname-rainbow' : ''}" style="${previewStyle}">
@@ -2832,7 +2838,7 @@
           </div>
           <div class="shop-item-bottom">
             <span class="shop-price-tag">
-              ${item.isDefault ? '<span style="color:var(--t3);font-size:0.75rem;">무료</span>' : `<i class="fa-solid fa-coins"></i> ${item.price} 코인`}
+              ${item.isDefault ? '<span class="shop-free-label">무료</span>' : `<i class="fa-solid fa-coins"></i> ${item.price} 코인`}
             </span>
             ${actionBtnHtml}
           </div>
@@ -2843,7 +2849,7 @@
 
   function _handleBuyNicknameColor(item) {
     if (myCoins < item.price) {
-      showToast(`코인이 부족합니다! (필요: ${item.price} 코인 / 보유: ${myCoins} 코인)`, 'warn');
+      showToast(`${item.price - myCoins} 코인이 더 필요해요.`, 'warn');
       return;
     }
 
@@ -2945,6 +2951,12 @@
     if (typeof _syncOnlinePresence === 'function') _syncOnlinePresence();
   }
 
+  function _getProfileCardTone(cardThemeId) {
+    const safeId = _sanitizeProfileCard(cardThemeId);
+    const item = SHOP_PROFILE_CARDS.find(c => c.id === safeId);
+    return (item && item.tone) ? item.tone : 'auto';
+  }
+
   /* ── 🎴 프로필 카드 구매, 장착 및 테마 적용 ── */
   function _applyProfileCardTheme(element, cardThemeId) {
     if (!element) return;
@@ -2957,6 +2969,7 @@
     if (cls) {
       element.classList.add(cls);
     }
+    element.setAttribute('data-card-tone', _getProfileCardTone(cardThemeId));
   }
 
   /* ── 🖼️ 아바타 테두리 클래스 변환 및 테마 적용 ── */
@@ -3539,7 +3552,7 @@
 
   function _handleBuyProfileCard(item) {
     if (myCoins < item.price) {
-      showToast(`코인이 부족합니다! (필요: ${item.price} 코인 / 보유: ${myCoins} 코인)`, 'warn');
+      showToast(`${item.price - myCoins} 코인이 더 필요해요.`, 'warn');
       return;
     }
 
@@ -3657,7 +3670,7 @@
   /* ── 💬 말풍선 스킨 구매 / 착용 ── */
   function _handleBuyChatBubble(item) {
     if (myCoins < item.price) {
-      showToast(`코인이 부족합니다! (필요: ${item.price} 코인 / 보유: ${myCoins} 코인)`, 'warn');
+      showToast(`${item.price - myCoins} 코인이 더 필요해요.`, 'warn');
       return;
     }
     myCoins -= item.price;
@@ -3689,7 +3702,7 @@
   /* ── 🖼️ 아바타 테두리 구매 / 착용 ── */
   function _handleBuyAvatarFrame(item) {
     if (myCoins < item.price) {
-      showToast(`코인이 부족합니다! (필요: ${item.price} 코인 / 보유: ${myCoins} 코인)`, 'warn');
+      showToast(`${item.price - myCoins} 코인이 더 필요해요.`, 'warn');
       return;
     }
     myCoins -= item.price;
@@ -3721,7 +3734,7 @@
   /* ── 🎆 승리 세레머니 연출 구매 / 착용 ── */
   function _handleBuyVictoryEffect(item) {
     if (myCoins < item.price) {
-      showToast(`코인이 부족합니다! (필요: ${item.price} 코인 / 보유: ${myCoins} 코인)`, 'warn');
+      showToast(`${item.price - myCoins} 코인이 더 필요해요.`, 'warn');
       return;
     }
     myCoins -= item.price;
@@ -3826,9 +3839,9 @@
         const gTitle = gDef ? gDef.title : _selectedLobbyGameFilter;
         return `현재 열려있는 [${gTitle}] 방이 없습니다.<br>직접 방을 만들어 플레이어를 모집해 보세요!`;
       }
-      if (_currentLobbyTab === 'public') return '현재 열려있는 공개방이 없습니다.<br>새로운 방을 직접 만들어 보세요!';
-      if (_currentLobbyTab === 'private') return '현재 열려있는 비밀방이 없습니다.<br>비밀방을 직접 만들어 친구를 초대해 보세요!';
-      return '현재 열려있는 방이 없습니다.<br>새로운 방을 직접 만들어 보세요!';
+      if (_currentLobbyTab === 'public') return '열린 공개방이 없습니다.';
+      if (_currentLobbyTab === 'private') return '열린 비밀방이 없습니다.';
+      return '열린 방이 없어요.';
     };
 
     if (!roomsData || typeof roomsData !== 'object' || Object.keys(roomsData).length === 0) {
@@ -3839,6 +3852,7 @@
           <p>${getEmptyText()}</p>
         </div>
       `;
+      if (_bridge) _bridge.emit('rooms:updated', []);
       return;
     }
 
@@ -3869,15 +3883,12 @@
 
     if (roomEntries.length === 0) {
       listEl.classList.add('is-empty');
-      listEl.innerHTML = `
-        <div class="lobby-empty">
-          <i class="fa-regular fa-compass"></i>
-          <p>${getEmptyText()}</p>
-        </div>
-      `;
+      listEl.innerHTML = `<div class="lobby-empty"><span>${getEmptyText()}</span></div>`;
+      if (_bridge) _bridge.emit('rooms:updated', []);
       return;
     }
 
+    const _bridgeRooms = [];
     listEl.classList.remove('is-empty');
     listEl.innerHTML = '';
     roomEntries.forEach(([code, room]) => {
@@ -3901,29 +3912,49 @@
       const roomGameKey = room.game || room.selectedGame || 'gomoku';
       const gameDef = GAMES[roomGameKey];
       const gameTitle = gameDef ? gameDef.title : '오목';
+      const catalog = (typeof window !== 'undefined' && (window.GameCatalog || window.GameCovers)) || null;
+      const gMeta = catalog ? catalog.get(roomGameKey) : null;
+      const coverHtml = (catalog && gMeta)
+        ? `<div class="lrc-cover-strip" style="background:${_escapeHtml(gMeta.bg)};">${catalog.renderImg(gMeta.key)}</div>`
+        : '';
+      const cappedMaxDots = Math.min(8, Math.max(2, safeMaxP));
+      const cappedOnDots = Math.min(cappedMaxDots, Math.max(0, safePCount));
+      let seatDotsHtml = '<span class="seat-dots" aria-hidden="true">';
+      for (let di = 0; di < cappedMaxDots; di++) {
+        seatDotsHtml += `<span class="sdot ${di < cappedOnDots ? 'on' : ''}"></span>`;
+      }
+      seatDotsHtml += '</span>';
 
       const card = document.createElement('div');
       card.className = `lobby-room-card ${isPlaying ? 'is-playing' : (isFull ? 'is-full' : '')}`;
+      card.dataset.game = roomGameKey;
+      card.dataset.pcount = String(safePCount);
+      card.dataset.maxp = String(safeMaxP);
+      if (gMeta) {
+        card.style.setProperty('--room-accent', gMeta.accent);
+        card.style.setProperty('--room-bg', gMeta.bg);
+      }
       card.innerHTML = `
+        ${coverHtml}
         <div class="lrc-top">
           <div class="lrc-badge-group">
             <span class="lrc-code-badge"><i class="fa-solid fa-hashtag"></i> ${_escapeHtml(code)}</span>
-            <span class="lrc-game-badge" style="background:var(--sky-tint);color:var(--sky);border:1.5px solid var(--border-ink);font-size:0.75rem;padding:2px 8px;border-radius:6px;font-weight:800;"><i class="fa-solid fa-gamepad"></i> ${_escapeHtml(gameTitle)}</span>
-            ${isLock ? '<span class="lrc-lock-badge"><i class="fa-solid fa-lock"></i> 비밀방</span>' : ''}
+            <span class="lrc-game-badge">${_escapeHtml(gameTitle)}</span>
+            ${isLock ? '<span class="lrc-lock-badge"><i class="fa-solid fa-lock"></i> 비밀</span>' : ''}
             <span class="lrc-status-badge ${isPlaying ? 'playing' : (isFull ? 'full' : 'waiting')}">
-              ${isPlaying ? '<i class="fa-solid fa-gamepad"></i> 진행 중' : (isFull ? '<i class="fa-solid fa-user-lock"></i> 만원' : '<i class="fa-solid fa-door-open"></i> 대기 중')}
+              ${isPlaying ? '진행 중' : (isFull ? '만원' : '대기 중')}
             </span>
           </div>
-          <span class="lrc-count-badge"><i class="fa-solid fa-users"></i> ${safePCount}/${safeMaxP}명</span>
+          <span class="lrc-count-badge">${seatDotsHtml}<span>${safePCount}/${safeMaxP}</span></span>
         </div>
         <div class="lrc-row-bottom">
-          <div class="lrc-host-info ${hostCardThemeClass}">
+          <div class="lrc-host-info ${hostCardThemeClass}" data-card-tone="${_getProfileCardTone(room.hostProfileCard)}">
             <div class="user-avatar-wrap">
               <div class="lrc-host-avatar" style="background:${safeHostColor};"><i class="${safeHostIcon}"></i></div>
               <span class="user-level-badge sm ${hostTierClass}">${hostLevel}</span>
             </div>
             <div class="lrc-host-meta">
-              <strong class="lrc-host-name ${hostNameColor === 'rainbow' ? 'nickname-rainbow' : ''}" style="${hostNameColor && hostNameColor !== 'rainbow' ? `color:${hostNameColor} !important; font-weight:800;` : ''}">${_escapeHtml(_sanitizeNickname(room.hostName, '익명'))} <i class="fa-solid fa-crown" style="color:var(--yellow);font-size:0.75rem;"></i></strong>
+              <strong class="lrc-host-name ${hostNameColor === 'rainbow' ? 'nickname-rainbow' : ''}" style="${hostNameColor && hostNameColor !== 'rainbow' ? `color:${hostNameColor}; font-weight:800;` : ''}">${_escapeHtml(_sanitizeNickname(room.hostName, '익명'))} <i class="fa-solid fa-crown" style="color:var(--yellow);font-size:0.75rem;"></i></strong>
             </div>
           </div>
           <button type="button" class="btn ${isPlaying ? 'btn-danger is-playing-btn' : 'btn-primary'} btn-sm lrc-join-btn ${isFull ? 'disabled' : ''}">
@@ -3950,7 +3981,23 @@
       });
 
       listEl.appendChild(card);
+      _bridgeRooms.push({
+        code,
+        gameKey: roomGameKey,
+        status: isPlaying ? 'playing' : (isFull ? 'full' : 'waiting'),
+        isPrivate: isLock,
+        playerCount: safePCount,
+        maxPlayers: safeMaxP,
+        hostName: _sanitizeNickname(room.hostName, '익명'),
+        hostAvatarIcon: safeHostIcon,
+        hostAvatarColor: safeHostColor,
+        hostLevel,
+        hostNameColor,
+        hostProfileCard: hostCardTheme,
+        hostCardTone: _getProfileCardTone(hostCardTheme)
+      });
     });
+    if (_bridge) _bridge.emit('rooms:updated', _bridgeRooms);
   }
 
   // 로비 새로고침 버튼 애니메이션 & 쿨다운
@@ -4103,25 +4150,29 @@
       listWithMe.push({ ...myPayload, presenceKey: myPresenceKey });
     }
 
-    // 2. 접속자 목록 중복 제거 (presenceKey 또는 supabaseId 또는 id 기준)
+    // 2. 접속자 목록 중복 제거 (supabaseId 우선, 익명 동일 프로필/멀티탭은 1명으로 병합 — 내 탭 우선)
+    const _isMeUser = (u) => Boolean(
+      (myPresenceKey && u.presenceKey && u.presenceKey === myPresenceKey) ||
+      (mySupabaseId && u.supabaseId && u.supabaseId === mySupabaseId) ||
+      (!myPresenceKey && !mySupabaseId && u.name === myNickname)
+    );
+    const orderedForDedup = [...listWithMe].sort((a, b) => Number(_isMeUser(b)) - Number(_isMeUser(a)));
     const seen = new Set();
     const uniqueUsers = [];
-    for (const u of listWithMe) {
-      const key = u.presenceKey || (u.supabaseId ? 'sb_' + u.supabaseId : (u.id || u.name));
-      if (!seen.has(key)) {
-        seen.add(key);
+    for (const u of orderedForDedup) {
+      const identityKey = u.supabaseId
+        ? 'sb_' + u.supabaseId
+        : `${u.name || ''}|${u.avatarIcon || ''}|${u.avatarColor || ''}`;
+      if (!seen.has(identityKey)) {
+        seen.add(identityKey);
         uniqueUsers.push(u);
       }
     }
 
     // 3. '내 프로필'을 항상 최상단에 고정하고, 나머지 플레이어는 레벨 내림차순 정렬
     const list = uniqueUsers.sort((a, b) => {
-      const isMeA = (myPresenceKey && a.presenceKey === myPresenceKey) ||
-                    (mySupabaseId && a.supabaseId === mySupabaseId) ||
-                    (a.name === myNickname);
-      const isMeB = (myPresenceKey && b.presenceKey === myPresenceKey) ||
-                    (mySupabaseId && b.supabaseId === mySupabaseId) ||
-                    (b.name === myNickname);
+      const isMeA = _isMeUser(a);
+      const isMeB = _isMeUser(b);
       if (isMeA && !isMeB) return -1;
       if (!isMeA && isMeB) return 1;
 
@@ -4135,9 +4186,7 @@
     if (topbarCount) topbarCount.textContent = `접속 중 ${list.length}명`;
 
     listEl.innerHTML = list.map((user, idx) => {
-      const isMe = (myPresenceKey && user.presenceKey === myPresenceKey) ||
-                   (mySupabaseId && user.supabaseId === mySupabaseId) ||
-                   (user.name === myNickname);
+      const isMe = _isMeUser(user);
 
       // 내 자신은 항상 실시간 로컬 최신 프로필로 렌더링 (새로고침 시 과거 잔여 데이터 노출 방지)
       const uname = _sanitizeNickname(isMe ? myNickname : user.name, '플레이어');
@@ -4160,8 +4209,9 @@
         winRateStr = `${plays}전 ${wins}승 (${rate}%)`;
       }
 
+      const cardTone = _getProfileCardTone(ucard);
       return `
-        <div class="online-user-item ${cardThemeClass} ${isMe ? 'is-me' : ''}" data-idx="${idx}" title="${_escapeHtml(uname)}님의 전적 보기">
+        <div class="online-user-item ${cardThemeClass} ${isMe ? 'is-me' : ''}" data-card-tone="${cardTone}" data-idx="${idx}" title="${_escapeHtml(uname)}님의 전적 보기">
           <div class="user-avatar-wrap">
             <div class="user-avatar sm ${frameClass}" style="background: ${ucolor};">
               <i class="${uicon}"></i>
@@ -4169,7 +4219,7 @@
             <span class="user-level-badge ${tierClass}">${ulevel}</span>
           </div>
           <div class="online-user-info">
-            <span class="online-user-name ${unameColor === 'rainbow' ? 'nickname-rainbow' : ''}" style="${unameColor && unameColor !== 'rainbow' ? `color:${unameColor} !important; font-weight:800;` : ''}">
+            <span class="online-user-name ${unameColor === 'rainbow' ? 'nickname-rainbow' : ''}" style="${unameColor && unameColor !== 'rainbow' ? `color:${unameColor}; font-weight:800;` : ''}">
               ${_escapeHtml(uname)}
             </span>
             <span class="online-user-sub">${_escapeHtml(winRateStr)}</span>
@@ -4202,6 +4252,32 @@
 
     if (typeof _updateFriendsBadge === 'function') {
       _updateFriendsBadge();
+    }
+    if (_bridge) {
+      _bridge.emit('users:updated', list.map((user) => {
+        const isMe = _isMeUser(user);
+        const ucard = _sanitizeProfileCard(isMe ? myProfileCard : user.profileCard);
+        const statsObj = isMe ? _getMyStats() : _sanitizeStatsObject(user.stats);
+        let statsSummary = '전적 없음';
+        if (statsObj && statsObj.total && typeof statsObj.total.plays === 'number' && statsObj.total.plays > 0) {
+          const plays = statsObj.total.plays;
+          const wins = statsObj.total.wins || 0;
+          statsSummary = `${plays}전 ${wins}승 (${Math.round((wins / plays) * 100)}%)`;
+        }
+        return {
+          key: user.presenceKey || user.supabaseId || '',
+          name: _sanitizeNickname(isMe ? myNickname : user.name, '플레이어'),
+          level: _sanitizeLevel(isMe ? myLevel : user.level),
+          avatarIcon: _sanitizeAvatarIcon(isMe ? myAvatarIcon : user.avatarIcon, 'ga-avatar ga-av-dog'),
+          avatarColor: _sanitizeHexColor(isMe ? myAvatarColor : user.avatarColor, '#38a169'),
+          nameColor: _sanitizeNameColor(isMe ? myNicknameColor : user.nameColor),
+          profileCard: ucard,
+          cardTone: _getProfileCardTone(ucard),
+          avatarFrame: _sanitizeAvatarFrame(isMe ? myAvatarFrame : user.avatarFrame),
+          statsSummary,
+          isMe
+        };
+      }));
     }
     const modalFriends = $('modal-friends');
     if (modalFriends && !modalFriends.classList.contains('hidden') && typeof _renderFriendsModalContent === 'function') {
@@ -4329,6 +4405,13 @@
       } else {
         tabBadge.classList.add('hidden');
       }
+    }
+    if (_bridge) {
+      _bridge.emit('friends:updated', {
+        friends: _friendsList.slice(),
+        requests: _receivedFriendRequests.slice(),
+        onlineCount
+      });
     }
   }
 
@@ -5148,13 +5231,9 @@
     // 모바일에서 채팅창이 닫혀 있을 때 새 메시지 뱃지 표시
     if (window.innerWidth <= 960 && !isMe) {
       const chatCard = $('lobby-chat-card');
-      if (chatCard && !chatCard.classList.contains('mobile-open')) {
+      if (chatCard && !chatCard.classList.contains('is-open') && !chatCard.classList.contains('mobile-open')) {
         const badge = $('lobby-mobile-chat-badge');
         if (badge) badge.classList.remove('hidden');
-        const longBadge = $('lobby-long-chat-badge');
-        if (longBadge) longBadge.classList.remove('hidden');
-        const actionBadge = $('mobile-lobby-chat-badge');
-        if (actionBadge) actionBadge.classList.remove('hidden');
       }
     }
 
@@ -5172,11 +5251,17 @@
     const msgEl = document.createElement('div');
     msgEl.className = `lobby-chat-msg ${isMe ? 'is-me' : ''}`;
     msgEl.innerHTML = `
-      <span class="lobby-chat-prefix">
-        <span class="lobby-chat-bracket">[</span><span class="lobby-chat-avatar ${frameClass}" style="background: ${ucolor};"><i class="${uicon}"></i></span><span class="lobby-chat-lvl ${tierClass}">${ulevel}</span><span class="lobby-chat-name ${unameColor === 'rainbow' ? 'nickname-rainbow' : ''}" style="${unameColor && unameColor !== 'rainbow' ? `color:${unameColor}; font-weight:800;` : ''}" title="${_escapeHtml(uname)}님의 전적 보기">${_escapeHtml(uname)}</span><span class="lobby-chat-bracket">]</span>
-      </span>
-      <span class="lobby-chat-colon">:</span>
-      <span class="lobby-chat-text">${textSafe}</span>
+      <div class="lobby-chat-avatar-wrap">
+        <span class="lobby-chat-avatar ${frameClass}" style="background-color: ${ucolor};"><i class="${uicon}"></i></span>
+        <span class="lobby-chat-lvl ${tierClass}">${ulevel}</span>
+      </div>
+      <div class="lobby-chat-body">
+        <div class="lobby-chat-header">
+          <button type="button" class="lobby-chat-name ${unameColor === 'rainbow' ? 'nickname-rainbow' : ''}" style="${unameColor && unameColor !== 'rainbow' ? `color:${unameColor};` : ''}" title="${_escapeHtml(uname)}님의 전적 보기">${_escapeHtml(uname)}</button>
+          ${isMe ? '<span class="lobby-chat-me-tag">나</span>' : ''}
+        </div>
+        <div class="lobby-chat-text">${textSafe}</div>
+      </div>
     `;
 
     // 닉네임 클릭 시 해당 플레이어 전적 모달 열기
@@ -5198,6 +5283,23 @@
     }
 
     box.appendChild(msgEl);
+    if (_bridge) {
+      _bridge.emit('chat:message', {
+        scope: 'lobby',
+        id: msg.id || '',
+        senderId: msg.senderKey || '',
+        senderName: uname,
+        isMe: !!isMe,
+        text: String(msg.text || '').slice(0, 120),
+        avatarIcon: uicon,
+        avatarColor: ucolor,
+        avatarFrame: uframe,
+        nameColor: unameColor,
+        level: ulevel,
+        time: '',
+        isSystem: false
+      });
+    }
 
     // 메시지 최대 150개 유지
     while (box.children.length > 150) {
@@ -6100,7 +6202,8 @@
     Sound.playClick();
     _closeProfileModal();
   });
-  if ($('profile-modal-backdrop')) $('profile-modal-backdrop').addEventListener('click', () => {
+  if ($('profile-modal-backdrop')) $('profile-modal-backdrop').addEventListener('click', (e) => {
+    if (e.target !== $('profile-modal-backdrop')) return;
     Sound.playClick();
     _closeProfileModal();
   });
@@ -6121,7 +6224,7 @@
   document.addEventListener('click', (e) => {
     const popup = $('profile-bubble-popup');
     if (popup && popup.classList.contains('active')) {
-      if (!popup.contains(e.target) && !e.target.closest('#btn-change-nickname')) {
+      if (!popup.contains(e.target) && !e.target.closest('#hub-user-chip') && !e.target.closest('#pc-profile-btn')) {
         _closeProfileModal();
       }
     }
@@ -6422,7 +6525,7 @@
      ===================================================================== */
   function showConfirmDialog({
     title = '확인',
-    message = '정말 진행하시겠습니까?',
+    message = '계속 진행할까요?',
     confirmText = '나가기',
     cancelText = '취소',
     icon = 'fa-solid fa-door-open',
@@ -8193,6 +8296,22 @@
       container.scrollTop = container.scrollHeight;
     });
 
+    if (_bridge) {
+      _bridge.emit('chat:message', {
+        scope: (screens && screens.game && screens.game.classList.contains('active')) ? 'game' : 'room',
+        id: data.id || '',
+        senderId: data.senderId || '',
+        senderName,
+        isMe: !!isMe,
+        text: String(data.text || ''),
+        bubbleClass: isMe ? myBubbleClass : senderBubbleClass,
+        nameColor: senderColor,
+        isHost,
+        time,
+        isSystem: false
+      });
+    }
+
     // 모바일에서 채팅창이 닫혀있는 동안 상대방 메시지 도착 시 뱃지 표시
     if (!isMe) {
       const gameChatPanel = $('game-chat-panel');
@@ -8526,7 +8645,7 @@
           <div class="player-role"></div>
         </div>
         ${readyBadgeHtml}
-        ${(isDevMode && !isThisHost) ? `<button type="button" class="btn-dev-kick-bot" data-bot-id="${_escapeHtml(p.id)}" title="추방하기" style="background:var(--coral-tint); color:var(--coral); border:1.5px solid var(--border-ink); border-radius:6px; font-size:0.75rem; font-weight:800; cursor:pointer; padding:3px 8px; margin-left:8px; z-index:2; display:inline-flex; align-items:center; gap:4px;"><i class="fa-solid fa-user-minus"></i> 추방</button>` : ''}
+        ${(isDevMode && !isThisHost) ? `<button type="button" class="btn-dev-kick-bot" data-bot-id="${_escapeHtml(p.id)}" title="추방하기" style="border-radius:999px; font-size:0.75rem; font-weight:700; cursor:pointer; padding:4px 10px; margin-left:8px; z-index:2; display:inline-flex; align-items:center; gap:4px;"><i class="fa-solid fa-user-minus"></i> 추방</button>` : ''}
       `;
 
       // 🌟 참가자 클릭 이벤트 (전적 보기 & 방장 관리 메뉴)
@@ -8570,7 +8689,7 @@
       slot.className = 'player-slot-empty can-invite';
       if (isDevMode) {
         slot.title = '클릭하여 테스트 플레이어(봇) 추가';
-        slot.style.borderColor = 'var(--border-ink)';
+        slot.style.borderColor = 'var(--green)';
         slot.style.background = 'var(--green-tint)';
         slot.innerHTML = `
           <div class="slot-avatar" style="color:var(--primary);"><i class="fa-solid fa-robot"></i></div>
@@ -8696,9 +8815,11 @@
       btnStart.classList.add('hidden');
       guestWaitHint.classList.remove('hidden');
 
-      btnReady.className = 'btn btn-ready' + (!isMySpectating && isMyReady ? ' is-ready' : '');
-      btnReady.querySelector('span').textContent = isMySpectating ? '참가하기' : (isMyReady ? '준비 완료' : '준비하기');
-      btnReady.querySelector('i').className = (!isMySpectating && isMyReady) ? 'fa-solid fa-circle-check' : 'fa-regular fa-circle';
+      btnReady.className = 'btn-primary-xl btn-ready' + (!isMySpectating && isMyReady ? ' is-ready' : '');
+      const readySpan = btnReady.querySelector('span');
+      const readyIcon = btnReady.querySelector('i');
+      if (readySpan) readySpan.textContent = isMySpectating ? '참가하기' : (isMyReady ? '준비 완료' : '준비하기');
+      if (readyIcon) readyIcon.className = (!isMySpectating && isMyReady) ? 'fa-solid fa-circle-check' : 'fa-regular fa-circle';
 
       readyHint.textContent = isMySpectating
         ? '관전 모드가 선택되었습니다. 게임이 시작되면 관전자로 입장합니다.'
@@ -8708,6 +8829,36 @@
     }
 
     _updateGameExtraSettingsUI();
+
+    if (_bridge) {
+      _bridge.emit('room:stateChanged', {
+        code: currentRoomCode || '',
+        gameKey: selectedGameKey || 'gomoku',
+        isHost: !!amIHost,
+        isPlaying: !!isRoomGameActive,
+        isSpectating: !!isMySpectating,
+        isReady: !!isMyReady,
+        rounds: selectedGameRounds,
+        sideOption: selectedGameSideMode,
+        maxPlayers: currentRoomMaxPlayers,
+        isDevMode: !!isDevMode,
+        players: roomPlayers.map((p) => ({
+          id: p.id,
+          name: _sanitizeNickname(p.name, '익명'),
+          level: _sanitizeLevel(p.level),
+          avatarIcon: _sanitizeAvatarIcon(p.avatarIcon, 'ga-avatar ga-av-dog'),
+          avatarColor: _sanitizeHexColor(p.avatarColor, '#38a169'),
+          nameColor: _sanitizeNameColor(p.nameColor),
+          profileCard: _sanitizeProfileCard(p.profileCard),
+          cardTone: _getProfileCardTone(p.profileCard),
+          avatarFrame: _sanitizeAvatarFrame(p.avatarFrame),
+          isHost: !!p.isHost,
+          isBot: !!p.isBot,
+          isReady: !!p.isReady,
+          isSpectator: !!p.isSpectator
+        }))
+      });
+    }
   }
 
   // 게임 선택 클릭 이벤트 (방장 및 개발자 모드)
@@ -8922,10 +9073,10 @@
     const roomChatEl = $('room-chat-messages');
     const gameChatEl = $('game-chat-messages');
     if (roomChatEl) {
-      roomChatEl.innerHTML = '<div class="chat-system-msg">방 채팅에 입장했습니다. 매너 있는 대화를 나눠보세요!</div>';
+      roomChatEl.innerHTML = '<div class="chat-system-msg">방 채팅입니다.</div>';
     }
     if (gameChatEl) {
-      gameChatEl.innerHTML = '<div class="chat-system-msg">게임 중 실시간 응원과 대화를 나눠보세요!</div>';
+      gameChatEl.innerHTML = '<div class="chat-system-msg">실시간 채팅입니다.</div>';
     }
     _scrollRoomChatToBottom();
   }
@@ -9158,8 +9309,10 @@
     const rounds = (typeof targetRounds === 'number') ? targetRounds : (selectedGameRounds || 3);
     const side = sideMode || selectedGameSideMode || 'shuffle';
 
-    $('current-game-title').textContent = gameObj.title;
-    $('game-room-code').textContent = currentRoomCode;
+    const titleEl = $('current-game-title');
+    if (titleEl) titleEl.textContent = gameObj.title;
+    const roomCodeEl = $('game-room-code');
+    if (roomCodeEl) roomCodeEl.textContent = currentRoomCode;
 
     // 인게임 사이드바 알림 영역 초기화
     if ($('gsp-alert-container')) $('gsp-alert-container').innerHTML = '';
@@ -9399,6 +9552,36 @@
       currentGameModule.onSidebarRedrawn();
     }
     _triggerTurnScroll();
+
+    if (_bridge) {
+      _bridge.emit('game:stateChanged', {
+        gameKey: gameKey || selectedGameKey || 'gomoku',
+        title: (GAMES[gameKey || selectedGameKey] && GAMES[gameKey || selectedGameKey].title) || '',
+        isSpectating: !!isMySpectating,
+        turnPlayerIdOrIdx: currentTurnPlayerIdOrIdx,
+        players: list.map((p, idx) => ({
+          id: p.id,
+          name: _sanitizeNickname(p.name, '익명'),
+          avatarIcon: _sanitizeAvatarIcon(p.avatarIcon, 'ga-avatar ga-av-dog'),
+          avatarColor: _sanitizeHexColor(p.avatarColor, '#38a169'),
+          nameColor: _sanitizeNameColor(p.nameColor),
+          profileCard: _sanitizeProfileCard(p.profileCard),
+          cardTone: _getProfileCardTone(p.profileCard),
+          avatarFrame: _sanitizeAvatarFrame(p.avatarFrame),
+          isHost: !!p.isHost,
+          isMe: String(p.id) === myId,
+          isTurn: _checkIsPlayerTurn(p, idx, currentTurnPlayerIdOrIdx, gameKey),
+          orderTag: _getPlayerOrderTag(gameKey, idx, _checkIsPlayerTurn(p, idx, currentTurnPlayerIdOrIdx, gameKey))
+        })),
+        spectators: spectators.map((sp) => ({
+          id: sp.id,
+          name: _sanitizeNickname(sp.name, '관전자'),
+          avatarIcon: _sanitizeAvatarIcon(sp.avatarIcon, 'ga-avatar ga-av-dog'),
+          avatarColor: _sanitizeHexColor(sp.avatarColor, '#718096'),
+          isMe: String(sp.id) === myId
+        }))
+      });
+    }
   }
 
   function _checkIsPlayerTurn(playerObj, playerIdx, currentTurnPlayerIdOrIdx, gameKey) {
@@ -9432,8 +9615,8 @@
     const gKey = gameKey || selectedGameKey;
 
     // 공통 스타일
-    const turnStyle = 'color:var(--green);font-weight:900;';
-    const idleStyle = 'color:var(--t3);font-weight:600;';
+    const turnStyle = 'color:var(--brand-text);font-weight:800;';
+    const idleStyle = 'color:var(--text-tertiary);font-weight:600;';
     const turnIcon = '<i class="fa-solid fa-caret-right" style="font-size:0.8rem;"></i>';
 
     if (gKey === 'gomoku') {
@@ -9532,6 +9715,7 @@
       const isTurn = _checkIsPlayerTurn(p, idx, currentTurnPlayerIdOrIdx, selectedGameKey);
 
       el.classList.toggle('is-current-turn', !!isTurn);
+      el.classList.toggle('is-turn-active', !!isTurn);
 
       const tagEl = el.querySelector('.gsp-tag');
       if (tagEl && !el.classList.contains('is-solved')) {
@@ -9542,15 +9726,26 @@
     _triggerTurnScroll();
   }
 
-  // 🌟 현재 턴 플레이어로 인게임 참가자 목록 자연스럽게 스크롤 (부드러운 최상단 이동)
+  // 🌟 현재 턴 플레이어로 인게임 참가자 목록 자연스럽게 스크롤 (데스크톱 세로 / 모바일 가로 모두 대응)
   function _scrollToCurrentTurnPlayer() {
     const listEl = $('gsp-player-list');
     if (!listEl) return;
-    // 목록이 한 화면에 다 보이면 불필요한 스크롤 호출을 생략 (모바일 화면 떨림 방지)
-    if (listEl.scrollHeight <= listEl.clientHeight + 2) return;
     const currentTurnEl = listEl.querySelector('.gsp-item.is-current-turn');
     if (!currentTurnEl) return;
 
+    const isHorizontal = listEl.scrollWidth > listEl.clientWidth + 2 && listEl.scrollHeight <= listEl.clientHeight + 2;
+    if (isHorizontal) {
+      const listRect = listEl.getBoundingClientRect();
+      const itemRect = currentTurnEl.getBoundingClientRect();
+      const centerOffset = (listRect.width - itemRect.width) / 2;
+      const targetLeft = Math.max(0, listEl.scrollLeft + (itemRect.left - listRect.left) - centerOffset);
+      if (Math.abs(listEl.scrollLeft - targetLeft) < 2) return;
+      listEl.scrollTo({ left: targetLeft, behavior: 'smooth' });
+      return;
+    }
+
+    // 목록이 한 화면에 다 보이면 불필요한 스크롤 호출을 생략 (화면 떨림 방지)
+    if (listEl.scrollHeight <= listEl.clientHeight + 2) return;
     const listRect = listEl.getBoundingClientRect();
     const itemRect = currentTurnEl.getBoundingClientRect();
     const targetScrollTop = Math.max(0, listEl.scrollTop + (itemRect.top - listRect.top));
@@ -10431,6 +10626,67 @@
     }, 150);
   }
 
+
+  if (_bridge && typeof _bridge.registerActions === 'function') {
+    _bridge.registerActions({
+      navigate: (page) => {
+        if (window.AppRouter && typeof window.AppRouter.navigate === 'function') window.AppRouter.navigate(page);
+      },
+      openSetup: (opts) => {
+        if (window.AppRouter && typeof window.AppRouter.openSetupModal === 'function') {
+          window.AppRouter.openSetupModal((opts && opts.mode) || 'create', (opts && opts.gameKey) || null);
+        }
+      },
+      joinRoom: (code) => {
+        const clean = String(code || '').replace(/\D/g, '').slice(0, 4);
+        if (clean.length === 4) _startJoinRoom(clean);
+      },
+      selectRoomGame: (gKey) => {
+        if (!gKey || !Object.prototype.hasOwnProperty.call(GAMES, gKey)) return;
+        const btn = document.querySelector(`.room-game-btn[data-game="${gKey}"]`);
+        if (btn) btn.click();
+      },
+      toggleReady: () => { if ($('btn-ready')) $('btn-ready').click(); },
+      startGame: () => { if ($('btn-start-game')) $('btn-start-game').click(); },
+      toggleSpectate: () => { if ($('btn-spectate')) $('btn-spectate').click(); },
+      leaveRoom: () => { if ($('btn-leave-room')) $('btn-leave-room').click(); },
+      sendChat: (payload) => {
+        const scope = payload && payload.scope;
+        const text = payload && payload.text;
+        if (!text) return false;
+        if (scope === 'lobby') {
+          const inp = $('lobby-chat-input');
+          const form = $('lobby-chat-form');
+          if (inp && form) { inp.value = text; form.requestSubmit ? form.requestSubmit() : form.dispatchEvent(new Event('submit', { cancelable: true })); return true; }
+          return false;
+        }
+        return _sendChatText(text);
+      },
+      sendEmoji: (payload) => {
+        const emoji = payload && payload.emoji;
+        if (!emoji) return;
+        const btn = Array.from(document.querySelectorAll('.btn-emoji')).find((el) => el.getAttribute('data-emoji') === emoji);
+        if (btn) btn.click();
+      },
+      openModal: (payload) => {
+        const name = payload && payload.name;
+        if (name === 'profile') _openProfileModal();
+        else if (name === 'settings') _openSettingsModal();
+        else if (name === 'friends') _openFriendsModal((payload.payload && payload.payload.tab) || 'list');
+        else if (name === 'stats') _openPlayerStatsModal(payload.payload || null);
+        else if (name === 'picker' && $('btn-open-game-picker')) $('btn-open-game-picker').click();
+      },
+      closeModal: (payload) => {
+        const name = payload && payload.name;
+        if (name === 'profile') _closeProfileModal();
+        else if (name === 'settings') _closeSettingsModal();
+        else if (name === 'friends') _closeFriendsModal();
+      },
+      addDevBot: () => { if (typeof _addDevBotPlayer === 'function') _addDevBotPlayer(); },
+      kickDevBot: (botId) => { if (typeof _removeDevBotPlayer === 'function') _removeDevBotPlayer(botId); },
+      syncShopTab: (active) => { if (typeof _toggleLobbyShop === 'function') _toggleLobbyShop(Boolean(active)); }
+    });
+  }
 
   window.App = {
     updateInGameTurn,

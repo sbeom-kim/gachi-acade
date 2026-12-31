@@ -1,0 +1,1055 @@
+/* =====================================================================
+   GachiArcade v5.0 — Dedicated Mobile Shell (max-width: 960px)
+   Toss Thumb-Zone UX · 56px Profile Row · Sticky Dual CTA · Compact
+   Horizontal Room Hero · 88dvh Bottom Sheets · Keyboard & Landscape Safe
+   ===================================================================== */
+
+@layer shell {
+  @media (max-width: 960px) {
+    /* Align legacy palette vars to v5.0 tokens on Mobile */
+    :root {
+      --bg: var(--surface-canvas);
+      --surface: var(--surface-card);
+      --surface-2: var(--surface-subtle);
+      --surface-3: var(--surface-hover);
+      --scrim: var(--surface-scrim);
+      --line: var(--border-subtle);
+      --line-strong: var(--border-default);
+      --t1: var(--text-primary);
+      --t2: var(--text-secondary);
+      --t3: var(--text-tertiary);
+      --t4: var(--text-disabled);
+      --green: var(--brand-solid);
+      --green-hover: var(--brand-hover);
+      --green-deep: var(--brand-text);
+      --green-tint: var(--brand-soft);
+      --green-tint-hi: var(--brand-soft-hover);
+      --primary: var(--brand-solid);
+      --coral: var(--status-live);
+      --coral-tint: var(--status-live-soft);
+      --yellow: var(--coin-icon);
+      --yellow-tint: var(--coin-soft);
+      --sky: var(--status-info);
+      --sky-tint: var(--status-info-soft);
+      --shadow-xs: var(--shadow-none);
+      --shadow-sm: var(--shadow-card);
+      --shadow-pop: var(--shadow-modal);
+    }
+
+    /* Visibility separation */
+    .pc-only-flex,
+    .pc-only-inline,
+    .pc-sidebar,
+    .pc-lobby-head,
+    .pc-games-tools,
+    .pc-shop-preview,
+    .room-tip-bar,
+    .rail-action-panel,
+    .btn-fab-game-chat {
+      display: none;
+    }
+
+    .mob-only {
+      display: inline-flex;
+    }
+    .mob-only-flex {
+      display: flex;
+    }
+
+    /* ── 1. Topbar (Minimal 52px + Safe Area) ── */
+    .hub-topbar {
+      background-color: var(--surface-card);
+      border-bottom: 1px solid var(--border-subtle);
+    }
+    .hub-topbar-inner {
+      height: calc(var(--mob-topbar-h) + var(--sat));
+      padding: var(--sat) var(--sp-3) 0 var(--sp-4);
+      gap: var(--sp-2);
+    }
+    .hub-brand-logo {
+      width: 24px;
+      height: 24px;
+      border-radius: var(--radius-tag);
+    }
+    .hub-brand-name {
+      font-size: var(--type-title-3);
+      font-weight: 800;
+      letter-spacing: -0.025em;
+      color: var(--text-primary);
+    }
+    .hub-actions {
+      gap: 2px;
+    }
+    .hub-actions .icon-btn,
+    .sub-header-actions .icon-btn {
+      width: 44px;
+      height: 44px;
+      border-radius: var(--radius-round);
+    }
+
+    /* ── 2. Hub Stage & Container ── */
+    .hub-body {
+      flex: 1 1 0%;
+      min-height: 0;
+      position: relative;
+      overflow: hidden;
+    }
+    .hub-stage {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+    }
+    .hub-container {
+      width: 100%;
+      padding: var(--sp-3) var(--sp-4) calc(var(--mob-tabbar-h) + var(--sp-6) + var(--sab));
+    }
+    #page-rooms .hub-container {
+      padding-bottom: calc(var(--mob-tabbar-h) + 84px + var(--sab));
+    }
+
+    /* ── 3. Mobile Lobby (56px 1-line Profile + 2-line Rows + 2-col Covers) ── */
+    .rooms-layout {
+      display: flex;
+      flex-direction: column;
+      align-items: stretch;
+      gap: var(--sp-3);
+    }
+    .hub-side-rail {
+      order: -1;
+      width: 100%;
+      gap: 0;
+    }
+    .home-profile-card {
+      flex-direction: row;
+      align-items: center;
+      min-height: 56px;
+      padding: 10px var(--sp-3);
+      gap: var(--sp-3);
+      border-radius: var(--radius-card);
+      border: 1px solid var(--border-subtle);
+      background-color: var(--surface-card);
+    }
+    .home-profile-top {
+      flex: 1 1 0%;
+      min-width: 0;
+      gap: 10px;
+    }
+    .user-avatar-wrap.lg,
+    .user-avatar.lg {
+      width: 38px;
+      height: 38px;
+      font-size: 1.05rem;
+    }
+    .home-profile-card .user-level-badge {
+      min-width: 19px;
+      height: 15px;
+      padding: 0 4px;
+      font-size: var(--type-caption-2);
+      bottom: -4px;
+    }
+    .home-profile-name {
+      font-size: var(--type-body-1);
+      font-weight: 700;
+    }
+    .home-profile-card .user-exp-track {
+      width: 68px;
+      height: 4px;
+      flex-shrink: 0;
+      background-color: var(--surface-subtle);
+    }
+    .home-profile-edit-cue {
+      width: 24px;
+      height: 24px;
+      color: var(--text-tertiary);
+    }
+
+    .rooms-section-head {
+      gap: 4px;
+      margin-bottom: 6px;
+    }
+    .rooms-section-head .section-heading {
+      font-size: var(--type-title-3);
+      font-weight: 700;
+      color: var(--text-primary);
+    }
+    .filter-row {
+      display: flex;
+      flex-direction: row;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--sp-2);
+      border-bottom: 1px solid var(--border-subtle);
+      margin-bottom: 2px;
+    }
+    .filter-row .genre-tabs {
+      border-bottom: none;
+      gap: var(--sp-4);
+      flex: 1 1 0%;
+      min-width: 0;
+    }
+    .genre-tab {
+      height: 38px;
+      font-size: var(--type-body-2);
+      color: var(--text-tertiary);
+    }
+    .genre-tab.active {
+      color: var(--text-primary);
+      border-bottom-color: var(--text-primary);
+    }
+    .filter-select {
+      width: auto;
+      max-width: 118px;
+      height: 30px;
+      padding: 0 var(--sp-2);
+      margin-bottom: 4px;
+      border-radius: var(--radius-control);
+      border: 1px solid var(--border-default);
+      background-color: var(--surface-card);
+      color: var(--text-primary);
+      font-size: var(--type-caption-1);
+      flex-shrink: 0;
+    }
+
+    /* Compact 2-line Room Rows */
+    .lobby-list {
+      border-radius: var(--radius-card);
+      border: 1px solid var(--border-subtle);
+      background-color: var(--surface-card);
+    }
+    .lobby-list.is-empty {
+      min-height: 54px;
+      padding: 0 var(--sp-3);
+    }
+    .lobby-empty {
+      font-size: var(--type-body-2);
+      color: var(--text-tertiary);
+    }
+    .lobby-room-card {
+      grid-template-columns: 72px minmax(0, 1fr) auto;
+      grid-template-rows: auto auto;
+      column-gap: 10px;
+      row-gap: 3px;
+      min-height: 68px;
+      padding: 10px var(--sp-3);
+      border-bottom: 1px solid var(--border-subtle);
+    }
+    .lrc-cover-strip {
+      grid-column: 1;
+      grid-row: 1 / 3;
+      width: 72px;
+      height: 45px;
+      border-radius: var(--radius-tag);
+      border: none;
+      box-shadow: inset 0 0 0 1px var(--border-media-inset);
+    }
+    .lrc-top {
+      grid-column: 2;
+      grid-row: 1;
+    }
+    .lrc-game-badge {
+      font-size: var(--type-body-2);
+      font-weight: 700;
+      color: var(--text-primary);
+    }
+    .lrc-code-badge {
+      display: none;
+    }
+    .lrc-lock-badge,
+    .lrc-status-badge.waiting,
+    .lrc-status-badge.playing,
+    .lrc-status-badge.full {
+      font-size: var(--type-caption-2);
+      border-radius: var(--radius-tag);
+    }
+    .lrc-count-badge {
+      font-size: var(--type-caption-2);
+      color: var(--text-tertiary);
+    }
+    .lrc-count-badge .seat-dots {
+      display: none;
+    }
+    .lrc-host-info {
+      grid-column: 2;
+      grid-row: 2;
+    }
+    .lrc-host-info .user-avatar-wrap,
+    .lrc-host-info .lrc-host-avatar {
+      width: 20px;
+      height: 20px;
+      font-size: 0.6875rem;
+    }
+    .lrc-host-info .user-level-badge {
+      display: none;
+    }
+    .lrc-host-name {
+      font-size: var(--type-caption-1);
+      color: var(--text-tertiary);
+    }
+    .lrc-join-btn {
+      grid-column: 3;
+      grid-row: 1 / 3;
+      width: auto;
+      height: 34px;
+      margin-top: 0;
+      padding: 0 var(--sp-3);
+      border-radius: var(--radius-control);
+    }
+
+    /* Featured Games Strip */
+    .hub-rooms-strip {
+      margin-top: var(--sp-5);
+    }
+    .strip-head {
+      margin-bottom: var(--sp-3);
+    }
+    .strip-head h2 {
+      font-size: var(--type-title-3);
+      font-weight: 700;
+    }
+    .games-cover-grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: var(--sp-4) 10px;
+    }
+    .gc-art {
+      border-radius: var(--radius-media);
+      border: none;
+      box-shadow: inset 0 0 0 1px var(--border-media-inset);
+    }
+    .gct-info {
+      padding: 0 2px;
+    }
+    .gct-info strong {
+      font-size: var(--type-body-2);
+      font-weight: 600;
+      color: var(--text-primary);
+    }
+    .gct-info span {
+      font-size: var(--type-caption-1);
+      color: var(--text-tertiary);
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* ── 4. Sticky Dual Thumb CTA Bar on Mobile Lobby ── */
+    .mob-lobby-cta {
+      display: none;
+      position: fixed;
+      left: 0;
+      right: 0;
+      bottom: calc(var(--mob-tabbar-h) + var(--sab));
+      z-index: var(--z-sticky);
+      gap: var(--sp-2);
+      padding: 10px var(--sp-4);
+      background-color: var(--surface-canvas);
+      border-top: 1px solid var(--border-subtle);
+    }
+    #screen-home[data-page="rooms"] .mob-lobby-cta {
+      display: grid;
+      grid-template-columns: 2fr 1fr;
+    }
+    .mob-lobby-cta .ga-btn {
+      height: 46px;
+      border-radius: var(--radius-cta);
+      font-size: var(--type-body-1);
+      font-weight: 700;
+    }
+    .mob-lobby-cta .ga-btn-secondary {
+      background-color: var(--surface-card);
+      border: 1px solid var(--border-default);
+      color: var(--text-primary);
+    }
+    [data-kb="open"] .mob-lobby-cta {
+      display: none;
+    }
+
+    /* ── 5. Mobile Games Tab Search Bar ── */
+    .view-head {
+      align-items: center;
+      margin-bottom: var(--sp-3);
+      gap: var(--sp-2);
+    }
+    .view-title {
+      font-size: var(--type-title-1);
+      font-weight: 800;
+      color: var(--text-primary);
+    }
+    #page-games .btn-hub-create {
+      display: none;
+    }
+    .mob-games-search-row {
+      margin-bottom: var(--sp-3);
+    }
+    .mob-games-search-row.hidden {
+      display: none;
+    }
+    .genre-bar {
+      margin-bottom: var(--sp-4);
+    }
+
+    /* ── 6. Mobile Shop Tab ── */
+    .coin-pill {
+      height: 32px;
+      padding: 0 10px;
+      border-radius: var(--radius-control);
+      background-color: var(--coin-soft);
+      color: var(--coin-fg);
+      font-size: var(--type-body-2);
+    }
+    .shop-items-grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+      align-items: stretch;
+    }
+    .shop-item-card {
+      padding: var(--sp-3);
+      height: 100%;
+      border-radius: var(--radius-card);
+      border: 1px solid var(--border-subtle);
+      background-color: var(--surface-card);
+    }
+    .shop-item-card.is-equipped {
+      border-color: var(--brand-solid);
+      background-color: var(--brand-soft);
+    }
+    .shop-item-bottom {
+      min-height: 40px;
+    }
+    .btn-shop-action {
+      height: 34px;
+      padding: 0 10px;
+      border-radius: var(--radius-control);
+    }
+
+    /* ── 7. Mobile People 3-Segment Switcher ── */
+    .mob-people-seg {
+      margin-bottom: var(--sp-3);
+    }
+    .mob-friends-panel {
+      display: flex;
+      flex-direction: column;
+      gap: var(--sp-2);
+    }
+    .mob-people-pane {
+      display: none;
+    }
+    .mob-people-pane.active {
+      display: block;
+    }
+    .online-panel {
+      padding: var(--sp-3);
+      border-radius: var(--radius-card);
+      border: 1px solid var(--border-subtle);
+      background-color: var(--surface-card);
+    }
+    .online-users-list {
+      grid-template-columns: 1fr;
+      gap: var(--sp-2);
+    }
+
+    /* ── 8. Bottom 4-Tab Bar (Toss/iOS Clean — NO top border line indicator!) ── */
+    .mob-bottom-nav {
+      position: fixed;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      z-index: var(--z-nav);
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      height: calc(var(--mob-tabbar-h) + var(--sab));
+      padding: 4px 4px var(--sab);
+      background-color: var(--surface-card);
+      border-top: 1px solid var(--border-subtle);
+    }
+    .mob-tab {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 3px;
+      color: var(--text-tertiary);
+      font-size: var(--type-caption-2);
+      font-weight: 600;
+      border-top: none;
+      transition: color var(--dur-fast) var(--ease-standard);
+    }
+    .mob-tab > i,
+    .mob-tab > .ga-lucide {
+      width: 20px;
+      height: 20px;
+      font-size: 1.125rem;
+    }
+    .mob-tab.active {
+      color: var(--brand-text);
+      font-weight: 700;
+      border-top: none;
+    }
+    [data-kb="open"] .mob-bottom-nav {
+      display: none;
+    }
+
+    /* ── 9. Mobile Chat Bottom Sheet (VisualViewport keyboard safe) ── */
+    .mobile-chat-backdrop {
+      z-index: var(--z-backdrop);
+    }
+    .overlay {
+      z-index: var(--z-modal);
+    }
+    .toast {
+      z-index: var(--z-toast);
+    }
+    .chat-drawer {
+      display: none;
+    }
+    .chat-drawer.is-open {
+      display: flex;
+      flex-direction: column;
+      position: fixed;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      z-index: var(--z-sheet);
+      height: min(74dvh, calc(var(--vv-height, 100dvh) - 28px - var(--sat)));
+      padding: 6px var(--sp-4) calc(12px + var(--sab));
+      background-color: var(--surface-elevated);
+      border-radius: var(--radius-sheet) var(--radius-sheet) 0 0;
+      box-shadow: var(--shadow-modal);
+      animation: mobSheetUp var(--dur-sheet) var(--ease-standard);
+    }
+    .chat-drawer .ga-sheet-handle,
+    .room-chat-panel .ga-sheet-handle,
+    .game-chat-panel .ga-sheet-handle,
+    .picker-sheet .ga-sheet-handle {
+      display: block;
+      width: 36px;
+      height: 4px;
+      margin: 4px auto 8px;
+      border-radius: var(--radius-round);
+      background-color: var(--border-default);
+      flex-shrink: 0;
+    }
+
+    @keyframes mobSheetUp {
+      from { transform: translateY(100%); }
+      to { transform: translateY(0); }
+    }
+
+    /* ── 10. Mobile Room Lobby (PC-Parity Sections: Hero · Game Selector · Seats · Fixed Dock) ── */
+    .sub-header {
+      height: calc(50px + var(--sat));
+      padding: var(--sat) var(--sp-2) 0 var(--sp-2);
+      background-color: var(--surface-card);
+      border-bottom: 1px solid var(--border-subtle);
+    }
+    .room-table-shell {
+      flex: 1 1 0%;
+      min-height: 0;
+      display: flex;
+      flex-direction: column;
+      overflow-y: auto;
+      padding: var(--sp-3) var(--sp-4) 0;
+      gap: var(--sp-3);
+    }
+    .table-stage {
+      display: flex;
+      flex-direction: column;
+      gap: var(--sp-3);
+      flex: 1 1 auto;
+    }
+    /* Card 1: Selected Game Hero (clean grid + full-width extra settings divider row) */
+    .table-game-hero {
+      display: grid;
+      grid-template-columns: 96px minmax(0, 1fr);
+      grid-template-rows: auto auto;
+      column-gap: var(--sp-3);
+      row-gap: var(--sp-2);
+      align-items: center;
+      padding: var(--sp-3);
+      border-radius: var(--radius-card);
+      border: 1px solid var(--border-subtle);
+      background-color: var(--surface-card);
+    }
+    .tgh-cover {
+      grid-column: 1;
+      grid-row: 1;
+      width: 96px;
+      height: 60px;
+      min-height: 60px;
+      aspect-ratio: 16 / 10;
+      border-radius: var(--radius-control);
+      border: none;
+      box-shadow: inset 0 0 0 1px var(--border-media-inset);
+      flex-shrink: 0;
+    }
+    .tgh-body {
+      grid-column: 2;
+      grid-row: 1;
+      flex: 1 1 0%;
+      min-width: 0;
+      padding: 0;
+      gap: 3px;
+    }
+    .tgh-meta {
+      gap: 6px;
+      align-items: center;
+    }
+    .sgc-role-hint {
+      display: none;
+    }
+    .tgh-title {
+      font-size: var(--type-title-2);
+      line-height: var(--type-title-2-lh);
+      font-weight: 700;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .tgh-desc {
+      display: -webkit-box;
+      -webkit-line-clamp: 1;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+      font-size: var(--type-caption-1);
+      color: var(--text-tertiary);
+    }
+    .tgh-actions {
+      grid-column: 1 / -1;
+      grid-row: 2;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: var(--sp-2);
+      margin-top: 2px;
+      padding-top: var(--sp-2);
+      border-top: 1px solid var(--border-subtle);
+    }
+    .tgh-actions:has(#game-extra-settings-bar.hidden) {
+      display: none;
+    }
+    #screen-room #btn-open-game-picker {
+      display: none;
+    }
+    .game-extra-settings-bar {
+      width: 100%;
+      display: flex;
+      flex-direction: column;
+      align-items: stretch;
+      gap: var(--sp-2);
+    }
+    .game-extra-settings-bar.hidden {
+      display: none;
+    }
+    .extra-setting-item {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--sp-2);
+    }
+
+    /* Card 2: Standalone Game Selection Section (Matches PC) */
+    .room-quick-switcher {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      padding: var(--sp-3);
+      border-radius: var(--radius-card);
+      border: 1px solid var(--border-subtle);
+      background-color: var(--surface-card);
+    }
+    .rqs-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .rqs-label {
+      font-size: var(--type-body-2);
+      font-weight: 700;
+      color: var(--text-primary);
+    }
+    .rqs-all-btn {
+      font-size: var(--type-caption-1);
+      font-weight: 600;
+      color: var(--brand-text);
+      padding: 4px 8px;
+      border-radius: var(--radius-control);
+      background-color: var(--brand-soft);
+    }
+    .rqs-strip {
+      display: flex;
+      flex-direction: row;
+      gap: 8px;
+      overflow-x: auto;
+      overflow-y: hidden;
+      scroll-snap-type: x proximity;
+      scrollbar-width: none;
+      max-height: none;
+      padding: 2px 1px 4px;
+    }
+    .rqs-strip::-webkit-scrollbar {
+      display: none;
+    }
+    .rqs-chip.rqs-card {
+      flex: 0 0 118px;
+      width: 118px;
+      scroll-snap-align: start;
+      border-radius: var(--radius-media);
+      border: 1px solid var(--border-subtle);
+      background-color: var(--surface-card);
+    }
+    .rqs-chip.rqs-card.selected {
+      border-color: var(--brand-solid);
+      background-color: var(--brand-soft);
+      box-shadow: 0 0 0 1px var(--brand-ring);
+    }
+    .rqs-meta {
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 1px;
+      padding: 6px 8px 7px;
+    }
+    .rqs-title {
+      width: 100%;
+      font-size: var(--type-caption-1);
+      font-weight: 700;
+    }
+    .rqs-players {
+      font-size: var(--type-caption-2);
+      color: var(--text-tertiary);
+    }
+
+    /* Card 3: Standalone Participants Card */
+    .table-seats-section {
+      padding: var(--sp-3);
+      border-radius: var(--radius-card);
+      border: 1px solid var(--border-subtle);
+      background-color: var(--surface-card);
+      gap: 10px;
+    }
+    .player-list,
+    .player-slots {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: var(--sp-2);
+    }
+    .player-item,
+    .player-slot-empty {
+      min-height: 58px;
+      padding: 10px;
+      border-radius: var(--radius-cta);
+    }
+
+    /* Full-bleed Bottom Action Dock */
+    .room-controls {
+      margin: auto calc(-1 * var(--sp-4)) 0;
+      position: sticky;
+      bottom: 0;
+      z-index: 20;
+      background-color: var(--surface-card);
+      border-top: 1px solid var(--border-subtle);
+      padding: 10px var(--sp-4) calc(12px + var(--sab));
+      gap: 6px;
+    }
+    .room-cta-row {
+      display: flex;
+      align-items: center;
+      gap: var(--sp-2);
+      width: 100%;
+    }
+    .room-cta-row .btn-primary-xl {
+      flex: 1 1 0%;
+      min-width: 0;
+      height: 48px;
+      border-radius: var(--radius-cta);
+    }
+    .room-cta-row .btn-spectate-pill {
+      flex: 0 0 auto;
+      min-width: 84px;
+      height: 48px;
+      padding: 0 var(--sp-3);
+      border-radius: var(--radius-cta);
+    }
+    .guest-hint,
+    .ready-hint {
+      font-size: var(--type-caption-1);
+      line-height: 1.35;
+      color: var(--text-tertiary);
+    }
+    .room-chat-panel {
+      display: none;
+    }
+    .room-chat-panel.mobile-open,
+    .room-chat-panel.mobile-chat-open {
+      display: flex;
+      flex-direction: column;
+      position: fixed;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      z-index: var(--z-sheet);
+      height: min(74dvh, calc(var(--vv-height, 100dvh) - 28px - var(--sat)));
+      padding: 6px var(--sp-4) calc(12px + var(--sab));
+      background-color: var(--surface-elevated);
+      border-radius: var(--radius-sheet) var(--radius-sheet) 0 0;
+      box-shadow: var(--shadow-modal);
+      animation: mobSheetUp var(--dur-sheet) var(--ease-standard);
+    }
+    .room-emoji-panel {
+      padding: var(--sp-2) 0 2px;
+      border-top: 1px solid var(--border-subtle);
+    }
+
+    /* ── 11. Mobile Game Picker — 88dvh Native Bottom Sheet ── */
+    #game-picker-modal {
+      align-items: flex-end;
+      justify-content: stretch;
+      padding: 0;
+    }
+    .picker-sheet {
+      width: 100%;
+      max-height: min(88dvh, calc(var(--vv-height, 100dvh) - 24px - var(--sat)));
+      border-radius: var(--radius-sheet) var(--radius-sheet) 0 0;
+      background-color: var(--surface-elevated);
+      animation: mobSheetUp var(--dur-sheet) var(--ease-standard);
+    }
+    .picker-head {
+      padding: 6px var(--sp-4) var(--sp-2);
+    }
+    .picker-toolbar {
+      padding: 0 var(--sp-4) var(--sp-3);
+    }
+    .picker-body {
+      padding: var(--sp-3) var(--sp-4) calc(20px + var(--sab));
+    }
+    .room-game-grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+    }
+
+    /* ── 12. Mobile In-Game (Always-Visible Turn Strip + Expandable Popover) ── */
+    .game-header-slim {
+      height: calc(44px + var(--sat));
+      padding: var(--sat) var(--sp-2) 0;
+    }
+    .btn-header-back span {
+      display: none;
+    }
+    .game-zen-shell {
+      flex: 1 1 0%;
+      min-height: 0;
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      align-items: stretch;
+      justify-content: flex-start;
+      overflow: hidden;
+    }
+    .game-side-rail {
+      order: -1;
+      width: 100%;
+      height: auto;
+      flex-shrink: 0;
+      overflow: visible;
+    }
+    /* Always-visible compact horizontal participant & turn strip */
+    .game-players-box {
+      display: flex;
+      flex-direction: row;
+      align-items: center;
+      gap: 6px;
+      width: 100%;
+      padding: 6px 10px;
+      background-color: var(--surface-card);
+      border-bottom: 1px solid var(--border-subtle);
+      overflow: hidden;
+    }
+    .game-players-box #btn-game-side-chat {
+      display: none;
+    }
+    .game-players-box.mob-sheet-open {
+      position: fixed;
+      top: calc(48px + var(--sat));
+      right: var(--sp-3);
+      left: var(--sp-3);
+      z-index: var(--z-popover);
+      width: auto;
+      max-height: 48dvh;
+      overflow-y: auto;
+      flex-direction: column;
+      align-items: stretch;
+      gap: var(--sp-2);
+      padding: var(--sp-3);
+      background-color: var(--surface-elevated);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-card);
+      box-shadow: var(--shadow-floating);
+    }
+    .gsp-alert-container {
+      display: none;
+    }
+    .gsp-list {
+      flex: 1 1 0%;
+      min-width: 0;
+      display: flex;
+      flex-direction: row;
+      align-items: center;
+      gap: 6px;
+      overflow-x: auto;
+      overflow-y: hidden;
+      scrollbar-width: none;
+      padding: 2px 1px;
+    }
+    .gsp-list::-webkit-scrollbar {
+      display: none;
+    }
+    .game-players-box.mob-sheet-open .gsp-list {
+      flex-direction: column;
+      align-items: stretch;
+      overflow-x: hidden;
+      overflow-y: auto;
+    }
+    .gsp-item {
+      flex: 0 0 auto;
+      min-width: 112px;
+      max-width: 162px;
+      padding: 5px 9px 5px 6px;
+      gap: 7px;
+      border-radius: var(--radius-cta);
+    }
+    .game-players-box.mob-sheet-open .gsp-item {
+      flex: 0 0 auto;
+      min-width: 0;
+      max-width: none;
+      padding: 8px 10px;
+      gap: 10px;
+    }
+    .gsp-item.is-turn-active,
+    .gsp-item.is-current-turn {
+      border-color: var(--brand-solid);
+      background-color: var(--brand-soft);
+      box-shadow: 0 0 0 1px var(--brand-ring);
+    }
+    .gsp-item.is-turn-active[class*="pcard-theme-"],
+    .gsp-item.is-current-turn[class*="pcard-theme-"] {
+      box-shadow: 0 0 0 2px var(--brand-solid);
+    }
+    .gsp-avatar {
+      width: 30px;
+      height: 30px;
+      font-size: 0.875rem;
+    }
+    .gsp-name {
+      font-size: var(--type-caption-1);
+      font-weight: 700;
+    }
+    .gsp-tag {
+      font-size: var(--type-caption-2);
+      padding: 1px 6px;
+      line-height: 1.25;
+    }
+    .gsp-spectator-header {
+      flex: 0 0 auto;
+      border-top: none;
+      border-left: 1px solid var(--border-subtle);
+      margin-top: 0;
+      padding: 4px 2px 4px 8px;
+      white-space: nowrap;
+    }
+    .game-players-box.mob-sheet-open .gsp-spectator-header {
+      border-left: none;
+      border-top: 1px solid var(--border-subtle);
+      padding: 8px 4px 2px;
+      margin-top: 4px;
+    }
+    .game-chat-panel {
+      display: none;
+    }
+    .game-chat-panel.mobile-open,
+    .game-chat-panel.mobile-chat-open {
+      display: flex;
+      flex-direction: column;
+      position: fixed;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      z-index: var(--z-sheet);
+      height: min(72dvh, calc(var(--vv-height, 100dvh) - 24px - var(--sat)));
+      padding: 6px var(--sp-4) calc(12px + var(--sab));
+      background-color: var(--surface-elevated);
+      border-radius: var(--radius-sheet) var(--radius-sheet) 0 0;
+      box-shadow: var(--shadow-modal);
+      animation: mobSheetUp var(--dur-sheet) var(--ease-standard);
+    }
+    .game-emoji-panel {
+      padding-top: 6px;
+      border-top: 1px solid var(--border-subtle);
+    }
+    .game-play-area {
+      flex: 1 1 0%;
+      width: 100%;
+      min-height: 0;
+      overflow-y: auto;
+      padding: var(--sp-2) var(--sp-2) calc(var(--sp-3) + var(--sab));
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+    }
+    .game-play-area > #game-content {
+      width: 100%;
+      margin: auto;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+
+    /* Landscape Smartphone Compression */
+    [data-orient="landscape"] .game-header-slim {
+      height: calc(38px + var(--sat));
+    }
+    [data-orient="landscape"] .game-play-area {
+      padding: 4px var(--sp-2) calc(4px + var(--sab));
+    }
+    [data-orient="landscape"] .mob-lobby-cta {
+      padding: 6px var(--sp-3);
+    }
+    [data-orient="landscape"] .mob-lobby-cta .ga-btn {
+      height: 38px;
+    }
+
+    /* ── 13. Mobile Modals -> Bottom Sheets ── */
+    .overlay:not(.countdown-overlay):not(#overlay-loading):not(#overlay-result):not(#confirm-modal) {
+      align-items: flex-end;
+      padding: 0;
+    }
+    .setup-dialog,
+    .profile-dialog,
+    .settings-modal,
+    .friends-modal-card,
+    .stats-modal-card,
+    .auth-modal-card,
+    .pwd-modal {
+      width: 100%;
+      max-width: 100%;
+      max-height: min(90dvh, calc(var(--vv-height, 100dvh) - 24px - var(--sat)));
+      border-radius: var(--radius-sheet) var(--radius-sheet) 0 0;
+      padding: var(--sp-4) var(--sp-4) calc(var(--sp-4) + var(--sab));
+      background-color: var(--surface-elevated);
+      animation: mobSheetUp var(--dur-sheet) var(--ease-standard);
+    }
+    .avatar-icon-grid {
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+    }
+
+    /* ── 14. Toast Safe Offset Above Tab Bar / Lobby Dual CTA ── */
+    .toast {
+      bottom: calc(var(--mob-tabbar-h) + var(--sp-4) + var(--sab));
+    }
+    #screen-home[data-page="rooms"] ~ .toast {
+      bottom: calc(var(--mob-tabbar-h) + 74px + var(--sab));
+    }
+    [data-kb="open"] .toast {
+      bottom: auto;
+      top: calc(var(--sat) + 60px);
+    }
+  }
+}

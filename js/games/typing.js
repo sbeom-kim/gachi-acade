@@ -104,7 +104,7 @@ const TypingGame = (() => {
 
         <div class="typing-card card">
           <div class="typing-prompt-box" id="typing-prompt">
-            <span style="color:var(--t4)"><i class="fa-solid fa-spinner fa-spin"></i> 문장을 준비하고 있습니다...</span>
+            <span class="tp-status-wait"><i class="fa-solid fa-spinner fa-spin"></i> 문장을 준비하고 있어요...</span>
           </div>
           <input type="text" id="typing-input" class="typing-input-field"
             placeholder="문장 준비 중..."
@@ -113,7 +113,7 @@ const TypingGame = (() => {
           <div class="typing-progress-section" id="typing-progress-container"></div>
 
           <div class="typing-opp-preview" id="typing-opp-preview">
-            <span style="color:var(--t4);font-size:0.82rem;"><i class="fa-regular fa-keyboard"></i> 실시간 속타 대결 진행 중...</span>
+            <span class="tp-status-live"><i class="fa-regular fa-keyboard"></i> 실시간 속타 대결 진행 중</span>
           </div>
         </div>
       </div>
@@ -261,12 +261,12 @@ const TypingGame = (() => {
     const prompt = document.getElementById('typing-prompt');
     if (prompt) {
       prompt.innerHTML = `
-        <div style="text-align:center;padding:12px 0;">
-          <div style="font-size:1.5rem;font-weight:900;color:${iWon?'var(--green-deep)':'var(--coral)'};">
+        <div class="tp-end-summary">
+          <div class="tp-end-title ${iWon ? 'is-win' : 'is-lose'}">
             ${iWon ? '<i class="fa-solid fa-trophy"></i> 이번 라운드 승리!' : `<i class="fa-solid fa-flag-checkered"></i> ${_escapeHtml(winnerName)}님이 먼저 완료!`}
           </div>
-          <div style="font-size:0.9rem;color:var(--t3);margin-top:6px;">
-            ${currentRound < MAX_ROUNDS ? '잠시 후 다음 라운드가 시작됩니다...' : '최종 결과를 집계합니다...'}
+          <div class="tp-end-sub">
+            ${currentRound < MAX_ROUNDS ? '잠시 후 다음 라운드가 시작돼요.' : '최종 결과를 집계하고 있어요.'}
           </div>
         </div>
       `;

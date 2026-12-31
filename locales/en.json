@@ -48,22 +48,23 @@
     }
   },
   "nav": {
-    "shop": "Open Shop",
-    "friends": "Friends List",
+    "lobby": "Lobby",
+    "shop": "Shop",
+    "friends": "Friends",
     "settings": "Settings",
     "chat": "Chat",
     "games": "Games"
   },
   "lobby": {
-    "roomsTitle": "Rooms",
+    "roomsTitle": "Open Rooms",
     "createRoom": "Create Room",
     "joinRoom": "Join Room",
-    "joinWithCode": "Join with Code",
-    "noRooms": "No open rooms available",
-    "noRoomsDesc": "No public rooms currently open.\nCreate a brand new room yourself!",
+    "joinWithCode": "Enter Code",
+    "noRooms": "No open rooms yet.",
+    "noRoomsDesc": "No public rooms are open right now.\nCreate one to get started.",
     "onlinePlayers": "Online Players ({count})",
-    "chatPlaceholder": "Type a message (max 80 chars)...",
-    "chatWelcome": "Lobby general chat. Feel free to chat!",
+    "chatPlaceholder": "Type a message",
+    "chatWelcome": "Leave the first message.",
     "refreshList": "Refresh List",
     "refreshPlayers": "Refresh Players"
   },

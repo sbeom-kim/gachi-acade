@@ -1,0 +1,2009 @@
+/* === Yutnori (from legacy style.css L8067-L8968) === */
+/* =====================================================================
+   10. 전통 윷놀이 (Host-Authoritative Yutnori Arena)
+   ===================================================================== */
+.yut-game-container {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  width: 100%;
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 0;
+  box-sizing: border-box;
+  touch-action: pan-y;
+  user-select: none;
+  -webkit-user-drag: none;
+}
+
+/* ── 상단 헤더 ── */
+.yut-header-bar {
+  width: 100%;
+}
+
+.yut-turn-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  background: transparent;
+  padding: 4px 0;
+  border: none;
+  box-shadow: none;
+  font-size: 0.95rem;
+  font-weight: 800;
+}
+.yut-pulse-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--green);
+  border: 1px solid var(--line-strong);
+  animation: pulseDot 1.5s infinite;
+}
+
+/* 상단 중앙 윷 결과 알림 뱃지 */
+.yut-banner-msg {
+  background: var(--bg-card);
+  border: 1px solid var(--line-strong);
+  padding: 8px 20px;
+  border-radius: var(--radius-round);
+  font-size: 1rem;
+  font-weight: 900;
+  color: var(--t1);
+  box-shadow: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;}
+
+.yut-score-pills {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.yut-score-pill {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: var(--bg-card);
+  border: 1px solid var(--line-strong);
+  padding: 6px 14px;
+  border-radius: var(--radius-md, 12px);
+  font-size: 0.9rem;
+  box-shadow: none;
+  transition: all 0.15s ease;}
+.yut-score-pill.active-turn {
+  background: var(--green-tint);
+  box-shadow: none;
+  border-color: var(--brand-solid);
+}
+.yut-sp-score {
+  font-weight: 900;
+  color: var(--t1);
+}
+
+/* 윷놀이 메인 배틀 구역 */
+.yut-main-layout {
+  display: grid;
+  grid-template-columns: minmax(320px, 1.16fr) minmax(250px, 1fr);
+  gap: 18px;
+  align-items: start;
+}
+
+@media (max-width: 960px) {
+  .yut-main-layout {
+    grid-template-columns: 1fr;
+    gap: 16px;
+  }
+}
+
+/* ── 1. 정통 원목 윷놀이 보드판 ── */
+.yut-board-wrapper {
+  background: var(--bg-card);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-lg);
+  padding: 14px;
+  box-shadow: var(--shadow-clean-card);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  touch-action: pan-y !important;
+  user-select: none;
+  -webkit-user-drag: none;
+  box-sizing: border-box;
+  overflow: visible !important;
+  position: relative;}
+
+/* 🌟 전통 한지/전통 윷판 표면 & 라운딩 갈색 테두리 */
+.yut-board-surface {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 1 / 1;
+  max-width: 480px;
+  max-height: 480px;
+  background: radial-gradient(circle at 50% 50%, #f7f1e3 0%, #efe5cf 72%, #e6d8bc 100%);
+  border: 8px solid #a17447;
+  border-radius: 16px;
+  box-shadow: inset 0 0 0 1.5px rgba(92, 58, 24, 0.28), 0 2px 10px rgba(25, 31, 40, 0.14);
+  box-sizing: border-box;
+  touch-action: pan-y !important;
+  user-select: none;
+  -webkit-user-drag: none;
+  overflow: hidden !important;
+}
+
+[data-theme="dark"] .yut-board-surface {
+  background: radial-gradient(circle at 50% 50%, #f4ecda 0%, #eadec5 72%, #dfcfaf 100%);
+  border-color: #8f6237;
+  box-shadow: inset 0 0 0 1.5px rgba(72, 42, 16, 0.34), 0 4px 16px rgba(0, 0, 0, 0.36);
+}
+
+.yut-board-svg {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.yut-board-watermark circle {
+  fill: none;
+  stroke: rgba(138, 102, 66, 0.12);
+  stroke-width: 1.6;
+}
+
+/* 🌟 윷판 격자선 (전통 먹선 정제) */
+.yut-grid-main-track {
+  fill: none;
+  stroke: #473624;
+  stroke-width: 2.6;
+  stroke-linejoin: round;
+}
+.yut-grid-diag-track {
+  stroke: #473624;
+  stroke-width: 2.4;
+  stroke-linecap: round;
+}
+
+[data-theme="dark"] .yut-grid-main-track,
+[data-theme="dark"] .yut-grid-diag-track {
+  stroke: #473624;
+}
+
+/* 🌟 29개 윷판 노드 레이어 */
+.yut-nodes-layer {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 10;
+}
+.yut-board-node {
+  position: absolute;
+  width: 23px;
+  height: 23px;
+  border-radius: 50%;
+  background: #ffffff;
+  border: 1.5px solid rgba(17, 24, 39, 0.28);
+  box-shadow: none;
+  transform: translate(-50%, -50%);
+  transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+  z-index: 2;
+  box-sizing: border-box;
+}
+
+/* 🌟 모퉁이 4곳 노드 (큰 빨간색 동그라미) */
+.yut-board-node.corner-node,
+.yut-board-node.start-node {
+  width: 33px;
+  height: 33px;
+  border: 1.5px solid rgba(17, 24, 39, 0.28);
+  background: #e12d2d;
+  box-shadow: none;
+}
+
+/* 🌟 중앙 방아 노드 (22번 - 태극문양) */
+.yut-board-node.center-node {
+  width: 36px;
+  height: 36px;
+  border: 1.5px solid rgba(17, 24, 39, 0.28);
+  background: #ffffff;
+  box-shadow: none;
+  padding: 0;
+}
+.yut-taegeuk-svg {
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  display: block;
+  pointer-events: none;
+}
+
+/* 🌟 이동 목적지 노드 하이라이트 (단색 레드 + 굵은 검정 테두리) */
+.yut-board-node.dest-highlight {
+  border-width: 2px !important;
+  border-color: rgba(17, 24, 39, 0.34) !important;
+  background: #f87171 !important;
+  transform: translate(-50%, -50%) scale(1.22) !important;
+  box-shadow: 0 0 0 3px #ffffff, 0 0 0 5px #dc2626 !important;
+  animation: destNodeGlow 0.9s infinite alternate ease-in-out;
+  z-index: 50 !important;
+  cursor: pointer !important;
+  pointer-events: auto !important;
+}
+.yut-board-node.corner-node.dest-highlight,
+.yut-board-node.center-node.dest-highlight {
+  animation: destNodeGlowLarge 0.9s infinite alternate ease-in-out;
+}
+.yut-board-node.dest-highlight .yut-taegeuk-svg {
+  opacity: 0;
+}
+.yut-board-node.dest-highlight::before {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: 52px;
+  height: 52px;
+  border-radius: 50%;
+  cursor: pointer;
+  z-index: 51;
+  background: transparent !important;
+  border: none !important;
+  opacity: 0 !important;
+}
+.yut-board-node.dest-highlight::after {
+  content: attr(data-yut-label);
+  position: absolute;
+  top: -26px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: auto !important;
+  height: auto !important;
+  background: #dc2626;
+  border: 1.5px solid rgba(17, 24, 39, 0.28);
+  color: #ffffff;
+  font-size: 0.78rem;
+  font-weight: 900;
+  line-height: 1.15;
+  padding: 2px 8px;
+  border-radius: var(--radius-round);
+  white-space: nowrap;
+  box-shadow: 0 2px 6px rgba(25, 31, 40, 0.28);
+  pointer-events: none;
+  z-index: 52;
+}
+@keyframes destNodeGlow {
+  from { transform: translate(-50%, -50%) scale(1.16); }
+  to { transform: translate(-50%, -50%) scale(1.28); }
+}
+@keyframes destNodeGlowLarge {
+  from { transform: translate(-50%, -50%) scale(1.06); }
+  to { transform: translate(-50%, -50%) scale(1.16); }
+}
+
+/* 🌟 보드 위 말 (전통 칠기 원목 말) */
+.yut-pieces-layer {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 30 !important;
+  pointer-events: none;
+}
+.yut-board-piece {
+  position: absolute;
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  border: 1.5px solid rgba(17, 24, 39, 0.28);
+  color: #ffffff;
+  font-weight: 900;
+  font-size: 1.12rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transform: translate(-50%, -50%);
+  box-shadow: none;
+  transition: transform 0.16s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.16s;
+  cursor: pointer;
+  pointer-events: auto !important;
+  user-select: none;
+  touch-action: manipulation;
+  z-index: 35 !important;
+}
+.ybp-animal-icon {
+  font-size: 1.1rem;
+  color: #ffffff;
+  filter: none;
+}
+.yut-board-piece.selectable:hover {
+  transform: translate(-50%, -50%) scale(1.15);
+  box-shadow: 0 0 0 3px #ffffff, 0 0 0 5px var(--green);
+}
+.yut-board-piece.selected {
+  transform: translate(-50%, -50%) scale(1.22) !important;
+  box-shadow: 0 0 0 3px #ffffff, 0 0 0 5px #dc2626 !important;
+  animation: pieceSelectedBounce 0.9s infinite alternate ease-in-out;
+}
+@keyframes pieceSelectedBounce {
+  from { transform: translate(-50%, -50%) scale(1.18); }
+  to { transform: translate(-50%, -50%) scale(1.26); }
+}
+
+.ybp-stack-badge {
+  position: absolute;
+  top: -7px;
+  right: -7px;
+  background: #18181b;
+  color: #fbbf24;
+  border: 1.5px solid rgba(17, 24, 39, 0.28);
+  font-size: 0.72rem;
+  font-weight: 900;
+  padding: 1px 6px;
+  border-radius: var(--radius-round);
+  box-shadow: none;
+  line-height: 1.2;}
+
+/* ── 🌟 윷판 바로 아래 2단 보관함 (좌: 대기 말 반폭 / 우: 윷패 보관함 · 잘림 없는 여유 높이 & 오버플로우 해제) ── */
+.yut-bottom-tray-row {
+  width: 100%;
+  max-width: 480px;
+  height: auto;
+  min-height: 102px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 8px;
+  align-items: stretch;
+  box-sizing: border-box;
+  overflow: visible;
+}
+
+.yut-waiting-section {
+  width: 100%;
+  min-width: 0;
+  height: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  background: #422510;
+  border: 1px solid var(--line-strong);
+  border-radius: 12px;
+  padding: 8px 10px 10px;
+  box-sizing: border-box;
+  overflow: visible;
+  box-shadow: none;}
+.yut-waiting-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  border-bottom: 1.5px solid #6b3f1a;
+  padding-bottom: 5px;
+  min-width: 0;
+}
+.yut-wh-title {
+  font-size: 0.76rem;
+  font-weight: 800;
+  color: #e2c08d;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  line-height: 1.25;
+  white-space: normal;
+  word-break: keep-all;
+  overflow: visible;
+}
+.yut-wh-sub {
+  font-size: 0.72rem;
+  color: #a88d75;
+  font-weight: 600;
+}
+.yut-waiting-list {
+  display: flex;
+  gap: 6px;
+  flex-wrap: nowrap;
+  align-items: center;
+  justify-content: center;
+  height: auto;
+  min-height: 50px;
+  padding: 5px 2px;
+  overflow: visible;
+  flex: 1;
+}
+.yut-waiting-empty {
+  font-size: 0.74rem;
+  color: #a88d75;
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  line-height: 1.25;
+}
+.yut-waiting-token {
+  width: clamp(26px, calc((100% - 18px) / 4), 32px);
+  aspect-ratio: 1 / 1;
+  height: auto;
+  border-radius: 50%;
+  border: 1.5px solid rgba(17, 24, 39, 0.28);
+  color: #ffffff;
+  font-weight: 900;
+  font-size: 0.9rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: none;
+  cursor: default;
+  transition: transform 0.14s ease, box-shadow 0.14s ease;
+  user-select: none;
+  flex-shrink: 0;
+}
+
+.yut-queue-section {
+  width: 100%;
+  min-width: 0;
+  height: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  background: var(--bg-card);
+  border: 1px solid var(--line-strong);
+  border-radius: 12px;
+  padding: 8px 8px 10px;
+  box-sizing: border-box;
+  overflow: visible;
+}
+.yut-queue-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  border-bottom: 1.5px solid var(--border);
+  padding-bottom: 5px;
+  min-width: 0;
+}
+.yut-qh-title {
+  font-size: 0.76rem;
+  font-weight: 800;
+  color: var(--t1);
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  line-height: 1.25;
+  white-space: normal;
+  word-break: keep-all;
+  overflow: visible;
+}
+.yut-qh-title i {
+  color: var(--green);
+}
+.yut-waiting-token.selectable {
+  cursor: pointer;
+}
+.yut-waiting-token.selectable:hover {
+  transform: translate(-1px, -2px) scale(1.08);
+  box-shadow: 0 0 0 2.5px #ffffff;
+}
+.yut-waiting-token.selected {
+  transform: scale(1.16) !important;
+  box-shadow: 0 0 0 3px #ffffff, 0 0 0 5px var(--green) !important;
+}
+
+/* ── 2. 우측 컨트롤 패널 ── */
+.yut-control-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 14px;
+  background: var(--bg-card);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-clean-card);}
+.yut-panel-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--line-strong);
+}
+.yut-panel-title {
+  font-size: 1.05rem;
+  font-weight: 900;
+  color: var(--t1);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.yut-panel-guide {
+  font-size: 0.8rem;
+  font-weight: 800;
+  color: var(--green-deep);
+  background: var(--green-tint);
+  padding: 3px 10px;
+  border-radius: var(--radius-round);
+  border: 1px solid var(--line-strong);
+}
+
+/* 🪵 윷놀이 멍석 아레나 매트 (3D WebGL + 2D 폴백 공용) */
+.yut-mat-arena {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 16px;
+  padding: 22px 14px;
+  background: #e6cf9f;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius);
+  min-height: 130px;
+  box-shadow: none;
+  perspective: 800px;
+  position: relative;
+  overflow: hidden;
+}
+.yut-mat-arena.is-3d-active {
+  padding: 0;
+  gap: 0;
+  min-height: 0;
+  width: 100%;
+  aspect-ratio: 148 / 100;
+  background: #c79d52;
+}
+.yut-3d-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+.yut-mat-arena:not(.is-3d-active) .yut-3d-canvas {
+  display: none;
+}
+.yut-sticks-fallback-row {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 16px;
+}
+.yut-mat-arena.is-3d-active .yut-sticks-fallback-row {
+  display: none;
+}
+.yut-3d-result-pill {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  z-index: 12;
+  padding: 5px 14px;
+  border-radius: var(--radius-round);
+  border: 1px solid var(--line-strong);
+  font-size: 1rem;
+  font-weight: 900;
+  box-shadow: 0 2px 8px rgba(16, 18, 23, 0.14);
+  pointer-events: none;
+  animation: tokenPop 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+  transition: opacity 0.25s ease, transform 0.25s ease;
+}
+.yut-3d-result-pill.hidden {
+  display: none;
+}
+.yut-3d-result-pill.fade-out {
+  opacity: 0;
+  transform: translateY(-4px) scale(0.94);
+}
+
+[data-theme="dark"] .yut-mat-arena {
+  background: #2b2117;
+  border-color: var(--line-strong);
+  box-shadow: none;}
+
+/* 윷가락 개별 아이템 (단색 플랫) */
+.yut-stick-item {
+  width: 32px;
+  height: 104px;
+  border-radius: 14px;
+  position: relative;
+  transition: transform 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+  transform-style: preserve-3d;
+}
+
+.stick-wood-body {
+  width: 100%;
+  height: 100%;
+  border-radius: 14px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-evenly;
+  padding: 6px 0;
+  box-sizing: border-box;
+  box-shadow: 0 2px 8px rgba(16, 18, 23, 0.14);
+  border: 1.5px solid rgba(17, 24, 39, 0.28);
+  transition: all 0.25s ease;
+}
+
+/* 1) 둥근 등면 */
+.yut-stick-item.is-round .stick-wood-body {
+  background: #6b3711;
+  border-color: rgba(17, 24, 39, 0.34);
+  box-shadow: 0 2px 8px rgba(16, 18, 23, 0.14);
+}
+.yut-stick-item.is-round .stick-x-pattern {
+  display: none;
+}
+
+/* 2) 평평한 배면 */
+.yut-stick-item.is-flat .stick-wood-body {
+  background: #fef3c7;
+  border-color: rgba(17, 24, 39, 0.34);
+  box-shadow: 0 2px 8px rgba(16, 18, 23, 0.14);
+}
+
+/* 전통 X자 각인 */
+.stick-x-pattern {
+  font-size: 0.95rem;
+  font-weight: 900;
+  color: #78350f;
+  line-height: 1;
+  user-select: none;
+}
+
+/* 빽도(Back-Do) 표시: 정중앙 X 각인 (다른 X와 동일 색상) */
+.yut-stick-item.is-backdo .stick-x-pattern {
+  color: #78350f;
+  font-weight: 900;
+}
+.yut-stick-item.is-backdo .stick-x-pattern:first-child,
+.yut-stick-item.is-backdo .stick-x-pattern:last-child {
+  visibility: hidden;
+}
+.yut-stick-item.is-nak {
+  opacity: 0.35;
+  transform: translate(10px, 6px) rotate(14deg);
+}
+
+/* 🌟 리얼 윷 던지기 3D 물리 텀블링 애니메이션 🌟 */
+.yut-stick-item.rolling-3d.stick-anim-0 {
+  animation: yutTumble0 0.75s cubic-bezier(0.2, 0.9, 0.3, 1.1) forwards;
+}
+.yut-stick-item.rolling-3d.stick-anim-1 {
+  animation: yutTumble1 0.75s cubic-bezier(0.2, 0.9, 0.3, 1.1) 0.05s forwards;
+}
+.yut-stick-item.rolling-3d.stick-anim-2 {
+  animation: yutTumble2 0.75s cubic-bezier(0.2, 0.9, 0.3, 1.1) 0.09s forwards;
+}
+.yut-stick-item.rolling-3d.stick-anim-3 {
+  animation: yutTumble3 0.75s cubic-bezier(0.2, 0.9, 0.3, 1.1) 0.13s forwards;
+}
+
+@keyframes yutTumble0 {
+  0% { transform: translateY(0) rotateX(0) rotateY(0) rotateZ(0); }
+  45% { transform: translateY(-40px) rotateX(540deg) rotateY(180deg) rotateZ(20deg) scale(1.15); }
+  80% { transform: translateY(-6px) rotateX(900deg) rotateY(360deg) rotateZ(-8deg) scale(1.04); }
+  100% { transform: translateY(0) rotateX(1080deg) rotateY(360deg) rotateZ(4deg) scale(1); }
+}
+@keyframes yutTumble1 {
+  0% { transform: translateY(0) rotateX(0) rotateY(0) rotateZ(0); }
+  45% { transform: translateY(-48px) rotateX(720deg) rotateY(-180deg) rotateZ(-25deg) scale(1.18); }
+  80% { transform: translateY(-8px) rotateX(1080deg) rotateY(-360deg) rotateZ(12deg) scale(1.04); }
+  100% { transform: translateY(0) rotateX(1440deg) rotateY(-360deg) rotateZ(-6deg) scale(1); }
+}
+@keyframes yutTumble2 {
+  0% { transform: translateY(0) rotateX(0) rotateY(0) rotateZ(0); }
+  45% { transform: translateY(-38px) rotateX(360deg) rotateY(360deg) rotateZ(30deg) scale(1.12); }
+  80% { transform: translateY(-5px) rotateX(720deg) rotateY(540deg) rotateZ(-10deg) scale(1.03); }
+  100% { transform: translateY(0) rotateX(1080deg) rotateY(720deg) rotateZ(10deg) scale(1); }
+}
+@keyframes yutTumble3 {
+  0% { transform: translateY(0) rotateX(0) rotateY(0) rotateZ(0); }
+  45% { transform: translateY(-44px) rotateX(540deg) rotateY(-360deg) rotateZ(-18deg) scale(1.16); }
+  80% { transform: translateY(-7px) rotateX(900deg) rotateY(-540deg) rotateZ(8deg) scale(1.04); }
+  100% { transform: translateY(0) rotateX(1080deg) rotateY(-720deg) rotateZ(-4deg) scale(1); }
+}
+
+/* ── 🌟 파워 게이지 ── */
+.yut-throw-control-area {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.yut-gauge-track {
+  width: 100%;
+  height: 20px;
+  background: var(--bg-subtle);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-round);
+  overflow: hidden;
+  position: relative;
+  box-shadow: none;
+}
+
+.yut-gauge-fill {
+  position: absolute;
+  left: 0;
+  top: 0;
+  height: 100%;
+  width: 0%;
+  background: var(--green);
+  border-radius: var(--radius-round);
+  transition: width 0.02s linear;
+}
+
+.yut-power-btn {
+  width: 100%;
+  padding: 14px;
+  font-size: 1.1rem;
+  font-weight: 900;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  user-select: none;
+  touch-action: none;
+  border-radius: var(--radius);
+  border: 1px solid var(--line-strong);
+  box-shadow: none;
+  transition: transform 0.1s, box-shadow 0.15s;}
+.yut-power-btn:not(.disabled):hover {
+  transform: translate(-1px, -1px);
+  box-shadow: none;}
+.yut-power-btn:active {
+  transform: translate(1px, 1px);
+  box-shadow: none;
+}
+
+/* ── 🌟 원형 윷패 토큰 바 (여유 높이 · 4면 테두리/그림자 잘림 방지) ── */
+.yut-queue-tokens-container {
+  width: 100%;
+  flex: 1;
+  height: auto;
+  min-height: 50px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--bg-subtle);
+  border: 1px dashed var(--line-strong);
+  border-radius: 8px;
+  padding: 5px 7px;
+  box-sizing: border-box;
+  overflow: visible;
+}
+.yut-queue-empty-tip {
+  font-size: 0.74rem;
+  font-weight: 700;
+  color: var(--t3);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  text-align: center;
+  line-height: 1.25;
+  white-space: normal;
+  word-break: keep-all;
+}
+.yut-queue-tokens-bar {
+  width: 100%;
+  height: auto;
+  min-height: 40px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 6px 4px;
+  flex-wrap: wrap;
+  overflow: visible;
+}
+.yut-queue-tokens-bar::-webkit-scrollbar {
+  display: none;
+}
+
+.yut-token-coin {
+  width: auto;
+  min-width: 30px;
+  height: 30px;
+  padding: 0 7px;
+  border-radius: var(--radius-round);
+  white-space: nowrap;
+  border: 1.5px solid rgba(17, 24, 39, 0.28);
+  font-size: 0.78rem;
+  font-weight: 900;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: none;
+  animation: tokenPop 0.22s cubic-bezier(0.16, 1, 0.3, 1);
+  user-select: none;
+  flex-shrink: 0;
+  box-sizing: border-box;
+}
+
+.yut-queue-tokens-bar.is-dense-md {
+  gap: 4px;
+}
+.yut-queue-tokens-bar.is-dense-md .yut-token-coin {
+  width: auto;
+  min-width: 28px;
+  height: 28px;
+  padding: 0 6px;
+  font-size: 0.8rem;
+}
+.yut-queue-tokens-bar.is-dense-sm {
+  gap: 3px;
+}
+.yut-queue-tokens-bar.is-dense-sm .yut-token-coin {
+  width: auto;
+  min-width: 23px;
+  height: 23px;
+  padding: 0 5px;
+  font-size: 0.72rem;
+  border-width: 1.5px;
+  box-shadow: none;
+}
+.yut-queue-tokens-bar.is-dense-xs {
+  gap: 2px;
+}
+.yut-queue-tokens-bar.is-dense-xs .yut-token-coin {
+  width: auto;
+  min-width: clamp(14px, calc((100% - (var(--yut-count, 7) - 1) * 2px) / var(--yut-count, 7)), 22px);
+  height: clamp(18px, 2.2vw, 22px);
+  padding: 0 4px;
+  font-size: clamp(0.56rem, 0.64rem, 0.68rem);
+  border-width: 1.5px;
+  box-shadow: none;
+}
+
+.yut-token-coin.is-bonus {
+  box-shadow: 0 0 0 2px #10b981;
+  animation: tokenPop 0.22s cubic-bezier(0.16, 1, 0.3, 1), bonusGlow 1.2s infinite alternate ease-in-out;
+}
+
+@keyframes tokenPop {
+  0% { transform: scale(0.5); opacity: 0; }
+  100% { transform: scale(1); opacity: 1; }
+}
+
+@keyframes bonusGlow {
+  from { transform: scale(1); }
+  to { transform: scale(1.08); }
+}
+
+/* 🏁 완주 골인 전용 대형 클릭 영역 */
+.yut-finish-target {
+  position: absolute;
+  bottom: 20px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 60;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.yut-finish-btn {
+  background: var(--brand-solid);
+  color: var(--brand-on-solid);
+  font-size: 1.05rem;
+  font-weight: 800;
+  padding: 10px 24px;
+  border-radius: var(--radius-cta);
+  border: none;
+  box-shadow: var(--shadow-floating);
+  cursor: pointer;
+  animation: finishPulse 1s infinite alternate ease-in-out;
+}
+@keyframes finishPulse {
+  from { transform: scale(1); }
+  to { transform: scale(1.06); }
+}
+
+
+
+/* === Yacht Dice (from legacy style.css L8969-L9735) === */
+/* =====================================================================
+   11. YACHT DICE (부드러운 3D 주사위 롤 & 말풍선 팝업 & 고정 너비 점수표)
+   ===================================================================== */
+.yacht-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  max-width: 1080px;
+  margin: 0 auto;
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.yacht-header {
+  width: 100%;
+}
+.yh-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  flex-wrap: wrap;
+  width: 100%;
+}
+.yh-round-badge {
+  font-size: 0.8rem;
+  font-weight: 900;
+}
+.yh-rolls-inline {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.88rem;
+  font-weight: 800;
+  color: var(--t1);
+  background: none;
+  border: none;
+  padding: 0;
+}
+.yh-rolls-die-icon {
+  width: 22px;
+  height: 22px;
+  flex-shrink: 0;
+  display: block;
+  filter: drop-shadow(0 1px 0 rgba(0, 0, 0, 0.18));
+}
+.yh-rolls-inline strong {
+  background: none;
+  border: none;
+  padding: 0;
+  font-size: 0.96rem;
+  font-weight: 900;
+  line-height: 1.15;
+}
+.rolls-3 { color: var(--green-deep); }
+.rolls-2 { color: #1d4ed8; }
+.rolls-1 { color: #b45309; }
+.rolls-0 { color: #dc2626; }
+
+.yacht-main-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.28fr) minmax(0, 1fr);
+  gap: 14px;
+  align-items: start;
+  width: 100%;
+  box-sizing: border-box;
+}
+@media (max-width: 900px) {
+  .yacht-main-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.yacht-board {
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  background: var(--bg-card);
+  border: 1px solid var(--line-strong);
+  box-shadow: var(--shadow-clean-card);
+  border-radius: var(--radius);
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  overflow: visible;}
+.yacht-section-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  font-size: 0.92rem;
+  font-weight: 900;
+  color: var(--t1);
+  border-bottom: 1px solid var(--line-strong);
+  padding-bottom: 8px;
+}
+
+/* ── 🌟 일체형 3D 주사위 트레이 테이블 (상단 5칸 플라스틱 보관함 + 하단 레드 천 롤링 존) ── */
+.dice-tray-table {
+  position: relative;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  background: #22252b;
+  border: 3px solid #181a1f;
+  border-radius: 18px;
+  box-shadow: var(--shadow-clean-card);
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 100%;
+  container-type: inline-size;
+  --dice-pad-x: clamp(8px, 3cqi, 12px);
+  --dice-slot-gap: clamp(4px, 2cqi, 10px);
+  --wood-size: clamp(36px, calc((100cqi - var(--dice-pad-x) * 2 - var(--dice-slot-gap) * 4) / 5), 58px);
+  --die-size: clamp(30px, calc(var(--wood-size) - 6px), 52px);
+  --die-half: calc(var(--die-size) / 2);
+  --pip-size: clamp(5px, calc(var(--die-size) * 0.175), 9px);
+  --pip-red-size: clamp(9px, calc(var(--die-size) * 0.29), 15px);}
+
+/* 하단 레드 천 롤링 존 */
+.dice-felt-area {
+  position: relative;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: clamp(16px, 5cqi, 24px) var(--dice-pad-x);
+  background: #9c1b1d;
+  box-shadow: none;
+  min-height: clamp(106px, 31cqi, 138px);
+  box-sizing: border-box;
+}
+
+.dice-tray-table.is-3d-active {
+  background: #181a1f;
+  border-color: #181a1f;
+  border-radius: 10.8%;
+}
+.dice-tray-table.is-3d-active .dice-wood-shelf {
+  display: none;
+}
+
+.dice-felt-area.is-3d-active {
+  padding: 0;
+  width: 100%;
+  height: auto;
+  min-height: 0;
+  aspect-ratio: 104 / 100;
+  background: #181a1f;
+  touch-action: pan-y;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.dice-felt-area:not(.is-3d-active) .yacht-3d-canvas {
+  display: none;
+}
+
+.dice-felt-area.is-3d-active .dice-rolling-row {
+  display: none;
+}
+
+.yacht-3d-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  cursor: default;
+  touch-action: pan-y;
+}
+
+.dice-rolling-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--dice-slot-gap);
+  width: 100%;
+  min-height: calc(var(--die-size) + 12px);
+  transition: all 0.25s ease;
+}
+
+/* 🌟 주사위 표면을 덮는 족보 팝업 오버레이 */
+.dice-combo-overlay {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  background: rgba(17, 17, 17, 0.72);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 50;
+  pointer-events: none;
+  border-radius: 14px 14px 0 0;
+  opacity: 1;
+  transition: opacity 0.38s cubic-bezier(0.4, 0, 0.2, 1), transform 0.38s cubic-bezier(0.4, 0, 0.2, 1);
+  animation: comboOverlayFadeIn 0.2s ease forwards;
+}
+.dice-combo-overlay.hidden {
+  display: none !important;
+  opacity: 0;
+}
+.dice-combo-overlay.fade-out {
+  opacity: 0 !important;
+  transform: scale(0.92) !important;
+}
+
+@keyframes comboOverlayFadeIn {
+  from { opacity: 0; transform: scale(0.92); }
+  to { opacity: 1; transform: scale(1); }
+}
+
+.dice-combo-pill {
+  padding: 10px 24px;
+  background: #18181b;
+  border: 2.5px solid #fbbf24;
+  border-radius: var(--radius-round);
+  color: #fbbf24;
+  font-size: 1.3rem;
+  font-weight: 900;
+  letter-spacing: 0.5px;
+  box-shadow: none;
+  text-shadow: none;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  animation: comboPillPop 0.25s cubic-bezier(0.175, 0.885, 0.32, 1.275);}
+
+.dice-combo-pill.is-yacht {
+  background: #f59e0b;
+  border-color: var(--line-strong);
+  color: #191f28;
+  box-shadow: none;}
+
+@keyframes comboPillPop {
+  0% { transform: scale(0.65); opacity: 0; }
+  75% { transform: scale(1.06); opacity: 1; }
+  100% { transform: scale(1); opacity: 1; }
+}
+
+/* 🌟 상단 일체형 블랙 플라스틱 5칸 수납 슬롯 존 (2D 폴백) */
+.dice-wood-shelf {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--dice-slot-gap);
+  background: #262a31;
+  border-bottom: 1px solid var(--line-strong);
+  box-shadow: none;
+  padding: clamp(10px, 3cqi, 12px) var(--dice-pad-x) clamp(8px, 2.5cqi, 10px);
+  box-sizing: border-box;
+  width: 100%;
+}
+
+.wood-slot {
+  width: var(--wood-size);
+  height: var(--wood-size);
+  border-radius: clamp(8px, 2.5cqi, 10px);
+  background: #181a1f;
+  border: 1px solid var(--line-strong);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: none;
+  box-sizing: border-box;
+  transition: all 0.2s ease;
+  position: relative;
+  flex-shrink: 0;
+}
+.wood-slot.has-die {
+  border-color: var(--line-strong);
+  background: #2b3038;
+  box-shadow: none;
+}
+
+.dice-slot {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 2px;
+  border-radius: 8px;
+  box-sizing: border-box;
+  transition: transform 0.28s cubic-bezier(0.25, 1, 0.5, 1), opacity 0.28s ease;
+  user-select: none;
+  flex-shrink: 0;
+}
+.dice-slot.in-keeper {
+  padding: 0;
+}
+.dice-slot.clickable {
+  cursor: pointer;
+}
+.dice-slot.clickable:hover {
+  transform: translateY(-3px) scale(1.05);
+}
+
+.dice-slot.align-pop {
+  animation: gentleAlignPop 0.25s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+}
+@keyframes gentleAlignPop {
+  0% { transform: scale(1); }
+  50% { transform: scale(1.1); }
+  100% { transform: scale(1); }
+}
+
+/* 🌟 주사위가 슉 이동하는 부드러운 스우프 애니메이션 (이동한 단일 주사위에만 적용) */
+.dice-slot.anim-to-keeper {
+  animation: swoopToKeeper 0.26s cubic-bezier(0.2, 0.8, 0.2, 1) forwards;
+}
+@keyframes swoopToKeeper {
+  0% { transform: translateY(-30px) scale(1.1); opacity: 0.65; }
+  100% { transform: translateY(0) scale(1); opacity: 1; }
+}
+
+.dice-slot.anim-to-tray {
+  animation: swoopToTray 0.26s cubic-bezier(0.2, 0.8, 0.2, 1) forwards;
+}
+@keyframes swoopToTray {
+  0% { transform: translateY(30px) scale(0.92); opacity: 0.65; }
+  100% { transform: translateY(0) scale(1); opacity: 1; }
+}
+
+.keep-badge {
+  display: none !important;
+}
+
+.dice-3d-wrap {
+  width: var(--die-size);
+  height: var(--die-size);
+  perspective: 720px;
+}
+
+.dice-slot.in-tray .dice-3d-wrap {
+  filter: drop-shadow(0 3px 0 #0f172a);
+}
+
+.dice-cube {
+  width: 100%;
+  height: 100%;
+  position: relative;
+  transform-style: preserve-3d;
+  transition: transform 0.34s cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: transform;
+}
+
+/* 주사위 3D 회전 시 모서리 빈틈 방지용 내부 솔리드 코어 */
+.dice-core {
+  position: absolute;
+  top: 1px;
+  left: 1px;
+  width: calc(var(--die-size) - 2px);
+  height: calc(var(--die-size) - 2px);
+  background: #cbd5e1;
+  border-radius: clamp(4px, 1.2cqi, 6px);
+  pointer-events: none;
+}
+.dice-core-x { transform: rotateX(90deg); }
+.dice-core-y { transform: rotateY(90deg); }
+.dice-core-z { transform: translateZ(0); }
+
+.dice-cube .face {
+  position: absolute;
+  width: var(--die-size);
+  height: var(--die-size);
+  background: #ffffff;
+  border: 1.5px solid rgba(17, 24, 39, 0.28);
+  border-radius: clamp(5px, 1.4cqi, 7px);
+  box-shadow: none;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  grid-template-rows: repeat(3, 1fr);
+  padding: clamp(3px, calc(var(--die-size) * 0.1), 5px);
+  box-sizing: border-box;
+  backface-visibility: hidden;
+}
+
+/* 6개 면 3D 트랜스폼 (유동 주사위 크기 기준 translateZ) */
+.face-1 { transform: rotateY(0deg) translateZ(var(--die-half)); }
+.face-2 { transform: rotateY(90deg) translateZ(var(--die-half)); }
+.face-3 { transform: rotateX(90deg) translateZ(var(--die-half)); }
+.face-4 { transform: rotateX(-90deg) translateZ(var(--die-half)); }
+.face-5 { transform: rotateY(-90deg) translateZ(var(--die-half)); }
+.face-6 { transform: rotateY(180deg) translateZ(var(--die-half)); }
+
+/* 주사위 점(Pip) 배치 (플랫 잉크 마감) */
+.pip {
+  display: block;
+  width: var(--pip-size);
+  height: var(--pip-size);
+  background: #111827;
+  border-radius: 50%;
+  margin: auto;
+  box-shadow: none;
+}
+.pip-red {
+  background: #dc2626 !important;
+  width: var(--pip-red-size) !important;
+  height: var(--pip-red-size) !important;
+}
+
+.pip-tl { grid-area: 1 / 1; }
+.pip-tr { grid-area: 1 / 3; }
+.pip-ml { grid-area: 2 / 1; }
+.pip-c  { grid-area: 2 / 2; }
+.pip-mr { grid-area: 2 / 3; }
+.pip-bl { grid-area: 3 / 1; }
+.pip-br { grid-area: 3 / 3; }
+
+/* ── 주사위 굴리기 버튼 ── */
+.dice-action-area {
+  display: flex;
+  justify-content: center;
+}
+.btn-roll-dice {
+  position: relative;
+  width: 100%;
+  max-width: 360px;
+  padding: 13px 20px;
+  background: var(--green);
+  color: #ffffff;
+  font-family: inherit;
+  font-size: 1.05rem;
+  font-weight: 900;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius);
+  cursor: pointer;
+  box-shadow: none;
+  transition: transform 0.14s ease, background 0.14s ease, box-shadow 0.14s ease;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  touch-action: none;
+  overflow: hidden;}
+.btn-roll-dice:hover:not(:disabled) {
+  transform: translate(-1px, -1px);
+  background: var(--green-hover);
+  box-shadow: none;}
+.btn-roll-dice:active:not(:disabled),
+.btn-roll-dice.holding:not(:disabled) {
+  transform: scale(0.97);
+  background: var(--green-hover);
+  box-shadow: none;
+  animation: none;
+}
+.btn-roll-dice.shaking {
+  transform: scale(0.97);
+  background: #dc2626;
+  box-shadow: none;
+  animation: shakeButton 0.1s infinite alternate;}
+@keyframes shakeButton {
+  from { transform: scale(0.97) rotate(-0.8deg); }
+  to { transform: scale(0.97) rotate(0.8deg); }
+}
+.btn-roll-dice:disabled {
+  background: var(--bg-subtle);
+  color: var(--t3);
+  border-color: var(--border-ink);
+  opacity: 0.6;
+  box-shadow: none;
+  cursor: not-allowed;
+}
+.btn-roll-inner {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+
+/* ── 점수표 (Scoresheet Table) ── */
+.yacht-scoresheet {
+  padding: 16px;
+  background: var(--bg-card);
+  border-radius: var(--radius);
+  position: relative;
+  overflow: visible !important;
+}
+.scoresheet-table-wrap {
+  overflow: visible !important;
+  position: relative;
+}
+.scoresheet-table {
+  width: 100%;
+  table-layout: fixed; /* 🌟 점수 길이에 상관없이 칸 가로 너비 고정 */
+  border-collapse: collapse;
+  font-size: 0.84rem;
+}
+.scoresheet-table th,
+.scoresheet-table td {
+  padding: 8px 8px;
+  border-bottom: 1px solid var(--border-sub);
+  text-align: center;
+  box-sizing: border-box;
+}
+.scoresheet-table td.score-cell {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.scoresheet-table thead th {
+  background: var(--bg-hover);
+  font-weight: 800;
+  color: var(--t2);
+  border-bottom: 2px solid var(--border);
+}
+.col-category {
+  text-align: left !important;
+  width: 118px;
+  min-width: 118px;
+  max-width: 118px;
+  overflow: visible !important;
+}
+@media (max-width: 640px) {
+  .yacht-wrap {
+    gap: 10px;
+    max-width: 100%;
+  }
+  .yacht-main-grid {
+    gap: 10px;
+  }
+  .yacht-board {
+    padding: 8px;
+    gap: 10px;
+    border-radius: var(--radius-lg);
+  }
+  .yacht-scoresheet {
+    padding: 12px 10px;
+    border-radius: var(--radius-lg);
+  }
+  .col-category {
+    width: 102px;
+    min-width: 102px;
+    max-width: 102px;
+  }
+  .scoresheet-table th,
+  .scoresheet-table td {
+    padding: 7px 5px;
+  }
+}
+.col-player {
+  width: auto;
+  text-align: center;
+}
+.th-player-name {
+  font-weight: 900;
+  color: var(--t1);
+  white-space: normal;
+  word-break: break-word;
+  line-height: 1.2;
+  font-size: 0.82rem;
+  display: -webkit-box;
+  -webkit-line-clamp: 2; /* 🌟 닉네임 길면 2줄로 표시 */
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  max-height: 2.4em;
+}
+
+/* 🌟 카테고리 셀 (괄호/보조설명 없이 1줄 & 클릭 시 말풍선 팝업) */
+.cat-cell {
+  position: relative;
+  text-align: left !important;
+  user-select: none;
+  overflow: visible !important;
+}
+.cat-interactive {
+  cursor: pointer;
+  transition: background 0.15s ease;
+}
+.cat-interactive:hover {
+  background: var(--green-tint);
+  border-radius: 4px;
+}
+.cat-cell-inner {
+  position: relative;
+  display: flex;
+  align-items: center;
+  width: 100%;
+}
+.cat-svg-icon {
+  width: 19px;
+  height: 19px;
+  margin-right: 7px;
+  flex-shrink: 0;
+  display: inline-block;
+  vertical-align: middle;
+}
+.cat-name {
+  font-size: 0.86rem;
+  font-weight: 800;
+  color: var(--t1);
+  letter-spacing: -0.2px;
+  white-space: nowrap;
+}
+
+/* ── 🌟 화이트 좌측 말풍선 팝업 (White Left Tooltip Bubble) ── */
+.cat-tooltip-bubble {
+  position: absolute;
+  right: calc(100% + 12px);
+  top: 50%;
+  transform: translateY(-50%);
+  z-index: 9999;
+  background: var(--bg-card);
+  color: var(--t1);
+  padding: 10px 14px;
+  border-radius: 10px;
+  border: 1px solid var(--line-strong);
+  box-shadow: var(--shadow-clean-modal);
+  width: 210px;
+  font-size: 0.76rem;
+  line-height: 1.45;
+  white-space: normal; /* 말풍선 내부는 정상 줄바꿈 */
+  animation: popInTooltipLeft 0.16s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+  pointer-events: auto;}
+.cat-tooltip-bubble::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  right: -7px;
+  transform: translateY(-50%);
+  border-width: 7px 0 7px 7px;
+  border-style: solid;
+  border-color: transparent transparent transparent var(--bg-card);
+}
+.cat-tooltip-bubble::before {
+  content: '';
+  position: absolute;
+  top: 50%;
+  right: -9px;
+  transform: translateY(-50%);
+  border-width: 8px 0 8px 8px;
+  border-style: solid;
+  border-color: transparent transparent transparent var(--border-ink);
+}
+
+@keyframes popInTooltipLeft {
+  from { opacity: 0; transform: translateY(-50%) translateX(6px) scale(0.95); }
+  to { opacity: 1; transform: translateY(-50%) translateX(0) scale(1); }
+}
+
+.tooltip-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border-bottom: 1px solid #f1f5f9;
+  padding-bottom: 5px;
+  margin-bottom: 6px;
+  color: var(--green-deep);
+  font-weight: 900;
+  font-size: 0.84rem;
+}
+.tooltip-close {
+  cursor: pointer;
+  color: #94a3b8;
+  font-size: 1.1rem;
+  line-height: 1;
+  margin-left: auto;
+  transition: color 0.15s ease;
+  user-select: none;
+}
+.tooltip-close:hover {
+  color: #e53e3e;
+}
+.tooltip-body {
+  font-weight: 600;
+  color: #475569;
+}
+
+/* 🌟 점수 셀 & 상대방 실시간 프리뷰 */
+.score-cell {
+  font-size: 0.88rem;
+  transition: background 0.15s ease;
+}
+.score-cell.my-col {
+  background: #f0fdf4;
+}
+.score-val.confirmed {
+  font-weight: 900;
+  color: var(--t1);
+}
+.score-val.preview {
+  font-weight: 800;
+}
+.score-val.my-preview {
+  color: #64748b;
+  opacity: 0.8;
+}
+.score-val.opp-preview {
+  color: #94a3b8 !important;
+  opacity: 0.75;
+}
+.score-cell.opp-preview-cell {
+  background: #f1f5f9;
+}
+
+.score-cell.preview-active {
+  background: var(--green-tint) !important;
+  cursor: pointer;
+  border-radius: 4px;
+}
+.score-cell.preview-active:hover {
+  background: #c6f6d5 !important;
+  transform: scale(1.04);
+}
+.score-cell.preview-active:hover .score-val.preview {
+  color: var(--green-deep) !important;
+  font-weight: 900;
+  opacity: 1;
+}
+
+/* 상단 소계 (Subtotal) */
+.row-subtotal td {
+  background: #e2e8f0;
+  border-top: 1px solid var(--line-strong);
+  border-bottom: 1px solid var(--line-strong);
+  font-weight: 900;
+}
+.row-subtotal .cat-name {
+  color: #191f28;
+  font-weight: 900;
+}
+.subtotal-val {
+  font-weight: 900;
+  color: #191f28;
+  font-size: 0.88rem;
+}
+.subtotal-val.bonus-achieved {
+  color: var(--green-deep);
+}
+
+/* +35 보너스 행 */
+.row-bonus td {
+  background: #e2e8f0;
+  border-bottom: 1px solid var(--line-strong);
+  font-weight: 900;
+}
+.row-bonus .cat-name {
+  color: #191f28;
+  font-weight: 900;
+}
+.bonus-val-small {
+  display: inline-block;
+  color: var(--green-deep);
+  font-weight: 900;
+  font-size: 0.9rem;
+}
+.bonus-val-empty {
+  color: var(--t3);
+  font-weight: 700;
+}
+
+/* 최종 총점 (Total) */
+.row-total td {
+  background: var(--bg-card);
+  border-top: 2px solid var(--border);
+  font-size: 0.92rem;
+  font-weight: 900;
+}
+.total-cell strong {
+  color: var(--green-deep);
+  font-size: 1.05rem;
+}
+
+
+/* === Janggi (from legacy style.css L9736-L10005) === */
+/* ═══════════════════════════════════════════════════════════════
+   🥋 장기 (Janggi) 사용자 레퍼런스 이미지 100% 완벽 일치 스타일링
+   - 밝은 미송/황토 원목 대국판 + 선명한 흑색 격자선 + 정통 화점 마커
+   - 3D 입체 육각/팔각 화이트 목각 기물 + 굵은 정통 궁서체 한자 (초: 청색 / 한: 홍색)
+   - 선택된 기물 4방향 블루 코너 브래킷 (┌ ┐ └ ┘) 포커스
+   - 담백한 '장군' 배지 및 상단 우측 '기권' 버튼
+   ═══════════════════════════════════════════════════════════════ */
+
+.janggi-wrap {
+  width: 100%;
+  max-width: 580px;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  user-select: none;
+}
+
+.janggi-header-area {
+  width: 100%;
+}
+
+.janggi-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/* 🌟 담백한 '장군' 알림 배지 */
+.janggi-status-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  background: var(--coral-tint) !important;
+  color: #b91c1c;
+  border: 1px solid var(--line-strong);
+  box-shadow: none;
+  padding: 4px 11px;
+  border-radius: var(--radius-round);
+  font-weight: 900;
+  font-size: 0.8rem;
+  animation: pulseCheck 1s infinite;}
+@keyframes pulseCheck {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.04); }
+}
+
+/* 상단 우측 기권 버튼 (캐주얼 잉크 캡슐) */
+.btn-jg-header-resign {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 12px;
+  border-radius: var(--radius-round);
+  font-size: 0.8rem;
+  font-weight: 850;
+  background: var(--bg-card) !important;
+  color: var(--t1);
+  border: 1px solid var(--line-strong);
+  box-shadow: none !important;
+  cursor: pointer;
+  transition: transform 0.12s ease, box-shadow 0.12s ease, background 0.12s ease, color 0.12s ease;}
+.btn-jg-header-resign:hover {
+  background: var(--coral-tint) !important;
+  color: var(--coral) !important;
+  border-color: var(--border-ink) !important;
+  transform: translate(-1px, -1px);
+}
+
+/* 🌟 대국판 카드 (황토빛 외곽 프레임 + 굵은 검정 테두리) */
+.janggi-card {
+  background: #c99a61;
+  border: 1px solid var(--line-strong);
+  border-radius: 14px;
+  padding: 12px;
+  box-shadow: var(--shadow-clean-card);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;}
+
+.janggi-board-container {
+  width: 100%;
+  aspect-ratio: 420 / 470;
+  position: relative;
+  border-radius: 6px;
+  border: 1px solid var(--line-strong);
+  overflow: hidden;
+  box-shadow: none;
+}
+
+/* 밝은 미송 원목 단색 보드 */
+.janggi-wood-board {
+  width: 100%;
+  height: 100%;
+  background: #f5de93;
+  position: relative;
+}
+
+.janggi-grid-svg {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+/* 선명한 흑색 격자선 (레퍼런스 이미지 완벽 일치) */
+.jg-border-line {
+  fill: none;
+  stroke: #000000;
+  stroke-width: 2.5;
+}
+.jg-inner-line {
+  stroke: #473624;
+  stroke-width: 1.25;
+  stroke-linecap: square;
+}
+.jg-palace-line {
+  stroke: #473624;
+  stroke-width: 1.25;
+  stroke-linecap: square;
+}
+
+.janggi-pieces-layer {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+}
+
+/* 🌟 3D 입체 기물 & 깊이감 있는 3중 입체 그림자 */
+.janggi-piece {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: transform 0.16s cubic-bezier(0.25, 1, 0.5, 1), filter 0.16s ease;
+  z-index: 10;
+  filter: drop-shadow(0 2px 4px rgba(16, 18, 23, 0.22));
+}
+
+/* 3단계 기물 크기 비례 (시원하고 큼직하게 확대) */
+.janggi-piece.piece-size-large {
+  width: 12.8%;
+  aspect-ratio: 119 / 105;
+}
+.janggi-piece.piece-size-medium {
+  width: 10.8%;
+  aspect-ratio: 119 / 105;
+}
+.janggi-piece.piece-size-small {
+  width: 9.0%;
+  aspect-ratio: 119 / 105;
+}
+
+.jg-piece-img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  pointer-events: none;
+  user-select: none;
+}
+
+/* 🌟 선택된 기물: 레퍼런스 이미지와 동일한 4방향 블루 코너 브래킷 (┌ ┐ └ ┘) */
+.jg-select-brackets {
+  position: absolute;
+  top: -5px;
+  left: -5px;
+  right: -5px;
+  bottom: -5px;
+  pointer-events: none;
+  z-index: 15;
+}
+.bracket-tl, .bracket-tr, .bracket-bl, .bracket-br {
+  position: absolute;
+  width: 9px;
+  height: 9px;
+  border-color: #0b388f;
+  border-style: solid;
+}
+.bracket-tl {
+  top: 0;
+  left: 0;
+  border-width: 3px 0 0 3px;
+}
+.bracket-tr {
+  top: 0;
+  right: 0;
+  border-width: 3px 3px 0 0;
+}
+.bracket-bl {
+  bottom: 0;
+  left: 0;
+  border-width: 0 0 3px 3px;
+}
+.bracket-br {
+  bottom: 0;
+  right: 0;
+  border-width: 0 3px 3px 0;
+}
+
+.janggi-piece.clickable {
+  cursor: pointer;
+}
+.janggi-piece.clickable:hover {
+  transform: translate(-50%, -55%) scale(1.1);
+  filter: drop-shadow(0 2px 4px rgba(16, 18, 23, 0.22));
+  z-index: 20;
+}
+
+.janggi-piece.selected {
+  transform: translate(-50%, -58%) scale(1.15);
+  filter: drop-shadow(3px 3px 0 #0b388f);
+  z-index: 30;
+}
+
+.janggi-piece.last-move {
+  filter: drop-shadow(2.5px 2.5px 0 #0b388f);
+}
+
+/* 🌟 이동 가능 마커 */
+.janggi-move-dot {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  width: 9%;
+  aspect-ratio: 1 / 1;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  z-index: 25;
+}
+.janggi-move-dot .dot-inner {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--green);
+  border: 1.5px solid rgba(17, 24, 39, 0.28);
+  box-shadow: none;
+  transition: transform 0.15s ease;
+}
+.janggi-move-dot:hover .dot-inner {
+  transform: scale(1.35);
+  background: var(--green-hover);
+}
+
+.janggi-move-dot.is-capture {
+  background: #fee2e2;
+  border: 2px dashed #cc1f1a;
+}
+.janggi-move-dot.is-capture .dot-inner {
+  background: #cc1f1a;
+  box-shadow: none;
+}
+
+.janggi-last-from-marker {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  border: 2px dashed #1d4ed8;
+  background: #dbeafe;
+  pointer-events: none;
+}
+
+
+/* === Alkkagi (from legacy style.css L10006-L10066) === */
+/* ═══════════════════════════════════════════════════════════════
+   🎯 알까기 (Alkkagi) 전용 스타일링 (미니멀 & 스크롤 차단)
+   ═══════════════════════════════════════════════════════════════ */
+.alkkagi-wrap {
+  width: 100%;
+  max-width: 580px;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  user-select: none;
+  touch-action: none;
+  position: relative;
+  overflow: visible;
+}
+@media (min-width: 961px) {
+  .alkkagi-wrap {
+    max-width: min(560px, max(380px, calc((100dvh - 150px) * 436 / 486)));
+  }
+}
+
+.alkkagi-header-area {
+  width: 100%;
+  position: relative;
+  z-index: 5;
+}
+
+.alkkagi-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.alkkagi-arena-card {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 436 / 486;
+  background: transparent;
+  border: none;
+  border-radius: 14px;
+  padding: 0;
+  box-shadow: none;
+  display: block;
+  overflow: visible;
+  cursor: crosshair;
+  touch-action: none;
+}
+
+#ak-canvas {
+  position: absolute;
+  left: calc(-48 / 436 * 100%);
+  top: calc(-48 / 486 * 100%);
+  width: calc(532 / 436 * 100%);
+  height: calc(582 / 486 * 100%);
+  display: block;
+  pointer-events: none;
+  touch-action: none;
+  user-select: none;
+  z-index: 12;
+}
+

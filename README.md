@@ -1,6 +1,6 @@
 # 가치아케이드 (GachiArcade)
 
-[![Version](https://img.shields.io/badge/version-1.11.4-blue.svg)](https://github.com/sbeom-kim/gachi-acade)
+[![Version](https://img.shields.io/badge/version-5.0.0-00875a.svg)](https://github.com/sbeom-kim/gachi-acade)
 [![License](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
 
 웹 브라우저에서 별도 설치 없이 링크를 통해 즐길 수 있는 실시간 멀티플레이 웹 아케이드 플랫폼입니다.
@@ -46,18 +46,37 @@
 ├── database.rules.json      # Firebase Realtime Database 보안 규칙
 ├── security/                # Supabase RLS SQL 및 보안 규칙 적용 안내
 ├── locales/                 # 다국어 JSON 번역 사전 (ko.json, en.json 등)
+├── assets/
+│   ├── covers/              # 20종 통일 규격 게임 커버 SVG (seotda.svg 포함)
+│   ├── emoji/               # 감정표현 4종 로컬 SVG 내장
+│   └── icons/               # 핵심 쉘 Lucide SVG 스프라이트
 ├── css/
-│   ├── style.css            # 공통 스타일, 테마, 반응형 레이아웃
-│   └── games/               # 게임별 개별 스타일
-└── js/
-    ├── app.js               # 메인 앱 컨트롤러
-    ├── i18n.js              # 다국어(7개 언어) 번역 엔진
-    ├── p2p.js               # PeerJS P2P 통신 모듈
-    ├── firebase.js          # Firebase 실시간 로비 및 접속자 관리
-    ├── supabase.js          # Supabase 인증 및 데이터 관리
-    ├── sound.js             # Web Audio API 사운드 합성기
-    ├── games/               # 미니게임 모듈
-    └── words.js             # 끝말잇기 사전 데이터
+│   ├── tokens.css           # 디자인 토큰 (라이트/다크/5종 액센트, @layer 순서)
+│   ├── legacy-wrapper.css   # 구버전 토큰 격리 래퍼
+│   ├── base.css             # 리셋, 타이포그래피, 포커스 링
+│   ├── components.css       # 공용 버튼/배지/카드/Lucide 아이콘 유틸
+│   ├── modals.css           # 공용 모달/세그먼트/상점/전적 스타일
+│   ├── shell-desktop.css    # 데스크톱(961px+) 전용 좌측 사이드바·비차단 채팅·Zen 쉘
+│   ├── shell-mobile.css     # 모바일(≤960px) 전용 듀얼 CTA·바텀시트·하단 4탭 쉘
+│   ├── cosmetics.css        # 66종 상점 코스메틱 격리 레이어 (!important 0건)
+│   ├── avatars.css          # 24종 동물 실루엣 아바타 마스크
+│   ├── game-boards.css      # 윷놀이·요트·장기·알까기 보드 스타일
+│   └── games.css            # 20종 미니게임 개별 스타일 (지연 로드)
+├── js/
+│   ├── core/                # viewport-mode.js, ui-bridge.js
+│   ├── ui/                  # game-catalog.js, hub-controller.js, shell-desktop.js, shell-mobile.js
+│   ├── app.js               # 메인 앱 컨트롤러
+│   ├── i18n.js              # 다국어(7개 언어) 번역 엔진
+│   ├── p2p.js               # PeerJS P2P 통신 모듈
+│   ├── firebase.js          # Firebase 실시간 로비 및 접속자 관리
+│   ├── supabase.js          # Supabase 인증 및 데이터 관리
+│   ├── sound.js             # Web Audio API 사운드 합성기
+│   ├── games/               # 20종 미니게임 모듈
+│   └── words.js             # 끝말잇기 사전 데이터
+├── scripts/
+│   └── check-anti-slop.ps1  # 디자인 게이트 자동 검사 스크립트
+└── docs/
+    └── UI_UX_OVERHAUL_PLAN.md  # v5.0 UI/UX 대격변 전체 기획서
 ```
 
 ---
@@ -90,6 +109,12 @@
 
 ## 변경 이력 (Changelog)
 
+- v5.0.0 (2026-12)
+  - 데스크톱(`≥961px`)·모바일(`≤960px`) 전용 UI/UX 쉘 완전 분리: PC 좌측 `220px` 도킹 사이드바·비차단 우측 채팅·Zen 집중 모드 / 모바일 `56px` 1줄 프로필·하단 엄지 듀얼 CTA(`방 만들기`/`코드 입장`)·바텀시트·가로 모드/가상 키보드 대응
+  - 토스형 클린 디자인 시스템 구축(`tokens.css`, `base.css`, `components.css`, `modals.css`): 라이트/다크/시스템 3단 테마, WCAG AA 4.5:1+ 검증 5종 액센트(`에메랄드`/`코발트 블루`/`딥 인디고`/`코랄`/`앰버`), `check-anti-slop.ps1 -Strict` 0 위반
+  - 브랜드 마크·OG v3 재생성(`favicon.svg` 24px 검정 외곽선 제거), `assets/covers/seotda.svg` 정식 단일 SVG 및 20종 커버 규격 통일(`darkHex=0`), 핵심 쉘 Lucide SVG 스프라이트 및 Twemoji 4종 로컬 내장
+  - 코스메틱 66종 `!important` 270건 전량 제거·`data-card-tone` 자동 대비·무지개 닉네임 단일화·상점 실시간 호버 프리뷰
+  - 레거시 `ui-router.js`/`MutationObserver`/`.compat-stubs`/`yacht_recovered.js` 전량 제거, 인게임 정적 인라인 스타일 클래스화, 해요체 마이크로카피·`data-i18n`·모달 `role="dialog"`/포커스 복귀·`#select-app-lang` 7개 언어 선택기 탑재
 - v1.11.4 (2026-10)
   - 로비 사이드바 가치클라우드 스폰서 배너 클릭 시 서비스(gachicloud.netlify.app)로 바로 이동하는 새 탭(`target="_blank"`) 링크 연동
 - v1.11.3 (2026-10)

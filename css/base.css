@@ -1,0 +1,211 @@
+/* =====================================================================
+   GachiArcade v5.0 — Base, Reset, Typography & Accessibility
+   No raw hex colors, no !important outside utilities layer.
+   ===================================================================== */
+
+@layer reset {
+  *, *::before, *::after {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  html {
+    height: 100%;
+    overflow: hidden;
+    font-size: 16px;
+    -webkit-text-size-adjust: 100%;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  body {
+    height: 100dvh;
+    max-height: 100dvh;
+    overflow: hidden;
+  }
+
+  ul, ol {
+    list-style: none;
+  }
+
+  img, svg {
+    display: block;
+  }
+
+  button, input, select, textarea {
+    font: inherit;
+    color: inherit;
+    letter-spacing: inherit;
+  }
+
+  button {
+    background: none;
+    border: none;
+    cursor: pointer;
+  }
+
+  button:disabled {
+    cursor: not-allowed;
+  }
+
+  a {
+    color: inherit;
+    text-decoration: none;
+  }
+}
+
+@layer base {
+  html {
+    font-family: var(--font-sans);
+    background-color: var(--surface-canvas);
+    color: var(--text-primary);
+  }
+
+  html.large-text-scale,
+  html[data-font-scale="large"] {
+    font-size: 17.5px;
+  }
+
+  body {
+    background-color: var(--surface-canvas);
+    color: var(--text-primary);
+    font-size: var(--type-body-1);
+    line-height: var(--type-body-1-lh);
+    letter-spacing: -0.01em;
+    word-break: keep-all;
+    overflow-wrap: break-word;
+  }
+
+  /* Clear keyboard focus ring without noisy mouse click outlines */
+  :focus-visible {
+    outline: 2px solid var(--brand-solid);
+    outline-offset: 2px;
+  }
+
+  /* Consistent tabular digits for scores, timers, room codes, counts, coins */
+  .ga-num {
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* Typography helper classes */
+  .ga-display {
+    font-size: var(--type-display);
+    line-height: var(--type-display-lh);
+    font-weight: 800;
+    letter-spacing: -0.03em;
+  }
+  .ga-title-1 {
+    font-size: var(--type-title-1);
+    line-height: var(--type-title-1-lh);
+    font-weight: 700;
+    letter-spacing: -0.025em;
+  }
+  .ga-title-2 {
+    font-size: var(--type-title-2);
+    line-height: var(--type-title-2-lh);
+    font-weight: 700;
+    letter-spacing: -0.02em;
+  }
+  .ga-title-3 {
+    font-size: var(--type-title-3);
+    line-height: var(--type-title-3-lh);
+    font-weight: 700;
+    letter-spacing: -0.015em;
+  }
+  .ga-body-1 {
+    font-size: var(--type-body-1);
+    line-height: var(--type-body-1-lh);
+  }
+  .ga-body-2 {
+    font-size: var(--type-body-2);
+    line-height: var(--type-body-2-lh);
+  }
+  .ga-caption-1 {
+    font-size: var(--type-caption-1);
+    line-height: var(--type-caption-1-lh);
+    color: var(--text-tertiary);
+  }
+  .ga-caption-2 {
+    font-size: var(--type-caption-2);
+    line-height: var(--type-caption-2-lh);
+    font-weight: 700;
+  }
+
+  /* Subtle neutral scrollbar */
+  .ga-scroll {
+    scrollbar-width: thin;
+    scrollbar-color: var(--border-strong) transparent;
+  }
+  .ga-scroll::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+  }
+  .ga-scroll::-webkit-scrollbar-track {
+    background: transparent;
+  }
+  .ga-scroll::-webkit-scrollbar-thumb {
+    background: var(--border-default);
+    border-radius: var(--radius-round);
+  }
+  .ga-scroll::-webkit-scrollbar-thumb:hover {
+    background: var(--border-strong);
+  }
+
+  /* Motion respect — both OS preference and explicit user toggle */
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+      animation-duration: 0.001ms;
+      animation-iteration-count: 1;
+      transition-duration: 0.001ms;
+      scroll-behavior: auto;
+    }
+  }
+  html.reduce-motion *,
+  html.reduce-motion *::before,
+  html.reduce-motion *::after {
+    animation-duration: 0.001ms;
+    animation-iteration-count: 1;
+    transition-duration: 0.001ms;
+  }
+
+  /* Standard SVG icon primitive (Lucide sprite compatible) */
+  .ga-icon {
+    width: 18px;
+    height: 18px;
+    flex-shrink: 0;
+    stroke: currentColor;
+    fill: none;
+    stroke-width: 1.85;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+  .ga-icon.sm { width: 15px; height: 15px; }
+  .ga-icon.lg { width: 22px; height: 22px; }
+}
+
+@layer utilities {
+  .hidden,
+  [hidden] {
+    display: none !important;
+  }
+
+  .sr-only {
+    position: absolute !important;
+    width: 1px !important;
+    height: 1px !important;
+    padding: 0 !important;
+    margin: -1px !important;
+    overflow: hidden !important;
+    clip-path: inset(50%) !important;
+    white-space: nowrap !important;
+    border: 0 !important;
+  }
+
+  .ga-truncate {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}

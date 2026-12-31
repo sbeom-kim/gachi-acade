@@ -1,0 +1,734 @@
+/* =====================================================================
+   GachiArcade v5.0 — Shared UI Primitives (Zero AI Slop)
+   Includes: Button, ListRow, Tabs, Segmented, Input, Switch, CoverTile,
+   Tag, Avatar, Dialog/BottomSheet, Toast, EmptyState, LoadingRing
+   ===================================================================== */
+
+@layer components {
+  /* ── 1. Buttons ── */
+  .ga-btn {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: var(--sp-2);
+    height: 40px;
+    min-width: 0;
+    padding: 0 var(--sp-4);
+    border-radius: var(--radius-control);
+    font-size: var(--type-body-2);
+    font-weight: 600;
+    white-space: nowrap;
+    user-select: none;
+    transition:
+      background-color var(--dur-fast) var(--ease-standard),
+      color var(--dur-fast) var(--ease-standard),
+      border-color var(--dur-fast) var(--ease-standard),
+      transform var(--dur-fast) var(--ease-standard);
+  }
+  .ga-btn:active:not(:disabled) {
+    transform: scale(0.98);
+  }
+  .ga-btn:disabled {
+    background-color: var(--surface-subtle);
+    color: var(--text-disabled);
+    border-color: transparent;
+  }
+
+  .ga-btn-sm {
+    height: 32px;
+    padding: 0 var(--sp-3);
+    font-size: var(--type-caption-1);
+    gap: 6px;
+  }
+  .ga-btn-lg {
+    height: 48px;
+    padding: 0 var(--sp-5);
+    border-radius: var(--radius-cta);
+    font-size: var(--type-body-1);
+    font-weight: 700;
+  }
+  .ga-btn-block {
+    width: 100%;
+  }
+
+  .ga-btn-primary {
+    background-color: var(--brand-solid);
+    color: var(--brand-on-solid);
+  }
+  .ga-btn-primary:hover:not(:disabled) {
+    background-color: var(--brand-hover);
+  }
+  .ga-btn-primary:active:not(:disabled) {
+    background-color: var(--brand-pressed);
+  }
+
+  .ga-btn-secondary {
+    background-color: var(--surface-subtle);
+    color: var(--text-primary);
+  }
+  .ga-btn-secondary:hover:not(:disabled) {
+    background-color: var(--surface-hover);
+  }
+  .ga-btn-secondary:active:not(:disabled) {
+    background-color: var(--surface-pressed);
+  }
+
+  .ga-btn-outline {
+    background-color: var(--surface-card);
+    color: var(--text-primary);
+    border: 1px solid var(--border-default);
+  }
+  .ga-btn-outline:hover:not(:disabled) {
+    background-color: var(--surface-subtle);
+    border-color: var(--border-strong);
+  }
+
+  .ga-btn-ghost {
+    height: 36px;
+    padding: 0 10px;
+    background-color: transparent;
+    color: var(--text-secondary);
+  }
+  .ga-btn-ghost:hover:not(:disabled) {
+    background-color: var(--surface-subtle);
+    color: var(--text-primary);
+  }
+  .ga-btn-ghost:disabled {
+    background-color: transparent;
+    opacity: 0.4;
+  }
+
+  .ga-btn-danger {
+    background-color: var(--status-live);
+    color: var(--status-live-on);
+  }
+  .ga-btn-danger:hover:not(:disabled) {
+    filter: brightness(0.94);
+  }
+
+  .ga-btn-danger-soft {
+    background-color: var(--status-live-soft);
+    color: var(--status-live-text);
+  }
+  .ga-btn-danger-soft:hover:not(:disabled) {
+    filter: brightness(0.96);
+  }
+
+  /* Busy loading state without width shift */
+  .ga-btn[aria-busy="true"] > .ga-btn-label {
+    opacity: 0;
+  }
+  .ga-btn[aria-busy="true"]::after {
+    content: '';
+    position: absolute;
+    width: 16px;
+    height: 16px;
+    border-radius: var(--radius-round);
+    border: 2px solid currentColor;
+    border-top-color: transparent;
+    animation: gaSpin 0.7s linear infinite;
+  }
+  @keyframes gaSpin {
+    to { transform: rotate(360deg); }
+  }
+
+  /* Circular icon button (whitelisted round element) */
+  .ga-icon-btn {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 36px;
+    height: 36px;
+    flex-shrink: 0;
+    border-radius: var(--radius-round);
+    color: var(--text-secondary);
+    transition:
+      background-color var(--dur-fast) var(--ease-standard),
+      color var(--dur-fast) var(--ease-standard);
+  }
+  .ga-icon-btn.sm {
+    width: 32px;
+    height: 32px;
+  }
+  .ga-icon-btn:hover:not(:disabled) {
+    background-color: var(--surface-subtle);
+    color: var(--text-primary);
+  }
+  .ga-icon-btn:active:not(:disabled) {
+    background-color: var(--surface-hover);
+  }
+  .ga-icon-btn:disabled {
+    opacity: 0.35;
+  }
+
+  /* Touch target enlargement on coarse pointer / mobile */
+  [data-input="touch"] .ga-icon-btn,
+  [data-shell="mobile"] .ga-icon-btn {
+    min-width: 44px;
+    min-height: 44px;
+  }
+
+  .ga-unread-dot {
+    position: absolute;
+    top: 7px;
+    right: 7px;
+    width: 7px;
+    height: 7px;
+    border-radius: var(--radius-round);
+    background-color: var(--status-live);
+    box-shadow: 0 0 0 2px var(--surface-card);
+  }
+
+  /* ── 2. Surface Panel (Single nesting level max) ── */
+  .ga-panel {
+    background-color: var(--surface-card);
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-card);
+    box-shadow: var(--shadow-card);
+    overflow: hidden;
+  }
+
+  /* ── 3. ListRow (Toss core repeatable pattern) ── */
+  .ga-list {
+    display: flex;
+    flex-direction: column;
+    background-color: var(--surface-card);
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-card);
+    overflow: hidden;
+  }
+  .ga-row {
+    display: flex;
+    align-items: center;
+    gap: var(--sp-3);
+    min-height: 60px;
+    padding: var(--sp-3) var(--sp-4);
+    text-align: left;
+    border-bottom: 1px solid var(--border-subtle);
+    transition: background-color var(--dur-fast) var(--ease-standard);
+  }
+  .ga-row:last-child {
+    border-bottom: none;
+  }
+  .ga-row.is-interactive {
+    cursor: pointer;
+  }
+  .ga-row.is-interactive:hover {
+    background-color: var(--surface-subtle);
+  }
+  .ga-row.is-interactive:active {
+    background-color: var(--surface-hover);
+  }
+  .ga-row-leading {
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .ga-row-content {
+    flex: 1 1 0%;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+  .ga-row-title {
+    font-size: var(--type-body-1);
+    line-height: var(--type-body-1-lh);
+    font-weight: 600;
+    color: var(--text-primary);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .ga-row-meta {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: var(--type-caption-1);
+    line-height: var(--type-caption-1-lh);
+    color: var(--text-tertiary);
+    min-width: 0;
+  }
+  .ga-row-trailing {
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    gap: var(--sp-2);
+  }
+
+  /* ── 4. Underline Tabs ── */
+  .ga-tabs {
+    display: flex;
+    align-items: center;
+    gap: var(--sp-5);
+    border-bottom: 1px solid var(--border-subtle);
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .ga-tabs::-webkit-scrollbar {
+    display: none;
+  }
+  .ga-tab {
+    position: relative;
+    height: 42px;
+    padding: 0 2px;
+    flex-shrink: 0;
+    white-space: nowrap;
+    font-size: var(--type-body-2);
+    font-weight: 600;
+    color: var(--text-tertiary);
+    border-bottom: 2px solid transparent;
+    margin-bottom: -1px;
+    transition:
+      color var(--dur-fast) var(--ease-standard),
+      border-color var(--dur-fast) var(--ease-standard);
+  }
+  .ga-tab:hover:not(.active) {
+    color: var(--text-primary);
+  }
+  .ga-tab.active {
+    color: var(--text-primary);
+    font-weight: 700;
+    border-bottom-color: var(--text-primary);
+  }
+
+  /* ── 5. Segmented Control ── */
+  .ga-seg {
+    display: flex;
+    gap: 3px;
+    padding: 3px;
+    border-radius: var(--radius-media);
+    background-color: var(--surface-subtle);
+  }
+  .ga-seg > button {
+    flex: 1 1 0%;
+    height: 34px;
+    padding: 0 var(--sp-3);
+    border-radius: 7px;
+    font-size: var(--type-caption-1);
+    font-weight: 600;
+    color: var(--text-tertiary);
+    white-space: nowrap;
+    transition:
+      background-color var(--dur-fast) var(--ease-standard),
+      color var(--dur-fast) var(--ease-standard);
+  }
+  .ga-seg > button.active {
+    background-color: var(--surface-card);
+    color: var(--text-primary);
+    font-weight: 700;
+    box-shadow: var(--shadow-card);
+  }
+
+  /* ── 6. Form Controls ── */
+  .ga-input {
+    width: 100%;
+    height: 40px;
+    padding: 0 var(--sp-3);
+    border-radius: var(--radius-control);
+    border: 1px solid transparent;
+    background-color: var(--surface-subtle);
+    color: var(--text-primary);
+    font-size: var(--type-body-2);
+    font-weight: 500;
+    transition:
+      background-color var(--dur-fast) var(--ease-standard),
+      border-color var(--dur-fast) var(--ease-standard),
+      box-shadow var(--dur-fast) var(--ease-standard);
+  }
+  .ga-input::placeholder {
+    color: var(--text-tertiary);
+    font-weight: 400;
+  }
+  .ga-input:focus {
+    outline: none;
+    background-color: var(--surface-card);
+    border-color: var(--brand-solid);
+    box-shadow: 0 0 0 3px var(--brand-ring);
+  }
+  [data-shell="mobile"] .ga-input {
+    height: 44px;
+    font-size: 16px; /* Prevents iOS Safari auto-zoom on focus */
+  }
+
+  .ga-input-code {
+    height: 56px;
+    text-align: center;
+    font-size: 1.625rem;
+    font-weight: 800;
+    letter-spacing: 0.32em;
+    text-indent: 0.32em;
+    font-variant-numeric: tabular-nums;
+    border-radius: var(--radius-cta);
+  }
+
+  .ga-select {
+    height: 36px;
+    padding: 0 var(--sp-3);
+    border-radius: var(--radius-control);
+    border: 1px solid var(--border-default);
+    background-color: var(--surface-card);
+    color: var(--text-primary);
+    font-size: var(--type-caption-1);
+    font-weight: 600;
+    cursor: pointer;
+  }
+
+  /* Toggle Switch (whitelisted round element) */
+  .ga-switch {
+    position: relative;
+    display: inline-block;
+    width: 44px;
+    height: 26px;
+    flex-shrink: 0;
+    cursor: pointer;
+  }
+  .ga-switch input {
+    position: absolute;
+    opacity: 0;
+    width: 0;
+    height: 0;
+  }
+  .ga-switch-track {
+    position: absolute;
+    inset: 0;
+    border-radius: var(--radius-round);
+    background-color: var(--border-default);
+    transition: background-color var(--dur-base) var(--ease-standard);
+  }
+  .ga-switch-track::before {
+    content: '';
+    position: absolute;
+    top: 3px;
+    left: 3px;
+    width: 20px;
+    height: 20px;
+    border-radius: var(--radius-round);
+    background-color: var(--surface-card);
+    box-shadow: var(--shadow-thumb);
+    transition: transform var(--dur-base) var(--ease-standard);
+  }
+  .ga-switch input:checked + .ga-switch-track {
+    background-color: var(--brand-solid);
+  }
+  .ga-switch input:checked + .ga-switch-track::before {
+    transform: translateX(18px);
+  }
+  .ga-switch input:focus-visible + .ga-switch-track {
+    outline: 2px solid var(--brand-solid);
+    outline-offset: 2px;
+  }
+
+  /* ── 7. Frameless Game Cover Tile (Poki clarity, zero box wrapper) ── */
+  .ga-cover-tile {
+    display: flex;
+    flex-direction: column;
+    gap: var(--sp-2);
+    width: 100%;
+    text-align: left;
+    background: transparent;
+    border: none;
+  }
+  .ga-cover-media {
+    position: relative;
+    width: 100%;
+    aspect-ratio: 16 / 10;
+    border-radius: var(--radius-media);
+    overflow: hidden;
+    background-color: var(--surface-subtle);
+    box-shadow: inset 0 0 0 1px var(--border-media-inset);
+    transition:
+      filter var(--dur-fast) var(--ease-standard),
+      transform var(--dur-fast) var(--ease-standard);
+  }
+  .ga-cover-media > img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+  .ga-cover-tile:active .ga-cover-media {
+    transform: scale(0.985);
+  }
+  .ga-cover-tile:hover .ga-cover-media {
+    filter: brightness(0.97);
+  }
+  .ga-cover-meta {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 6px;
+    padding: 0 2px;
+  }
+  .ga-cover-title {
+    font-size: var(--type-body-2);
+    line-height: var(--type-body-2-lh);
+    font-weight: 600;
+    color: var(--text-primary);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    transition: color var(--dur-fast) var(--ease-standard);
+  }
+  .ga-cover-tile:hover .ga-cover-title {
+    color: var(--brand-text);
+  }
+  .ga-cover-players {
+    font-size: var(--type-caption-1);
+    font-weight: 500;
+    color: var(--text-tertiary);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+
+  /* ── 8. Status Tag (6px radius, never pill spam) ── */
+  .ga-tag {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    height: 20px;
+    padding: 0 6px;
+    border-radius: var(--radius-tag);
+    font-size: var(--type-caption-2);
+    line-height: 1;
+    font-weight: 700;
+    white-space: nowrap;
+    flex-shrink: 0;
+    background-color: var(--surface-subtle);
+    color: var(--text-secondary);
+  }
+  .ga-tag-live {
+    background-color: var(--status-live-soft);
+    color: var(--status-live-text);
+  }
+  .ga-tag-ok {
+    background-color: var(--status-ok-soft);
+    color: var(--status-ok);
+  }
+  .ga-tag-info {
+    background-color: var(--status-info-soft);
+    color: var(--status-info-text);
+  }
+  .ga-tag-warn {
+    background-color: var(--status-warn-soft);
+    color: var(--status-warn-text);
+  }
+
+  /* Coin balance badge (structured control radius, tabular digits) */
+  .ga-coin-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    height: 34px;
+    padding: 0 var(--sp-3);
+    border-radius: var(--radius-control);
+    background-color: var(--coin-soft);
+    color: var(--coin-fg);
+    font-size: var(--type-body-2);
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* ── 9. Avatar & Level Badge (Hard floor 11px, whitelisted round) ── */
+  .ga-avatar-wrap {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+  }
+  .ga-avatar:not(i) {
+    width: 38px;
+    height: 38px;
+    border-radius: var(--radius-round);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    background-color: var(--brand-solid);
+    color: var(--brand-on-solid);
+    font-weight: 700;
+    overflow: hidden;
+  }
+  .ga-avatar:not(i).xs { width: 24px; height: 24px; }
+  .ga-avatar:not(i).sm { width: 32px; height: 32px; }
+  .ga-avatar:not(i).lg { width: 56px; height: 56px; }
+  .ga-avatar:not(i).xl { width: 68px; height: 68px; }
+
+  .ga-level-chip {
+    position: absolute;
+    bottom: -4px;
+    left: 50%;
+    transform: translateX(-50%);
+    min-width: 20px;
+    height: 16px;
+    padding: 0 5px;
+    border-radius: var(--radius-round);
+    border: 1.5px solid var(--surface-card);
+    background-color: var(--text-secondary);
+    color: var(--text-inverse);
+    font-size: var(--type-caption-2);
+    line-height: 1;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  /* ── 10. Seat Dots (Compact 6px room capacity indicator) ── */
+  .ga-seat-dots {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    flex-shrink: 0;
+  }
+  .ga-seat-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: var(--radius-round);
+    background-color: var(--border-default);
+  }
+  .ga-seat-dot.is-on {
+    background-color: var(--brand-solid);
+  }
+
+  /* ── 11. Empty State (Single-line compact, never bloated hero card) ── */
+  .ga-empty-inline {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--sp-3);
+    min-height: 64px;
+    padding: var(--sp-3) var(--sp-4);
+    background-color: var(--surface-card);
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-card);
+    color: var(--text-tertiary);
+    font-size: var(--type-body-2);
+  }
+
+  /* ── 12. Overlay / Dialog (Desktop) & BottomSheet (Mobile) ── */
+  .ga-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: var(--z-backdrop);
+    background-color: var(--surface-scrim);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: var(--sp-4);
+  }
+  .ga-dialog {
+    width: min(440px, 100%);
+    max-height: min(760px, 86dvh);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    background-color: var(--surface-elevated);
+    border-radius: var(--radius-panel);
+    box-shadow: var(--shadow-modal);
+    animation: gaDialogIn var(--dur-base) var(--ease-standard);
+  }
+  .ga-dialog-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--sp-3);
+    padding: var(--sp-5) var(--sp-5) var(--sp-3);
+    flex-shrink: 0;
+  }
+  .ga-dialog-body {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    padding: var(--sp-2) var(--sp-5) var(--sp-5);
+  }
+  .ga-dialog-foot {
+    display: flex;
+    gap: var(--sp-2);
+    padding: var(--sp-3) var(--sp-5) var(--sp-5);
+    border-top: 1px solid var(--border-subtle);
+    flex-shrink: 0;
+  }
+  .ga-sheet-handle {
+    display: none;
+    width: 36px;
+    height: 4px;
+    margin: var(--sp-2) auto 2px;
+    border-radius: var(--radius-round);
+    background-color: var(--border-default);
+    flex-shrink: 0;
+  }
+
+  @keyframes gaDialogIn {
+    from { opacity: 0; transform: scale(0.97); }
+    to { opacity: 1; transform: scale(1); }
+  }
+  @keyframes gaSheetUp {
+    from { transform: translateY(100%); }
+    to { transform: translateY(0); }
+  }
+
+  [data-shell="mobile"] .ga-backdrop.ga-sheet-backdrop {
+    align-items: flex-end;
+    padding: 0;
+  }
+  [data-shell="mobile"] .ga-sheet-backdrop > .ga-dialog {
+    width: 100%;
+    max-width: 100%;
+    max-height: calc(var(--vv-height, 100dvh) - 36px - var(--sat));
+    border-radius: var(--radius-sheet) var(--radius-sheet) 0 0;
+    animation: gaSheetUp var(--dur-sheet) var(--ease-standard);
+  }
+  [data-shell="mobile"] .ga-sheet-backdrop .ga-sheet-handle {
+    display: block;
+  }
+  [data-shell="mobile"] .ga-sheet-backdrop .ga-dialog-foot {
+    padding-bottom: calc(var(--sp-4) + var(--sab));
+  }
+
+  /* ── 13. Toast (Safe-area & tab-bar aware, whitelisted round) ── */
+  .ga-toast {
+    position: fixed;
+    left: 50%;
+    bottom: calc(var(--sp-6) + var(--sab));
+    transform: translateX(-50%);
+    z-index: var(--z-toast);
+    max-width: calc(100vw - 32px);
+    padding: 10px 18px;
+    border-radius: var(--radius-round);
+    background-color: var(--text-primary);
+    color: var(--text-inverse);
+    font-size: var(--type-body-2);
+    font-weight: 600;
+    box-shadow: var(--shadow-floating);
+    text-align: center;
+    pointer-events: none;
+  }
+  [data-shell="mobile"] .ga-toast {
+    bottom: calc(var(--mob-tabbar-h) + var(--sp-4) + var(--sab));
+  }
+
+  /* ── 14. Loading Ring ── */
+  .ga-spinner {
+    width: 32px;
+    height: 32px;
+    border-radius: var(--radius-round);
+    border: 3px solid var(--border-subtle);
+    border-top-color: var(--brand-solid);
+    animation: gaSpin 0.8s linear infinite;
+  }
+
+  /* ── 15. Local Lucide SVG Icon Utility ── */
+  .ga-lucide {
+    width: 1em;
+    height: 1em;
+    display: inline-block;
+    flex-shrink: 0;
+    vertical-align: -0.125em;
+    color: currentColor;
+  }
+}

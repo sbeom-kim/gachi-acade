@@ -1,0 +1,309 @@
+/* =====================================================================
+   GachiArcade v5.0 — Unified Shared Modals & Overlays
+   Toss-grade surfaces, unified Light/Dark segments, zero AI slop.
+   ===================================================================== */
+
+@layer components {
+  /* Layer hierarchy synced to tokens.css z-index scale */
+  .overlay {
+    z-index: var(--z-modal);
+    background-color: var(--surface-scrim);
+  }
+  .host-action-dropdown {
+    z-index: var(--z-popover);
+    background-color: var(--surface-elevated);
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-card);
+    box-shadow: var(--shadow-floating);
+  }
+  .room-invite-popup {
+    z-index: var(--z-invite);
+    background-color: var(--surface-elevated);
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-card);
+    box-shadow: var(--shadow-floating);
+  }
+
+  .dialog-card {
+    background-color: var(--surface-elevated);
+    border-radius: var(--radius-panel);
+    box-shadow: var(--shadow-modal);
+    color: var(--text-primary);
+  }
+
+  /* Ensure legacy .btn-primary matches --brand-solid & WCAG --brand-on-solid across all themes/accents */
+  .btn-primary {
+    background-color: var(--brand-solid);
+    color: var(--brand-on-solid);
+  }
+  .btn-primary:hover:not(:disabled) {
+    background-color: var(--brand-hover);
+  }
+  .btn-primary:active:not(:disabled) {
+    background-color: var(--brand-pressed);
+  }
+
+  /* Unified Segmented & Mini-Seg active contrast across BOTH Light & Dark */
+  .segmented,
+  .mini-seg {
+    background-color: var(--surface-subtle);
+  }
+  .segmented > button,
+  .mini-seg > button {
+    color: var(--text-tertiary);
+    transition:
+      background-color var(--dur-fast) var(--ease-standard),
+      color var(--dur-fast) var(--ease-standard);
+  }
+  .segmented > button.active,
+  .mini-seg > button.active {
+    background-color: var(--surface-card);
+    color: var(--text-primary);
+    font-weight: 700;
+    box-shadow: var(--shadow-card);
+  }
+  [data-theme="dark"] .segmented > button.active,
+  [data-theme="dark"] .mini-seg > button.active,
+  [data-theme="dark"] .btn-theme-toggle.active {
+    background-color: var(--surface-pressed);
+    color: var(--text-primary);
+    box-shadow: none;
+  }
+
+  /* Setup Modal Inline Game Select Row */
+  .setup-game-select {
+    max-width: 196px;
+    min-width: 136px;
+    height: 36px;
+    padding: 0 var(--sp-3);
+    border-radius: var(--radius-control);
+    border: 1px solid var(--border-default);
+    background-color: var(--surface-card);
+    color: var(--text-primary);
+    font-size: var(--type-body-2);
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .setup-game-select:focus {
+    outline: none;
+    border-color: var(--brand-solid);
+    box-shadow: 0 0 0 3px var(--brand-ring);
+  }
+
+  /* Form Group List inside Setup Modal */
+  .form-group-list {
+    background-color: var(--surface-subtle);
+    border-radius: var(--radius-card);
+    padding: 2px var(--sp-4);
+  }
+  .form-row {
+    border-bottom: 1px solid var(--border-subtle);
+  }
+  .form-label {
+    font-size: var(--type-body-2);
+    font-weight: 600;
+    color: var(--text-primary);
+  }
+  .room-type-toggle {
+    background-color: var(--surface-card);
+    border-radius: var(--radius-control);
+  }
+  .room-type-opt input:checked + .room-type-btn {
+    background-color: var(--text-primary);
+    color: var(--text-inverse);
+  }
+  .btn-primary-xl {
+    border-radius: var(--radius-cta);
+    background-color: var(--brand-solid);
+    color: var(--brand-on-solid);
+  }
+  .btn-primary-xl:hover:not(:disabled) {
+    background-color: var(--brand-hover);
+  }
+  .btn-primary-xl:disabled {
+    background-color: var(--surface-subtle);
+    color: var(--text-disabled);
+  }
+  .btn-primary-xl.is-ready,
+  .btn-primary-xl.active {
+    background-color: var(--text-primary);
+    color: var(--text-inverse);
+  }
+
+  /* Settings Accent Chips (5 curated colors, neutral focus/active ring) */
+  .accent-color-palette {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .accent-chip {
+    width: 30px;
+    height: 30px;
+    border-radius: var(--radius-round);
+    transition: transform var(--dur-fast) var(--ease-standard);
+  }
+  .accent-chip:hover {
+    transform: scale(1.06);
+  }
+  .accent-chip.active {
+    box-shadow: 0 0 0 2.5px var(--surface-elevated), 0 0 0 4.5px var(--text-primary);
+  }
+  .accent-chip[data-accent="emerald"] { background-color: var(--swatch-emerald); }
+  .accent-chip[data-accent="blue"]    { background-color: var(--swatch-blue); }
+  .accent-chip[data-accent="indigo"]  { background-color: var(--swatch-indigo); }
+  .accent-chip[data-accent="coral"]   { background-color: var(--swatch-coral); }
+  .accent-chip[data-accent="amber"]   { background-color: var(--swatch-amber); }
+  .accent-label {
+    color: var(--brand-text);
+    font-size: var(--type-caption-1);
+    font-weight: 700;
+  }
+
+  /* Settings About & Changelog */
+  .version-pill {
+    border-radius: var(--radius-tag);
+    background-color: var(--brand-soft);
+    color: var(--brand-text);
+    font-size: var(--type-caption-2);
+    font-weight: 700;
+    padding: 3px 8px;
+    font-variant-numeric: tabular-nums;
+  }
+  .about-card {
+    background-color: var(--surface-subtle);
+    border-radius: var(--radius-card);
+  }
+  .settings-changelog-box {
+    background-color: var(--surface-subtle);
+    border-radius: var(--radius-card);
+    padding: 10px var(--sp-3);
+  }
+  .changelog-entry.current {
+    background-color: var(--surface-card);
+    border-radius: var(--radius-control);
+    color: var(--text-primary);
+  }
+  .changelog-ver {
+    color: var(--brand-text);
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* Profile Modal Clean Layout */
+  .profile-preview-area {
+    background-color: var(--surface-subtle);
+    border-radius: var(--radius-card);
+    padding: var(--sp-4);
+    gap: 6px;
+  }
+  .profile-preview-stats-btn,
+  .profile-mini-coin {
+    border-radius: var(--radius-control);
+    background-color: var(--surface-card);
+    border: 1px solid var(--border-subtle);
+    box-shadow: none;
+  }
+  .profile-auth-box {
+    background-color: var(--surface-subtle);
+    border-radius: var(--radius-card);
+  }
+  .avatar-icon-btn {
+    border-radius: var(--radius-control);
+    background-color: var(--surface-subtle);
+    color: var(--text-primary);
+    border: 1px solid var(--border-subtle);
+  }
+  .avatar-icon-btn.active {
+    background-color: var(--brand-soft);
+    border-color: var(--brand-solid);
+    color: var(--brand-text);
+  }
+
+  /* Stats Modal — Clean 4-column summary (draws shown compactly under total plays) */
+  .stats-summary {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    background-color: var(--surface-subtle);
+    border-radius: var(--radius-card);
+    padding: var(--sp-3) var(--sp-2);
+    gap: 4px;
+  }
+  .stat-cell-draws {
+    grid-column: 1 / -1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    padding-top: 6px;
+    margin-top: 4px;
+    border-top: 1px solid var(--border-subtle);
+    font-size: var(--type-caption-1);
+    color: var(--text-tertiary);
+  }
+  .stat-cell-draws strong {
+    color: var(--text-secondary);
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+  }
+  .stat-cell .is-win { color: var(--status-info-text); }
+  .stat-cell .is-lose { color: var(--status-live-text); }
+  .stat-cell .is-accent { color: var(--brand-text); }
+
+  /* Shop Item Card Cleanliness (Zero redundant desc, equal heights) */
+  .shop-card-preview,
+  .shop-bubble-preview,
+  .shop-frame-preview,
+  .shop-fx-preview {
+    background-color: var(--surface-subtle);
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-media);
+  }
+  .shop-free-label {
+    color: var(--text-tertiary);
+    font-size: var(--type-caption-1);
+    font-weight: 500;
+  }
+  .btn-fx-preview-test {
+    height: 26px;
+    padding: 0 9px;
+    border-radius: var(--radius-tag);
+    background-color: var(--surface-subtle);
+    border: 1px solid var(--border-subtle);
+    color: var(--text-secondary);
+    font-size: var(--type-caption-2);
+    font-weight: 700;
+  }
+  .btn-fx-preview-test:hover {
+    background-color: var(--surface-hover);
+    color: var(--text-primary);
+  }
+  .btn-shop-action {
+    border-radius: var(--radius-control);
+    font-weight: 700;
+  }
+  .btn-shop-action.btn-buy {
+    background-color: var(--brand-solid);
+    color: var(--brand-on-solid);
+  }
+  .btn-shop-action.btn-buy.insufficient {
+    background-color: var(--surface-subtle);
+    color: var(--text-secondary);
+  }
+  .btn-shop-action.btn-equip,
+  .btn-shop-action.btn-default-reset {
+    background-color: var(--text-primary);
+    color: var(--text-inverse);
+  }
+  .btn-shop-action.is-equipped {
+    background-color: transparent;
+    color: var(--brand-text);
+  }
+
+  /* Confirm & Result Dialogs */
+  .confirm-icon.danger {
+    background-color: var(--status-live-soft);
+    color: var(--status-live-text);
+  }
+  .result-icon-wrap {
+    background-color: var(--brand-soft);
+    color: var(--brand-text);
+  }
+}

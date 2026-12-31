@@ -4,83 +4,123 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>가치아케이드 - 게임 방 초대</title>
-  <meta name="description" content="친구가 가치아케이드 게임 방에 초대했습니다! 링크를 눌러 바로 참가해보세요." />
+  <meta name="description" content="친구가 가치아케이드 게임 방에 초대했어요. 링크를 눌러 바로 참가해 보세요." />
   <meta name="robots" content="noindex, nofollow" />
   <meta name="referrer" content="no-referrer" />
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' https://gachiarcade.kro.kr; base-uri 'self'; form-action 'self'; object-src 'none';" />
 
-  <link rel="shortcut icon" href="https://gachiarcade.kro.kr/favicon.ico?v=3.1.1" />
-  <link rel="icon" type="image/svg+xml" href="https://gachiarcade.kro.kr/favicon.svg?v=3.1.1" />
-  <link rel="icon" type="image/png" sizes="192x192" href="https://gachiarcade.kro.kr/favicon.png?v=3.1.1" />
-  <link rel="apple-touch-icon" sizes="180x180" href="https://gachiarcade.kro.kr/favicon.png?v=3.1.1" />
+  <link rel="shortcut icon" href="https://gachiarcade.kro.kr/favicon.ico?v=5.0.0" />
+  <link rel="icon" type="image/svg+xml" href="https://gachiarcade.kro.kr/favicon.svg?v=5.0.0" />
+  <link rel="icon" type="image/png" sizes="192x192" href="https://gachiarcade.kro.kr/favicon-192.png?v=5.0.0" />
+  <link rel="apple-touch-icon" sizes="180x180" href="https://gachiarcade.kro.kr/favicon.png?v=5.0.0" />
 
-  <!-- 💬 카카오톡 & SNS 오픈그래프 (방 초대 링크 전용) -->
   <meta property="og:type" content="website" />
   <meta property="og:site_name" content="가치아케이드" />
   <meta property="og:url" content="https://gachiarcade.kro.kr/invite/" />
-  <meta property="og:title" content="가치아케이드 - 게임 방에 초대되었습니다!" />
-  <meta property="og:description" content="링크를 눌러 친구의 게임 방에 바로 입장해보세요." />
-  <meta property="og:image" content="https://gachiarcade.kro.kr/og-image-invite.png?v=3.9.8" />
-  <meta property="og:image:secure_url" content="https://gachiarcade.kro.kr/og-image-invite.png?v=3.9.8" />
+  <meta property="og:title" content="가치아케이드 - 방으로 초대되었어요" />
+  <meta property="og:description" content="링크를 눌러 친구의 게임 방에 바로 입장해 보세요." />
+  <meta property="og:image" content="https://gachiarcade.kro.kr/og-image-invite-v3.png?v=5.0.0" />
+  <meta property="og:image:secure_url" content="https://gachiarcade.kro.kr/og-image-invite-v3.png?v=5.0.0" />
   <meta property="og:image:type" content="image/png" />
   <meta property="og:image:width" content="1200" />
   <meta property="og:image:height" content="630" />
   <meta property="og:image:alt" content="가치아케이드 방 초대" />
   <meta property="og:locale" content="ko_KR" />
 
-  <!-- 🐦 트위터 카드 -->
   <meta name="twitter:card" content="summary_large_image" />
-  <meta name="twitter:title" content="가치아케이드 - 게임 방에 초대되었습니다!" />
-  <meta name="twitter:description" content="링크를 눌러 친구의 게임 방에 바로 입장해보세요." />
-  <meta name="twitter:image" content="https://gachiarcade.kro.kr/og-image-invite.png?v=3.9.8" />
+  <meta name="twitter:title" content="가치아케이드 - 방으로 초대되었어요" />
+  <meta name="twitter:description" content="링크를 눌러 친구의 게임 방에 바로 입장해 보세요." />
+  <meta name="twitter:image" content="https://gachiarcade.kro.kr/og-image-invite-v3.png?v=5.0.0" />
 
   <style>
+    :root {
+      --canvas: #f4f5f7;
+      --card: #ffffff;
+      --border: #e5e8eb;
+      --t1: #191f28;
+      --t2: #5f6b7a;
+      --brand: #00875a;
+      --brand-hover: #00734c;
+      --brand-on: #ffffff;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --canvas: #111317;
+        --card: #181b20;
+        --border: #262b33;
+        --t1: #f2f4f6;
+        --t2: #8f99a6;
+        --brand: #26c485;
+        --brand-hover: #3cd196;
+        --brand-on: #091e16;
+      }
+    }
+    * { box-sizing: border-box; }
     body {
       margin: 0;
-      min-height: 100vh;
+      min-height: 100dvh;
       display: flex;
       align-items: center;
       justify-content: center;
-      background: #f6f4ec;
-      color: #2b2d42;
-      font-family: -apple-system, BlinkMacSystemFont, "Pretendard", "Segoe UI", sans-serif;
+      padding: 20px;
+      background: var(--canvas);
+      color: var(--t1);
+      font-family: "Pretendard Variable", "Pretendard", -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Segoe UI", sans-serif;
       text-align: center;
+      word-break: keep-all;
+      -webkit-font-smoothing: antialiased;
     }
     .invite-box {
-      padding: 28px 24px;
+      padding: 32px 24px 24px;
       border-radius: 16px;
-      background: #ffffff;
-      border: 2px solid #2b2d42;
-      box-shadow: 0 6px 0 rgba(43, 45, 66, 0.14);
-      max-width: 320px;
-      width: calc(100% - 40px);
+      background: var(--card);
+      border: 1px solid var(--border);
+      max-width: 340px;
+      width: 100%;
+    }
+    .invite-logo {
+      width: 48px;
+      height: 48px;
+      border-radius: 12px;
+      margin: 0 auto 16px;
+      display: block;
     }
     .invite-box h1 {
       margin: 0 0 8px;
-      font-size: 1.15rem;
+      font-size: 1.25rem;
+      font-weight: 700;
+      letter-spacing: -0.025em;
     }
     .invite-box p {
-      margin: 0 0 16px;
-      font-size: 0.92rem;
-      color: #5c6078;
+      margin: 0 0 24px;
+      font-size: 0.9375rem;
+      color: var(--t2);
+      line-height: 1.5;
     }
     .invite-btn {
-      display: inline-block;
-      padding: 10px 18px;
-      border-radius: 10px;
-      background: #4c6ef5;
-      color: #ffffff;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: 100%;
+      height: 48px;
+      border-radius: 12px;
+      background: var(--brand);
+      color: var(--brand-on);
       text-decoration: none;
       font-weight: 700;
-      font-size: 0.92rem;
+      font-size: 0.9375rem;
+      transition: background-color 120ms ease, transform 120ms ease;
     }
+    .invite-btn:hover { background: var(--brand-hover); }
+    .invite-btn:active { transform: scale(0.98); }
   </style>
-  <script src="invite.js?v=3.12.0"></script>
+  <script src="invite.js?v=5.0.0"></script>
 </head>
 <body>
   <main class="invite-box">
-    <h1>가치아케이드 방 초대</h1>
-    <p>초대받은 방으로 이동하고 있습니다...</p>
+    <img class="invite-logo" src="https://gachiarcade.kro.kr/favicon.svg?v=3.1.1" alt="가치아케이드" />
+    <h1>방으로 초대되었어요</h1>
+    <p>잠시 후 친구의 게임 방으로 이동합니다.</p>
     <a class="invite-btn" id="invite-fallback-link" href="../">바로 입장하기</a>
   </main>
 </body>

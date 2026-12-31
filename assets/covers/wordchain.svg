@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 300" width="960" height="600" shape-rendering="geometricPrecision" font-family="Pretendard, 'Malgun Gothic', -apple-system, sans-serif">
+    <rect width="480" height="300" fill="#f3f5f8"/>
+    <rect x="64" y="114" width="146" height="72" rx="22" fill="#ffffff" stroke="#d1d5db" stroke-width="2.5"/>
+    <text x="137" y="160" text-anchor="middle" font-size="30" font-weight="800" fill="#171a21">사<tspan fill="#2563eb">과</tspan></text>
+    <text x="240" y="160" text-anchor="middle" font-size="28" font-weight="800" fill="#9ca3af">→</text>
+    <rect x="270" y="114" width="146" height="72" rx="22" fill="#2563eb"/>
+    <text x="343" y="160" text-anchor="middle" font-size="30" font-weight="800" fill="#ffffff">과<tspan fill="#fde047">일</tspan></text>
+  </svg>

@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 300" width="960" height="600" shape-rendering="geometricPrecision" font-family="Pretendard, 'Malgun Gothic', -apple-system, sans-serif">
+    <rect width="480" height="300" fill="#f1f3f6"/>
+    <rect x="68" y="92" width="344" height="16" rx="8" fill="#d8dde6"/>
+    <rect x="68" y="92" width="234" height="16" rx="8" fill="#00875a"/>
+    <rect x="70" y="142" width="344" height="72" rx="14" fill="rgba(25,31,40,0.08)"/>
+    <rect x="68" y="138" width="344" height="72" rx="14" fill="#ffffff" stroke="#00875a" stroke-width="2"/>
+    <text x="98" y="185" font-size="30" font-weight="700" fill="#191f28">가나다라<tspan fill="#00875a">|</tspan></text>
+  </svg>

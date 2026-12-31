@@ -1,0 +1,342 @@
+/* =====================================================================
+   GachiArcade v5.0 — Design Tokens (Single Source of Truth)
+   Layer Order: reset < tokens < base < components < shell < games < cosmetics < utilities
+   Contrast verified: WCAG AA (>= 4.5:1) across Light & Dark + all 5 accents
+   ===================================================================== */
+
+@layer reset, tokens, legacy, base, components, shell, games, cosmetics, utilities;
+
+@layer tokens {
+  :root {
+    /* 1. Surfaces (Toss-grade neutral canvas + crisp card surface) */
+    --surface-canvas:       #f4f5f7;
+    --surface-card:         #ffffff;
+    --surface-subtle:       #f2f4f6;
+    --surface-hover:        #e8ebee;
+    --surface-pressed:      #dce0e5;
+    --surface-elevated:     #ffffff;
+    --surface-scrim:        rgba(25, 31, 40, 0.44);
+
+    /* 2. Hairline Borders / Dividers */
+    --border-subtle:        #e5e8eb;
+    --border-default:       #d1d6db;
+    --border-strong:        #b0b8c1;
+    --border-media-inset:   rgba(25, 31, 40, 0.07);
+
+    /* 3. Ink Typography (WCAG AA checked on both #ffffff and #f2f4f6) */
+    --text-primary:         #191f28; /* 16.5:1 on white */
+    --text-secondary:       #4e5968; /* 7.1:1 on white */
+    --text-tertiary:        #5f6b7a; /* 5.5:1 on white, 5.0:1 on subtle */
+    --text-disabled:        #9ea7b2;
+    --text-inverse:         #ffffff;
+
+    /* 4. Brand Accent — Default: Emerald (WCAG AA 4.55:1 white on #00875a) */
+    --brand-solid:          #00875a;
+    --brand-on-solid:       #ffffff;
+    --brand-hover:          #00734c;
+    --brand-pressed:        #005f3f;
+    --brand-text:           #006e48; /* 6.2:1 on white */
+    --brand-soft:           #e6f6ef;
+    --brand-soft-hover:     #cfece0;
+    --brand-ring:           rgba(0, 135, 90, 0.28);
+    --swatch-emerald:       #00875a;
+    --swatch-blue:          #1b64da;
+    --swatch-indigo:        #4f46e5;
+    --swatch-coral:         #d03850;
+    --swatch-amber:         #f59e0b;
+
+    /* 5. Semantic Status (Strictly meaningful, never decorative) */
+    --status-live:          #d9383c; /* 4.9:1 with white */
+    --status-live-on:       #ffffff;
+    --status-live-soft:     #feeceb;
+    --status-live-text:     #b42327;
+    --status-warn:          #b45309;
+    --status-warn-soft:     #fef3c7;
+    --status-warn-text:     #92400e;
+    --status-info:          #1b64da;
+    --status-info-soft:     #e8f1fd;
+    --status-info-text:     #1551b3;
+    --status-ok:            #006e48;
+    --status-ok-soft:       #e6f6ef;
+
+    /* 6. Coin / Reward */
+    --coin-fg:              #92400e;
+    --coin-icon:            #d97706;
+    --coin-soft:            #fef3c7;
+
+    /* 7. Radius Grammar (Strict Hierarchy) */
+    --radius-tag:           6px;
+    --radius-control:       8px;
+    --radius-media:         10px;
+    --radius-cta:           12px;
+    --radius-card:          14px;
+    --radius-panel:         16px;
+    --radius-sheet:         22px;
+    --radius-round:         9999px;
+
+    /* 8. Elevation (Neutral Only — Zero Colored Glow) */
+    --shadow-none:          none;
+    --shadow-card:          0 1px 2px rgba(25, 31, 40, 0.04);
+    --shadow-thumb:         0 1px 3px rgba(25, 31, 40, 0.16);
+    --shadow-floating:      0 8px 24px rgba(25, 31, 40, 0.10);
+    --shadow-modal:         0 20px 48px rgba(25, 31, 40, 0.18);
+
+    /* 9. Spacing Scale (4px base, 8px rhythm) */
+    --sp-1:                 4px;
+    --sp-2:                 8px;
+    --sp-3:                 12px;
+    --sp-4:                 16px;
+    --sp-5:                 20px;
+    --sp-6:                 24px;
+    --sp-7:                 28px;
+    --sp-8:                 32px;
+    --sp-10:                40px;
+    --sp-12:                48px;
+
+    /* 10. Typography Scale (Floor: 11px / 0.6875rem) */
+    --font-sans:            'Pretendard Variable', 'Pretendard', -apple-system, BlinkMacSystemFont,
+                            'Apple SD Gothic Neo', 'Noto Sans KR', 'Segoe UI', sans-serif;
+    --type-display:         1.75rem;   /* 28px */
+    --type-display-lh:      2.25rem;   /* 36px */
+    --type-title-1:         1.375rem;  /* 22px */
+    --type-title-1-lh:      1.875rem;  /* 30px */
+    --type-title-2:         1.125rem;  /* 18px */
+    --type-title-2-lh:      1.625rem;  /* 26px */
+    --type-title-3:         1rem;      /* 16px */
+    --type-title-3-lh:      1.5rem;    /* 24px */
+    --type-body-1:          0.9375rem; /* 15px */
+    --type-body-1-lh:       1.375rem;  /* 22px */
+    --type-body-2:          0.875rem;  /* 14px */
+    --type-body-2-lh:       1.25rem;   /* 20px */
+    --type-caption-1:       0.8125rem; /* 13px */
+    --type-caption-1-lh:    1.125rem;  /* 18px */
+    --type-caption-2:       0.6875rem; /* 11px — hard minimum */
+    --type-caption-2-lh:    0.875rem;  /* 14px */
+
+    /* 11. Motion (Functional Only) */
+    --ease-standard:        cubic-bezier(0.22, 1, 0.36, 1);
+    --dur-fast:             120ms;
+    --dur-base:             180ms;
+    --dur-sheet:            240ms;
+
+    /* 12. Z-Index Scale */
+    --z-base:               0;
+    --z-sticky:             20;
+    --z-nav:                40;
+    --z-popover:            60;
+    --z-backdrop:           80;
+    --z-sheet:              90;
+    --z-modal:              100;
+    --z-victory-fx:         110;
+    --z-invite:             120;
+    --z-toast:              140;
+
+    /* 13. Shell Layout Metrics */
+    --pc-sidebar-w:         220px;
+    --pc-sidebar-w-compact: 196px;
+    --pc-topbar-h:          52px;
+    --pc-chat-w:            320px;
+    --pc-room-players-w:    264px;
+    --pc-room-chat-w:       288px;
+    --pc-game-players-w:    248px;
+    --pc-game-chat-w:       280px;
+    --mob-topbar-h:         52px;
+    --mob-tabbar-h:         60px;
+    --vv-height:            100dvh;
+
+    /* 14. Safe Area Insets */
+    --sat:                  env(safe-area-inset-top, 0px);
+    --sab:                  env(safe-area-inset-bottom, 0px);
+    --sal:                  env(safe-area-inset-left, 0px);
+    --sar:                  env(safe-area-inset-right, 0px);
+
+    /* 15. Temporary Legacy Aliases (for zero-breakage coexistence with games.css & game-boards.css) */
+    --bg:                   var(--surface-canvas);
+    --surface:              var(--surface-card);
+    --surface-2:            var(--surface-subtle);
+    --surface-3:            var(--surface-hover);
+    --scrim:                var(--surface-scrim);
+    --line:                 var(--border-subtle);
+    --line-strong:          var(--border-default);
+    --t1:                   var(--text-primary);
+    --t2:                   var(--text-secondary);
+    --t3:                   var(--text-tertiary);
+    --t4:                   var(--text-disabled);
+    --green:                var(--brand-solid);
+    --green-hover:          var(--brand-hover);
+    --green-deep:           var(--brand-text);
+    --green-tint:           var(--brand-soft);
+    --green-tint-hi:        var(--brand-soft-hover);
+    --primary:              var(--brand-solid);
+    --coral:                var(--status-live);
+    --coral-tint:           var(--status-live-soft);
+    --yellow:               var(--coin-icon);
+    --yellow-tint:          var(--coin-soft);
+    --sky:                  var(--status-info);
+    --sky-tint:             var(--status-info-soft);
+    --border-ink:           var(--border-default);
+    --font:                 var(--font-sans);
+  }
+
+  /* ── Dark Mode — Balanced Neutral Charcoal ── */
+  [data-theme="dark"] {
+    --surface-canvas:       #111317;
+    --surface-card:         #181b20;
+    --surface-subtle:       #20242b;
+    --surface-hover:        #282d36;
+    --surface-pressed:      #323844;
+    --surface-elevated:     #1e2228;
+    --surface-scrim:        rgba(0, 0, 0, 0.64);
+
+    --border-subtle:        #262b33;
+    --border-default:       #343a45;
+    --border-strong:        #47505e;
+    --border-media-inset:   rgba(255, 255, 255, 0.08);
+
+    --text-primary:         #f2f4f6;
+    --text-secondary:       #b8c0cc;
+    --text-tertiary:        #8f99a6; /* 5.7:1 on card, 5.2:1 on subtle */
+    --text-disabled:        #515a66;
+    --text-inverse:         #111317;
+
+    /* Emerald Dark: #26c485 with deep ink #091e16 = 7.5:1 */
+    --brand-solid:          #26c485;
+    --brand-on-solid:       #091e16;
+    --brand-hover:          #3cd196;
+    --brand-pressed:        #1eaa72;
+    --brand-text:           #4cd99f;
+    --brand-soft:           rgba(38, 196, 133, 0.14);
+    --brand-soft-hover:     rgba(38, 196, 133, 0.22);
+    --brand-ring:           rgba(38, 196, 133, 0.32);
+
+    --status-live:          #ff6b6e;
+    --status-live-on:       #240b0c;
+    --status-live-soft:     rgba(229, 72, 77, 0.18);
+    --status-live-text:     #ff8f91;
+    --status-warn:          #fbbf24;
+    --status-warn-soft:     rgba(245, 158, 11, 0.16);
+    --status-warn-text:     #fcd34d;
+    --status-info:          #60a5fa;
+    --status-info-soft:     rgba(49, 130, 246, 0.18);
+    --status-info-text:     #93c5fd;
+    --status-ok:            #4cd99f;
+    --status-ok-soft:       rgba(38, 196, 133, 0.14);
+
+    --coin-fg:              #fcd34d;
+    --coin-icon:            #fbbf24;
+    --coin-soft:            rgba(245, 158, 11, 0.16);
+
+    --shadow-card:          none;
+    --shadow-thumb:         0 1px 3px rgba(0, 0, 0, 0.45);
+    --shadow-floating:      0 10px 28px rgba(0, 0, 0, 0.44);
+    --shadow-modal:         0 24px 56px rgba(0, 0, 0, 0.62);
+  }
+
+  /* ── 5 Curated Accent Presets (Zero neon names, WCAG AA verified) ── */
+  /* emerald is default above; explicit selector supports migration */
+  [data-accent="blue"],
+  [data-accent-v5="blue"] {
+    --brand-solid:          #1b64da;
+    --brand-on-solid:       #ffffff;
+    --brand-hover:          #1551b3;
+    --brand-pressed:        #114191;
+    --brand-text:           #1551b3;
+    --brand-soft:           #e8f1fd;
+    --brand-soft-hover:     #cfe2fb;
+    --brand-ring:           rgba(27, 100, 218, 0.28);
+  }
+  [data-theme="dark"][data-accent="blue"],
+  [data-theme="dark"][data-accent-v5="blue"] {
+    --brand-solid:          #5295f7;
+    --brand-on-solid:       #0b1829;
+    --brand-hover:          #6ea8fa;
+    --brand-pressed:        #3b82f6;
+    --brand-text:           #7fb4ff;
+    --brand-soft:           rgba(82, 149, 247, 0.16);
+    --brand-soft-hover:     rgba(82, 149, 247, 0.24);
+    --brand-ring:           rgba(82, 149, 247, 0.34);
+  }
+
+  [data-accent="indigo"],
+  [data-accent-v5="indigo"] {
+    --brand-solid:          #4f46e5;
+    --brand-on-solid:       #ffffff;
+    --brand-hover:          #4338ca;
+    --brand-pressed:        #3730a3;
+    --brand-text:           #4338ca;
+    --brand-soft:           #eef0ff;
+    --brand-soft-hover:     #dfe3ff;
+    --brand-ring:           rgba(79, 70, 229, 0.28);
+  }
+  [data-theme="dark"][data-accent="indigo"],
+  [data-theme="dark"][data-accent-v5="indigo"] {
+    --brand-solid:          #818cf8;
+    --brand-on-solid:       #111329;
+    --brand-hover:          #9ba4fb;
+    --brand-pressed:        #6366f1;
+    --brand-text:           #a5b4fc;
+    --brand-soft:           rgba(129, 140, 248, 0.16);
+    --brand-soft-hover:     rgba(129, 140, 248, 0.24);
+    --brand-ring:           rgba(129, 140, 248, 0.34);
+  }
+
+  [data-accent="coral"],
+  [data-accent-v5="coral"] {
+    --brand-solid:          #d03850;
+    --brand-on-solid:       #ffffff;
+    --brand-hover:          #b82e44;
+    --brand-pressed:        #9c2538;
+    --brand-text:           #a6293d;
+    --brand-soft:           #fdedf0;
+    --brand-soft-hover:     #fbd6dc;
+    --brand-ring:           rgba(208, 56, 80, 0.28);
+  }
+  [data-theme="dark"][data-accent="coral"],
+  [data-theme="dark"][data-accent-v5="coral"] {
+    --brand-solid:          #f47284;
+    --brand-on-solid:       #230b0f;
+    --brand-hover:          #f88e9d;
+    --brand-pressed:        #e4586c;
+    --brand-text:           #fca5b2;
+    --brand-soft:           rgba(244, 114, 132, 0.16);
+    --brand-soft-hover:     rgba(244, 114, 132, 0.24);
+    --brand-ring:           rgba(244, 114, 132, 0.34);
+  }
+
+  [data-accent="amber"],
+  [data-accent-v5="amber"] {
+    --brand-solid:          #f59e0b;
+    --brand-on-solid:       #1f1403;
+    --brand-hover:          #d97706;
+    --brand-pressed:        #b45309;
+    --brand-text:           #92400e;
+    --brand-soft:           #fef3c7;
+    --brand-soft-hover:     #fde68a;
+    --brand-ring:           rgba(245, 158, 11, 0.32);
+  }
+  [data-theme="dark"][data-accent="amber"],
+  [data-theme="dark"][data-accent-v5="amber"] {
+    --brand-solid:          #fbbf24;
+    --brand-on-solid:       #1f1403;
+    --brand-hover:          #fcd34d;
+    --brand-pressed:        #f59e0b;
+    --brand-text:           #fcd34d;
+    --brand-soft:           rgba(251, 191, 36, 0.16);
+    --brand-soft-hover:     rgba(251, 191, 36, 0.24);
+    --brand-ring:           rgba(251, 191, 36, 0.34);
+  }
+
+  /* ── Mobile Type Adjustments ── */
+  [data-shell="mobile"] {
+    --type-display:         1.5rem;    /* 24px */
+    --type-display-lh:      2rem;      /* 32px */
+    --type-title-1:         1.25rem;   /* 20px */
+    --type-title-1-lh:      1.75rem;   /* 28px */
+    --type-title-2:         1.0625rem; /* 17px */
+    --type-title-2-lh:      1.5rem;    /* 24px */
+    --type-title-3:         0.9375rem; /* 15px */
+    --type-title-3-lh:      1.375rem;  /* 22px */
+    --type-caption-1:       0.75rem;   /* 12px */
+    --type-caption-1-lh:    1.0625rem; /* 17px */
+  }
+}

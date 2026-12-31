@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 300" width="960" height="600" shape-rendering="geometricPrecision" font-family="Pretendard, 'Malgun Gothic', -apple-system, sans-serif">
+    <rect width="480" height="300" fill="#f1e4c9"/>
+    <rect x="46" y="46" width="212" height="216" rx="22" fill="rgba(25,31,40,0.08)"/>
+    <rect x="44" y="42" width="212" height="216" rx="22" fill="#fcf5e3" stroke="#c8a777" stroke-width="2"/>
+    <line x1="90" y1="88" x2="210" y2="212" stroke="#c8a777" stroke-width="3.5"/>
+    <line x1="210" y1="88" x2="90" y2="212" stroke="#c8a777" stroke-width="3.5"/>
+    <circle cx="90" cy="88" r="14" fill="#fffdf7" stroke="#b9935c" stroke-width="2"/>
+    <circle cx="210" cy="88" r="14" fill="#fffdf7" stroke="#b9935c" stroke-width="2"/>
+    <circle cx="90" cy="212" r="14" fill="#fffdf7" stroke="#b9935c" stroke-width="2"/>
+    <circle cx="210" cy="212" r="14" fill="#fffdf7" stroke="#b9935c" stroke-width="2"/>
+    <circle cx="150" cy="150" r="17" fill="#fffdf7" stroke="#d9383c" stroke-width="2.5"/>
+    <circle cx="150" cy="150" r="13" fill="#1b64da"/>
+    <circle cx="210" cy="88" r="13" fill="#d9383c"/>
+    <g transform="translate(302 58) rotate(-4)">
+      <rect x="2" y="4" width="42" height="184" rx="21" fill="rgba(25,31,40,0.14)"/>
+      <rect width="42" height="184" rx="21" fill="#dfb982" stroke="#b9935c" stroke-width="1.8"/>
+      <line x1="12" y1="62" x2="30" y2="80" stroke="#8a6232" stroke-width="3" stroke-linecap="round"/>
+      <line x1="30" y1="62" x2="12" y2="80" stroke="#8a6232" stroke-width="3" stroke-linecap="round"/>
+      <line x1="12" y1="108" x2="30" y2="126" stroke="#8a6232" stroke-width="3" stroke-linecap="round"/>
+      <line x1="30" y1="108" x2="12" y2="126" stroke="#8a6232" stroke-width="3" stroke-linecap="round"/>
+    </g>
+    <g transform="translate(372 64) rotate(5)">
+      <rect x="2" y="4" width="42" height="184" rx="21" fill="rgba(25,31,40,0.14)"/>
+      <rect width="42" height="184" rx="21" fill="#dfb982" stroke="#b9935c" stroke-width="1.8"/>
+    </g>
+  </svg>

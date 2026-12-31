@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 300" width="960" height="600" shape-rendering="geometricPrecision" font-family="Pretendard, 'Malgun Gothic', -apple-system, sans-serif">
+    <rect width="480" height="300" fill="#f3f7ed"/>
+    <rect x="74" y="80" width="214" height="146" rx="20" fill="#2563eb" opacity="0.14" stroke="#2563eb" stroke-width="4"/>
+    <g>
+      <circle cx="132" cy="158" r="38" fill="#eb5757"/>
+      <path d="M 132 122 Q 138 106 149 109" stroke="#16a34a" stroke-width="6" fill="none" stroke-linecap="round"/>
+      <text x="132" y="170" text-anchor="middle" font-size="32" font-weight="800" fill="#ffffff">3</text>
+    </g>
+    <g>
+      <circle cx="230" cy="158" r="38" fill="#eb5757"/>
+      <path d="M 230 122 Q 236 106 247 109" stroke="#16a34a" stroke-width="6" fill="none" stroke-linecap="round"/>
+      <text x="230" y="170" text-anchor="middle" font-size="32" font-weight="800" fill="#ffffff">7</text>
+    </g>
+    <g>
+      <circle cx="362" cy="158" r="38" fill="#eb5757" opacity="0.92"/>
+      <path d="M 362 122 Q 368 106 379 109" stroke="#16a34a" stroke-width="6" fill="none" stroke-linecap="round"/>
+      <text x="362" y="170" text-anchor="middle" font-size="32" font-weight="800" fill="#ffffff">2</text>
+    </g>
+  </svg>

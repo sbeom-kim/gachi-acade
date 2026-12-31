@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 300" width="960" height="600" shape-rendering="geometricPrecision" font-family="Pretendard, 'Malgun Gothic', -apple-system, sans-serif">
+    <rect width="480" height="300" fill="#175940"/>
+    <g transform="translate(136 62) rotate(-9)">
+      <rect width="114" height="168" rx="14" fill="#ffffff" stroke="#d1d5db" stroke-width="2"/>
+      <text x="18" y="38" font-size="30" font-weight="800" fill="#111827">A</text>
+      <text x="57" y="106" text-anchor="middle" font-size="58" fill="#111827">♠</text>
+    </g>
+    <g transform="translate(232 68) rotate(8)">
+      <rect width="114" height="168" rx="14" fill="#ffffff" stroke="#d1d5db" stroke-width="2"/>
+      <text x="18" y="38" font-size="30" font-weight="800" fill="#dc2626">K</text>
+      <text x="57" y="106" text-anchor="middle" font-size="58" fill="#dc2626">♥</text>
+    </g>
+  </svg>

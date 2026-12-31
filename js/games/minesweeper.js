@@ -269,7 +269,7 @@ const MinesweeperGame = (() => {
           <div class="apple-opp-modal-card ms-opp-card">
             <div class="apple-opp-modal-header">
               <div class="apple-opp-modal-title">
-                <i class="fa-solid fa-bomb" style="color:var(--green);"></i>
+                <i class="fa-solid fa-bomb ms-ico-brand"></i>
                 <span id="ms-opp-modal-name">상대방 실시간 화면</span>
                 <span class="apple-live-badge"><i class="fa-solid fa-circle"></i> LIVE</span>
               </div>
@@ -361,13 +361,13 @@ const MinesweeperGame = (() => {
   function _updateCellDisplay(cellEl, cell) {
     if (cell.exploded) {
       cellEl.className = 'ms-cell revealed exploded';
-      cellEl.innerHTML = '<i class="fa-solid fa-burst" style="color:#ffffff;"></i>';
+      cellEl.innerHTML = '<i class="fa-solid fa-burst ms-ico-boom"></i>';
     } else if (cell.revealed) {
       cellEl.className = 'ms-cell revealed' + (cell.neighborMines > 0 ? ` num-${cell.neighborMines}` : ' empty');
       cellEl.innerHTML = cell.neighborMines > 0 ? `<span>${cell.neighborMines}</span>` : '';
     } else if (cell.flagged) {
       cellEl.className = 'ms-cell flagged';
-      cellEl.innerHTML = '<i class="fa-solid fa-flag" style="color:#ef4444;"></i>';
+      cellEl.innerHTML = '<i class="fa-solid fa-flag ms-ico-flag"></i>';
     } else {
       cellEl.className = 'ms-cell covered';
       cellEl.innerHTML = '';

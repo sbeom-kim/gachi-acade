@@ -280,7 +280,7 @@ const TwentyQGame = (() => {
      ═══════════════════════════════════════════════════════════════ */
   function _buildLayout() {
     _container.innerHTML = `
-      <div class="twentyq-wrap" style="position:relative;">
+      <div class="twentyq-wrap tq-rel">
         <!-- 라운드 전환 카운트다운 오버레이 -->
         <div id="tq-countdown-overlay" class="tq-countdown-overlay hidden">
           <div id="tq-countdown-number" class="tq-countdown-number">3</div>
@@ -380,10 +380,10 @@ const TwentyQGame = (() => {
     if (phase === 'setting') {
       if (_canActAsSetter()) {
         const prefix = (_isDevMode() && !_isActualSetter()) ? `[DEV · ${setterName}] ` : '';
-        mainEl.innerHTML = `<i class="fa-solid fa-pen-nib" style="color:var(--green-deep);"></i> ${prefix}정답을 입력해 주세요!`;
+        mainEl.innerHTML = `<i class="fa-solid fa-pen-nib tq-ico-accent"></i> ${prefix}정답을 입력해 주세요!`;
         subEl.textContent = '주제를 고르고 다른 플레이어들이 맞힐 정답 단어를 적어주세요.';
       } else {
-        mainEl.innerHTML = `<i class="fa-solid fa-hourglass-half" style="color:var(--sky);"></i> <b>${_escapeHtml(setterName)}</b>님이 정답을 정하는 중...`;
+        mainEl.innerHTML = `<i class="fa-solid fa-hourglass-half tq-ico-sky"></i> <b>${_escapeHtml(setterName)}</b>님이 정답을 정하는 중...`;
         subEl.textContent = '정답이 설정되면 한 사람씩 돌아가며 질문할 수 있어요!';
       }
       return;
@@ -431,7 +431,7 @@ const TwentyQGame = (() => {
       const safeAns = _escapeHtml(roundEndSummary.answer || revealedAnswer || '');
       const isFinal = round >= totalRounds;
       if (roundEndSummary.reason === 'correct') {
-        mainEl.innerHTML = `<span class="tq-reveal-correct"><i class="fa-solid fa-crown" style="color:var(--yellow);"></i> 정답: [<b>${safeAns}</b>]</span>`;
+        mainEl.innerHTML = `<span class="tq-reveal-correct"><i class="fa-solid fa-crown tq-ico-gold"></i> 정답: [<b>${safeAns}</b>]</span>`;
         subEl.innerHTML = `<b>${_escapeHtml(roundEndSummary.winnerName)}</b>님 정답! <b>+${roundEndSummary.scoreGain}점</b> 획득 (${isFinal ? '잠시 후 최종 순위 발표!' : '잠시 후 다음 라운드 시작'})`;
       } else if (roundEndSummary.reason === 'exhausted') {
         mainEl.innerHTML = `<span class="tq-reveal-fail"><i class="fa-solid fa-flag-checkered"></i> 20고개 실패! 정답은 [<b>${safeAns}</b>]</span>`;
@@ -446,7 +446,7 @@ const TwentyQGame = (() => {
     }
 
     if (phase === 'game_over') {
-      mainEl.innerHTML = `<i class="fa-solid fa-trophy" style="color:var(--yellow);"></i> 스무고개 게임 종료!`;
+      mainEl.innerHTML = `<i class="fa-solid fa-trophy tq-ico-gold"></i> 스무고개 게임 종료!`;
       subEl.textContent = '최종 점수를 집계하고 있습니다...';
     }
   }
@@ -560,7 +560,7 @@ const TwentyQGame = (() => {
         <div class="tq-setup-label">주제 힌트</div>
         <div class="tq-cat-grid" id="tq-cat-grid">${chipHtml}</div>
 
-        <div class="tq-setup-label" style="margin-top:12px;">비밀 정답 단어 (1~20자)</div>
+        <div class="tq-setup-label tq-setup-label-spaced">비밀 정답 단어 (1~20자)</div>
         <div class="tq-setup-input-row">
           <input type="text" id="tq-secret-input" class="tq-text-input" maxlength="20" placeholder="예: 펭귄, 김치찌개, 우산..." autocomplete="off" />
           <button type="button" class="btn btn-outline tq-btn-random" id="tq-btn-random-word" title="랜덤 단어 채우기">
@@ -1509,17 +1509,17 @@ const TwentyQGame = (() => {
 
       let roleHtml = '';
       if (isSetter) {
-        roleHtml = '<span style="color:#ea580c;font-weight:900;"><i class="fa-solid fa-lightbulb"></i> 출제자</span>';
+        roleHtml = '<span class="tq-role-setter"><i class="fa-solid fa-lightbulb"></i> 출제자</span>';
       } else if (isAsker) {
-        roleHtml = '<span style="color:var(--green-deep);font-weight:900;"><i class="fa-solid fa-comment-dots"></i> 질문 차례</span>';
+        roleHtml = '<span class="tq-role-asker"><i class="fa-solid fa-comment-dots"></i> 질문 차례</span>';
       } else {
-        roleHtml = '<span style="color:var(--t3);font-weight:700;"><i class="fa-solid fa-magnifying-glass"></i> 추리 중</span>';
+        roleHtml = '<span class="tq-role-guess"><i class="fa-solid fa-magnifying-glass"></i> 추리 중</span>';
       }
 
       const highlightTurn = (phase === 'setting' || phase === 'answering') ? isSetter : isAsker;
       item.classList.toggle('is-current-turn', highlightTurn);
 
-      tagEl.innerHTML = `<span style="display:inline-flex;align-items:center;gap:5px;">${roleHtml}<span class="tq-gsp-score">${pScore}점</span></span>`;
+      tagEl.innerHTML = `<span class="tq-role-wrap">${roleHtml}<span class="tq-gsp-score">${pScore}점</span></span>`;
     });
   }
 

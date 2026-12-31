@@ -1,0 +1,590 @@
+/* =====================================================================
+   GachiArcade v5.0 — Isolated Cosmetics Layer (66 Shop Items + 7 Tiers)
+   - Wrapped inside @layer cosmetics (AFTER shell, BEFORE utilities).
+   - ZERO !important declarations (replaces legacy 270 !important spam).
+   - Uses [data-card-tone="dark"|"light"] (replaces 17x :not() chains).
+   - Single unified .nickname-rainbow gradient (Shop preview === Equipped).
+   - Preserves ALL 66 existing item IDs/classes for 100% save compatibility.
+   ===================================================================== */
+
+@layer cosmetics {
+  /* ── 1. Unified Rainbow Nickname (Single Source — Zero Flashing Steps!) ── */
+  .nickname-rainbow,
+  [data-name-color="rainbow"],
+  .shop-color-preview-text.nickname-rainbow {
+    display: inline-block;
+    font-weight: 800;
+    background-image: linear-gradient(90deg, #dc2626 0%, #d97706 24%, #059669 48%, #2563eb 74%, #7c3aed 100%);
+    background-size: 200% 100%;
+    -webkit-background-clip: text;
+    background-clip: text;
+    -webkit-text-fill-color: transparent;
+    color: transparent;
+    animation: gaRainbowDrift 6s ease-in-out infinite alternate;
+  }
+
+  @keyframes gaRainbowDrift {
+    from { background-position: 0% 50%; }
+    to   { background-position: 100% 50%; }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .nickname-rainbow,
+    [data-name-color="rainbow"],
+    .shop-color-preview-text.nickname-rainbow,
+    .tier-rainbow {
+      animation: none;
+    }
+  }
+  html.reduce-motion .nickname-rainbow,
+  html.reduce-motion [data-name-color="rainbow"],
+  html.reduce-motion .shop-color-preview-text.nickname-rainbow,
+  html.reduce-motion .tier-rainbow {
+    animation: none;
+  }
+
+  /* ── 2. Level Badges & Tiers (1~300, Hard floor 11px) ── */
+  .user-name-line {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+  }
+
+  .user-level-badge,
+  .player-level-badge,
+  .profile-mini-level,
+  .pc-profile-lvl,
+  .lobby-chat-lvl {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 19px;
+    height: 16px;
+    padding: 0 5px;
+    border-radius: var(--radius-round);
+    font-size: var(--type-caption-2);
+    font-weight: 700;
+    line-height: 1;
+    letter-spacing: -0.01em;
+    font-variant-numeric: tabular-nums;
+    color: #ffffff;
+    user-select: none;
+    flex-shrink: 0;
+    text-align: center;
+    white-space: nowrap;
+    border: 1.5px solid var(--surface-card);
+    box-shadow: none;
+  }
+  .lobby-chat-lvl {
+    min-width: 16px;
+    height: 14px;
+    padding: 0 4px;
+  }
+  .lrc-host-info[class*="pcard-theme-"] {
+    padding: 3px 9px 3px 4px;
+    border-radius: var(--radius-control);
+    gap: 6px;
+  }
+  @media (max-width: 960px) {
+    .lrc-host-info .user-level-badge {
+      display: none;
+    }
+  }
+
+  .player-avatar-wrap,
+  .user-avatar-wrap,
+  .profile-preview-avatar-wrap,
+  .stats-avatar-wrap {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    overflow: visible;
+  }
+
+  .player-avatar-wrap .player-level-badge,
+  .user-avatar-wrap .user-level-badge,
+  .profile-preview-avatar-wrap .profile-mini-level,
+  .stats-avatar-wrap .player-level-badge {
+    position: absolute;
+    bottom: -4px;
+    left: 50%;
+    right: auto;
+    transform: translateX(-50%);
+    margin-right: 0;
+    z-index: 3;
+  }
+
+  .tier-bronze   { background-color: #8c5332; color: #ffffff; }
+  .tier-silver   { background-color: #475569; color: #ffffff; }
+  .tier-gold     { background-color: #b45309; color: #ffffff; }
+  .tier-platinum { background-color: #0f766e; color: #ffffff; }
+  .tier-diamond  { background-color: #6d28d9; color: #ffffff; }
+  .tier-master   { background-color: #b91c1c; color: #ffffff; }
+  .tier-rainbow {
+    background-image: linear-gradient(115deg, #dc2626 0%, #d97706 25%, #059669 50%, #2563eb 75%, #7c3aed 100%);
+    background-size: 200% 100%;
+    animation: gaRainbowDrift 5s linear infinite;
+    color: #ffffff;
+    border-color: var(--surface-card);
+  }
+
+  /* EXP Tracks */
+  .user-exp-track {
+    width: 90px;
+    height: 5px;
+    border-radius: var(--radius-round);
+    background-color: var(--surface-subtle);
+    border: none;
+    overflow: hidden;
+    margin-top: 3px;
+  }
+  .user-exp-fill,
+  .profile-exp-fill,
+  .result-exp-bar-fill {
+    height: 100%;
+    border-radius: var(--radius-round);
+    background-color: var(--brand-solid);
+    transition: width 0.3s var(--ease-standard);
+  }
+  .profile-level-card {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding: 10px 14px;
+    border-radius: var(--radius-card);
+    background-color: var(--brand-soft);
+    border: 1px solid var(--border-subtle);
+    margin-bottom: 12px;
+  }
+  .profile-level-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  .profile-level-tag {
+    font-size: var(--type-body-1);
+    font-weight: 800;
+    color: var(--brand-text);
+  }
+  .profile-exp-text {
+    font-size: var(--type-caption-1);
+    color: var(--text-tertiary);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+  .profile-exp-track,
+  .result-exp-bar-wrap {
+    width: 100%;
+    height: 6px;
+    border-radius: var(--radius-round);
+    background-color: var(--border-subtle);
+    border: none;
+    overflow: hidden;
+  }
+  .result-exp-box {
+    margin: 8px 0;
+    padding: 10px 14px;
+    border-radius: var(--radius-card);
+    background-color: var(--brand-soft);
+    border: 1px solid var(--border-subtle);
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    align-items: center;
+    font-size: var(--type-body-2);
+    font-weight: 700;
+    color: var(--brand-text);
+    width: 100%;
+  }
+  .result-exp-main {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .result-exp-bar-wrap {
+    width: 84%;
+  }
+  .result-level-up-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    background-color: var(--coin-soft);
+    color: var(--coin-fg);
+    padding: 4px 10px;
+    border-radius: var(--radius-tag);
+    font-size: var(--type-caption-1);
+    font-weight: 800;
+  }
+
+  /* ── 3. Shop Preview Wrappers ── */
+  .shop-frame-preview .user-avatar {
+    width: 44px;
+    height: 44px;
+    font-size: 1.2rem;
+    position: relative;
+  }
+  .shop-frame-preview,
+  .home-user-bar,
+  .lobby-chat-prefix {
+    overflow: visible;
+  }
+  .avatar-frame-demo {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: var(--radius-round);
+    padding: 3px;
+  }
+
+  /* ── 4. Profile Card Themes (26 items — Paint/Tone only, never layout!) ── */
+  [class*="pcard-theme-"] {
+    border: 1px solid rgba(25, 31, 40, 0.10);
+    box-shadow: none;
+  }
+  [data-theme="dark"] [class*="pcard-theme-"] {
+    border-color: rgba(255, 255, 255, 0.12);
+  }
+  .gsp-item.is-turn-active,
+  .gsp-item.is-current-turn,
+  [data-theme="dark"] .gsp-item.is-turn-active,
+  [data-theme="dark"] .gsp-item.is-current-turn {
+    border-color: var(--brand-solid);
+  }
+
+  .pcard-theme-sunset { background-color: #ea580c; }
+  .pcard-theme-ocean {
+    background-color: #0284c7;
+    background-image: repeating-linear-gradient(135deg, rgba(255, 255, 255, 0.08) 0 10px, transparent 10px 22px);
+  }
+  .pcard-theme-emerald {
+    background-color: #059669;
+    background-image: radial-gradient(rgba(255, 255, 255, 0.14) 1.5px, transparent 1.5px);
+    background-size: 16px 16px;
+  }
+  .pcard-theme-midnight {
+    background-color: #4338ca;
+    background-image: radial-gradient(rgba(255, 255, 255, 0.2) 1.2px, transparent 1.2px);
+    background-size: 20px 20px;
+  }
+  .pcard-theme-sakura {
+    background-color: #e11d48;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='64' height='64' viewBox='0 0 64 64'%3E%3Cellipse cx='16' cy='18' rx='6' ry='3.4' transform='rotate(-28 16 18)' fill='%23ffe4e6' fill-opacity='0.52'/%3E%3Cellipse cx='48' cy='14' rx='5' ry='2.8' transform='rotate(24 48 14)' fill='%23ffffff' fill-opacity='0.42'/%3E%3Cellipse cx='34' cy='46' rx='6.5' ry='3.5' transform='rotate(-15 34 46)' fill='%23fecdd3' fill-opacity='0.52'/%3E%3C/svg%3E");
+    background-size: 64px 64px;
+  }
+  .pcard-theme-carbon {
+    background-color: #1c1d22;
+    background-image:
+      linear-gradient(45deg, rgba(255, 255, 255, 0.05) 25%, transparent 25%),
+      linear-gradient(-45deg, rgba(255, 255, 255, 0.05) 25%, transparent 25%);
+    background-size: 12px 12px;
+  }
+  .pcard-theme-retro-pixel {
+    background-color: #1d4ed8;
+    background-image:
+      linear-gradient(rgba(255, 255, 255, 0.09) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(255, 255, 255, 0.09) 1px, transparent 1px);
+    background-size: 14px 14px;
+  }
+  .pcard-theme-galaxy {
+    background-color: #581c87;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='72' height='72' viewBox='0 0 72 72'%3E%3Ccircle cx='14' cy='18' r='1.8' fill='%23ffffff' fill-opacity='0.72'/%3E%3Ccircle cx='54' cy='14' r='1.3' fill='%23fde047' fill-opacity='0.8'/%3E%3Ccircle cx='34' cy='46' r='2.1' fill='%23e9d5ff' fill-opacity='0.6'/%3E%3C/svg%3E");
+    background-size: 72px 72px;
+  }
+  .pcard-theme-hologram {
+    background-image: linear-gradient(125deg, #6d28d9 0%, #9333ea 50%, #db2777 100%);
+  }
+  .pcard-theme-royal-gold {
+    background-color: #facc15;
+    background-image: linear-gradient(125deg, rgba(255, 255, 255, 0.25) 0%, transparent 50%, rgba(234, 179, 8, 0.22) 100%);
+  }
+  .pcard-theme-matrix { background-color: #062b12; }
+  .pcard-theme-aurora { background-color: #0f4c4c; }
+  .pcard-theme-space {
+    background-color: #1e1b4b;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='90' height='60' viewBox='0 0 90 60'%3E%3Ccircle cx='18' cy='16' r='1.6' fill='%23c7d2fe' fill-opacity='0.72'/%3E%3Ccircle cx='66' cy='12' r='1.2' fill='%23fde047' fill-opacity='0.8'/%3E%3Ccircle cx='78' cy='46' r='5' fill='%236366f1' fill-opacity='0.36'/%3E%3C/svg%3E");
+    background-size: 90px 60px;
+  }
+  .pcard-theme-arcade-neon { background-color: #4a044e; }
+  .pcard-theme-rainbow { background-color: #fff1f2; }
+  .pcard-theme-cloud-sky {
+    background-color: #93d9ff;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='64' viewBox='0 0 120 64'%3E%3Cpath d='M16 42h38a9 9 0 0 0 1-18 12 12 0 0 0-23-3 10 10 0 0 0-16 8 7 7 0 0 0 0 13z' fill='%23ffffff' fill-opacity='0.85'/%3E%3Cpath d='M74 26h28a7 7 0 0 0 1-14 9 9 0 0 0-17-2 7.5 7.5 0 0 0-12 6 5.5 5.5 0 0 0 0 10z' fill='%23ffffff' fill-opacity='0.75'/%3E%3C/svg%3E");
+    background-size: 120px 64px;
+  }
+  .pcard-theme-black-stripe {
+    background-color: #141418;
+    background-image: repeating-linear-gradient(-45deg, #141418 0 11px, #2a2a34 11px 22px);
+  }
+  .pcard-theme-check-gingham {
+    background-color: #fff1f2;
+    background-image:
+      linear-gradient(90deg, rgba(251, 113, 133, 0.22) 50%, transparent 50%),
+      linear-gradient(rgba(251, 113, 133, 0.22) 50%, transparent 50%);
+    background-size: 24px 24px;
+  }
+  .pcard-theme-polka-mint {
+    background-color: #a7f3d0;
+    background-image:
+      radial-gradient(#ffffff 4px, transparent 5px),
+      radial-gradient(rgba(16, 185, 129, 0.24) 3px, transparent 4px);
+    background-size: 28px 28px;
+    background-position: 0 0, 14px 14px;
+  }
+  .pcard-theme-butter-cream {
+    background-color: #fef3c7;
+    background-image:
+      linear-gradient(90deg, rgba(245, 158, 11, 0.18) 2px, transparent 2px),
+      linear-gradient(rgba(245, 158, 11, 0.18) 2px, transparent 2px);
+    background-size: 22px 22px;
+  }
+  .pcard-theme-peach-cloud {
+    background-color: #fecdd3;
+    background-image:
+      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='64' viewBox='0 0 120 64'%3E%3Cpath d='M18 46h36a8.5 8.5 0 0 0 1-17 11.5 11.5 0 0 0-22-3 9.5 9.5 0 0 0-15 8 6.5 6.5 0 0 0 0 12z' fill='%23fffbeb' fill-opacity='0.8'/%3E%3C/svg%3E"),
+      linear-gradient(135deg, #fda4af 0%, #fed7aa 100%);
+    background-size: 120px 64px, 100% 100%;
+  }
+  .pcard-theme-night-stars {
+    background-color: #1e293b;
+    background-image:
+      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='128' height='64' viewBox='0 0 128 64'%3E%3Cpath d='M94 12a8 8 0 1 0 10 10 6.5 6.5 0 0 1-10-10z' fill='%23fde047' fill-opacity='0.85'/%3E%3Ccircle cx='64' cy='16' r='2' fill='%23fef08a' fill-opacity='0.85'/%3E%3Ccircle cx='34' cy='14' r='1.5' fill='%23ffffff' fill-opacity='0.7'/%3E%3C/svg%3E"),
+      linear-gradient(155deg, #0f172a 0%, #312e81 100%);
+    background-size: 128px 64px, 100% 100%;
+  }
+  .pcard-theme-wave-marine {
+    background-color: #0284c7;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='64' height='32' viewBox='0 0 64 32'%3E%3Cpath d='M0 20 Q16 10 32 20 T64 20 L64 32 L0 32 Z' fill='%2338bdf8' fill-opacity='0.4'/%3E%3C/svg%3E");
+    background-size: 64px 32px;
+  }
+  .pcard-theme-confetti-party {
+    background-color: #fffdf5;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='80' height='56' viewBox='0 0 80 56'%3E%3Crect x='10' y='10' width='8' height='4' rx='2' transform='rotate(-25 14 12)' fill='%23fb7185' fill-opacity='0.7'/%3E%3Crect x='54' y='12' width='8' height='4' rx='2' transform='rotate(28 58 14)' fill='%2338bdf8' fill-opacity='0.7'/%3E%3Ccircle cx='34' cy='22' r='3' fill='%23facc15' fill-opacity='0.8'/%3E%3C/svg%3E");
+    background-size: 80px 56px;
+  }
+  .pcard-theme-cherry-berry {
+    background-color: #ffe4e6;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='56' height='56' viewBox='0 0 56 56'%3E%3Cpath d='M14 20c0-3 4-4.5 6-1.8 2-2.7 6-1.2 6 1.8 0 3.6-6 7.5-6 7.5s-6-3.9-6-7.5z' fill='%23f43f5e' fill-opacity='0.5'/%3E%3Ccircle cx='44' cy='14' r='3.4' fill='%23fb7185' fill-opacity='0.5'/%3E%3Ccircle cx='42' cy='42' r='4.2' fill='%23e11d48' fill-opacity='0.45'/%3E%3C/svg%3E");
+    background-size: 56px 56px;
+  }
+
+  /* ── Single Attribute Contrast System (Replaces 17x :not() chains!) ── */
+  [data-card-tone="dark"][class*="pcard-theme-"] .player-name,
+  [data-card-tone="dark"][class*="pcard-theme-"] .gsp-name,
+  [data-card-tone="dark"][class*="pcard-theme-"] .user-name,
+  [data-card-tone="dark"][class*="pcard-theme-"] #home-user-name,
+  [data-card-tone="dark"][class*="pcard-theme-"] .profile-preview-name,
+  [data-card-tone="dark"][class*="pcard-theme-"] .online-user-name,
+  [data-card-tone="dark"][class*="pcard-theme-"] .home-profile-name,
+  [data-card-tone="dark"][class*="pcard-theme-"] .lrc-host-name:not([style*="color"]),
+  [data-card-tone="dark"][class*="pcard-theme-"] .pc-profile-name,
+  [data-card-tone="dark"][class*="pcard-theme-"] .stats-name:not(.nickname-rainbow):not([style*="color"]),
+  [data-card-tone="dark"][class*="pcard-theme-"] .shop-card-preview-name:not(.nickname-rainbow):not([style*="color"]),
+  [data-card-tone="dark"][class*="pcard-theme-"] .pc-shop-preview-name:not(.nickname-rainbow):not([style*="color"]),
+  [data-card-tone="dark"][class*="pcard-theme-"] .btn-user-profile-edit,
+  [data-card-tone="dark"][class*="pcard-theme-"] .btn-user-profile-edit i,
+  [data-card-tone="dark"][class*="pcard-theme-"] .btn-user-profile-edit .btn-profile-label {
+    color: #ffffff;
+  }
+  [data-card-tone="dark"][class*="pcard-theme-"] .gsp-tag {
+    background-color: rgba(15, 23, 42, 0.42);
+    border-color: rgba(255, 255, 255, 0.24);
+    color: #ffffff;
+  }
+  [data-card-tone="dark"][class*="pcard-theme-"] .gsp-tag span {
+    color: #ffffff;
+  }
+  [data-card-tone="dark"][class*="pcard-theme-"] .online-user-sub,
+  [data-card-tone="dark"][class*="pcard-theme-"] .home-profile-edit-cue,
+  [data-card-tone="dark"][class*="pcard-theme-"] .btn-view-stats,
+  [data-card-tone="dark"][class*="pcard-theme-"] .pc-shop-preview-label {
+    color: rgba(255, 255, 255, 0.86);
+  }
+  [data-card-tone="dark"][class*="pcard-theme-"] .user-exp-track,
+  [data-card-tone="dark"][class*="pcard-theme-"] .pc-profile-exp-track {
+    background-color: rgba(255, 255, 255, 0.28);
+  }
+  [data-card-tone="dark"][class*="pcard-theme-"] .user-exp-fill,
+  [data-card-tone="dark"][class*="pcard-theme-"] .pc-profile-exp-fill {
+    background-color: #ffffff;
+  }
+
+  [data-card-tone="light"][class*="pcard-theme-"] .player-name,
+  [data-card-tone="light"][class*="pcard-theme-"] .gsp-name,
+  [data-card-tone="light"][class*="pcard-theme-"] .user-name,
+  [data-card-tone="light"][class*="pcard-theme-"] #home-user-name,
+  [data-card-tone="light"][class*="pcard-theme-"] .profile-preview-name,
+  [data-card-tone="light"][class*="pcard-theme-"] .online-user-name,
+  [data-card-tone="light"][class*="pcard-theme-"] .home-profile-name,
+  [data-card-tone="light"][class*="pcard-theme-"] .lrc-host-name:not([style*="color"]),
+  [data-card-tone="light"][class*="pcard-theme-"] .pc-profile-name,
+  [data-card-tone="light"][class*="pcard-theme-"] .stats-name:not(.nickname-rainbow):not([style*="color"]),
+  [data-card-tone="light"][class*="pcard-theme-"] .shop-card-preview-name:not(.nickname-rainbow):not([style*="color"]),
+  [data-card-tone="light"][class*="pcard-theme-"] .pc-shop-preview-name:not(.nickname-rainbow):not([style*="color"]) {
+    color: #191f28;
+  }
+  [data-card-tone="light"][class*="pcard-theme-"] .gsp-tag,
+  [data-card-tone="light"][class*="pcard-theme-"] .online-user-sub,
+  [data-card-tone="light"][class*="pcard-theme-"] .home-profile-edit-cue,
+  [data-card-tone="light"][class*="pcard-theme-"] .btn-view-stats,
+  [data-card-tone="light"][class*="pcard-theme-"] .pc-shop-preview-label,
+  [data-card-tone="light"][class*="pcard-theme-"] .btn-user-profile-edit,
+  [data-card-tone="light"][class*="pcard-theme-"] .btn-user-profile-edit i {
+    color: #334155;
+  }
+
+  /* Special accent name colors inside dark cards */
+  .pcard-theme-matrix .online-user-name:not(.nickname-rainbow),
+  .pcard-theme-matrix .player-name:not(.nickname-rainbow),
+  .pcard-theme-matrix .shop-card-preview-name:not(.nickname-rainbow):not([style*="color"]),
+  .pcard-theme-matrix .pc-shop-preview-name:not(.nickname-rainbow):not([style*="color"]) { color: #34d399; }
+  .pcard-theme-aurora .online-user-name:not(.nickname-rainbow),
+  .pcard-theme-aurora .player-name:not(.nickname-rainbow),
+  .pcard-theme-aurora .shop-card-preview-name:not(.nickname-rainbow):not([style*="color"]),
+  .pcard-theme-aurora .pc-shop-preview-name:not(.nickname-rainbow):not([style*="color"]) { color: #5eead4; }
+  .pcard-theme-space .online-user-name:not(.nickname-rainbow),
+  .pcard-theme-space .player-name:not(.nickname-rainbow),
+  .pcard-theme-space .shop-card-preview-name:not(.nickname-rainbow):not([style*="color"]),
+  .pcard-theme-space .pc-shop-preview-name:not(.nickname-rainbow):not([style*="color"]) { color: #c7d2fe; }
+  .pcard-theme-arcade-neon .online-user-name:not(.nickname-rainbow),
+  .pcard-theme-arcade-neon .player-name:not(.nickname-rainbow),
+  .pcard-theme-arcade-neon .shop-card-preview-name:not(.nickname-rainbow):not([style*="color"]),
+  .pcard-theme-arcade-neon .pc-shop-preview-name:not(.nickname-rainbow):not([style*="color"]) { color: #fda4af; }
+  .pcard-theme-rainbow .shop-card-preview-name:not(.nickname-rainbow):not([style*="color"]),
+  .pcard-theme-rainbow .pc-shop-preview-name:not(.nickname-rainbow):not([style*="color"]),
+  .pcard-theme-rainbow .online-user-name:not(.nickname-rainbow) { color: #be123c; font-weight: 800; }
+
+  /* ── 5. Chat Bubble Skins (8 items — refined flat borders, zero neo-brutal shadows) ── */
+  .chat-bubble.bubble-default,
+  .shop-bubble-preview .chat-bubble.bubble-default {
+    background-color: var(--brand-solid);
+    color: var(--brand-on-solid);
+    border-radius: 12px 12px 4px 12px;
+    border: none;
+  }
+  .chat-bubble.bubble-retro-dot,
+  .shop-bubble-preview .chat-bubble.bubble-retro-dot {
+    background-color: #18181b;
+    color: #4ade80;
+    border: 1px solid #27272a;
+    border-radius: 6px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  }
+  .chat-bubble.bubble-cyber-neon,
+  .shop-bubble-preview .chat-bubble.bubble-cyber-neon {
+    background-color: #1e293b;
+    color: #f8fafc;
+    border: 1px solid #334155;
+    border-radius: 12px;
+  }
+  .chat-bubble.bubble-mint-soda,
+  .shop-bubble-preview .chat-bubble.bubble-mint-soda {
+    background-color: #0f766e;
+    color: #ffffff;
+    border-radius: 14px;
+  }
+  .chat-bubble.bubble-cozy-peach,
+  .shop-bubble-preview .chat-bubble.bubble-cozy-peach {
+    background-color: #ea580c;
+    color: #ffffff;
+    border-radius: 14px;
+  }
+  .chat-bubble.bubble-pop-comic,
+  .shop-bubble-preview .chat-bubble.bubble-pop-comic {
+    background-color: #fef08a;
+    color: #191f28;
+    border: 1.5px solid #4e5968;
+    border-radius: 8px;
+    font-weight: 700;
+    box-shadow: 2px 2px 0 rgba(25, 31, 40, 0.24);
+  }
+  .chat-bubble.bubble-royal-velvet,
+  .shop-bubble-preview .chat-bubble.bubble-royal-velvet {
+    background-color: #5b21b6;
+    color: #fef08a;
+    border-radius: 14px;
+  }
+  .chat-bubble.bubble-rainbow,
+  .shop-bubble-preview .chat-bubble.bubble-rainbow {
+    background-color: #fdf2f8;
+    color: #191f28;
+    font-weight: 700;
+    border: 1px solid #f9a8d4;
+    border-radius: 14px;
+  }
+
+  /* ── 6. Avatar Frames (14 items — clean spacing, no hard black rings) ── */
+  [class*="frame-retro-pixel"],
+  [class*="frame-retro_pixel"] {
+    border-radius: 4px;
+    box-shadow: 0 0 0 2px #a855f7, 2px 2px 0 #581c87;
+  }
+  [class*="frame-pixel-black"],
+  [class*="frame-pixel_black"] {
+    border-radius: 4px;
+    box-shadow: 0 0 0 2px #334155, 2px 2px 0 #0f172a;
+  }
+  [class*="frame-pixel-gold"],
+  [class*="frame-pixel_gold"] {
+    border-radius: 4px;
+    box-shadow: 0 0 0 2px #ca8a04, 2px 2px 0 #78350f;
+  }
+  [class*="frame-pixel-mint"],
+  [class*="frame-pixel_mint"] {
+    border-radius: 4px;
+    box-shadow: 0 0 0 2px #059669, 2px 2px 0 #064e3b;
+  }
+  [class*="frame-pixel-red"],
+  [class*="frame-pixel_red"] {
+    border-radius: 4px;
+    box-shadow: 0 0 0 2px #dc2626, 2px 2px 0 #7f1d1d;
+  }
+  [class*="frame-pixel-blue"],
+  [class*="frame-pixel_blue"] {
+    border-radius: 4px;
+    box-shadow: 0 0 0 2px #2563eb, 2px 2px 0 #1e3a8a;
+  }
+  [class*="frame-pixel-gameboy"],
+  [class*="frame-pixel_gameboy"] {
+    border-radius: 4px;
+    box-shadow: 0 0 0 2px #4d6023, 2px 2px 0 #1f2709;
+  }
+  [class*="frame-pixel-rainbow"],
+  [class*="frame-pixel_rainbow"] {
+    border-radius: 4px;
+    box-shadow: 0 0 0 2px #ef4444, 2px 2px 0 #10b981, -2px -2px 0 #3b82f6;
+  }
+
+  [class*="frame-gold-wreath"],
+  [class*="frame-gold_wreath"] {
+    box-shadow: 0 0 0 2px var(--surface-card), 0 0 0 4.5px #eab308;
+  }
+  [class*="frame-cyber-pulse"],
+  [class*="frame-cyber_pulse"] {
+    border-radius: 6px;
+    box-shadow: 0 0 0 2px var(--surface-card), 0 0 0 4.5px #0284c7;
+  }
+  [class*="frame-ice-crystal"],
+  [class*="frame-ice_crystal"] {
+    box-shadow: 0 0 0 2px var(--surface-card), 0 0 0 4.5px #38bdf8;
+  }
+  [class*="frame-fire-flame"],
+  [class*="frame-fire_flame"] {
+    box-shadow: 0 0 0 2px var(--surface-card), 0 0 0 4.5px #ea580c;
+  }
+  [class*="frame-royal-crown"],
+  [class*="frame-royal_crown"] {
+    box-shadow: 0 0 0 2px var(--surface-card), 0 0 0 4.5px #9333ea;
+  }
+
+  /* ── 7. Victory Effects Canvas ── */
+  #victory-effects-canvas {
+    position: fixed;
+    inset: 0;
+    width: 100vw;
+    height: 100vh;
+    pointer-events: none;
+    z-index: var(--z-victory-fx);
+  }
+}

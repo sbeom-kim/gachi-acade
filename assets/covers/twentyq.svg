@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 300" width="960" height="600" shape-rendering="geometricPrecision" font-family="Pretendard, 'Malgun Gothic', -apple-system, sans-serif">
+    <rect width="480" height="300" fill="#eef2ff"/>
+    <rect x="84" y="68" width="140" height="164" rx="22" fill="#ffffff" stroke="#bfdbfe" stroke-width="3"/>
+    <circle cx="154" cy="150" r="38" fill="none" stroke="#2563eb" stroke-width="14"/>
+    <rect x="256" y="68" width="140" height="164" rx="22" fill="#ffffff" stroke="#fecaca" stroke-width="3"/>
+    <path d="M 296 120 L 356 180 M 356 120 L 296 180" stroke="#dc2626" stroke-width="14" stroke-linecap="round"/>
+  </svg>

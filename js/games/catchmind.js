@@ -969,24 +969,11 @@ const CatchmindGame = (() => {
 
   function _buildLayout() {
     _container.innerHTML = `
-      <div class="catchmind-wrap" style="position:relative;">
+      <div class="catchmind-wrap cm-rel">
         <!-- 최상위 3 2 1 카운트다운 오버레이 -->
-        <div id="cm-countdown-overlay" style="
-          display:none; position:absolute; inset:0;
-          background:var(--overlay-scrim); border:2.5px solid var(--border-ink); border-radius:16px;
-          align-items:center; justify-content:center; flex-direction:column; gap:16px;
-          z-index:99999 !important; pointer-events:auto;
-        ">
-          <div id="cm-countdown-number" style="
-            font-size:8rem; font-weight:900; color:#ffffff;
-            text-shadow:4px 4px 0 #111111;
-            font-variant-numeric:tabular-nums; line-height:1;
-            animation: cmPop 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
-          ">3</div>
-          <div id="cm-countdown-label" style="
-            font-size:1.3rem; font-weight:800; color:#f8fafc;
-            letter-spacing:1px;
-          ">다음 라운드 준비 중...</div>
+        <div id="cm-countdown-overlay" class="cm-countdown-overlay" style="display:none;">
+          <div id="cm-countdown-number" class="cm-countdown-number">3</div>
+          <div id="cm-countdown-label" class="cm-countdown-label">다음 라운드 준비 중...</div>
         </div>
 
         <div class="cm-header-card card game-hud-bar is-stacked">
@@ -1023,16 +1010,16 @@ const CatchmindGame = (() => {
           </div>
         </div>
 
-        <div class="cm-canvas-card card" style="position:relative;">
+        <div class="cm-canvas-card card cm-rel">
           <!-- 컬러 휠 팔레트 팝업 -->
           <div id="cm-color-popup" class="cm-color-popup" style="display:none;">
-            <div style="font-size:0.85rem;font-weight:800;color:var(--t1);">🎨 색상 선택</div>
-            <canvas id="cm-color-wheel" width="180" height="180" style="border-radius:50%;border:2px solid var(--border-ink);cursor:crosshair;display:block;touch-action:none;"></canvas>
-            <div style="display:flex;align-items:center;gap:10px;width:100%;">
-              <div id="cm-selected-color-preview" style="width:32px;height:32px;border-radius:8px;border:2px solid var(--border-ink);background:#000000;flex-shrink:0;"></div>
-              <input type="text" id="cm-hex-input" value="#000000" maxlength="7" style="flex:1;min-width:0;background:var(--bg-subtle);border:2px solid var(--border-ink);border-radius:8px;color:var(--t1);font-size:16px;font-weight:700;padding:6px 10px;font-family:monospace;">
+            <div class="cm-color-popup-title">색상 선택</div>
+            <canvas id="cm-color-wheel" width="180" height="180" class="cm-color-wheel"></canvas>
+            <div class="cm-color-input-row">
+              <div id="cm-selected-color-preview" class="cm-selected-color-preview"></div>
+              <input type="text" id="cm-hex-input" value="#000000" maxlength="7" class="cm-hex-input">
             </div>
-            <button type="button" id="cm-color-confirm" style="width:100%;padding:10px;font-weight:800;font-size:0.95rem;background:var(--green);color:#ffffff;border:2px solid var(--border-ink);border-radius:10px;cursor:pointer;">이 색으로 설정</button>
+            <button type="button" id="cm-color-confirm" class="cm-color-confirm">이 색으로 설정</button>
           </div>
           <div class="cm-toolbar" id="cm-toolbar">
             <div class="cm-palette-group">
@@ -2054,13 +2041,7 @@ const CatchmindGame = (() => {
     btnsWrap.innerHTML = choices.map((word, idx) => {
       const safeWord = _escapeHtml(word);
       return `
-      <button type="button" class="btn btn-primary" data-word="${safeWord}" style="
-        flex: 1 1 110px; min-width: 100px; max-width: 200px; padding: 14px 16px; font-size: 1.15rem; font-weight: 800;
-        border-radius: 12px; letter-spacing: 0.5px;
-        background: ${idx===0?'#16a34a':idx===1?'#2563eb':'#7c3aed'};
-        color: #ffffff; border: 2.5px solid #111111; cursor: pointer;
-        transition: transform 0.15s ease, box-shadow 0.15s ease;
-      ">${safeWord}</button>
+      <button type="button" class="btn btn-primary cm-word-choice-btn cm-choice-${idx}" data-word="${safeWord}">${safeWord}</button>
     `;
     }).join('');
 
@@ -2103,14 +2084,14 @@ const CatchmindGame = (() => {
     if (!overlay) return;
 
     if (title) {
-      title.innerHTML = '<i class="fa-solid fa-hourglass-half fa-spin" style="color:var(--yellow); margin-right:8px;"></i><span>제시어 선택 대기 중...</span>';
+      title.innerHTML = '<i class="fa-solid fa-hourglass-half fa-spin cm-ico-warn"></i><span>제시어 선택 대기 중...</span>';
     }
     if (btnsWrap) {
       btnsWrap.style.display = 'none';
       btnsWrap.innerHTML = '';
     }
     if (sub) {
-      sub.innerHTML = `<span style="font-size:1rem; color:#e2e8f0;"><b style="color:var(--green); font-size:1.1rem;">${_escapeHtml(drawerName)}</b> 님이 제시어를 고르고 있습니다. 잠시만 기다려주세요!</span>`;
+      sub.innerHTML = `<span class="cm-wait-sub"><b>${_escapeHtml(drawerName)}</b> 님이 제시어를 고르고 있어요.</span>`;
     }
 
     overlay.style.display = 'flex';
@@ -2328,18 +2309,18 @@ const CatchmindGame = (() => {
     for (let i = 0; i < len; i++) {
       const chosung = _getChosung(currentWord[i]);
       if (showAllChosung) {
-        chars.push(`<span class="cm-hint-char chosung-all" style="color:var(--coral); font-size:1.75rem; font-weight:900;">${chosung}</span>`);
+        chars.push(`<span class="cm-hint-char chosung-all">${chosung}</span>`);
       } else if (showFirstAndLast && (i === 0 || i === len - 1)) {
-        const color = (i === 0) ? 'var(--green-deep)' : '#f97316';
-        chars.push(`<span class="cm-hint-char chosung-partial" style="color:${color}; font-size:1.75rem; font-weight:900;">${chosung}</span>`);
+        const cls = (i === 0) ? 'is-first' : 'is-last';
+        chars.push(`<span class="cm-hint-char chosung-partial ${cls}">${chosung}</span>`);
       } else if (showLastOnly && i === len - 1) {
-        chars.push(`<span class="cm-hint-char chosung-last" style="color:#f97316; font-size:1.75rem; font-weight:900;">${chosung}</span>`);
+        chars.push(`<span class="cm-hint-char chosung-last">${chosung}</span>`);
       } else {
-        chars.push('<span class="cm-hint-char blank" style="color:var(--t3); font-size:1.75rem; font-weight:900;">＿</span>');
+        chars.push('<span class="cm-hint-char blank">＿</span>');
       }
     }
 
-    return `<div style="display:flex; align-items:center; justify-content:center; gap:12px; line-height:1.2;">${chars.join('')}</div>`;
+    return `<div class="cm-hint-row">${chars.join('')}</div>`;
   }
 
   function _handleStartRound(data) {
@@ -2412,9 +2393,9 @@ const CatchmindGame = (() => {
     if (isDev) {
       if (canvasContainer) canvasContainer.classList.add('is-drawer');
       if (wordTitle) wordTitle.innerHTML =
-        `<span style="color:var(--green-deep);font-size:1.35rem;font-weight:900;">제시어: <b>${_escapeHtml(currentWord)}</b></span>`;
+        `<span class="cm-msg-accent-sm">제시어: <b>${_escapeHtml(currentWord)}</b></span>`;
       if (wordDesc) wordDesc.innerHTML =
-        `<div style="display:flex;align-items:center;justify-content:center;gap:10px;flex-wrap:wrap;"><span>[DEV] 그리기 &amp; 정답 입력 동시 테스트</span><span id="cm-dev-hint-preview" style="display:inline-flex;align-items:center;gap:4px;">${_getHintDisplayHtml(ROUND_TIME)}</span></div>`;
+        `<div class="cm-dev-desc-row"><span>[DEV] 그리기 &amp; 정답 입력 동시 테스트</span><span id="cm-dev-hint-preview" class="cm-dev-hint-preview">${_getHintDisplayHtml(ROUND_TIME)}</span></div>`;
       if (toolbar)  toolbar.style.display = 'flex';
       if (devBar)   devBar.style.display = 'flex';
       if (guessBar) guessBar.style.display = 'flex';
@@ -2423,7 +2404,7 @@ const CatchmindGame = (() => {
     } else if (isMeDrawer) {
       if (canvasContainer) canvasContainer.classList.add('is-drawer');
       if (wordTitle) wordTitle.innerHTML =
-        `<span style="color:var(--green-deep);font-size:1.5rem;font-weight:900;">제시어: <b>${_escapeHtml(currentWord)}</b></span>`;
+        `<span class="cm-msg-accent">제시어: <b>${_escapeHtml(currentWord)}</b></span>`;
       if (wordDesc)  wordDesc.textContent = '그림을 그려 다른 플레이어들이 맞히도록 도와주세요!';
       if (toolbar)   toolbar.style.display = 'flex';
       if (devBar)    devBar.style.display = 'none';
@@ -2539,11 +2520,11 @@ const CatchmindGame = (() => {
     const wordDesc  = document.getElementById('cm-word-desc');
     if (wordTitle) {
       wordTitle.innerHTML =
-        `<span style="color:var(--green-deep);font-size:1.6rem;font-weight:900;"><i class="fa-solid fa-circle-check"></i> 정답: [ <b>${_escapeHtml(data.word)}</b> ]</span>`;
+        `<span class="cm-msg-solved"><i class="fa-solid fa-circle-check"></i> 정답: [ <b>${_escapeHtml(data.word)}</b> ]</span>`;
     }
     
     if (wordDesc) {
-      wordDesc.innerHTML = `<span style="color:var(--green-deep);font-weight:900;font-size:1.15rem;"><i class="fa-solid fa-crown" style="color:var(--yellow);margin-right:4px;"></i> 모두 정답!</span>`;
+      wordDesc.innerHTML = `<span class="cm-msg-all-solved"><i class="fa-solid fa-crown cm-ico-crown"></i> 모두 정답!</span>`;
     }
 
     const devBar     = document.getElementById('cm-dev-bar');
@@ -2583,13 +2564,13 @@ const CatchmindGame = (() => {
     const wordDesc  = document.getElementById('cm-word-desc');
     if (wordTitle) {
       wordTitle.innerHTML =
-        `<span style="color:var(--coral);font-size:1.6rem;font-weight:900;"><i class="fa-solid fa-clock"></i> 시간 초과! 정답은 [ <b style="color:var(--green-deep);">${_escapeHtml(data.word)}</b> ] 였습니다!</span>`;
+        `<span class="cm-msg-timeout"><i class="fa-solid fa-clock"></i> 시간 초과! 정답은 [ <b>${_escapeHtml(data.word)}</b> ]</span>`;
     }
     
     if (wordDesc) {
       wordDesc.innerHTML = isFinalRound
-        ? '<span style="font-weight:800;color:var(--t2);">마지막 라운드 종료! 잠시 후 최종 순위를 발표합니다...</span>'
-        : '<span style="font-weight:800;color:var(--t2);">3초간 정답 확인 후 다음 라운드가 시작됩니다...</span>';
+        ? '<span class="cm-msg-muted">마지막 라운드 종료! 곧 최종 순위를 발표해요.</span>'
+        : '<span class="cm-msg-muted">잠시 후 다음 라운드가 시작돼요.</span>';
     }
 
     const devBar     = document.getElementById('cm-dev-bar');
@@ -2698,8 +2679,8 @@ const CatchmindGame = (() => {
     bub.className = `gsp-speech-bubble fixed-pc ${isCorrect ? 'correct' : 'wrong'}`;
     const safeBubText = _escapeHtml(String(text || '').slice(0, 64));
     bub.innerHTML = isCorrect
-      ? `<i class="fa-solid fa-circle-check" style="color:#4ade80;"></i> ${safeBubText}`
-      : `<i class="fa-solid fa-circle-xmark" style="color:#f87171;"></i> ${safeBubText}`;
+      ? `<i class="fa-solid fa-circle-check cm-bub-ok"></i> ${safeBubText}`
+      : `<i class="fa-solid fa-circle-xmark cm-bub-err"></i> ${safeBubText}`;
 
     if (item) {
       const rect = item.getBoundingClientRect();
@@ -2761,19 +2742,17 @@ const CatchmindGame = (() => {
 
       let roleHtml = '';
       if (idx === safeIdx) {
-        roleHtml = '<span style="color:#ea580c;font-weight:900;"><i class="fa-solid fa-paintbrush"></i> 출제자</span>';
+        roleHtml = '<span class="cm-role-drawer"><i class="fa-solid fa-paintbrush"></i> 출제자</span>';
         item.classList.add('is-current-turn');
       } else if (solvedPlayers.has(p.id)) {
-        // 🌟 [사용자 요청] 이중 정답 방지: 맞히는 중이 '정답'으로만 단일 변경
-        roleHtml = '<span style="color:var(--green-deep, #10b981);font-weight:900;"><i class="fa-solid fa-circle-check"></i> 정답</span>';
+        roleHtml = '<span class="cm-role-solved"><i class="fa-solid fa-circle-check"></i> 정답</span>';
         item.classList.remove('is-current-turn');
       } else {
-        // 🌟 맞히기 전 상태: '맞히는 중' (정답 시 '정답'으로 교체됨)
-        roleHtml = '<span style="color:var(--t3);font-weight:700;"><i class="fa-solid fa-magnifying-glass"></i> 맞히는 중</span>';
+        roleHtml = '<span class="cm-role-wait"><i class="fa-solid fa-magnifying-glass"></i> 맞히는 중</span>';
         item.classList.remove('is-current-turn');
       }
 
-      tagEl.innerHTML = `<span style="display:inline-flex; align-items:center;">${roleHtml}</span>`;
+      tagEl.innerHTML = `<span class="cm-role-wrap">${roleHtml}</span>`;
     });
 
     if (window.App && typeof window.App.updateInGameTurn === 'function') {

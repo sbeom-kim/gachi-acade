@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 300" width="960" height="600" shape-rendering="geometricPrecision" font-family="Pretendard, 'Malgun Gothic', -apple-system, sans-serif">
+    <rect width="480" height="300" fill="#3a2b22"/>
+    <rect x="108" y="18" width="80" height="80" rx="10" fill="#5e4535"/><rect x="200" y="18" width="80" height="80" rx="10" fill="#5e4535"/><rect x="292" y="18" width="80" height="80" rx="10" fill="#5e4535"/><rect x="108" y="110" width="80" height="80" rx="10" fill="#5e4535"/><rect x="200" y="110" width="80" height="80" rx="10" fill="#5e4535"/><rect x="292" y="110" width="80" height="80" rx="10" fill="#5e4535"/><rect x="108" y="202" width="80" height="80" rx="10" fill="#5e4535"/><rect x="200" y="202" width="80" height="80" rx="10" fill="#5e4535"/><rect x="292" y="202" width="80" height="80" rx="10" fill="#5e4535"/>
+    <rect x="198" y="190" width="174" height="12" rx="6" fill="#f3dec0"/>
+    <circle cx="148" cy="236" r="24" fill="#2563eb" stroke="#ffffff" stroke-width="4"/>
+    <circle cx="332" cy="64" r="24" fill="#ef4444" stroke="#ffffff" stroke-width="4"/>
+  </svg>
