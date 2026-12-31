@@ -10431,7 +10431,10 @@
     const targets = _findPlayerElementsById(playerId);
 
     targets.forEach(playerEl => {
-      const mountEl = playerEl;
+      const mountEl = playerEl.querySelector('.player-avatar-wrap') ||
+                      playerEl.querySelector('.gsp-avatar') ||
+                      playerEl.querySelector('.player-avatar') ||
+                      playerEl;
 
       if (!mountEl) return;
 

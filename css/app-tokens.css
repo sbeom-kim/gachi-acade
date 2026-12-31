@@ -646,7 +646,7 @@ ul { list-style: none; }
 .lrc-host-info {
   grid-column: 2; grid-row: 2;
   display: inline-flex; align-items: center; gap: 10px;
-  width: 100%; max-width: 260px; min-width: 0; justify-self: start;
+  width: 100%; max-width: 204px; min-width: 0; justify-self: start;
 }
 .lrc-host-info[class*="pcard-theme-"] { padding: 6px 14px 6px 9px; border-radius: 10px; min-height: 44px; }
 .lrc-host-meta { display: flex; flex-direction: column; min-width: 0; flex: 1 1 0%; }
@@ -1035,22 +1035,19 @@ ul { list-style: none; }
 }
 .gsp-spectator-item { opacity: 0.88; }
 
-.emoji-strip { display: flex; align-items: center; justify-content: flex-start; gap: 6px; }
+.emoji-strip { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); width: 100%; gap: 8px; }
 .btn-emoji {
-  width: 36px; height: 32px; border-radius: 9px; background: var(--surface-2);
-  display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0;
+  width: 100%; height: 40px; border-radius: 10px; background: var(--surface-2);
+  display: inline-flex; align-items: center; justify-content: center;
   transition: transform 0.1s ease, background-color 0.12s ease;
 }
-.btn-emoji:hover { background: var(--surface-3); transform: scale(1.06); }
-.btn-emoji:active { transform: scale(0.92); }
-.emoji-img { width: 20px; height: 20px; object-fit: contain; }
+.btn-emoji:hover { background: var(--surface-3); transform: scale(1.04); }
+.btn-emoji:active { transform: scale(0.94); }
+.emoji-img { width: 24px; height: 24px; object-fit: contain; }
 .profile-emoji-bubble {
-  position: absolute; top: auto; left: auto; bottom: -8px; right: 8px; width: 28px; height: 28px; z-index: 30; pointer-events: none;
-  filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.18));
+  position: absolute; top: auto; left: 28px; bottom: -5px; right: auto; width: 24px; height: 24px; z-index: 30; pointer-events: none;
+  filter: drop-shadow(0 1px 3px rgba(0, 0, 0, 0.16));
   animation: emojiPopBounce 1.8s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards;
-}
-.gsp-item .profile-emoji-bubble {
-  bottom: 4px; right: 8px; width: 28px; height: 28px;
 }
 .profile-emoji-bubble img { width: 100%; height: 100%; object-fit: contain; }
 @keyframes emojiPopBounce {

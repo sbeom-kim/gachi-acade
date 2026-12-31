@@ -510,7 +510,7 @@
       grid-column: 2;
       grid-row: 2;
       width: 100%;
-      max-width: 300px;
+      max-width: 204px;
       align-self: center;
     }
     .lrc-host-info .user-level-badge {
@@ -910,7 +910,7 @@
     }
     .room-emoji-panel {
       display: flex;
-      justify-content: flex-start;
+      width: 100%;
       flex-shrink: 0;
       padding-top: var(--sp-3);
       border-top: 1px solid var(--border-subtle);
@@ -1010,7 +1010,7 @@
     }
     .game-emoji-panel {
       display: flex;
-      justify-content: flex-start;
+      width: 100%;
       flex-shrink: 0;
       padding-top: var(--sp-3);
       border-top: 1px solid var(--border-subtle);
