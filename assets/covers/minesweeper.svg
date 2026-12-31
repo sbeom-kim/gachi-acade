@@ -1,6 +1,23 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 300" width="960" height="600" shape-rendering="geometricPrecision" font-family="Pretendard, 'Malgun Gothic', -apple-system, sans-serif">
-    <rect width="480" height="300" fill="#cbd5e1"/>
-    <rect x="66" y="24" width="80" height="76" rx="10" fill="#94a3b8"/><rect x="156" y="24" width="80" height="76" rx="10" fill="#f1f5f9"/><rect x="246" y="24" width="80" height="76" rx="10" fill="#f1f5f9"/><rect x="336" y="24" width="80" height="76" rx="10" fill="#94a3b8"/><rect x="66" y="110" width="80" height="76" rx="10" fill="#94a3b8"/><rect x="156" y="110" width="80" height="76" rx="10" fill="#f1f5f9"/><text x="196" y="161" text-anchor="middle" font-size="38" font-weight="800" fill="#2563eb">1</text><rect x="246" y="110" width="80" height="76" rx="10" fill="#f1f5f9"/><text x="286" y="161" text-anchor="middle" font-size="38" font-weight="800" fill="#16a34a">2</text><rect x="336" y="110" width="80" height="76" rx="10" fill="#94a3b8"/><rect x="66" y="196" width="80" height="76" rx="10" fill="#94a3b8"/><rect x="156" y="196" width="80" height="76" rx="10" fill="#f1f5f9"/><rect x="246" y="196" width="80" height="76" rx="10" fill="#94a3b8"/>
-          <path d="M 277 213 L 277 255" stroke="#1e293b" stroke-width="4.5" stroke-linecap="round"/>
-          <polygon points="279,213 304,225 279,237" fill="#ef4444"/><rect x="336" y="196" width="80" height="76" rx="10" fill="#94a3b8"/>
-  </svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 300" width="960" height="600" font-family="'Pretendard', 'Noto Sans KR', sans-serif">
+  <rect width="480" height="300" fill="#eaf0f6"/>
+  <!-- Soft casual 3x3 minesweeper grid -->
+  <g transform="translate(132 42)">
+    <rect x="0" y="0" width="66" height="66" rx="12" fill="#b9c6d6"/>
+    <rect x="74" y="0" width="66" height="66" rx="12" fill="#ffffff" stroke="#d5dee8" stroke-width="1.5"/>
+    <rect x="148" y="0" width="66" height="66" rx="12" fill="#b9c6d6"/>
+
+    <rect x="0" y="74" width="66" height="66" rx="12" fill="#b9c6d6"/>
+    <rect x="74" y="74" width="66" height="66" rx="12" fill="#ffffff" stroke="#d5dee8" stroke-width="1.5"/>
+    <text x="107" y="119" text-anchor="middle" font-size="34" font-weight="800" fill="#1b64da">1</text>
+    <rect x="148" y="74" width="66" height="66" rx="12" fill="#ffffff" stroke="#d5dee8" stroke-width="1.5"/>
+    <text x="181" y="119" text-anchor="middle" font-size="34" font-weight="800" fill="#00875a">2</text>
+
+    <rect x="0" y="148" width="66" height="66" rx="12" fill="#b9c6d6"/>
+    <rect x="74" y="148" width="66" height="66" rx="12" fill="#ffffff" stroke="#d5dee8" stroke-width="1.5"/>
+    <rect x="148" y="148" width="66" height="66" rx="12" fill="#b9c6d6"/>
+    <!-- Casual red flag -->
+    <line x1="173" y1="164" x2="173" y2="198" stroke="#334155" stroke-width="4" stroke-linecap="round"/>
+    <path d="M 173 164 L 198 173 L 173 183 Z" fill="#e54d5e"/>
+    <line x1="166" y1="198" x2="182" y2="198" stroke="#334155" stroke-width="4" stroke-linecap="round"/>
+  </g>
+</svg>

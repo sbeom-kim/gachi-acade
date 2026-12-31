@@ -597,7 +597,42 @@
       font-variant-numeric: tabular-nums;
     }
 
-    /* ── Shop Tab (Live Preview Strip + 4-Col Clean Grid) ── */
+    /* ── Shop Tab (Pinned Header + Live Preview + Tabs, Independent Grid Scroll) ── */
+    #page-shop.active {
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+    #page-shop .hub-container {
+      flex: 1 1 0%;
+      min-height: 0;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      padding-bottom: 0;
+    }
+    #page-shop .view-head,
+    #page-shop .pc-shop-preview {
+      flex-shrink: 0;
+    }
+    #page-shop .lobby-shop-card {
+      flex: 1 1 0%;
+      min-height: 0;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+    #page-shop #shop-filter-tabs {
+      flex-shrink: 0;
+    }
+    #page-shop .shop-items-grid {
+      flex: 1 1 0%;
+      min-height: 0;
+      overflow-y: auto;
+      align-content: start;
+      padding-bottom: var(--sp-8);
+      padding-right: 4px;
+    }
     .coin-pill {
       border-radius: var(--radius-control);
       height: 34px;
@@ -828,6 +863,8 @@
       overflow: hidden;
     }
     .room-emoji-panel {
+      display: flex;
+      justify-content: flex-start;
       padding-top: var(--sp-2);
       border-top: 1px solid var(--border-subtle);
       margin-top: var(--sp-1);
@@ -923,6 +960,8 @@
       overflow: hidden;
     }
     .game-emoji-panel {
+      display: flex;
+      justify-content: flex-start;
       padding-top: var(--sp-2);
       border-top: 1px solid var(--border-subtle);
       margin-top: var(--sp-1);
@@ -982,8 +1021,8 @@
         padding: var(--sp-5) var(--sp-5) var(--sp-8);
       }
       .chat-drawer {
-        width: 280px;
-        flex-basis: 280px;
+        width: 252px;
+        flex-basis: 252px;
       }
       .room-table-shell {
         grid-template-columns: minmax(0, 1fr) 252px;

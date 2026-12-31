@@ -1,8 +1,18 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 300" width="960" height="600" shape-rendering="geometricPrecision" font-family="Pretendard, 'Malgun Gothic', -apple-system, sans-serif">
-    <rect width="480" height="300" fill="#f3f5f8"/>
-    <rect x="64" y="114" width="146" height="72" rx="22" fill="#ffffff" stroke="#d1d5db" stroke-width="2.5"/>
-    <text x="137" y="160" text-anchor="middle" font-size="30" font-weight="800" fill="#171a21">사<tspan fill="#2563eb">과</tspan></text>
-    <text x="240" y="160" text-anchor="middle" font-size="28" font-weight="800" fill="#9ca3af">→</text>
-    <rect x="270" y="114" width="146" height="72" rx="22" fill="#2563eb"/>
-    <text x="343" y="160" text-anchor="middle" font-size="30" font-weight="800" fill="#ffffff">과<tspan fill="#fde047">일</tspan></text>
-  </svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 300" width="960" height="600" font-family="'Pretendard', 'Noto Sans KR', sans-serif">
+  <rect width="480" height="300" fill="#eff4fb"/>
+  <!-- Left speech pill -->
+  <g transform="translate(136 146) rotate(-4)">
+    <rect x="-74" y="-38" width="148" height="72" rx="22" fill="rgba(30,50,90,0.08)" transform="translate(2 5)"/>
+    <rect x="-74" y="-38" width="148" height="72" rx="22" fill="#ffffff" stroke="#d5e0ee" stroke-width="2"/>
+    <text x="0" y="9" text-anchor="middle" font-size="30" font-weight="800" fill="#1e293b">사과</text>
+  </g>
+  <!-- Friendly arrow -->
+  <path d="M 222 148 L 254 148" stroke="#64748b" stroke-width="4.5" stroke-linecap="round"/>
+  <polyline points="244,138 256,148 244,158" fill="none" stroke="#64748b" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>
+  <!-- Right highlighted speech pill -->
+  <g transform="translate(344 150) rotate(4)">
+    <rect x="-74" y="-38" width="148" height="72" rx="22" fill="rgba(27,100,218,0.16)" transform="translate(2 5)"/>
+    <rect x="-74" y="-38" width="148" height="72" rx="22" fill="#2563eb"/>
+    <text x="0" y="9" text-anchor="middle" font-size="30" font-weight="800" fill="#ffffff">과일</text>
+  </g>
+</svg>

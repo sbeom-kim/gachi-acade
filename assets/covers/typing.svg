@@ -1,8 +1,11 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 300" width="960" height="600" shape-rendering="geometricPrecision" font-family="Pretendard, 'Malgun Gothic', -apple-system, sans-serif">
-    <rect width="480" height="300" fill="#f1f3f6"/>
-    <rect x="68" y="92" width="344" height="16" rx="8" fill="#d8dde6"/>
-    <rect x="68" y="92" width="234" height="16" rx="8" fill="#00875a"/>
-    <rect x="70" y="142" width="344" height="72" rx="14" fill="rgba(25,31,40,0.08)"/>
-    <rect x="68" y="138" width="344" height="72" rx="14" fill="#ffffff" stroke="#00875a" stroke-width="2"/>
-    <text x="98" y="185" font-size="30" font-weight="700" fill="#191f28">가나다라<tspan fill="#00875a">|</tspan></text>
-  </svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 300" width="960" height="600" font-family="'Pretendard', 'Noto Sans KR', sans-serif">
+  <rect width="480" height="300" fill="#eef6f2"/>
+  <!-- Casual speed bar -->
+  <rect x="108" y="88" width="264" height="10" rx="5" fill="#d5e5dc"/>
+  <rect x="108" y="88" width="176" height="10" rx="5" fill="#00875a"/>
+  <!-- Clean rounded typing box -->
+  <rect x="100" y="122" width="284" height="82" rx="18" fill="rgba(0,95,63,0.08)" transform="translate(0 5)"/>
+  <rect x="98" y="120" width="284" height="82" rx="18" fill="#ffffff" stroke="#00875a" stroke-width="3"/>
+  <text x="130" y="173" font-size="36" font-weight="700" fill="#191f28">가나다라</text>
+  <rect x="266" y="140" width="3.5" height="42" rx="1.75" fill="#00875a"/>
+</svg>

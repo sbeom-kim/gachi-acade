@@ -1,7 +1,21 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 300" width="960" height="600" shape-rendering="geometricPrecision" font-family="Pretendard, 'Malgun Gothic', -apple-system, sans-serif">
-    <rect width="480" height="300" fill="#3a2b22"/>
-    <rect x="108" y="18" width="80" height="80" rx="10" fill="#5e4535"/><rect x="200" y="18" width="80" height="80" rx="10" fill="#5e4535"/><rect x="292" y="18" width="80" height="80" rx="10" fill="#5e4535"/><rect x="108" y="110" width="80" height="80" rx="10" fill="#5e4535"/><rect x="200" y="110" width="80" height="80" rx="10" fill="#5e4535"/><rect x="292" y="110" width="80" height="80" rx="10" fill="#5e4535"/><rect x="108" y="202" width="80" height="80" rx="10" fill="#5e4535"/><rect x="200" y="202" width="80" height="80" rx="10" fill="#5e4535"/><rect x="292" y="202" width="80" height="80" rx="10" fill="#5e4535"/>
-    <rect x="198" y="190" width="174" height="12" rx="6" fill="#f3dec0"/>
-    <circle cx="148" cy="236" r="24" fill="#2563eb" stroke="#ffffff" stroke-width="4"/>
-    <circle cx="332" cy="64" r="24" fill="#ef4444" stroke="#ffffff" stroke-width="4"/>
-  </svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 300" width="960" height="600">
+  <rect width="480" height="300" fill="#efe2cc"/>
+  <!-- Soft warm wooden Quoridor board -->
+  <rect x="116" y="28" width="248" height="248" rx="18" fill="#5c422c"/>
+  <g fill="#755539">
+    <rect x="132" y="44" width="66" height="66" rx="10"/>
+    <rect x="207" y="44" width="66" height="66" rx="10"/>
+    <rect x="282" y="44" width="66" height="66" rx="10"/>
+    <rect x="132" y="119" width="66" height="66" rx="10"/>
+    <rect x="207" y="119" width="66" height="66" rx="10"/>
+    <rect x="282" y="119" width="66" height="66" rx="10"/>
+    <rect x="132" y="194" width="66" height="66" rx="10"/>
+    <rect x="207" y="194" width="66" height="66" rx="10"/>
+    <rect x="282" y="194" width="66" height="66" rx="10"/>
+  </g>
+  <!-- Wooden blocker wall -->
+  <rect x="207" y="183" width="141" height="12" rx="6" fill="#f3d8a7"/>
+  <!-- Player pawns -->
+  <circle cx="315" cy="77" r="20" fill="#e5534b" stroke="#ffffff" stroke-width="3.5"/>
+  <circle cx="165" cy="227" r="20" fill="#2563eb" stroke="#ffffff" stroke-width="3.5"/>
+</svg>

@@ -81,9 +81,10 @@
     padding: 0 4px;
   }
   .lrc-host-info[class*="pcard-theme-"] {
-    padding: 3px 9px 3px 4px;
-    border-radius: var(--radius-control);
-    gap: 6px;
+    padding: 6px 12px 6px 8px;
+    border-radius: var(--radius-media);
+    gap: 8px;
+    min-height: 40px;
   }
   @media (max-width: 960px) {
     .lrc-host-info .user-level-badge {
@@ -139,6 +140,14 @@
     border: none;
     overflow: hidden;
     margin-top: 3px;
+  }
+  .home-profile-card .user-exp-track {
+    width: 100%;
+    margin-top: 0;
+  }
+  .pc-shop-preview .pc-profile-avatar,
+  .pc-profile-avatar {
+    color: #ffffff;
   }
   .user-exp-fill,
   .profile-exp-fill,

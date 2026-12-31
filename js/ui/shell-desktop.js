@@ -115,7 +115,7 @@
     grid.dataset.previewBound = '1';
 
     const applyCardPreview = (card) => {
-      if (!_isDesktopViewport() || !card) return;
+      if (!card) return;
       const type = card.getAttribute('data-shop-type');
       const nameEl = card.querySelector('.shop-item-name');
       const lbl = bar.querySelector('.pc-shop-preview-label');
@@ -152,6 +152,10 @@
       const card = e.target.closest('.shop-item-card');
       if (card) applyCardPreview(card);
     }, true);
+    grid.addEventListener('click', (e) => {
+      const card = e.target.closest('.shop-item-card');
+      if (card) applyCardPreview(card);
+    });
     grid.addEventListener('focusin', (e) => {
       const card = e.target.closest('.shop-item-card');
       if (card) applyCardPreview(card);

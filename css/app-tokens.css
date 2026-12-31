@@ -597,12 +597,13 @@ ul { list-style: none; }
 
 .lobby-room-card {
   display: grid;
-  grid-template-columns: 112px minmax(0, 1fr) auto;
+  grid-template-columns: 120px minmax(0, 1fr) auto;
   grid-template-rows: auto auto;
   column-gap: 16px;
-  row-gap: 6px;
+  row-gap: 8px;
   align-items: center;
-  padding: 13px 16px;
+  min-height: 102px;
+  padding: 15px 16px;
   background: var(--surface);
   border-bottom: 1px solid var(--line);
   cursor: pointer;
@@ -613,7 +614,7 @@ ul { list-style: none; }
 .lobby-room-card.is-filtered-waiting { display: none !important; }
 .lrc-cover-strip {
   grid-column: 1; grid-row: 1 / 3;
-  width: 112px; height: 70px;
+  width: 120px; height: 75px;
   border-radius: var(--r-xs);
   border: 1px solid rgba(16, 18, 23, 0.08);
   overflow: hidden;
@@ -635,17 +636,17 @@ ul { list-style: none; }
 .lrc-status-badge.full { font-size: 0.68rem; font-weight: 700; color: var(--t3); background: var(--surface-2); padding: 2px 6px; border-radius: var(--r-xs); flex-shrink: 0; }
 .lrc-count-badge { display: inline-flex; align-items: center; gap: 6px; font-size: 0.76rem; font-weight: 700; color: var(--t2); font-variant-numeric: tabular-nums; white-space: nowrap; flex-shrink: 0; }
 .lrc-row-bottom { display: contents; }
-.lrc-host-info { grid-column: 2; grid-row: 2; display: inline-flex; align-items: center; gap: 7px; min-width: 0; justify-self: start; }
-.lrc-host-info[class*="pcard-theme-"] { padding: 2px 8px 2px 4px; border-radius: var(--r-sm); }
+.lrc-host-info { grid-column: 2; grid-row: 2; display: inline-flex; align-items: center; gap: 9px; min-width: 0; justify-self: start; }
+.lrc-host-info[class*="pcard-theme-"] { padding: 6px 12px 6px 8px; border-radius: 10px; min-height: 40px; }
 .lrc-host-meta { display: flex; flex-direction: column; min-width: 0; }
-.lrc-host-info .user-avatar-wrap { width: 26px; height: 26px; }
-.lrc-host-info .lrc-host-avatar { width: 26px; height: 26px; font-size: 0.72rem; }
+.lrc-host-info .user-avatar-wrap { width: 30px; height: 30px; }
+.lrc-host-info .lrc-host-avatar { width: 30px; height: 30px; font-size: 0.84rem; }
 .lrc-host-info .user-level-badge {
-  min-width: 15px; height: 13px; padding: 0 3px;
-  font-size: 0.52rem; bottom: -4px;
+  min-width: 16px; height: 14px; padding: 0 3px;
+  font-size: 0.56rem; bottom: -4px;
   border-width: 1.5px !important;
 }
-.lrc-host-name { font-size: 0.8rem; font-weight: 600; color: var(--t2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lrc-host-name { font-size: 0.86rem; font-weight: 700; color: var(--t2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .lrc-join-btn { grid-column: 3; grid-row: 1 / 3; border-radius: var(--r-sm); flex-shrink: 0; }
 .rooms-filter-empty { text-align: left; padding: 14px 16px; color: var(--t3); font-size: 0.86rem; background: var(--surface); }
 
@@ -806,6 +807,9 @@ ul { list-style: none; }
   overflow-wrap: anywhere;
 }
 .chat-msg { display: flex; flex-direction: column; gap: 3px; max-width: 84%; }
+.chat-msg.is-grouped { margin-top: -4px; }
+.chat-msg.is-grouped .chat-sender-info { display: none; }
+.chat-msg.hide-time .chat-time { display: none; }
 .chat-msg.me { align-self: flex-end; align-items: flex-end; }
 .chat-msg.other { align-self: flex-start; align-items: flex-start; }
 .chat-sender { font-size: 0.72rem; color: var(--t3); font-weight: 600; padding: 0 4px; }
@@ -994,7 +998,7 @@ ul { list-style: none; }
   display: flex; align-items: center; justify-content: center;
   color: #fff; font-size: 1rem; flex-shrink: 0;
   position: relative;
-  overflow: hidden;
+  overflow: visible;
 }
 .gsp-avatar i { display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px; }
 .gsp-meta { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
@@ -1017,17 +1021,17 @@ ul { list-style: none; }
 }
 .gsp-spectator-item { opacity: 0.88; }
 
-.emoji-strip { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+.emoji-strip { display: flex; align-items: center; justify-content: flex-start; gap: 6px; }
 .btn-emoji {
-  height: 36px; border-radius: 10px; background: var(--surface-2);
-  display: flex; align-items: center; justify-content: center;
+  width: 36px; height: 32px; border-radius: 9px; background: var(--surface-2);
+  display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0;
   transition: transform 0.1s ease, background-color 0.12s ease;
 }
 .btn-emoji:hover { background: var(--surface-3); transform: scale(1.06); }
 .btn-emoji:active { transform: scale(0.92); }
 .emoji-img { width: 20px; height: 20px; object-fit: contain; }
 .profile-emoji-bubble {
-  position: absolute; top: 18px; left: 22px; width: 24px; height: 24px; z-index: 20; pointer-events: none;
+  position: absolute; top: -6px; left: 20px; width: 26px; height: 26px; z-index: 30; pointer-events: none;
   animation: emojiPopBounce 1.8s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards;
 }
 .profile-emoji-bubble img { width: 100%; height: 100%; object-fit: contain; }
@@ -1120,7 +1124,7 @@ ul { list-style: none; }
 
 /* Settings */
 .settings-modal { width: min(490px, 100%); }
-.settings-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; padding-right: 4px; }
+.settings-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; padding: 0 6px; }
 .settings-tab-pane { display: none; flex-direction: column; }
 .settings-tab-pane.active { display: flex; }
 .setting-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 13px 2px; border-bottom: 1px solid var(--line); }
@@ -1133,7 +1137,7 @@ ul { list-style: none; }
 .mini-seg { display: inline-flex; background: var(--surface-2); padding: 3px; border-radius: 9px; gap: 2px; }
 .btn-theme-toggle { padding: 5px 12px; border-radius: 7px; font-size: 0.8rem; font-weight: 600; color: var(--t3); }
 .btn-theme-toggle.active { background: var(--surface); color: var(--t1); font-weight: 700; box-shadow: var(--shadow-xs); }
-.accent-color-palette { display: flex; align-items: center; gap: 10px; }
+.accent-color-palette { display: flex; align-items: center; gap: 12px; padding: 6px; }
 .accent-chip { width: 28px; height: 28px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; }
 .accent-chip.active { box-shadow: 0 0 0 2.5px var(--surface), 0 0 0 4.5px var(--t1); }
 .accent-chip.active::after { content: '\f00c'; font-family: 'Font Awesome 6 Free'; font-weight: 900; color: #fff; font-size: 0.68rem; }

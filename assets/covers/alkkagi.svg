@@ -1,22 +1,45 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 300" width="960" height="600" shape-rendering="geometricPrecision" font-family="Pretendard, 'Malgun Gothic', -apple-system, sans-serif">
-    <rect width="480" height="300" fill="#e8c182"/>
-    <g stroke="#5c3d16" stroke-width="2" opacity="0.52" shape-rendering="crispEdges">
-      <line x1="80" y1="0" x2="80" y2="300"/><line x1="180" y1="0" x2="180" y2="300"/>
-      <line x1="280" y1="0" x2="280" y2="300"/><line x1="380" y1="0" x2="380" y2="300"/>
-      <line x1="0" y1="75" x2="480" y2="75"/><line x1="0" y1="150" x2="480" y2="150"/>
-      <line x1="0" y1="225" x2="480" y2="225"/>
-    </g>
-    <line x1="145" y1="212" x2="282" y2="112" stroke="#00875a" stroke-width="5.5" stroke-dasharray="14 9" stroke-linecap="round"/>
-    <polygon points="299,100 269,104 287,126" fill="#00875a"/>
-    <g fill="rgba(25,31,40,0.16)">
-      <circle cx="147" cy="216" r="30"/>
-      <circle cx="320" cy="92" r="30"/>
-      <circle cx="234" cy="74" r="30"/>
-    </g>
-    <circle cx="145" cy="212" r="30" fill="#ffffff" stroke="#d6cfc2" stroke-width="1.5"/>
-    <circle cx="135" cy="201" r="9" fill="#e2e8f0" opacity="0.65"/>
-    <circle cx="318" cy="88" r="30" fill="#2c2e33" stroke="#475569" stroke-width="1.2"/>
-    <circle cx="308" cy="77" r="9" fill="#64748b" opacity="0.45"/>
-    <circle cx="232" cy="70" r="30" fill="#2c2e33" stroke="#475569" stroke-width="1.2"/>
-    <circle cx="222" cy="59" r="9" fill="#64748b" opacity="0.45"/>
-  </svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 300" width="960" height="600" font-family="'Pretendard', 'Noto Sans KR', 'Malgun Gothic', sans-serif">
+  <!-- Warm wooden Janggi board -->
+  <rect width="480" height="300" fill="#edd3a3"/>
+  <g stroke="#9b723f" stroke-width="2" opacity="0.45">
+    <line x1="60" y1="0" x2="60" y2="300"/>
+    <line x1="150" y1="0" x2="150" y2="300"/>
+    <line x1="240" y1="0" x2="240" y2="300"/>
+    <line x1="330" y1="0" x2="330" y2="300"/>
+    <line x1="420" y1="0" x2="420" y2="300"/>
+    <line x1="0" y1="75" x2="480" y2="75"/>
+    <line x1="0" y1="150" x2="480" y2="150"/>
+    <line x1="0" y1="225" x2="480" y2="225"/>
+  </g>
+  <!-- Casual flick motion trail (no neon glow) -->
+  <path d="M 164 196 Q 222 150 282 114" fill="none" stroke="#0f766e" stroke-width="5" stroke-dasharray="10 9" stroke-linecap="round"/>
+  <polygon points="299,104 271,106 286,128" fill="#0f766e"/>
+
+  <!-- Target piece 1: 한(漢) red octagonal piece, upper-middle-left -->
+  <g transform="translate(226 84)">
+    <polygon points="-24,-10 -10,-24 10,-24 24,-10 24,10 10,24 -10,24 -24,10" fill="rgba(70,45,16,0.18)" transform="translate(2 4)"/>
+    <polygon points="-24,-10 -10,-24 10,-24 24,-10 24,10 10,24 -10,24 -24,10" fill="#fbf3df" stroke="#b98d56" stroke-width="2"/>
+    <polygon points="-18,-7 -7,-18 7,-18 18,-7 18,7 7,18 -7,18 -18,7" fill="none" stroke="#e4cba0" stroke-width="1.2"/>
+    <text x="0" y="9" text-anchor="middle" font-size="25" font-weight="800" fill="#c0392b">兵</text>
+  </g>
+
+  <!-- Target piece 2: 한(漢) red octagonal piece, upper right -->
+  <g transform="translate(334 88)">
+    <polygon points="-28,-12 -12,-28 12,-28 28,-12 28,12 12,28 -12,28 -28,12" fill="rgba(70,45,16,0.18)" transform="translate(2 5)"/>
+    <polygon points="-28,-12 -12,-28 12,-28 28,-12 28,12 12,28 -12,28 -28,12" fill="#fbf3df" stroke="#b98d56" stroke-width="2"/>
+    <polygon points="-21,-9 -9,-21 9,-21 21,-9 21,9 9,21 -9,21 -21,9" fill="none" stroke="#e4cba0" stroke-width="1.3"/>
+    <text x="0" y="10" text-anchor="middle" font-size="29" font-weight="800" fill="#c0392b">漢</text>
+  </g>
+
+  <!-- Flicked piece: 초(楚) blue octagonal piece, bottom left -->
+  <g transform="translate(132 212) rotate(-8)">
+    <polygon points="-32,-13 -13,-32 13,-32 32,-13 32,13 13,32 -13,32 -32,13" fill="rgba(70,45,16,0.20)" transform="translate(3 5)"/>
+    <polygon points="-32,-13 -13,-32 13,-32 32,-13 32,13 13,32 -13,32 -32,13" fill="#fffaf0" stroke="#b3844c" stroke-width="2.2"/>
+    <polygon points="-25,-10 -10,-25 10,-25 25,-10 25,10 10,25 -10,25 -25,10" fill="none" stroke="#e5cfa6" stroke-width="1.4"/>
+    <text x="0" y="11" text-anchor="middle" font-size="34" font-weight="800" fill="#1d4ed8">楚</text>
+  </g>
+
+  <!-- Small subtle motion arcs behind flicked piece -->
+  <path d="M 88 232 Q 96 244 108 248" fill="none" stroke="#8a6230" stroke-width="2.8" stroke-linecap="round" opacity="0.4"/>
+  <path d="M 80 218 Q 84 229 93 236" fill="none" stroke="#8a6230" stroke-width="2.4" stroke-linecap="round" opacity="0.28"/>
+</svg>

@@ -135,9 +135,9 @@
     --pc-sidebar-w:         220px;
     --pc-sidebar-w-compact: 196px;
     --pc-topbar-h:          52px;
-    --pc-chat-w:            320px;
+    --pc-chat-w:            var(--pc-room-chat-w);
     --pc-room-players-w:    264px;
-    --pc-room-chat-w:       288px;
+    --pc-room-chat-w:       268px;
     --pc-game-players-w:    248px;
     --pc-game-chat-w:       280px;
     --mob-topbar-h:         52px;

@@ -892,7 +892,8 @@
   const _VALID_VICTORY_EFFECT_ID_SET = new Set(
     ['default', ...SHOP_VICTORY_EFFECTS.map(v => v && v.id).filter(Boolean)]
   );
-  const _VALID_TWEMOJI_SRC_RE = /^(assets\/emoji\/(1f602|1f621|1f62e|1f389)\.svg|https:\/\/cdn\.jsdelivr\.net\/gh\/twitter\/twemoji@14\.0\.2\/assets\/svg\/(1f602|1f621|1f62e|1f389)\.svg)$/i;
+  const _VALID_TWEMOJI_SRC_RE = /(?:^|\/)(assets\/emoji\/(1f602|1f621|1f62e|1f389)\.svg)(?:[?#].*)?$/i;
+  const _VALID_LEGACY_TWEMOJI_RE = /^https:\/\/cdn\.jsdelivr\.net\/gh\/twitter\/twemoji@14\.0\.2\/assets\/svg\/(1f602|1f621|1f62e|1f389)\.svg$/i;
 
   function _sanitizeHexColor(val, fallback = '#38a169') {
     const s = String(val || '').trim();
@@ -949,7 +950,10 @@
 
   function _sanitizeEmojiSrc(src) {
     const s = String(src || '').trim();
-    return _VALID_TWEMOJI_SRC_RE.test(s) ? s : '';
+    const localMatch = s.match(_VALID_TWEMOJI_SRC_RE);
+    if (localMatch && localMatch[1]) return localMatch[1];
+    if (_VALID_LEGACY_TWEMOJI_RE.test(s)) return s;
+    return '';
   }
 
   function _sanitizeLevel(val) {
@@ -1069,8 +1073,8 @@
   let currentGameModule = null;
 
   // 방 설정 옵션 상태
-  let createRoomCapacity = 5;
-  let currentRoomMaxPlayers = 5;
+  let createRoomCapacity = 4;
+  let currentRoomMaxPlayers = 4;
   let currentRoomPassword = '';
   let pendingJoinRoomCode = '';
 
@@ -3941,9 +3945,7 @@
             <span class="lrc-code-badge"><i class="fa-solid fa-hashtag"></i> ${_escapeHtml(code)}</span>
             <span class="lrc-game-badge">${_escapeHtml(gameTitle)}</span>
             ${isLock ? '<span class="lrc-lock-badge"><i class="fa-solid fa-lock"></i> 비밀</span>' : ''}
-            <span class="lrc-status-badge ${isPlaying ? 'playing' : (isFull ? 'full' : 'waiting')}">
-              ${isPlaying ? '진행 중' : (isFull ? '만원' : '대기 중')}
-            </span>
+            ${(isPlaying || isFull) ? `<span class="lrc-status-badge ${isPlaying ? 'playing' : 'full'}">${isPlaying ? '진행 중' : '만원'}</span>` : ''}
           </div>
           <span class="lrc-count-badge">${seatDotsHtml}<span>${safePCount}/${safeMaxP}</span></span>
         </div>
@@ -7370,7 +7372,7 @@
       }
     }
 
-    currentRoomMaxPlayers = createRoomCapacity || 5;
+    currentRoomMaxPlayers = createRoomCapacity || 4;
     currentRoomPassword = isPrivate ? roomPwd : '';
     _resetRoomSecurityState();
 
@@ -8270,11 +8272,28 @@
     const myBubbleClass = (myBubbleItem && myBubbleItem.bubbleClass && myBubbleItem.bubbleClass !== 'bubble-default') ? myBubbleItem.bubbleClass : '';
     const senderBubbleClass = _sanitizeChatBubbleClass(data.chatBubbleClass);
 
+    const senderKey = isMe ? '__me__' : `${senderName}|${String(data.senderId || '')}`;
+
     targetContainers.forEach(container => {
       if (!container) return;
 
+      const prev = container.lastElementChild;
+      const isSameGroup = Boolean(
+        prev &&
+        prev.classList &&
+        prev.classList.contains('chat-msg') &&
+        prev.dataset.senderKey === senderKey &&
+        time !== '' &&
+        prev.dataset.msgTime === time
+      );
+      if (isSameGroup) {
+        prev.classList.add('hide-time');
+      }
+
       const msgEl = document.createElement('div');
-      msgEl.className = 'chat-msg ' + (isMe ? 'me' : 'other');
+      msgEl.className = 'chat-msg ' + (isMe ? 'me' : 'other') + (isSameGroup ? ' is-grouped' : '');
+      msgEl.dataset.senderKey = senderKey;
+      msgEl.dataset.msgTime = time;
 
       if (isMe) {
         msgEl.innerHTML = `
@@ -10329,10 +10348,10 @@
     if (!btn) return;
 
     const img = btn.querySelector('img');
-    if (!img || !img.src) return;
+    if (!img) return;
 
-    const myId = String(P2P.getMyId() || (isDevMode ? 'dev-player' : '')); // 확실한 문자열 비교를 위해 String 감싸기
-    const emojiSrc = img.src;
+    const myId = String(P2P.getMyId() || (isDevMode ? 'dev-player' : '') || 'local-player');
+    const emojiSrc = img.getAttribute('src') || img.src || '';
     const emojiKey = btn.dataset.emoji || '';
 
     // 내 화면에 띄우기 + 약한 감정 효과음 재생
@@ -10405,14 +10424,14 @@
     const targets = _findPlayerElementsById(playerId);
 
     targets.forEach(playerEl => {
-      const avatarEl = playerEl.querySelector('.player-avatar') || 
-                       playerEl.querySelector('.gsp-avatar') || 
-                       playerEl.querySelector('div') || 
-                       playerEl;
+      const mountEl = playerEl.querySelector('.player-avatar-wrap') ||
+                      playerEl.querySelector('.gsp-avatar') ||
+                      playerEl.querySelector('.player-avatar') ||
+                      playerEl;
 
-      if (!avatarEl) return;
+      if (!mountEl) return;
 
-      const oldBubble = avatarEl.querySelector('.profile-emoji-bubble');
+      const oldBubble = playerEl.querySelector('.profile-emoji-bubble');
       if (oldBubble) oldBubble.remove();
 
       const bubble = document.createElement('div');
@@ -10422,7 +10441,7 @@
       img.alt = 'emoji';
       bubble.appendChild(img);
 
-      avatarEl.appendChild(bubble);
+      mountEl.appendChild(bubble);
     });
   }
 

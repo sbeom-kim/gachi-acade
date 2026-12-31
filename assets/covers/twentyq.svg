@@ -1,7 +1,15 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 300" width="960" height="600" shape-rendering="geometricPrecision" font-family="Pretendard, 'Malgun Gothic', -apple-system, sans-serif">
-    <rect width="480" height="300" fill="#eef2ff"/>
-    <rect x="84" y="68" width="140" height="164" rx="22" fill="#ffffff" stroke="#bfdbfe" stroke-width="3"/>
-    <circle cx="154" cy="150" r="38" fill="none" stroke="#2563eb" stroke-width="14"/>
-    <rect x="256" y="68" width="140" height="164" rx="22" fill="#ffffff" stroke="#fecaca" stroke-width="3"/>
-    <path d="M 296 120 L 356 180 M 356 120 L 296 180" stroke="#dc2626" stroke-width="14" stroke-linecap="round"/>
-  </svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 300" width="960" height="600">
+  <rect width="480" height="300" fill="#edf1fb"/>
+  <!-- Casual tilted O and X answer cards -->
+  <g transform="translate(172 150) rotate(-6)">
+    <rect x="-56" y="-66" width="112" height="132" rx="22" fill="rgba(27,100,218,0.10)" transform="translate(2 6)"/>
+    <rect x="-56" y="-66" width="112" height="132" rx="22" fill="#ffffff" stroke="#c8daf8" stroke-width="2.5"/>
+    <circle cx="0" cy="0" r="30" fill="none" stroke="#1b64da" stroke-width="11"/>
+  </g>
+  <g transform="translate(308 150) rotate(6)">
+    <rect x="-56" y="-66" width="112" height="132" rx="22" fill="rgba(229,77,94,0.10)" transform="translate(2 6)"/>
+    <rect x="-56" y="-66" width="112" height="132" rx="22" fill="#ffffff" stroke="#f7ced3" stroke-width="2.5"/>
+    <line x1="-26" y1="-26" x2="26" y2="26" stroke="#e54d5e" stroke-width="11" stroke-linecap="round"/>
+    <line x1="26" y1="-26" x2="-26" y2="26" stroke="#e54d5e" stroke-width="11" stroke-linecap="round"/>
+  </g>
+</svg>

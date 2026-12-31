@@ -219,24 +219,6 @@
       });
     }
 
-    // Mobile In-Game participants popover toggle
-    const gPlayersBtn = $('btn-mob-game-players');
-    const gPlayersBox = $('game-players-box');
-    if (gPlayersBtn && gPlayersBox) {
-      gPlayersBtn.addEventListener('click', (e) => {
-        e.stopPropagation();
-        const open = gPlayersBox.classList.toggle('mob-sheet-open');
-        gPlayersBtn.setAttribute('aria-expanded', open ? 'true' : 'false');
-      });
-      document.addEventListener('click', (e) => {
-        if (!_isMobile() || !gPlayersBox.classList.contains('mob-sheet-open')) return;
-        if (!gPlayersBox.contains(e.target) && !gPlayersBtn.contains(e.target)) {
-          gPlayersBox.classList.remove('mob-sheet-open');
-          gPlayersBtn.setAttribute('aria-expanded', 'false');
-        }
-      });
-    }
-
     // Bottom sheet swipe-down close bindings
     _attachSheetSwipeClose($('lobby-chat-card'), () => {
       if (window.AppRouter && typeof window.AppRouter.toggleChatDrawer === 'function') {

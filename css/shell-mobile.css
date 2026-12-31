@@ -120,25 +120,33 @@
       gap: 0;
     }
     .home-profile-card {
-      flex-direction: row;
+      display: grid;
+      grid-template-columns: auto minmax(0, 1fr) auto;
+      grid-template-rows: auto auto;
+      column-gap: var(--sp-3);
+      row-gap: 5px;
       align-items: center;
-      min-height: 56px;
+      min-height: 60px;
       padding: 10px var(--sp-3);
-      gap: var(--sp-3);
       border-radius: var(--radius-card);
       border: 1px solid var(--border-subtle);
       background-color: var(--surface-card);
     }
-    .home-profile-top {
-      flex: 1 1 0%;
-      min-width: 0;
-      gap: 10px;
+    .home-profile-top,
+    .home-profile-meta {
+      display: contents;
+    }
+    .home-profile-card .user-avatar-wrap.lg {
+      grid-column: 1;
+      grid-row: 1 / 3;
+      width: 40px;
+      height: 40px;
     }
     .user-avatar-wrap.lg,
     .user-avatar.lg {
-      width: 38px;
-      height: 38px;
-      font-size: 1.05rem;
+      width: 40px;
+      height: 40px;
+      font-size: 1.08rem;
     }
     .home-profile-card .user-level-badge {
       min-width: 19px;
@@ -148,18 +156,32 @@
       bottom: -4px;
     }
     .home-profile-name {
+      grid-column: 2;
+      grid-row: 1;
+      align-self: end;
       font-size: var(--type-body-1);
       font-weight: 700;
+      line-height: 1.25;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
     }
     .home-profile-card .user-exp-track {
-      width: 68px;
-      height: 4px;
-      flex-shrink: 0;
+      grid-column: 2;
+      grid-row: 2;
+      align-self: start;
+      width: 100%;
+      max-width: 190px;
+      height: 5px;
       background-color: var(--surface-subtle);
     }
     .home-profile-edit-cue {
-      width: 24px;
-      height: 24px;
+      grid-column: 3;
+      grid-row: 1 / 3;
+      justify-self: end;
+      align-self: center;
+      width: 32px;
+      height: 32px;
       color: var(--text-tertiary);
     }
 
@@ -225,19 +247,19 @@
       color: var(--text-tertiary);
     }
     .lobby-room-card {
-      grid-template-columns: 72px minmax(0, 1fr) auto;
+      grid-template-columns: 80px minmax(0, 1fr) auto;
       grid-template-rows: auto auto;
       column-gap: 10px;
-      row-gap: 3px;
-      min-height: 68px;
-      padding: 10px var(--sp-3);
+      row-gap: 6px;
+      min-height: 84px;
+      padding: 12px var(--sp-3);
       border-bottom: 1px solid var(--border-subtle);
     }
     .lrc-cover-strip {
       grid-column: 1;
       grid-row: 1 / 3;
-      width: 72px;
-      height: 45px;
+      width: 80px;
+      height: 50px;
       border-radius: var(--radius-tag);
       border: none;
       box-shadow: inset 0 0 0 1px var(--border-media-inset);
@@ -274,15 +296,15 @@
     }
     .lrc-host-info .user-avatar-wrap,
     .lrc-host-info .lrc-host-avatar {
-      width: 20px;
-      height: 20px;
-      font-size: 0.6875rem;
+      width: 26px;
+      height: 26px;
+      font-size: 0.78rem;
     }
     .lrc-host-info .user-level-badge {
       display: none;
     }
     .lrc-host-name {
-      font-size: var(--type-caption-1);
+      font-size: var(--type-body-2);
       color: var(--text-tertiary);
     }
     .lrc-join-btn {
@@ -394,10 +416,86 @@
       color: var(--coin-fg);
       font-size: var(--type-body-2);
     }
+    /* ── 6. Mobile Shop (Pinned Header + Live Preview + Tabs, Scrollable Grid) ── */
+    #page-shop.active {
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+    #page-shop .hub-container {
+      flex: 1 1 0%;
+      min-height: 0;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      padding-bottom: 0;
+    }
+    #page-shop .view-head {
+      flex-shrink: 0;
+      margin-bottom: var(--sp-2);
+    }
+    .pc-shop-preview {
+      flex-shrink: 0;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--sp-3);
+      padding: 10px var(--sp-3);
+      border-radius: var(--radius-card);
+      background-color: var(--surface-card);
+      border: 1px solid var(--border-subtle);
+      margin-bottom: var(--sp-2);
+    }
+    .pc-shop-preview-identity {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+    }
+    .pc-shop-preview .pc-profile-avatar {
+      width: 34px;
+      height: 34px;
+      border-radius: var(--radius-round);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      font-size: 0.95rem;
+    }
+    .pc-shop-preview-name {
+      font-size: var(--type-body-2);
+      font-weight: 700;
+      color: var(--text-primary);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .pc-shop-preview-label {
+      font-size: var(--type-caption-2);
+      color: var(--text-tertiary);
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+    #page-shop .lobby-shop-card {
+      flex: 1 1 0%;
+      min-height: 0;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+    #page-shop #shop-filter-tabs {
+      flex-shrink: 0;
+      margin-bottom: var(--sp-2);
+    }
     .shop-items-grid {
+      flex: 1 1 0%;
+      min-height: 0;
+      overflow-y: auto;
+      align-content: start;
       grid-template-columns: repeat(2, minmax(0, 1fr));
       gap: 10px;
       align-items: stretch;
+      padding-bottom: calc(var(--mob-tabbar-h) + var(--sp-6) + var(--sab));
     }
     .shop-item-card {
       padding: var(--sp-3);
@@ -533,12 +631,25 @@
       to { transform: translateY(0); }
     }
 
-    /* ── 10. Mobile Room Lobby (PC-Parity Sections: Hero · Game Selector · Seats · Fixed Dock) ── */
+    /* ── 10. Mobile Room Lobby (PC-Parity Sections: Fixed Hero · Game Selector · Seats · Fixed Dock) ── */
     .sub-header {
+      position: relative;
       height: calc(50px + var(--sat));
       padding: var(--sat) var(--sp-2) 0 var(--sp-2);
       background-color: var(--surface-card);
       border-bottom: 1px solid var(--border-subtle);
+    }
+    .sub-header .room-code-pill,
+    .sub-header .game-title-area {
+      position: absolute;
+      left: 50%;
+      top: calc(50% + (var(--sat) / 2));
+      transform: translate(-50%, -50%);
+      max-width: calc(100% - 172px);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      text-align: center;
     }
     .room-table-shell {
       flex: 1 1 0%;
@@ -555,22 +666,27 @@
       gap: var(--sp-3);
       flex: 1 1 auto;
     }
-    /* Card 1: Selected Game Hero (clean grid + full-width extra settings divider row) */
+    /* Card 1: Selected Game Hero — STRICT FIXED HEIGHT (zero jump on settings or notices!) */
     .table-game-hero {
       display: grid;
       grid-template-columns: 96px minmax(0, 1fr);
-      grid-template-rows: auto auto;
+      grid-template-rows: 1fr auto;
       column-gap: var(--sp-3);
       row-gap: var(--sp-2);
       align-items: center;
+      height: 150px;
+      min-height: 150px;
+      max-height: 150px;
       padding: var(--sp-3);
       border-radius: var(--radius-card);
       border: 1px solid var(--border-subtle);
       background-color: var(--surface-card);
+      overflow: hidden;
     }
     .tgh-cover {
       grid-column: 1;
       grid-row: 1;
+      align-self: center;
       width: 96px;
       height: 60px;
       min-height: 60px;
@@ -583,25 +699,39 @@
     .tgh-body {
       grid-column: 2;
       grid-row: 1;
-      flex: 1 1 0%;
+      align-self: center;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
       min-width: 0;
       padding: 0;
       gap: 3px;
+      overflow: hidden;
     }
     .tgh-meta {
       gap: 6px;
       align-items: center;
     }
+    .sgc-tag.hidden {
+      display: none;
+    }
     .sgc-role-hint {
       display: none;
     }
     .tgh-title {
-      font-size: var(--type-title-2);
-      line-height: var(--type-title-2-lh);
+      font-size: var(--type-title-3);
+      line-height: 1.3;
       font-weight: 700;
       overflow: hidden;
       text-overflow: ellipsis;
       white-space: nowrap;
+    }
+    .table-game-hero.is-notice .tgh-title {
+      white-space: normal;
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      font-size: var(--type-body-1);
     }
     .tgh-desc {
       display: -webkit-box;
@@ -609,6 +739,7 @@
       -webkit-box-orient: vertical;
       overflow: hidden;
       font-size: var(--type-caption-1);
+      line-height: 1.35;
       color: var(--text-tertiary);
     }
     .tgh-actions {
@@ -617,14 +748,18 @@
       display: flex;
       align-items: center;
       justify-content: space-between;
-      flex-wrap: wrap;
+      flex-wrap: nowrap;
       gap: var(--sp-2);
-      margin-top: 2px;
+      margin-top: 0;
       padding-top: var(--sp-2);
       border-top: 1px solid var(--border-subtle);
+      min-height: 44px;
     }
     .tgh-actions:has(#game-extra-settings-bar.hidden) {
       display: none;
+    }
+    .table-game-hero:has(#game-extra-settings-bar.hidden) {
+      grid-template-rows: 1fr;
     }
     #screen-room #btn-open-game-picker {
       display: none;
@@ -718,7 +853,7 @@
       color: var(--text-tertiary);
     }
 
-    /* Card 3: Standalone Participants Card */
+    /* Card 3: Standalone Participants Card (Unified 2-col grid so empty slot fills right beside odd player!) */
     .table-seats-section {
       padding: var(--sp-3);
       border-radius: var(--radius-card);
@@ -726,10 +861,14 @@
       background-color: var(--surface-card);
       gap: 10px;
     }
-    .player-list,
-    .player-slots {
+    .table-seats-grid {
+      display: grid;
       grid-template-columns: repeat(2, minmax(0, 1fr));
       gap: var(--sp-2);
+    }
+    .player-list,
+    .player-slots {
+      display: contents;
     }
     .player-item,
     .player-slot-empty {
@@ -794,6 +933,8 @@
       animation: mobSheetUp var(--dur-sheet) var(--ease-standard);
     }
     .room-emoji-panel {
+      display: flex;
+      justify-content: flex-start;
       padding: var(--sp-2) 0 2px;
       border-top: 1px solid var(--border-subtle);
     }
@@ -980,6 +1121,8 @@
       animation: mobSheetUp var(--dur-sheet) var(--ease-standard);
     }
     .game-emoji-panel {
+      display: flex;
+      justify-content: flex-start;
       padding-top: 6px;
       border-top: 1px solid var(--border-subtle);
     }

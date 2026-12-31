@@ -82,15 +82,15 @@
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css" integrity="sha384-ei/b2Mz3F5J8nqTvpKS89CkzDCuD7Cc+/F+OsaPUKItzHgLNKnGq3rjtYq/B7RnO" crossorigin="anonymous" />
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" integrity="sha384-t1nt8BQoYMLFN5p42tRAtuAAFQaCQODekUVeKKZrEnEyp4H2R0RHFz0KWpmj7i8g" crossorigin="anonymous" />
 
-  <link rel="stylesheet" href="css/tokens.css?v=5.0.0" />
-  <link rel="stylesheet" href="css/legacy-wrapper.css?v=5.1.0" />
+  <link rel="stylesheet" href="css/tokens.css?v=5.3.0" />
+  <link rel="stylesheet" href="css/legacy-wrapper.css?v=5.3.1" />
   <link rel="stylesheet" href="css/base.css?v=5.0.0" />
   <link rel="stylesheet" href="css/components.css?v=5.0.0" />
-  <link rel="stylesheet" href="css/modals.css?v=5.0.0" />
-  <link rel="stylesheet" href="css/shell-desktop.css?v=5.1.0" />
-  <link rel="stylesheet" href="css/shell-mobile.css?v=5.1.0" />
+  <link rel="stylesheet" href="css/modals.css?v=5.2.0" />
+  <link rel="stylesheet" href="css/shell-desktop.css?v=5.3.0" />
+  <link rel="stylesheet" href="css/shell-mobile.css?v=5.3.1" />
   <link rel="stylesheet" href="css/game-boards.css?v=5.0.0" />
-  <link rel="stylesheet" href="css/cosmetics.css?v=5.1.0" />
+  <link rel="stylesheet" href="css/cosmetics.css?v=5.3.1" />
   <link rel="stylesheet" href="css/avatars.css?v=5.0.0" />
 </head>
 <body>
@@ -345,7 +345,7 @@
             </div>
           </div>
 
-          <div class="pc-shop-preview pc-only-flex" id="pc-shop-preview">
+          <div class="pc-shop-preview" id="pc-shop-preview">
             <div class="pc-shop-preview-identity">
               <div class="pc-profile-avatar" id="pc-shop-preview-avatar">?</div>
               <span class="pc-shop-preview-name" id="pc-shop-preview-name">플레이어</span>
@@ -481,9 +481,15 @@
       <div class="setup-game-preview" id="setup-game-preview"></div>
 
       <div class="form-group-list">
-        <div class="form-row">
-          <label class="form-label" for="setup-game-select">게임</label>
-          <select id="setup-game-select" class="setup-game-select" aria-label="게임 선택"></select>
+        <div class="form-row column">
+          <div class="form-row-top" style="display:flex;align-items:center;justify-content:space-between;width:100%;gap:12px;">
+            <label class="form-label" for="btn-setup-game-trigger">게임</label>
+            <div class="setup-game-picker" id="setup-game-picker">
+              <button type="button" class="setup-game-trigger" id="btn-setup-game-trigger" aria-haspopup="listbox" aria-expanded="false"></button>
+              <select id="setup-game-select" class="setup-game-select" aria-label="게임 선택" tabindex="-1"></select>
+            </div>
+          </div>
+          <div class="setup-game-grid-wrap custom-scroll hidden" id="setup-game-grid" role="listbox" aria-label="게임 목록"></div>
         </div>
         <div class="form-row">
           <span class="form-label">공개 설정</span>
@@ -511,7 +517,7 @@
           </div>
           <div class="stepper">
             <button type="button" class="btn-step" id="btn-cap-minus" aria-label="1명 감소"><svg class="ga-lucide" aria-hidden="true"><use href="assets/icons/lucide-sprite.svg#icon-minus"></use></svg></button>
-            <span class="capacity-val" id="capacity-val">5인</span>
+            <span class="capacity-val" id="capacity-val">4인</span>
             <button type="button" class="btn-step" id="btn-cap-plus" aria-label="1명 증가"><svg class="ga-lucide" aria-hidden="true"><use href="assets/icons/lucide-sprite.svg#icon-plus"></use></svg></button>
           </div>
         </div>
@@ -800,9 +806,6 @@
       <span id="current-game-title">게임</span>
     </div>
     <div class="sub-header-actions">
-      <button type="button" class="icon-btn mob-only" id="btn-mob-game-players" title="참가자" aria-label="참가자" aria-expanded="false">
-        <svg class="ga-lucide" aria-hidden="true"><use href="assets/icons/lucide-sprite.svg#icon-users"></use></svg>
-      </button>
       <button type="button" class="icon-btn pc-only-flex pc-zen-btn" id="btn-pc-zen-toggle" title="집중 모드 (Z)" aria-label="집중 모드" aria-pressed="false">
         <svg class="ga-lucide" aria-hidden="true"><use href="assets/icons/lucide-sprite.svg#icon-expand"></use></svg>
       </button>
@@ -994,13 +997,22 @@
         <div class="about-card">
           <img src="favicon.svg?v=5.0.0" alt="가치아케이드" class="about-logo" />
           <div>
-            <div class="about-name-row"><strong>GachiArcade</strong><span class="version-pill">v5.1.0</span></div>
+            <div class="about-name-row"><strong>GachiArcade</strong><span class="version-pill">v5.3.1</span></div>
             <span class="about-copy">© 2026 GachiArcade</span>
           </div>
         </div>
         <div class="changelog-heading" data-i18n="settings.about.title">업데이트 내역</div>
         <div class="settings-changelog-box custom-scroll" id="settings-changelog-box" style="height: 210px; overflow-y: auto;">
           <div class="changelog-entry current">
+            <span class="changelog-ver">[v5.3.1]</span> 로비 열린 방 목록에서 대기 중 배지 제거 및 방장 프로필 카드 크기·행 높이 확대(PC/모바일 공통)
+          </div>
+          <div class="changelog-entry">
+            <span class="changelog-ver">[v5.3.0]</span> 모바일 로비 프로필 카드 배치 개선(이름 아래 경험치 바·우측 편집 버튼)·PC/모바일 상점 상단 헤더/미리보기/탭 고정 및 상품 영역 독립 스크롤(모바일 탭 프리뷰 지원)·로비 전체 채팅 폭을 대기실 채팅 폭과 일치시키고 더 슬림하게 축소(268px)
+          </div>
+          <div class="changelog-entry">
+            <span class="changelog-ver">[v5.2.0]</span> 게임 커버 10종 리디자인(장기 알까기·캐치마인드 등 자연스럽고 캐주얼하게)·설정 포인트 색상 선택 링 잘림 수정·대기실/게임 채팅 동일 발신자·동일 시간 연속 메시지 묶기·이모지 4종 미작동 버그 수정 및 좌하단 이동·방 만들기 커스텀 게임 선택 UI(인원 표기 제거) 및 기본 4인방·모바일 상단바 정중앙 정렬·모바일 인게임 참가자 버튼 제거·홀수 인원 좌석 2열 정렬·모바일 대기실 게임 배너 높이 고정
+          </div>
+          <div class="changelog-entry">
             <span class="changelog-ver">[v5.1.0]</span> 로비 채팅 기본 닫힘 전환·전체 채팅 프로필 UI 재설계·모바일 대기실 섹션 재구성(독립 게임 선택/하단 고정 액션 바)·모바일 인게임 참가자/차례 바 상시 표시 및 가로 자동 스크롤·전체 프로필 카드 디자인/테마/등급 배지 통일
           </div>
           <div class="changelog-entry">
@@ -1061,7 +1073,7 @@
     </div>
 
     <div class="settings-footer">
-      <span class="version-pill">v5.1.0</span>
+      <span class="version-pill">v5.3.1</span>
       <button type="button" class="btn btn-primary btn-sm" id="btn-confirm-settings">닫기</button>
     </div>
   </div>
@@ -1200,10 +1212,10 @@
 <script defer src="js/supabase.js?v=3.12.0"></script>
 <script defer src="js/core/viewport-mode.js?v=5.0.0"></script>
 <script defer src="js/core/ui-bridge.js?v=5.0.0"></script>
-<script defer src="js/ui/game-catalog.js?v=5.0.0"></script>
-<script defer src="js/app.js?v=5.1.0"></script>
-<script defer src="js/ui/hub-controller.js?v=5.0.0"></script>
-<script defer src="js/ui/shell-desktop.js?v=5.1.0"></script>
-<script defer src="js/ui/shell-mobile.js?v=5.0.0"></script>
+<script defer src="js/ui/game-catalog.js?v=5.2.0"></script>
+<script defer src="js/app.js?v=5.3.1"></script>
+<script defer src="js/ui/hub-controller.js?v=5.2.0"></script>
+<script defer src="js/ui/shell-desktop.js?v=5.3.0"></script>
+<script defer src="js/ui/shell-mobile.js?v=5.2.0"></script>
 </body>
 </html>

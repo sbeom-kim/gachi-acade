@@ -129,6 +129,8 @@
     const box = $('setup-game-preview');
     const note = $('capacity-spectator-note');
     const sel = $('setup-game-select');
+    const trig = $('btn-setup-game-trigger');
+    const grid = $('setup-game-grid');
     const gc = GC();
     if (!box || !gc) return;
     const g = gc.get(key);
@@ -137,24 +139,70 @@
     if (typeof window.__GA_setPendingGame === 'function') {
       window.__GA_setPendingGame(g.key);
     }
+    if (trig) {
+      trig.innerHTML = `
+        <span class="sgt-thumb" style="background:${_escapeHtml(g.bg)};">${gc.renderImg(g.key)}</span>
+        <span class="sgt-label">${_escapeHtml(g.title)}</span>
+        <svg class="ga-lucide sgt-chevron" aria-hidden="true"><use href="assets/icons/lucide-sprite.svg#icon-chevron-down"></use></svg>
+      `;
+    }
+    if (grid) {
+      grid.querySelectorAll('.setup-game-option').forEach((opt) => {
+        opt.classList.toggle('active', opt.getAttribute('data-game') === g.key);
+      });
+    }
     box.innerHTML = `
       <div class="sgp-thumb" style="background:${_escapeHtml(g.bg)};">${gc.renderImg(g.key)}</div>
       <div class="sgp-meta">
         <strong>${_escapeHtml(g.title)}</strong>
-        <span>${_escapeHtml(g.players)} · ${_escapeHtml(g.desc)}</span>
+        <span>${_escapeHtml(g.desc)}</span>
       </div>
     `;
     if (note) note.classList.toggle('hidden', g.max >= 5);
   }
 
+  function _toggleSetupGameGrid(forceOpen) {
+    const picker = $('setup-game-picker');
+    const grid = $('setup-game-grid');
+    const trig = $('btn-setup-game-trigger');
+    if (!picker || !grid) return;
+    const next = typeof forceOpen === 'boolean' ? forceOpen : grid.classList.contains('hidden');
+    grid.classList.toggle('hidden', !next);
+    picker.classList.toggle('is-open', next);
+    if (trig) trig.setAttribute('aria-expanded', next ? 'true' : 'false');
+  }
+
   function initSetupGameSelect() {
     const sel = $('setup-game-select');
+    const grid = $('setup-game-grid');
+    const trig = $('btn-setup-game-trigger');
     const gc = GC();
     if (!sel || !gc || sel.dataset.ready) return;
-    sel.innerHTML = gc.list.map((g) => `<option value="${_escapeHtml(g.key)}">${_escapeHtml(g.title)} (${_escapeHtml(g.players)})</option>`).join('');
+    sel.innerHTML = gc.list.map((g) => `<option value="${_escapeHtml(g.key)}">${_escapeHtml(g.title)}</option>`).join('');
     sel.value = _selectedSetupGame;
     sel.dataset.ready = '1';
     sel.addEventListener('change', () => updateSetupGamePreview(sel.value));
+
+    if (grid) {
+      grid.innerHTML = gc.list.map((g) => `
+        <button type="button" class="setup-game-option" data-game="${_escapeHtml(g.key)}">
+          <span class="sgo-thumb" style="background:${_escapeHtml(g.bg)};">${gc.renderImg(g.key)}</span>
+          <span class="sgo-title">${_escapeHtml(g.title)}</span>
+        </button>
+      `).join('');
+      grid.addEventListener('click', (e) => {
+        const opt = e.target.closest('.setup-game-option');
+        if (!opt) return;
+        updateSetupGamePreview(opt.getAttribute('data-game'));
+        _toggleSetupGameGrid(false);
+      });
+    }
+    if (trig) {
+      trig.addEventListener('click', (e) => {
+        e.stopPropagation();
+        _toggleSetupGameGrid();
+      });
+    }
   }
 
   function openSetupModal(mode, gameKey) {
@@ -162,6 +210,7 @@
     const modal = $('setup-modal');
     if (!modal) return;
     _lastFocusedBeforeSetup = document.activeElement;
+    _toggleSetupGameGrid(false);
     updateSetupGamePreview(gameKey || _selectedSetupGame || 'gomoku');
 
     const title = $('setup-dialog-title');
@@ -174,12 +223,13 @@
       const codeInput = $('input-room-code');
       if (codeInput) setTimeout(() => { try { codeInput.focus(); } catch (_) {} }, 80);
     } else {
-      const sel = $('setup-game-select');
-      if (sel) setTimeout(() => { try { sel.focus(); } catch (_) {} }, 60);
+      const trig = $('btn-setup-game-trigger') || $('setup-game-select');
+      if (trig) setTimeout(() => { try { trig.focus(); } catch (_) {} }, 60);
     }
   }
 
   function closeSetupModal() {
+    _toggleSetupGameGrid(false);
     const modal = $('setup-modal');
     if (modal) modal.classList.add('hidden');
     if (_lastFocusedBeforeSetup && typeof _lastFocusedBeforeSetup.focus === 'function') {

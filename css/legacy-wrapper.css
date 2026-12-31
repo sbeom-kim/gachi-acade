@@ -1,3 +1,3 @@
 /* Legacy v4.x CSS wrapped cleanly inside @layer legacy so v5.0 base/components/shell
    override without !important while preserving Mobile & modals until Phase 3/4. */
-@import url("app-tokens.css?v=5.1.0") layer(legacy);
+@import url("app-tokens.css?v=5.3.1") layer(legacy);

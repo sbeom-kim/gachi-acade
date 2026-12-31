@@ -1,15 +1,19 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 300" width="960" height="600" shape-rendering="geometricPrecision" font-family="Pretendard, 'Malgun Gothic', -apple-system, sans-serif">
-    <rect width="480" height="300" fill="#1e2430"/>
-    <g transform="translate(106 72)">
-      <rect width="78" height="156" rx="14" fill="#ffffff"/>
-      <text x="39" y="96" text-anchor="middle" font-size="52" font-weight="800" fill="#0f172a">2</text>
-    </g>
-    <g transform="translate(201 72)">
-      <rect width="78" height="156" rx="14" fill="#0f172a" stroke="#3b82f6" stroke-width="4"/>
-      <text x="39" y="96" text-anchor="middle" font-size="52" font-weight="800" fill="#60a5fa">?</text>
-    </g>
-    <g transform="translate(296 72)">
-      <rect width="78" height="156" rx="14" fill="#0f172a" stroke="#475569" stroke-width="3"/>
-      <text x="39" y="96" text-anchor="middle" font-size="52" font-weight="800" fill="#f8fafc">7</text>
-    </g>
-  </svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 300" width="960" height="600" font-family="'Pretendard', 'Noto Sans KR', sans-serif">
+  <rect width="480" height="300" fill="#2c3e50"/>
+  <!-- 3 casual wooden/ceramic Da Vinci tiles -->
+  <g transform="translate(132 152) rotate(-5)">
+    <rect x="-42" y="-64" width="84" height="128" rx="14" fill="rgba(10,18,26,0.28)" transform="translate(3 6)"/>
+    <rect x="-42" y="-64" width="84" height="128" rx="14" fill="#faf8f3"/>
+    <text x="0" y="16" text-anchor="middle" font-size="48" font-weight="800" fill="#1e293b">2</text>
+  </g>
+  <g transform="translate(240 144)">
+    <rect x="-44" y="-66" width="88" height="132" rx="14" fill="rgba(10,18,26,0.32)" transform="translate(3 6)"/>
+    <rect x="-44" y="-66" width="88" height="132" rx="14" fill="#34495e" stroke="#f59e0b" stroke-width="3"/>
+    <text x="0" y="17" text-anchor="middle" font-size="50" font-weight="800" fill="#fcd34d">?</text>
+  </g>
+  <g transform="translate(348 152) rotate(5)">
+    <rect x="-42" y="-64" width="84" height="128" rx="14" fill="rgba(10,18,26,0.28)" transform="translate(3 6)"/>
+    <rect x="-42" y="-64" width="84" height="128" rx="14" fill="#1e293b"/>
+    <text x="0" y="16" text-anchor="middle" font-size="48" font-weight="800" fill="#f8fafc">7</text>
+  </g>
+</svg>
