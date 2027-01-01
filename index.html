@@ -85,7 +85,7 @@
   <link rel="stylesheet" href="css/tokens.css?v=5.3.0" />
   <link rel="stylesheet" href="css/legacy-wrapper.css?v=5.4.2" />
   <link rel="stylesheet" href="css/base.css?v=5.0.0" />
-  <link rel="stylesheet" href="css/components.css?v=5.6.0" />
+  <link rel="stylesheet" href="css/components.css?v=5.6.2" />
   <link rel="stylesheet" href="css/modals.css?v=5.2.0" />
   <link rel="stylesheet" href="css/shell-desktop.css?v=5.5.0" />
   <link rel="stylesheet" href="css/shell-mobile.css?v=5.5.0" />
@@ -138,27 +138,27 @@
 
     <nav class="pc-sidebar-nav" aria-label="주요 메뉴">
       <button type="button" class="pc-nav-btn active" data-nav="rooms">
-        <svg class="ga-lucide" aria-hidden="true"><use href="assets/icons/arcade-sprite.svg?v=5.5.0#icon-door-open"></use></svg>
+        <svg class="ga-lucide" aria-hidden="true"><use href="assets/icons/lucide-sprite.svg#icon-door-open"></use></svg>
         <span class="pc-nav-btn-label" data-i18n="nav.lobby">로비</span>
       </button>
       <button type="button" class="pc-nav-btn" data-nav="games">
-        <svg class="ga-lucide" aria-hidden="true"><use href="assets/icons/arcade-sprite.svg?v=5.5.0#icon-gamepad"></use></svg>
+        <svg class="ga-lucide" aria-hidden="true"><use href="assets/icons/lucide-sprite.svg#icon-gamepad"></use></svg>
         <span class="pc-nav-btn-label" data-i18n="nav.games">게임</span>
         <span class="ga-caption-1 ga-num">20</span>
       </button>
       <button type="button" class="pc-nav-btn" data-nav="shop">
-        <svg class="ga-lucide" aria-hidden="true"><use href="assets/icons/arcade-sprite.svg?v=5.5.0#icon-bag"></use></svg>
+        <svg class="ga-lucide" aria-hidden="true"><use href="assets/icons/lucide-sprite.svg#icon-bag"></use></svg>
         <span class="pc-nav-btn-label" data-i18n="nav.shop">상점</span>
       </button>
       <button type="button" class="pc-nav-btn" data-nav="people">
-        <svg class="ga-lucide" aria-hidden="true"><use href="assets/icons/arcade-sprite.svg?v=5.5.0#icon-users"></use></svg>
+        <svg class="ga-lucide" aria-hidden="true"><use href="assets/icons/lucide-sprite.svg#icon-users"></use></svg>
         <span class="pc-nav-btn-label" data-i18n="nav.friends">친구</span>
         <span class="pc-nav-badge hidden" id="pc-friends-badge">0</span>
       </button>
     </nav>
 
     <button type="button" class="ga-btn ga-btn-primary ga-btn-block pc-sidebar-create" id="btn-pc-create-room">
-      <svg class="ga-lucide" aria-hidden="true"><use href="assets/icons/arcade-sprite.svg?v=5.5.0#icon-plus"></use></svg>
+      <svg class="ga-lucide" aria-hidden="true"><use href="assets/icons/lucide-sprite.svg#icon-plus"></use></svg>
       <span class="ga-btn-label" data-i18n="lobby.createRoom">방 만들기</span>
     </button>
 
@@ -177,12 +177,12 @@
       </button>
       <div class="pc-sidebar-utils">
         <button type="button" class="pc-util-btn" id="btn-pc-toggle-chat" title="전체 채팅 (C)" aria-label="전체 채팅">
-          <svg class="ga-lucide" aria-hidden="true"><use href="assets/icons/arcade-sprite.svg?v=5.5.0#icon-chat"></use></svg>
+          <svg class="ga-lucide" aria-hidden="true"><use href="assets/icons/lucide-sprite.svg#icon-chat"></use></svg>
           <span data-i18n="nav.chat">채팅</span>
           <span class="ga-unread-dot hidden" id="pc-chat-unread-dot"></span>
         </button>
         <button type="button" class="pc-util-btn" id="btn-pc-open-settings" title="설정" aria-label="설정">
-          <svg class="ga-lucide" aria-hidden="true"><use href="assets/icons/arcade-sprite.svg?v=5.5.0#icon-settings"></use></svg>
+          <svg class="ga-lucide" aria-hidden="true"><use href="assets/icons/lucide-sprite.svg#icon-settings"></use></svg>
           <span data-i18n="nav.settings">설정</span>
         </button>
       </div>
@@ -230,11 +230,11 @@
 
       <div class="hub-actions">
         <button type="button" class="icon-btn" id="btn-toggle-chat-drawer" title="전체 채팅" aria-label="전체 채팅">
-          <svg class="ga-lucide" aria-hidden="true"><use href="assets/icons/arcade-sprite.svg?v=5.5.0#icon-chat"></use></svg>
+          <svg class="ga-lucide" aria-hidden="true"><use href="assets/icons/lucide-sprite.svg#icon-chat"></use></svg>
           <span class="nav-dot hidden" id="lobby-mobile-chat-badge"></span>
         </button>
         <button type="button" class="icon-btn" id="btn-open-settings" title="설정" aria-label="설정">
-          <svg class="ga-lucide" aria-hidden="true"><use href="assets/icons/arcade-sprite.svg?v=5.5.0#icon-settings"></use></svg>
+          <svg class="ga-lucide" aria-hidden="true"><use href="assets/icons/lucide-sprite.svg#icon-settings"></use></svg>
         </button>
       </div>
     </div>
@@ -280,11 +280,6 @@
               <!-- 열린 방 가로 행 리스트 (비어 있을 때는 슬림 1줄) -->
               <div class="lobby-list is-empty" id="lobby-room-list">
                 <div class="lobby-empty">
-                  <span class="ga-empty-trio" aria-hidden="true">
-                    <svg viewBox="0 0 16 16" fill="currentColor"><path d="M7.1 2.4a1 1 0 0 1 1.8 0l5 9.2A1 1 0 0 1 13 13H3a1 1 0 0 1-.9-1.4Z"/></svg>
-                    <svg viewBox="0 0 16 16" fill="currentColor"><circle cx="8" cy="8" r="5.5"/></svg>
-                    <svg viewBox="0 0 16 16" fill="currentColor"><rect x="2.5" y="2.5" width="11" height="11" rx="2.8"/></svg>
-                  </span>
                   <span>열린 방이 없어요.</span>
                 </div>
               </div>
@@ -294,7 +289,7 @@
                 <div class="strip-head">
                   <h2>게임 바로 열기</h2>
                   <button type="button" class="link-more" data-nav="games">
-                    전체 <svg class="ga-lucide" aria-hidden="true"><use href="assets/icons/arcade-sprite.svg?v=5.5.0#icon-chevron-right"></use></svg>
+                    전체 <svg class="ga-lucide" aria-hidden="true"><use href="assets/icons/lucide-sprite.svg#icon-chevron-right"></use></svg>
                   </button>
                 </div>
                 <div class="games-cover-grid featured-row" id="featured-games-grid"></div>
@@ -312,7 +307,7 @@
                   <div class="home-profile-meta">
                     <span class="user-name home-profile-name" id="home-user-name">플레이어</span>
                   </div>
-                  <span class="home-profile-edit-cue" aria-hidden="true"><svg class="ga-lucide" aria-hidden="true"><use href="assets/icons/arcade-sprite.svg?v=5.5.0#icon-pen"></use></svg></span>
+                  <span class="home-profile-edit-cue" aria-hidden="true"><svg class="ga-lucide" aria-hidden="true"><use href="assets/icons/lucide-sprite.svg#icon-pen"></use></svg></span>
                 </div>
                 <div class="user-exp-track" id="home-user-exp-track">
                   <div class="user-exp-fill" id="home-user-exp-fill" style="width:0%;"></div>
@@ -321,7 +316,7 @@
 
               <div class="rail-action-panel">
                 <button type="button" class="btn-hub-create rail-create-btn" id="btn-hub-create">
-                  <svg class="ga-lucide" aria-hidden="true"><use href="assets/icons/arcade-sprite.svg?v=5.5.0#icon-plus"></use></svg>
+                  <svg class="ga-lucide" aria-hidden="true"><use href="assets/icons/lucide-sprite.svg#icon-plus"></use></svg>
                   <span>방 만들기</span>
                 </button>
                 <form class="quick-join-form" id="quick-join-form" autocomplete="off">
@@ -342,7 +337,7 @@
             <h1 class="view-title">게임</h1>
             <div class="pc-games-tools pc-only-flex">
               <div class="pc-search-box">
-                <svg class="ga-lucide" aria-hidden="true"><use href="assets/icons/arcade-sprite.svg?v=5.5.0#icon-search"></use></svg>
+                <svg class="ga-lucide" aria-hidden="true"><use href="assets/icons/lucide-sprite.svg#icon-search"></use></svg>
                 <input type="search" id="pc-games-search" placeholder="게임 검색 (/)" autocomplete="off" aria-label="게임 검색" />
               </div>
               <select id="pc-games-sort" class="ga-select" aria-label="정렬">
@@ -353,11 +348,11 @@
               </select>
             </div>
             <button type="button" class="btn-hub-create" data-open-setup="create">
-              <svg class="ga-lucide" aria-hidden="true"><use href="assets/icons/arcade-sprite.svg?v=5.5.0#icon-plus"></use></svg>
+              <svg class="ga-lucide" aria-hidden="true"><use href="assets/icons/lucide-sprite.svg#icon-plus"></use></svg>
               <span>방 만들기</span>
             </button>
             <button type="button" class="ga-icon-btn mob-only" id="btn-mob-games-search" aria-label="게임 검색">
-              <svg class="ga-lucide" aria-hidden="true"><use href="assets/icons/arcade-sprite.svg?v=5.5.0#icon-search"></use></svg>
+              <svg class="ga-lucide" aria-hidden="true"><use href="assets/icons/lucide-sprite.svg#icon-search"></use></svg>
             </button>
           </div>
 
@@ -385,7 +380,7 @@
           <div class="view-head compact">
             <h1 class="view-title">상점</h1>
             <div class="coin-pill">
-              <svg class="ga-lucide" aria-hidden="true"><use href="assets/icons/arcade-sprite.svg?v=5.5.0#icon-coins"></use></svg>
+              <svg class="ga-lucide" aria-hidden="true"><use href="assets/icons/lucide-sprite.svg#icon-coins"></use></svg>
               <strong id="shop-coin-balance">0</strong>
             </div>
           </div>
@@ -417,7 +412,7 @@
           <div class="view-head compact">
             <h1 class="view-title">친구 · 접속 중</h1>
             <button type="button" class="btn btn-secondary btn-sm" id="btn-open-friends">
-              <svg class="ga-lucide" aria-hidden="true"><use href="assets/icons/arcade-sprite.svg?v=5.5.0#icon-users"></use></svg>
+              <svg class="ga-lucide" aria-hidden="true"><use href="assets/icons/lucide-sprite.svg#icon-users"></use></svg>
               <span>친구 관리</span>
             </button>
           </div>
@@ -456,7 +451,7 @@
           <strong>전체 채팅</strong>
         </div>
         <button type="button" class="icon-btn sm" id="btn-close-lobby-mobile-chat" aria-label="채팅 닫기">
-          <svg class="ga-lucide" aria-hidden="true"><use href="assets/icons/arcade-sprite.svg?v=5.5.0#icon-x"></use></svg>
+          <svg class="ga-lucide" aria-hidden="true"><use href="assets/icons/lucide-sprite.svg#icon-x"></use></svg>
         </button>
       </div>
       <div class="lobby-chat-messages custom-scroll" id="lobby-chat-messages">
@@ -465,7 +460,7 @@
       <form class="lobby-chat-form" id="lobby-chat-form">
         <input type="text" id="lobby-chat-input" class="chat-pill-input" placeholder="메시지 입력" maxlength="80" autocomplete="off" spellcheck="false" />
         <button type="submit" class="btn-chat-circle" id="btn-lobby-chat-send" aria-label="전송">
-          <svg class="ga-lucide" aria-hidden="true"><use href="assets/icons/arcade-sprite.svg?v=5.5.0#icon-arrow-up"></use></svg>
+          <svg class="ga-lucide" aria-hidden="true"><use href="assets/icons/lucide-sprite.svg#icon-arrow-up"></use></svg>
         </button>
       </form>
     </aside>
@@ -477,7 +472,7 @@
   <!-- 모바일 로비 하단 엄지 영역 듀얼 CTA 바 -->
   <div class="mob-lobby-cta mob-only" id="mob-lobby-cta">
     <button type="button" class="ga-btn ga-btn-primary" id="btn-mob-lobby-create">
-      <svg class="ga-lucide" aria-hidden="true"><use href="assets/icons/arcade-sprite.svg?v=5.5.0#icon-plus"></use></svg>
+      <svg class="ga-lucide" aria-hidden="true"><use href="assets/icons/lucide-sprite.svg#icon-plus"></use></svg>
       <span class="ga-btn-label" data-i18n="lobby.createRoom">방 만들기</span>
     </button>
     <button type="button" class="ga-btn ga-btn-secondary" id="btn-mob-lobby-code" data-i18n="lobby.joinWithCode">코드 입장</button>
@@ -486,19 +481,19 @@
   <!-- 모바일 전용 하단 4탭 바 -->
   <nav class="mob-bottom-nav" aria-label="하단 메뉴">
     <button type="button" class="mob-tab active" data-nav="rooms">
-      <svg class="ga-lucide" aria-hidden="true"><use href="assets/icons/arcade-sprite.svg?v=5.5.0#icon-door-open"></use></svg>
+      <svg class="ga-lucide" aria-hidden="true"><use href="assets/icons/lucide-sprite.svg#icon-door-open"></use></svg>
       <span data-i18n="nav.lobby">로비</span>
     </button>
     <button type="button" class="mob-tab" data-nav="games">
-      <svg class="ga-lucide" aria-hidden="true"><use href="assets/icons/arcade-sprite.svg?v=5.5.0#icon-gamepad"></use></svg>
+      <svg class="ga-lucide" aria-hidden="true"><use href="assets/icons/lucide-sprite.svg#icon-gamepad"></use></svg>
       <span data-i18n="nav.games">게임</span>
     </button>
     <button type="button" class="mob-tab" data-nav="shop">
-      <svg class="ga-lucide" aria-hidden="true"><use href="assets/icons/arcade-sprite.svg?v=5.5.0#icon-bag"></use></svg>
+      <svg class="ga-lucide" aria-hidden="true"><use href="assets/icons/lucide-sprite.svg#icon-bag"></use></svg>
       <span data-i18n="nav.shop">상점</span>
     </button>
     <button type="button" class="mob-tab" data-nav="people">
-      <svg class="ga-lucide" aria-hidden="true"><use href="assets/icons/arcade-sprite.svg?v=5.5.0#icon-users"></use></svg>
+      <svg class="ga-lucide" aria-hidden="true"><use href="assets/icons/lucide-sprite.svg#icon-users"></use></svg>
       <span data-i18n="nav.friends">친구</span>
     </button>
   </nav>
@@ -513,7 +508,7 @@
     <div class="sheet-head">
       <h3 id="setup-dialog-title">방 만들기</h3>
       <button type="button" class="icon-btn sm" id="btn-close-setup-modal" aria-label="닫기">
-        <svg class="ga-lucide" aria-hidden="true"><use href="assets/icons/arcade-sprite.svg?v=5.5.0#icon-x"></use></svg>
+        <svg class="ga-lucide" aria-hidden="true"><use href="assets/icons/lucide-sprite.svg#icon-x"></use></svg>
       </button>
     </div>
 
@@ -561,9 +556,9 @@
             <span class="form-sublabel hidden" id="capacity-spectator-note">관전 인원 포함</span>
           </div>
           <div class="stepper">
-            <button type="button" class="btn-step" id="btn-cap-minus" aria-label="1명 감소"><svg class="ga-lucide" aria-hidden="true"><use href="assets/icons/arcade-sprite.svg?v=5.5.0#icon-minus"></use></svg></button>
+            <button type="button" class="btn-step" id="btn-cap-minus" aria-label="1명 감소"><svg class="ga-lucide" aria-hidden="true"><use href="assets/icons/lucide-sprite.svg#icon-minus"></use></svg></button>
             <span class="capacity-val" id="capacity-val">4인</span>
-            <button type="button" class="btn-step" id="btn-cap-plus" aria-label="1명 증가"><svg class="ga-lucide" aria-hidden="true"><use href="assets/icons/arcade-sprite.svg?v=5.5.0#icon-plus"></use></svg></button>
+            <button type="button" class="btn-step" id="btn-cap-plus" aria-label="1명 증가"><svg class="ga-lucide" aria-hidden="true"><use href="assets/icons/lucide-sprite.svg#icon-plus"></use></svg></button>
           </div>
         </div>
       </div>
@@ -574,7 +569,7 @@
         <div class="code-reveal-label">방 코드</div>
         <div class="code-display">
           <span id="host-room-code">——</span>
-          <button type="button" class="icon-btn sm" id="btn-copy-code" title="복사"><svg class="ga-lucide" aria-hidden="true"><use href="assets/icons/arcade-sprite.svg?v=5.5.0#icon-copy"></use></svg></button>
+          <button type="button" class="icon-btn sm" id="btn-copy-code" title="복사"><svg class="ga-lucide" aria-hidden="true"><use href="assets/icons/lucide-sprite.svg#icon-copy"></use></svg></button>
         </div>
         <div class="waiting-dots"><span class="dot"></span><span class="dot"></span><span class="dot"></span><span>친구 연결 대기 중</span></div>
       </div>
@@ -602,7 +597,7 @@
     <div class="sheet-head">
       <h3>프로필</h3>
       <button type="button" class="icon-btn sm" id="btn-close-profile-ui" aria-label="닫기">
-        <svg class="ga-lucide" aria-hidden="true"><use href="assets/icons/arcade-sprite.svg?v=5.5.0#icon-x"></use></svg>
+        <svg class="ga-lucide" aria-hidden="true"><use href="assets/icons/lucide-sprite.svg#icon-x"></use></svg>
       </button>
     </div>
 
@@ -610,9 +605,9 @@
       <div class="profile-preview-area">
         <div class="profile-preview-top">
           <button type="button" class="profile-preview-stats-btn" id="btn-open-my-stats">
-            <svg class="ga-lucide" aria-hidden="true"><use href="assets/icons/arcade-sprite.svg?v=5.5.0#icon-chart"></use></svg><span>전적</span>
+            <svg class="ga-lucide" aria-hidden="true"><use href="assets/icons/lucide-sprite.svg#icon-chart"></use></svg><span>전적</span>
           </button>
-          <span class="profile-mini-coin"><svg class="ga-lucide" aria-hidden="true"><use href="assets/icons/arcade-sprite.svg?v=5.5.0#icon-coins"></use></svg> <span id="profile-coin-amount">0</span></span>
+          <span class="profile-mini-coin"><svg class="ga-lucide" aria-hidden="true"><use href="assets/icons/lucide-sprite.svg#icon-coins"></use></svg> <span id="profile-coin-amount">0</span></span>
         </div>
         <div class="profile-preview-avatar-wrap">
           <div class="profile-preview-avatar" id="profile-preview-avatar"><i class="fa-solid fa-dog" id="profile-preview-icon"></i></div>
@@ -666,23 +661,23 @@
 <div id="screen-room" class="screen">
   <header class="sub-header">
     <button type="button" class="btn-header-back" id="btn-leave-room">
-      <svg class="ga-lucide" aria-hidden="true"><use href="assets/icons/arcade-sprite.svg?v=5.5.0#icon-chevron-left"></use></svg>
+      <svg class="ga-lucide" aria-hidden="true"><use href="assets/icons/lucide-sprite.svg#icon-chevron-left"></use></svg>
       <span>나가기</span>
     </button>
     <button type="button" class="room-code-pill" id="room-code-display" title="클릭하여 초대 링크 복사">——</button>
     <div class="sub-header-actions">
       <button type="button" class="icon-btn mob-only" id="btn-room-side-chat" aria-label="채팅">
-        <svg class="ga-lucide" aria-hidden="true"><use href="assets/icons/arcade-sprite.svg?v=5.5.0#icon-chat"></use></svg>
+        <svg class="ga-lucide" aria-hidden="true"><use href="assets/icons/lucide-sprite.svg#icon-chat"></use></svg>
         <span class="nav-dot hidden" id="room-side-chat-badge"></span>
       </button>
       <button type="button" class="icon-btn" id="btn-room-settings" aria-label="설정">
-        <svg class="ga-lucide" aria-hidden="true"><use href="assets/icons/arcade-sprite.svg?v=5.5.0#icon-settings"></use></svg>
+        <svg class="ga-lucide" aria-hidden="true"><use href="assets/icons/lucide-sprite.svg#icon-settings"></use></svg>
       </button>
     </div>
   </header>
 
   <div class="room-playing-alert hidden" id="room-playing-alert">
-    <svg class="ga-lucide" aria-hidden="true"><use href="assets/icons/arcade-sprite.svg?v=5.5.0#icon-play-circle"></use></svg>
+    <svg class="ga-lucide" aria-hidden="true"><use href="assets/icons/lucide-sprite.svg#icon-play-circle"></use></svg>
     <span>게임 진행 중이에요. 관전할 수 있어요.</span>
   </div>
 
@@ -702,16 +697,16 @@
         </div>
         <div class="tgh-actions">
           <button type="button" class="btn btn-secondary btn-sm" id="btn-open-game-picker">
-            <svg class="ga-lucide" aria-hidden="true"><use href="assets/icons/arcade-sprite.svg?v=5.5.0#icon-grid"></use></svg>
+            <svg class="ga-lucide" aria-hidden="true"><use href="assets/icons/lucide-sprite.svg#icon-grid"></use></svg>
             <span>게임 변경</span>
           </button>
           <div class="game-extra-settings-bar hidden" id="game-extra-settings-bar">
             <div class="extra-setting-item hidden" id="game-rounds-setting">
               <span class="esi-cap">라운드</span>
               <div class="stepper compact">
-                <button type="button" class="btn-step" id="btn-round-minus" aria-label="감소"><svg class="ga-lucide" aria-hidden="true"><use href="assets/icons/arcade-sprite.svg?v=5.5.0#icon-minus"></use></svg></button>
+                <button type="button" class="btn-step" id="btn-round-minus" aria-label="감소"><svg class="ga-lucide" aria-hidden="true"><use href="assets/icons/lucide-sprite.svg#icon-minus"></use></svg></button>
                 <span class="esi-val" id="game-round-val">3 라운드</span>
-                <button type="button" class="btn-step" id="btn-round-plus" aria-label="증가"><svg class="ga-lucide" aria-hidden="true"><use href="assets/icons/arcade-sprite.svg?v=5.5.0#icon-plus"></use></svg></button>
+                <button type="button" class="btn-step" id="btn-round-plus" aria-label="증가"><svg class="ga-lucide" aria-hidden="true"><use href="assets/icons/lucide-sprite.svg#icon-plus"></use></svg></button>
               </div>
             </div>
             <div class="extra-setting-item hidden" id="game-side-setting">
@@ -774,14 +769,14 @@
       <div class="chat-drawer-head">
         <strong>방 채팅</strong>
         <span class="nav-dot hidden" id="room-mobile-chat-badge"></span>
-        <button type="button" class="icon-btn sm mob-only" id="btn-close-room-mobile-chat" aria-label="닫기"><svg class="ga-lucide" aria-hidden="true"><use href="assets/icons/arcade-sprite.svg?v=5.5.0#icon-x"></use></svg></button>
+        <button type="button" class="icon-btn sm mob-only" id="btn-close-room-mobile-chat" aria-label="닫기"><svg class="ga-lucide" aria-hidden="true"><use href="assets/icons/lucide-sprite.svg#icon-x"></use></svg></button>
       </div>
       <div class="chat-messages-wrap custom-scroll" id="room-chat-messages">
         <div class="chat-system-msg">여기는 방 채팅이에요.</div>
       </div>
       <div class="chat-input-form">
         <input type="text" id="room-chat-input" class="chat-pill-input" placeholder="메시지 입력" maxlength="100" autocomplete="off" />
-        <button type="button" class="btn-chat-circle" id="btn-room-chat-send" aria-label="전송"><svg class="ga-lucide" aria-hidden="true"><use href="assets/icons/arcade-sprite.svg?v=5.5.0#icon-arrow-up"></use></svg></button>
+        <button type="button" class="btn-chat-circle" id="btn-room-chat-send" aria-label="전송"><svg class="ga-lucide" aria-hidden="true"><use href="assets/icons/lucide-sprite.svg#icon-arrow-up"></use></svg></button>
       </div>
     </section>
   </div>
@@ -794,11 +789,11 @@
       <div class="ga-sheet-handle" aria-hidden="true"></div>
       <div class="picker-head">
         <h3>게임 변경</h3>
-        <button type="button" class="icon-btn sm" id="btn-close-game-picker" aria-label="닫기"><svg class="ga-lucide" aria-hidden="true"><use href="assets/icons/arcade-sprite.svg?v=5.5.0#icon-x"></use></svg></button>
+        <button type="button" class="icon-btn sm" id="btn-close-game-picker" aria-label="닫기"><svg class="ga-lucide" aria-hidden="true"><use href="assets/icons/lucide-sprite.svg#icon-x"></use></svg></button>
       </div>
       <div class="picker-toolbar">
         <div class="picker-search-wrap">
-          <svg class="ga-lucide" aria-hidden="true"><use href="assets/icons/arcade-sprite.svg?v=5.5.0#icon-search"></use></svg>
+          <svg class="ga-lucide" aria-hidden="true"><use href="assets/icons/lucide-sprite.svg#icon-search"></use></svg>
           <input type="text" id="input-picker-search" placeholder="게임 이름 검색" autocomplete="off" />
         </div>
         <div class="genre-tabs" id="picker-cat-tabs">
@@ -844,7 +839,7 @@
 <div id="screen-game" class="screen">
   <header class="sub-header game-header-slim">
     <button type="button" class="btn-header-back" id="btn-back-to-room">
-      <svg class="ga-lucide" aria-hidden="true"><use href="assets/icons/arcade-sprite.svg?v=5.5.0#icon-chevron-left"></use></svg>
+      <svg class="ga-lucide" aria-hidden="true"><use href="assets/icons/lucide-sprite.svg#icon-chevron-left"></use></svg>
       <span>대기실</span>
     </button>
     <div class="game-title-area">
@@ -852,15 +847,15 @@
     </div>
     <div class="sub-header-actions">
       <button type="button" class="icon-btn pc-only-flex pc-zen-btn" id="btn-pc-zen-toggle" title="집중 모드 (Z)" aria-label="집중 모드" aria-pressed="false">
-        <svg class="ga-lucide" aria-hidden="true"><use href="assets/icons/arcade-sprite.svg?v=5.5.0#icon-expand"></use></svg>
+        <svg class="ga-lucide" aria-hidden="true"><use href="assets/icons/lucide-sprite.svg#icon-expand"></use></svg>
       </button>
       <button type="button" class="icon-btn" id="btn-game-panel-toggle" title="참가자 · 채팅">
-        <svg class="ga-lucide pc-only-inline" aria-hidden="true"><use href="assets/icons/arcade-sprite.svg?v=5.5.0#icon-users"></use></svg>
-        <svg class="ga-lucide mob-only" aria-hidden="true"><use href="assets/icons/arcade-sprite.svg?v=5.5.0#icon-chat"></use></svg>
+        <svg class="ga-lucide pc-only-inline" aria-hidden="true"><use href="assets/icons/lucide-sprite.svg#icon-users"></use></svg>
+        <svg class="ga-lucide mob-only" aria-hidden="true"><use href="assets/icons/lucide-sprite.svg#icon-chat"></use></svg>
         <span class="nav-dot hidden" id="mobile-chat-badge"></span>
       </button>
       <button type="button" class="icon-btn" id="btn-game-settings" aria-label="설정">
-        <svg class="ga-lucide" aria-hidden="true"><use href="assets/icons/arcade-sprite.svg?v=5.5.0#icon-settings"></use></svg>
+        <svg class="ga-lucide" aria-hidden="true"><use href="assets/icons/lucide-sprite.svg#icon-settings"></use></svg>
       </button>
     </div>
   </header>
@@ -888,7 +883,7 @@
           </div>
         </div>
         <button type="button" class="icon-btn sm mob-only" id="btn-game-side-chat" aria-label="채팅">
-          <svg class="ga-lucide" aria-hidden="true"><use href="assets/icons/arcade-sprite.svg?v=5.5.0#icon-chat"></use></svg>
+          <svg class="ga-lucide" aria-hidden="true"><use href="assets/icons/lucide-sprite.svg#icon-chat"></use></svg>
           <span class="nav-dot hidden" id="game-side-chat-badge"></span>
         </button>
       </div>
@@ -897,22 +892,22 @@
         <div class="ga-sheet-handle" aria-hidden="true"></div>
         <div class="chat-drawer-head">
           <strong>채팅</strong>
-          <button type="button" class="icon-btn sm pc-only-inline" id="btn-min-game-chat" title="채팅 접기" aria-label="채팅 접기"><svg class="ga-lucide" aria-hidden="true"><use href="assets/icons/arcade-sprite.svg?v=5.5.0#icon-minus"></use></svg></button>
-          <button type="button" class="icon-btn sm mob-only" id="btn-close-mobile-chat" aria-label="닫기"><svg class="ga-lucide" aria-hidden="true"><use href="assets/icons/arcade-sprite.svg?v=5.5.0#icon-x"></use></svg></button>
+          <button type="button" class="icon-btn sm pc-only-inline" id="btn-min-game-chat" title="채팅 접기" aria-label="채팅 접기"><svg class="ga-lucide" aria-hidden="true"><use href="assets/icons/lucide-sprite.svg#icon-minus"></use></svg></button>
+          <button type="button" class="icon-btn sm mob-only" id="btn-close-mobile-chat" aria-label="닫기"><svg class="ga-lucide" aria-hidden="true"><use href="assets/icons/lucide-sprite.svg#icon-x"></use></svg></button>
         </div>
         <div class="chat-messages-wrap custom-scroll" id="game-chat-messages">
           <div class="chat-system-msg">대화를 시작해 보세요.</div>
         </div>
         <div class="chat-input-form">
           <input type="text" id="game-chat-input" class="chat-pill-input" placeholder="메시지 입력" maxlength="100" autocomplete="off" />
-          <button type="button" class="btn-chat-circle" id="btn-game-chat-send" aria-label="전송"><svg class="ga-lucide" aria-hidden="true"><use href="assets/icons/arcade-sprite.svg?v=5.5.0#icon-arrow-up"></use></svg></button>
+          <button type="button" class="btn-chat-circle" id="btn-game-chat-send" aria-label="전송"><svg class="ga-lucide" aria-hidden="true"><use href="assets/icons/lucide-sprite.svg#icon-arrow-up"></use></svg></button>
         </div>
       </section>
     </aside>
   </div>
 
   <button type="button" class="btn-fab-game-chat pc-only-flex" id="btn-fab-game-chat" title="채팅 열기" aria-label="채팅 열기">
-    <svg class="ga-lucide" aria-hidden="true"><use href="assets/icons/arcade-sprite.svg?v=5.5.0#icon-chat"></use></svg>
+    <svg class="ga-lucide" aria-hidden="true"><use href="assets/icons/lucide-sprite.svg#icon-chat"></use></svg>
     <span>채팅</span>
   </button>
 </div>
@@ -937,7 +932,7 @@
   <div class="dialog-card settings-modal" id="settings-modal-card">
     <div class="sheet-head">
       <h3>설정</h3>
-      <button type="button" class="icon-btn sm" id="btn-close-settings" aria-label="닫기"><svg class="ga-lucide" aria-hidden="true"><use href="assets/icons/arcade-sprite.svg?v=5.5.0#icon-x"></use></svg></button>
+      <button type="button" class="icon-btn sm" id="btn-close-settings" aria-label="닫기"><svg class="ga-lucide" aria-hidden="true"><use href="assets/icons/lucide-sprite.svg#icon-x"></use></svg></button>
     </div>
 
     <div class="segmented settings-tab-bar" id="settings-tab-bar">
@@ -995,13 +990,13 @@
         <div class="setting-row">
           <span class="setting-label">전체 사운드</span>
           <button type="button" class="btn btn-secondary btn-sm" id="btn-master-mute-toggle">
-            <svg class="ga-lucide" style="color:var(--brand-text);" aria-hidden="true"><use href="assets/icons/arcade-sprite.svg?v=5.5.0#icon-volume-on"></use></svg><span id="text-master-mute-status">소리 켜짐</span>
+            <i class="fa-solid fa-volume-high"></i><span id="text-master-mute-status">소리 켜짐</span>
           </button>
         </div>
         <div class="setting-row column">
           <div class="setting-row-top">
             <span class="setting-label">배경음악 (BGM)</span>
-            <button type="button" class="icon-btn sm" id="btn-toggle-bgm-mute" title="음소거"><svg class="ga-lucide" style="color:var(--brand-text);" aria-hidden="true"><use href="assets/icons/arcade-sprite.svg?v=5.5.0#icon-volume-on"></use></svg></button>
+            <button type="button" class="icon-btn sm" id="btn-toggle-bgm-mute" title="음소거"><i class="fa-solid fa-volume-high"></i></button>
           </div>
           <div class="slider-row">
             <input type="range" id="slider-bgm-vol" min="0" max="100" value="35" class="sound-range-slider" />
@@ -1011,7 +1006,7 @@
         <div class="setting-row column">
           <div class="setting-row-top">
             <span class="setting-label">효과음 (SFX)</span>
-            <button type="button" class="icon-btn sm" id="btn-toggle-sfx-mute" title="음소거"><svg class="ga-lucide" style="color:var(--brand-text);" aria-hidden="true"><use href="assets/icons/arcade-sprite.svg?v=5.5.0#icon-volume-on"></use></svg></button>
+            <button type="button" class="icon-btn sm" id="btn-toggle-sfx-mute" title="음소거"><i class="fa-solid fa-volume-high"></i></button>
           </div>
           <div class="slider-row">
             <input type="range" id="slider-sfx-vol" min="0" max="100" value="70" class="sound-range-slider" />
@@ -1064,7 +1059,7 @@
                 <path class="ga-wordmark-stroke-shape" d="M 205 9.2 H 189.5 A 2.2 2.2 0 0 0 187.3 11.4 V 18.6 A 2.2 2.2 0 0 0 189.5 20.8 H 205"/>
                 <path d="M 185.5 28 H 208"/>
               </svg>
-              <span class="version-pill">v5.6.1</span>
+              <span class="version-pill">v5.6.2</span>
             </div>
             <span class="about-copy">© 2026 GachiArcade</span>
           </div>
@@ -1072,6 +1067,9 @@
         <div class="changelog-heading" data-i18n="settings.about.title">업데이트 내역</div>
         <div class="settings-changelog-box custom-scroll" id="settings-changelog-box" style="height: 210px; overflow-y: auto;">
           <div class="changelog-entry current">
+            <span class="changelog-ver">[v5.6.2]</span> UI 아이콘을 기존 Lucide·FontAwesome 아이콘 세트(lucide-sprite.svg·음량/유저/빈 상태 나침반)로 롤백
+          </div>
+          <div class="changelog-entry">
             <span class="changelog-ver">[v5.6.1]</span> 효과음 즉시 반응 최적화(저지연 AudioContext·앞무음 트리밍·전 음원 백그라운드 프리로드·클릭 0ms 동기 판정·활성화 유지)·감정표현 4종 효과음 복원
           </div>
           <div class="changelog-entry">
@@ -1159,7 +1157,7 @@
     </div>
 
     <div class="settings-footer">
-      <span class="version-pill">v5.6.1</span>
+      <span class="version-pill">v5.6.2</span>
       <button type="button" class="btn btn-primary btn-sm" id="btn-confirm-settings">닫기</button>
     </div>
   </div>
@@ -1168,7 +1166,7 @@
 <!-- 로그인 -->
 <div id="auth-modal" class="overlay hidden" role="dialog" aria-modal="true" aria-label="로그인">
   <div class="dialog-card auth-modal-card">
-    <div class="sheet-head"><h3>로그인</h3><button type="button" class="icon-btn sm" id="btn-close-auth-modal" aria-label="닫기"><svg class="ga-lucide" aria-hidden="true"><use href="assets/icons/arcade-sprite.svg?v=5.5.0#icon-x"></use></svg></button></div>
+    <div class="sheet-head"><h3>로그인</h3><button type="button" class="icon-btn sm" id="btn-close-auth-modal" aria-label="닫기"><svg class="ga-lucide" aria-hidden="true"><use href="assets/icons/lucide-sprite.svg#icon-x"></use></svg></button></div>
     <div id="auth-config-notice" class="notice-banner hidden"><strong>Supabase 설정이 필요합니다.</strong><p>js/supabase-config.js에 Project URL과 anon public key를 입력해주세요.</p></div>
     <div id="auth-feedback-msg" class="notice-banner hidden"></div>
     <p class="auth-copy">전적·레벨·코인이 저장돼요.</p>
@@ -1185,7 +1183,7 @@
 <!-- 확인 모달 -->
 <div id="confirm-modal" class="overlay hidden" role="dialog" aria-modal="true" aria-labelledby="confirm-modal-title">
   <div class="dialog-card confirm-modal-card">
-    <div class="confirm-icon danger" id="confirm-modal-icon"><svg class="ga-lucide" aria-hidden="true"><use href="assets/icons/arcade-sprite.svg?v=5.5.0#icon-door-open"></use></svg></div>
+    <div class="confirm-icon danger" id="confirm-modal-icon"><svg class="ga-lucide" aria-hidden="true"><use href="assets/icons/lucide-sprite.svg#icon-door-open"></use></svg></div>
     <h3 class="confirm-title" id="confirm-modal-title">확인</h3>
     <p class="confirm-msg" id="confirm-modal-message">계속 진행할까요?</p>
     <div class="confirm-actions">
@@ -1200,11 +1198,11 @@
   <div class="dialog-card stats-modal-card">
     <div class="sheet-head">
       <div class="stats-profile stats-user-profile">
-        <div class="user-avatar-wrap"><div class="user-avatar" id="stats-user-avatar"><svg class="ga-lucide" aria-hidden="true"><use href="assets/icons/arcade-sprite.svg?v=5.5.0#icon-user"></use></svg></div><span class="player-level-badge" id="stats-user-level" style="display:none;">1</span></div>
+        <div class="user-avatar-wrap"><div class="user-avatar" id="stats-user-avatar"><i class="fa-solid fa-user"></i></div><span class="player-level-badge" id="stats-user-level" style="display:none;">1</span></div>
         <div><strong class="stats-name" id="stats-user-name">플레이어</strong><div id="stats-user-tag" class="hidden" style="display:none !important;"></div></div>
         <button type="button" class="btn btn-primary btn-sm hidden" id="btn-stats-add-friend">친구 신청</button>
       </div>
-      <button type="button" class="icon-btn sm" id="btn-close-stats-modal" aria-label="닫기"><svg class="ga-lucide" aria-hidden="true"><use href="assets/icons/arcade-sprite.svg?v=5.5.0#icon-x"></use></svg></button>
+      <button type="button" class="icon-btn sm" id="btn-close-stats-modal" aria-label="닫기"><svg class="ga-lucide" aria-hidden="true"><use href="assets/icons/lucide-sprite.svg#icon-x"></use></svg></button>
     </div>
     <div class="stats-summary">
       <div class="stat-cell"><span>총 판수</span><strong id="stats-total-plays">0</strong></div>
@@ -1222,16 +1220,16 @@
 <!-- 친구 관리 -->
 <div id="modal-friends" class="overlay hidden" role="dialog" aria-modal="true" aria-label="친구 관리">
   <div class="dialog-card friends-modal-card">
-    <div class="sheet-head"><h3>친구 관리</h3><button type="button" class="icon-btn sm" id="btn-close-friends" aria-label="닫기"><svg class="ga-lucide" aria-hidden="true"><use href="assets/icons/arcade-sprite.svg?v=5.5.0#icon-x"></use></svg></button></div>
+    <div class="sheet-head"><h3>친구 관리</h3><button type="button" class="icon-btn sm" id="btn-close-friends" aria-label="닫기"><svg class="ga-lucide" aria-hidden="true"><use href="assets/icons/lucide-sprite.svg#icon-x"></use></svg></button></div>
     <div class="segmented">
       <button type="button" class="friends-tab-btn active" data-tab="list" id="tab-friends-list">내 친구 (<span id="friends-count-text">0</span>)</button>
       <button type="button" class="friends-tab-btn" data-tab="requests" id="tab-friends-requests">받은 신청 <span class="friends-req-tab-badge hidden" id="friends-req-badge">0</span></button>
     </div>
     <div class="friends-tab-pane active" id="pane-friends-list">
       <div class="search-box">
-        <svg class="ga-lucide" aria-hidden="true"><use href="assets/icons/arcade-sprite.svg?v=5.5.0#icon-search"></use></svg>
+        <svg class="ga-lucide" aria-hidden="true"><use href="assets/icons/lucide-sprite.svg#icon-search"></use></svg>
         <input type="text" id="input-search-friends" placeholder="친구 닉네임 검색" maxlength="20" autocomplete="off" />
-        <button type="button" class="icon-btn sm hidden" id="btn-clear-friend-search" aria-label="지우기"><svg class="ga-lucide" aria-hidden="true"><use href="assets/icons/arcade-sprite.svg?v=5.5.0#icon-x"></use></svg></button>
+        <button type="button" class="icon-btn sm hidden" id="btn-clear-friend-search" aria-label="지우기"><svg class="ga-lucide" aria-hidden="true"><use href="assets/icons/lucide-sprite.svg#icon-x"></use></svg></button>
       </div>
       <div class="friends-list custom-scroll" id="friends-items-list"></div>
     </div>
@@ -1247,7 +1245,7 @@
 <div id="overlay-loading" class="overlay hidden" role="status" aria-live="polite">
   <div class="dialog-card loading-modal" id="loading-modal">
     <div class="loading-ring" id="loading-ring"><div></div><div></div><div></div><div></div></div>
-    <div class="loading-error-icon hidden" id="loading-error-icon"><svg class="ga-lucide" aria-hidden="true"><use href="assets/icons/arcade-sprite.svg?v=5.5.0#icon-alert-triangle"></use></svg></div>
+    <div class="loading-error-icon hidden" id="loading-error-icon"><svg class="ga-lucide" aria-hidden="true"><use href="assets/icons/lucide-sprite.svg#icon-alert-triangle"></use></svg></div>
     <div class="loading-step-badge hidden" id="loading-step-badge"></div>
     <p id="loading-text">연결하고 있어요...</p>
     <p class="loading-error-detail hidden" id="loading-error-detail"></p>
@@ -1282,9 +1280,9 @@
   <button type="button" class="host-action-btn kick" id="btn-host-kick">강퇴하기</button>
 </div>
 <div id="room-invite-popup" class="room-invite-popup hidden">
-  <div class="user-avatar-wrap"><div class="user-avatar" id="rip-avatar" style="background:#00875a;"><svg class="ga-lucide" aria-hidden="true"><use href="assets/icons/arcade-sprite.svg?v=5.5.0#icon-user"></use></svg></div><span class="rip-level" id="rip-level">1</span></div>
+  <div class="user-avatar-wrap"><div class="user-avatar" id="rip-avatar" style="background:#00875a;"><i class="fa-solid fa-user"></i></div><span class="rip-level" id="rip-level">1</span></div>
   <div class="rip-body"><div class="rip-sender"><strong id="rip-sender-name">플레이어</strong>님의 초대</div><div class="rip-msg"><span id="rip-game-name">오목</span> · 방 <span id="rip-room-code">0000</span></div></div>
-  <div class="rip-actions"><button type="button" class="btn btn-primary btn-sm" id="rip-btn-accept">수락</button><button type="button" class="icon-btn sm" id="rip-btn-decline" aria-label="거절"><svg class="ga-lucide" aria-hidden="true"><use href="assets/icons/arcade-sprite.svg?v=5.5.0#icon-x"></use></svg></button></div>
+  <div class="rip-actions"><button type="button" class="btn btn-primary btn-sm" id="rip-btn-accept">수락</button><button type="button" class="icon-btn sm" id="rip-btn-decline" aria-label="거절"><svg class="ga-lucide" aria-hidden="true"><use href="assets/icons/lucide-sprite.svg#icon-x"></use></svg></button></div>
 </div>
 <div class="toast hidden" id="toast" role="status" aria-live="polite"></div>
 
@@ -1299,8 +1297,8 @@
 <script defer src="js/core/viewport-mode.js?v=5.0.0"></script>
 <script defer src="js/core/ui-bridge.js?v=5.0.0"></script>
 <script defer src="js/ui/game-catalog.js?v=5.4.0"></script>
-<script defer src="js/app.js?v=5.6.1"></script>
-<script defer src="js/ui/hub-controller.js?v=5.5.0"></script>
+<script defer src="js/app.js?v=5.6.2"></script>
+<script defer src="js/ui/hub-controller.js?v=5.6.2"></script>
 <script defer src="js/ui/shell-desktop.js?v=5.5.0"></script>
 <script defer src="js/ui/shell-mobile.js?v=5.2.0"></script>
 </body>

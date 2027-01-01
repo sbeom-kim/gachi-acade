@@ -143,7 +143,7 @@
       trig.innerHTML = `
         <span class="sgt-thumb" style="background:${_escapeHtml(g.bg)};">${gc.renderImg(g.key)}</span>
         <span class="sgt-label">${_escapeHtml(g.title)}</span>
-        <svg class="ga-lucide sgt-chevron" aria-hidden="true"><use href="assets/icons/arcade-sprite.svg?v=5.5.0#icon-chevron-down"></use></svg>
+        <svg class="ga-lucide sgt-chevron" aria-hidden="true"><use href="assets/icons/lucide-sprite.svg#icon-chevron-down"></use></svg>
       `;
     }
     if (grid) {

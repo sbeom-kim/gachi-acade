@@ -1789,12 +1789,18 @@
   }
 
   function _updateSettingsMuteButtons(isBgmMuted, isSfxMuted) {
-    const volOn = (color) => `<svg class="ga-lucide" style="color:${color};" aria-hidden="true"><use href="assets/icons/arcade-sprite.svg?v=5.5.0#icon-volume-on"></use></svg>`;
-    const volOff = '<svg class="ga-lucide" style="color:var(--status-live);" aria-hidden="true"><use href="assets/icons/arcade-sprite.svg?v=5.5.0#icon-volume-off"></use></svg>';
     const bgmBtn = $('btn-toggle-bgm-mute');
     const sfxBtn = $('btn-toggle-sfx-mute');
-    if (bgmBtn) bgmBtn.innerHTML = isBgmMuted ? volOff : volOn('var(--brand-text)');
-    if (sfxBtn) sfxBtn.innerHTML = isSfxMuted ? volOff : volOn('var(--brand-text)');
+    if (bgmBtn) {
+      bgmBtn.innerHTML = isBgmMuted
+        ? '<i class="fa-solid fa-volume-xmark" style="color:var(--coral);"></i>'
+        : '<i class="fa-solid fa-volume-high" style="color:var(--sky);"></i>';
+    }
+    if (sfxBtn) {
+      sfxBtn.innerHTML = isSfxMuted
+        ? '<i class="fa-solid fa-volume-xmark" style="color:var(--coral);"></i>'
+        : '<i class="fa-solid fa-volume-high" style="color:var(--green);"></i>';
+    }
 
     const masterMuteStatus = $('text-master-mute-status');
     const masterMuteBtn = $('btn-master-mute-toggle');
@@ -1804,8 +1810,8 @@
     }
     if (masterMuteBtn) {
       masterMuteBtn.innerHTML = allMuted
-        ? `${volOff}<span>소리 켜기</span>`
-        : `${volOn('var(--brand-text)')}<span>전체 끄기</span>`;
+        ? '<i class="fa-solid fa-volume-xmark" style="color:var(--coral); margin-right:4px;"></i> <span>소리 켜기</span>'
+        : '<i class="fa-solid fa-volume-high" style="color:var(--green); margin-right:4px;"></i> <span>전체 끄기</span>';
     }
 
     const mainSoundIcon = $('sound-icon');
@@ -3891,15 +3897,14 @@
       return '열린 방이 없어요.';
     };
 
-    const emptyTrioHtml = '<span class="ga-empty-trio" aria-hidden="true">'
-      + '<svg viewBox="0 0 16 16" fill="currentColor"><path d="M7.1 2.4a1 1 0 0 1 1.8 0l5 9.2A1 1 0 0 1 13 13H3a1 1 0 0 1-.9-1.4Z"/></svg>'
-      + '<svg viewBox="0 0 16 16" fill="currentColor"><circle cx="8" cy="8" r="5.5"/></svg>'
-      + '<svg viewBox="0 0 16 16" fill="currentColor"><rect x="2.5" y="2.5" width="11" height="11" rx="2.8"/></svg>'
-      + '</span>';
-
     if (!roomsData || typeof roomsData !== 'object' || Object.keys(roomsData).length === 0) {
       listEl.classList.add('is-empty');
-      listEl.innerHTML = `<div class="lobby-empty">${emptyTrioHtml}<span>${getEmptyText()}</span></div>`;
+      listEl.innerHTML = `
+        <div class="lobby-empty">
+          <i class="fa-regular fa-compass"></i>
+          <p>${getEmptyText()}</p>
+        </div>
+      `;
       if (_bridge) _bridge.emit('rooms:updated', []);
       return;
     }
@@ -3931,7 +3936,7 @@
 
     if (roomEntries.length === 0) {
       listEl.classList.add('is-empty');
-      listEl.innerHTML = `<div class="lobby-empty">${emptyTrioHtml}<span>${getEmptyText()}</span></div>`;
+      listEl.innerHTML = `<div class="lobby-empty"><span>${getEmptyText()}</span></div>`;
       if (_bridge) _bridge.emit('rooms:updated', []);
       return;
     }

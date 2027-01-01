@@ -1,6 +1,6 @@
 # 가치아케이드 (GachiArcade)
 
-[![Version](https://img.shields.io/badge/version-5.6.1-00875a.svg)](https://github.com/sbeom-kim/gachi-acade)
+[![Version](https://img.shields.io/badge/version-5.6.2-00875a.svg)](https://github.com/sbeom-kim/gachi-acade)
 [![License](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
 
 웹 브라우저에서 별도 설치 없이 링크를 통해 즐길 수 있는 실시간 멀티플레이 웹 아케이드 플랫폼입니다.
@@ -51,7 +51,7 @@
 │   ├── brand/               # 둥근 기하학 도형 강조 가치아케이드 워드마크 SVG
 │   ├── covers/              # 20종 통일 규격 게임 커버 SVG (seotda.svg 포함)
 │   ├── emoji/               # 감정표현 4종 로컬 SVG 내장
-│   ├── icons/               # 직접 그린 기하학 UI 아이콘 스프라이트 (arcade-sprite.svg)
+│   ├── icons/               # 핵심 쉘 Lucide UI 아이콘 스프라이트 (lucide-sprite.svg)
 │   └── sfx/                 # GachiArcade-V2 효과음 169종 (mp3)
 ├── css/
 │   ├── tokens.css           # 디자인 토큰 (라이트/다크/5종 액센트, @layer 순서)

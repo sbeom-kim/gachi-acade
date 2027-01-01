@@ -722,7 +722,7 @@
     animation: gaSpin 0.8s linear infinite;
   }
 
-  /* ── 15. Local Hand-Drawn Arcade SVG Icon & Wordmark Primitives ── */
+  /* ── 15. Local Lucide SVG Icon & Wordmark Primitives ── */
   .ga-lucide {
     width: 1em;
     height: 1em;
@@ -773,20 +773,5 @@
     padding: 6px 8px;
     font-size: var(--type-caption-1);
     font-weight: 500;
-  }
-
-  /* Minimal hand-drawn trio mark (▲ ● ■) for quiet empty states */
-  .ga-empty-trio {
-    display: inline-flex;
-    align-items: center;
-    gap: 4px;
-    opacity: 0.30;
-    flex-shrink: 0;
-  }
-  .ga-empty-trio svg {
-    width: 11px;
-    height: 11px;
-    display: block;
-    color: var(--text-tertiary);
   }
 }
