@@ -130,20 +130,20 @@
 
   /* ── 게임 목록 정의 ── */
   const GAMES = {
-    gomoku:      { getModule: () => (typeof GomokuGame !== 'undefined' ? GomokuGame : window.GomokuGame),           scripts: ['js/games/gomoku.js?v=6.0.0'],                                         title: '오목',          maxPlayers: 2, isTurnBased: true },
+    gomoku:      { getModule: () => (typeof GomokuGame !== 'undefined' ? GomokuGame : window.GomokuGame),           scripts: ['js/games/gomoku.js?v=6.0.1'],                                         title: '오목',          maxPlayers: 2, isTurnBased: true },
     chess:       { getModule: () => (typeof ChessGame !== 'undefined' ? ChessGame : window.ChessGame),              deps: [CHESS_JS_DEP], scripts: ['js/games/chess.js?v=5.8.0'],                   title: '체스',          maxPlayers: 2, isTurnBased: true },
     janggi:      { getModule: () => (typeof JanggiGame !== 'undefined' ? JanggiGame : window.JanggiGame),           scripts: ['js/games/janggi.js?v=5.8.0'],                                         title: '장기',          maxPlayers: 2, isTurnBased: true },
     alkkagi:     { getModule: () => (typeof AlkkagiGame !== 'undefined' ? AlkkagiGame : window.AlkkagiGame),        scripts: ['js/games/alkkagi.js?v=5.8.0'],                                        title: '알까기',        maxPlayers: 2, isTurnBased: true },
     quoridor:    { getModule: () => (typeof QuoridorGame !== 'undefined' ? QuoridorGame : window.QuoridorGame),     scripts: ['js/games/quoridor.js?v=5.8.0'],                                       title: '쿼리도',        maxPlayers: 2, isTurnBased: true },
     baskin31:    { getModule: () => (typeof Baskin31Game !== 'undefined' ? Baskin31Game : window.Baskin31Game),     scripts: ['js/games/baskin31.js?v=3.12.0'],                                       title: '베스킨라빈스 31', maxPlayers: 8, isTurnBased: true },
-    wordchain:   { getModule: () => (typeof WordchainGame !== 'undefined' ? WordchainGame : window.WordchainGame),  deps: ['js/dict.js?v=6.0.0'], scripts: ['js/games/wordchain.js?v=6.0.0'],      title: '끝말잇기',      maxPlayers: 8, isTurnBased: true },
+    wordchain:   { getModule: () => (typeof WordchainGame !== 'undefined' ? WordchainGame : window.WordchainGame),  deps: ['js/dict.js?v=6.0.0'], scripts: ['js/games/wordchain.js?v=6.0.1'],      title: '끝말잇기',      maxPlayers: 8, isTurnBased: true },
     apple:       { getModule: () => (typeof AppleGame !== 'undefined' ? AppleGame : window.AppleGame),              scripts: ['js/games/apple.js?v=5.8.0'],                                          title: '사과게임',        maxPlayers: 8, isTurnBased: false },
     typing:      { getModule: () => (typeof TypingGame !== 'undefined' ? TypingGame : window.TypingGame),           scripts: ['js/games/typing.js?v=5.8.0'],                                         title: '타자연습 대결',    maxPlayers: 8, isTurnBased: false },
     catchmind:   { getModule: () => (typeof CatchmindGame !== 'undefined' ? CatchmindGame : window.CatchmindGame),  scripts: ['js/games/catchmind.js?v=5.8.0'],                                      title: '캐치마인드',      maxPlayers: 8, isTurnBased: true },
     twentyq:     { getModule: () => (typeof TwentyQGame !== 'undefined' ? TwentyQGame : window.TwentyQGame),        scripts: ['js/games/twentyq.js?v=5.8.0'],                                        title: '스무고개',        maxPlayers: 8, isTurnBased: true },
     yutnori:     { getModule: () => (typeof YutnoriGame !== 'undefined' ? YutnoriGame : window.YutnoriGame),        deps: [THREE_JS_DEP, 'js/games/yutnori-3d.js?v=3.9.4'], scripts: ['js/games/yutnori.js?v=5.8.0'], title: '윷놀이', maxPlayers: 4, isTurnBased: true },
     yacht:       { getModule: () => (typeof YachtGame !== 'undefined' ? YachtGame : window.YachtGame),              deps: [THREE_JS_DEP, 'js/games/yacht-dice3d.js?v=3.8.2'], moduleDeps: ['js/rapier-init.js?v=3.12.0'], scripts: ['js/games/yacht.js?v=3.12.0'], title: '요트 다이스', maxPlayers: 4, isTurnBased: true },
-    seotda:      { getModule: () => (typeof SeotdaGame !== 'undefined' ? SeotdaGame : window.SeotdaGame),           scripts: ['js/games/seotda.js?v=6.0.0'],                                         title: '섯다',            maxPlayers: 5, isTurnBased: true },
+    seotda:      { getModule: () => (typeof SeotdaGame !== 'undefined' ? SeotdaGame : window.SeotdaGame),           scripts: ['js/games/seotda.js?v=6.0.1'],                                         title: '섯다',            maxPlayers: 5, isTurnBased: true },
     minesweeper: { getModule: () => (typeof MinesweeperGame !== 'undefined' ? MinesweeperGame : window.MinesweeperGame), scripts: ['js/games/minesweeper.js?v=5.8.0'],                               title: '지뢰찾기',      maxPlayers: 8, isTurnBased: false },
     blackjack:   { getModule: () => (typeof BlackjackGame !== 'undefined' ? BlackjackGame : window.BlackjackGame),  scripts: ['js/games/blackjack.js?v=5.8.1'],                                      title: '블랙잭',        maxPlayers: 5, isTurnBased: true },
     codebreaker: { getModule: () => (typeof CodeBreakerGame !== 'undefined' ? CodeBreakerGame : window.CodeBreakerGame), scripts: ['js/games/codebreaker.js?v=5.8.1'],                               title: '코드 브레이커', maxPlayers: 4, isTurnBased: true },
@@ -9657,7 +9657,11 @@
 
     _isIntentionalGuestLeave = true;
     _gameLaunchSeq += 1;
-    if (screens.game) screens.game.classList.remove('is-gachi-stage');
+    if (screens.game) {
+      screens.game.classList.remove('is-gachi-stage');
+      delete screens.game.dataset.gachiGame;
+      ['--g-bg', '--g-fg', '--g-mute', '--g-line', '--g-soft'].forEach(v => screens.game.style.removeProperty(v));
+    }
     if ($('game-chat-panel')) $('game-chat-panel').classList.remove('mobile-open', 'is-gachi-chat-open');
     if ($('mobile-chat-backdrop')) $('mobile-chat-backdrop').classList.add('hidden');
     _lastGameChatEntry = null;
@@ -9807,7 +9811,17 @@
     _clearAllPendingReconnects();
     lastKnownTurnPlayerIdOrIdx = null;
     _lastGameChatEntry = null;
-    if (screens.game) screens.game.classList.toggle('is-gachi-stage', GACHI_V6_GAMES.has(gameKey));
+    if (screens.game) {
+      const isV6 = GACHI_V6_GAMES.has(gameKey);
+      screens.game.classList.toggle('is-gachi-stage', isV6);
+      if (isV6) {
+        screens.game.dataset.gachiGame = gameKey;
+        screens.game.classList.remove('chat-minimized', 'rail-collapsed');
+      } else {
+        delete screens.game.dataset.gachiGame;
+        ['--g-bg', '--g-fg', '--g-mute', '--g-line', '--g-soft'].forEach(v => screens.game.style.removeProperty(v));
+      }
+    }
     if ($('game-chat-panel')) $('game-chat-panel').classList.remove('mobile-open', 'is-gachi-chat-open');
     if ($('mobile-chat-backdrop')) $('mobile-chat-backdrop').classList.add('hidden');
 
@@ -10675,7 +10689,11 @@
     _hideResultOverlay();
     lastKnownTurnPlayerIdOrIdx = null;
     _lastGameChatEntry = null;
-    if (screens.game) screens.game.classList.remove('is-gachi-stage');
+    if (screens.game) {
+      screens.game.classList.remove('is-gachi-stage');
+      delete screens.game.dataset.gachiGame;
+      ['--g-bg', '--g-fg', '--g-mute', '--g-line', '--g-soft'].forEach(v => screens.game.style.removeProperty(v));
+    }
     if ($('game-chat-panel')) $('game-chat-panel').classList.remove('mobile-open', 'is-gachi-chat-open');
     if ($('mobile-chat-backdrop')) $('mobile-chat-backdrop').classList.add('hidden');
 
@@ -11374,14 +11392,15 @@
     openGachiChat: () => {
       const chatPanel = $('game-chat-panel');
       const backdrop = $('mobile-chat-backdrop');
-      if (chatPanel) {
-        chatPanel.classList.add('mobile-open', 'is-gachi-chat-open');
+      const isMobile = window.innerWidth <= 760;
+      if (isMobile) {
+        if (chatPanel) chatPanel.classList.add('mobile-open', 'is-gachi-chat-open');
+        if (backdrop) backdrop.classList.remove('hidden');
       }
-      if (backdrop) backdrop.classList.remove('hidden');
       const el = $('game-chat-messages');
       if (el) el.scrollTop = el.scrollHeight;
       const input = $('game-chat-input');
-      if (input && window.innerWidth > 760) setTimeout(() => input.focus(), 60);
+      if (input && !isMobile) setTimeout(() => input.focus(), 40);
     },
     requestExitGame: () => {
       const backBtn = $('btn-back-to-room');

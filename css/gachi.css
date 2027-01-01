@@ -1,14 +1,30 @@
 /* =====================================================================
-   가치아케이드 공통 게임 화면 (디자인시안/gachi.css 기준)
+   가치아케이드 공통 게임 화면 (통일 중앙 스테이지 + 대칭 좌우 레일)
    1. 버튼과 글은 먹색과 흰색. 색은 말, 카드, 판, 바탕에만 쓴다.
-   2. 화면에서 가장 큰 것은 게임 물건이다.
-   3. 글자는 세 단계: 큰 숫자 / 할 일 / 나머지 (12px 미만 금지).
-   4. 배치는 셋: .B 판 게임, .T 둘러앉는 게임, .W 말과 속도 게임.
-   5. 다크 모드를 켜도 게임 바탕은 바꾸지 않는다.
+   2. 화면에서 가장 큰 것은 게임 물건이며, 화면 정중앙(50%)에 둔다.
+   3. PC 통일 배치 (전 게임 공통):
+      - 상단 전체(.hd): 게임명·진행 정보(좌) / 규칙·나가기(우)
+      - 좌측 레일(--g-rail): 참가자 목록(.me·.op) — 모든 게임 좌측 통일
+      - 중앙 스테이지(1fr): 게임 UI(.md) + 하단 행동 줄(.ac) — 정중앙 고정
+      - 우측 레일(--g-rail): 실시간 채팅(#game-chat-panel) — 좌측과 동일 폭 대칭
+   4. 글자는 세 단계: 큰 숫자 / 할 일 / 나머지 (12px 미만 금지).
+   5. 배치는 셋: .B 판 게임, .T 둘러앉는 게임, .W 말과 속도 게임.
+   6. 다크 모드를 켜도 게임 바탕과 도킹 채팅 톤은 바꾸지 않는다.
    ===================================================================== */
 
 /* ── #screen-game 전체 화면 스테이지 통합 (전환된 게임 한정) ── */
 #screen-game.is-gachi-stage {
+  --g-rail: 256px;
+  --g-pad-x: 24px;
+  --g-pad-top: 12px;
+  --g-pad-bot: 24px;
+  --g-gap: 24px;
+  --g-hd-h: 44px;
+  --g-bg: #eeebe3;
+  --g-fg: #16181b;
+  --g-mute: #55585c;
+  --g-line: rgba(22, 24, 27, 0.18);
+  --g-soft: rgba(22, 24, 27, 0.09);
   display: none;
   position: fixed;
   inset: 0;
@@ -18,6 +34,32 @@
   margin: 0;
   overflow: hidden;
   background: transparent;
+}
+#screen-game.is-gachi-stage[data-gachi-game="seotda"] {
+  --g-bg: #d9c9a3;
+  --g-mute: #5a4c2c;
+}
+#screen-game.is-gachi-stage[data-gachi-game="wordchain"] {
+  --g-bg: #f0c62f;
+  --g-mute: #594a10;
+}
+@media (min-width: 761px) and (max-width: 1380px) {
+  #screen-game.is-gachi-stage {
+    --g-rail: 236px;
+    --g-pad-x: 20px;
+    --g-pad-top: 12px;
+    --g-pad-bot: 20px;
+    --g-gap: 20px;
+  }
+}
+@media (min-width: 761px) and (max-width: 1180px) {
+  #screen-game.is-gachi-stage {
+    --g-rail: 204px;
+    --g-pad-x: 16px;
+    --g-pad-top: 12px;
+    --g-pad-bot: 16px;
+    --g-gap: 16px;
+  }
 }
 #screen-game.is-gachi-stage.active {
   display: block;
@@ -66,48 +108,201 @@
   max-width: calc(100vw - 24px);
 }
 
-/* 전환된 게임의 인게임 채팅 서랍 (요청 시에만 열림) */
+/* ── 전환된 게임의 인게임 채팅 레일 (PC 우측 대칭 도킹 / 모바일 하단 시트) ── */
 #screen-game.is-gachi-stage .game-side-rail {
   display: contents;
 }
-#screen-game.is-gachi-stage .game-chat-panel {
-  display: none;
-}
-#screen-game.is-gachi-stage .game-chat-panel.mobile-open,
-#screen-game.is-gachi-stage .game-chat-panel.is-gachi-chat-open {
+#screen-game.is-gachi-stage .game-chat-panel,
+#screen-game.is-gachi-stage.chat-minimized .game-chat-panel,
+#screen-game.is-gachi-stage.rail-collapsed .game-chat-panel {
   display: flex;
   flex-direction: column;
   position: fixed;
-  top: 0;
-  right: 0;
-  bottom: 0;
-  width: min(340px, 100vw);
-  z-index: 1200;
-  padding: 14px 16px calc(14px + var(--sab, 0px));
-  background-color: #fbfaf6;
-  color: #16181b;
-  border-left: 1px solid rgba(22, 24, 27, 0.16);
+  top: calc(var(--g-pad-top) + var(--g-hd-h) + 12px);
+  right: var(--g-pad-x);
+  bottom: var(--g-pad-bot);
+  width: var(--g-rail);
+  height: auto;
+  z-index: 20;
+  padding: 0 0 0 16px;
+  margin: 0;
+  background: transparent;
+  color: var(--g-fg);
+  border: 0;
+  border-left: 1px solid var(--g-line);
+  border-radius: 0;
+  box-shadow: none;
+  font: 400 14px/1.45 "Pretendard Variable", Pretendard, "Noto Sans KR", sans-serif;
+  letter-spacing: -0.015em;
 }
-#screen-game.is-gachi-stage .game-chat-panel.mobile-open #btn-close-mobile-chat,
-#screen-game.is-gachi-stage .game-chat-panel.is-gachi-chat-open #btn-close-mobile-chat {
-  display: inline-flex;
-}
-#screen-game.is-gachi-stage .game-chat-panel.mobile-open #btn-min-game-chat,
-#screen-game.is-gachi-stage .game-chat-panel.is-gachi-chat-open #btn-min-game-chat {
+#screen-game.is-gachi-stage .game-chat-panel .ga-sheet-handle,
+#screen-game.is-gachi-stage .game-chat-panel #btn-min-game-chat,
+#screen-game.is-gachi-stage .game-chat-panel #btn-close-mobile-chat {
   display: none;
 }
+#screen-game.is-gachi-stage .game-chat-panel .chat-drawer-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 0 10px;
+  margin: 0 0 8px;
+  border-bottom: 1px solid var(--g-line);
+  flex-shrink: 0;
+}
+#screen-game.is-gachi-stage .game-chat-panel .chat-drawer-head strong {
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--g-fg);
+}
+#screen-game.is-gachi-stage .game-chat-panel .chat-messages-wrap {
+  flex: 1 1 0%;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 4px 2px 10px 0;
+}
+#screen-game.is-gachi-stage .game-chat-panel .chat-system-msg {
+  align-self: flex-start;
+  background: transparent;
+  color: var(--g-mute);
+  font-size: 13px;
+  font-weight: 500;
+  padding: 2px 0;
+  border-radius: 0;
+  text-align: left;
+}
+#screen-game.is-gachi-stage .game-chat-panel .chat-msg {
+  max-width: 94%;
+  gap: 2px;
+}
+#screen-game.is-gachi-stage .game-chat-panel .chat-sender-info {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--g-fg);
+  padding: 0 2px;
+}
+#screen-game.is-gachi-stage .game-chat-panel .chat-bubble {
+  padding: 7px 10px;
+  font-size: 14px;
+  line-height: 1.4;
+  border-radius: 4px;
+  word-break: break-word;
+}
+#screen-game.is-gachi-stage .game-chat-panel .chat-msg.other .chat-bubble:not([class*="cbubble-"]) {
+  background: var(--g-soft);
+  color: var(--g-fg);
+  border-radius: 4px;
+}
+#screen-game.is-gachi-stage .game-chat-panel .chat-msg.me .chat-bubble:not([class*="cbubble-"]) {
+  background: var(--g-fg);
+  color: var(--g-bg);
+  border-radius: 4px;
+}
+#screen-game.is-gachi-stage .game-chat-panel .chat-time {
+  font-size: 12px;
+  color: var(--g-mute);
+}
+#screen-game.is-gachi-stage .game-chat-panel .chat-input-form {
+  position: static;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding-top: 10px;
+  border-top: 1px solid var(--g-line);
+  flex-shrink: 0;
+}
+#screen-game.is-gachi-stage .game-chat-panel .chat-pill-input {
+  flex: 1 1 0%;
+  min-width: 0;
+  width: auto;
+  height: 44px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 4px;
+  background: var(--g-soft);
+  color: var(--g-fg);
+  font-size: 14px;
+}
+#screen-game.is-gachi-stage .game-chat-panel .chat-pill-input::placeholder {
+  color: var(--g-mute);
+  opacity: 1;
+}
+#screen-game.is-gachi-stage .game-chat-panel .chat-pill-input:focus {
+  background: var(--g-soft);
+  border-color: transparent;
+  outline: 2px solid var(--g-fg);
+  outline-offset: 0;
+  box-shadow: none;
+}
+#screen-game.is-gachi-stage .game-chat-panel .btn-chat-circle {
+  position: static;
+  right: auto;
+  top: auto;
+  transform: none;
+  flex: none;
+  width: 44px;
+  height: 44px;
+  border-radius: 4px;
+  background: var(--g-fg);
+  color: var(--g-bg);
+  font-size: 15px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+#screen-game.is-gachi-stage .game-chat-panel .btn-chat-circle:hover {
+  background: var(--g-fg);
+  opacity: 0.88;
+}
+
+@media (max-width: 1180px) and (min-width: 761px) {
+  #screen-game.is-gachi-stage .game-chat-panel {
+    padding-left: 12px;
+  }
+  #screen-game.is-gachi-stage .game-chat-panel .chat-pill-input {
+    padding: 0 10px;
+    font-size: 13px;
+  }
+}
+
 @media (max-width: 760px) {
+  #screen-game.is-gachi-stage .game-chat-panel,
+  #screen-game.is-gachi-stage.chat-minimized .game-chat-panel,
+  #screen-game.is-gachi-stage.rail-collapsed .game-chat-panel {
+    display: none;
+  }
   #screen-game.is-gachi-stage .game-chat-panel.mobile-open,
   #screen-game.is-gachi-stage .game-chat-panel.is-gachi-chat-open {
+    --g-bg: #fbfaf6;
+    --g-fg: #16181b;
+    --g-mute: #55585c;
+    --g-line: rgba(22, 24, 27, 0.16);
+    --g-soft: rgba(22, 24, 27, 0.08);
+    display: flex;
+    flex-direction: column;
+    position: fixed;
     top: auto;
     left: 0;
     right: 0;
     bottom: 0;
     width: 100%;
     height: min(70dvh, calc(var(--vv-height, 100dvh) - 24px - var(--sat, 0px)));
+    z-index: 1200;
+    padding: 12px 16px calc(14px + var(--sab, 0px));
+    background: #fbfaf6;
+    color: #16181b;
     border-left: 0;
     border-top: 1px solid rgba(22, 24, 27, 0.16);
     border-radius: 4px 4px 0 0;
+  }
+  #screen-game.is-gachi-stage .game-chat-panel.mobile-open #btn-close-mobile-chat,
+  #screen-game.is-gachi-stage .game-chat-panel.is-gachi-chat-open #btn-close-mobile-chat {
+    display: inline-flex;
+    width: 44px;
+    height: 44px;
+    color: #16181b;
   }
 }
 
@@ -193,7 +388,7 @@
   display: none;
 }
 
-/* 헤더 */
+/* 헤더 (전 게임 상단 전체 폭 통일) */
 .g .hd {
   grid-area: hd;
   display: flex;
@@ -230,14 +425,14 @@
 .g .pl {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 10px;
   min-width: 0;
-  padding: 10px 12px;
+  padding: 8px 10px;
   border-radius: 4px;
 }
 .g .av {
-  width: 44px;
-  height: 44px;
+  width: 40px;
+  height: 40px;
   border-radius: 4px;
   flex: none;
   display: grid;
@@ -253,15 +448,15 @@
   color: #16181b;
 }
 .g .av svg {
-  width: 28px;
-  height: 28px;
+  width: 26px;
+  height: 26px;
 }
 .g .av i.ga-avatar {
-  width: 28px;
-  height: 28px;
+  width: 26px;
+  height: 26px;
 }
 .g .av i:not(.ga-avatar) {
-  font-size: 20px;
+  font-size: 18px;
   line-height: 1;
 }
 .g .pl > div {
@@ -270,7 +465,7 @@
 }
 .g .pl b {
   display: block;
-  font-size: 16px;
+  font-size: 15px;
   line-height: 1.3;
   white-space: nowrap;
   overflow: hidden;
@@ -278,7 +473,7 @@
 }
 .g .pl span.i {
   display: block;
-  font-size: 14px;
+  font-size: 13px;
   line-height: 1.3;
   color: var(--mute);
   white-space: nowrap;
@@ -286,14 +481,14 @@
   text-overflow: ellipsis;
 }
 .g .pl .big {
-  font-size: 34px;
+  font-size: 24px;
   font-weight: 600;
   line-height: 1;
   letter-spacing: -0.03em;
   white-space: nowrap;
 }
 .g .pl .big small {
-  font-size: 15px;
+  font-size: 14px;
   font-weight: 500;
   margin-left: 2px;
   letter-spacing: 0;
@@ -316,20 +511,20 @@
   min-width: 0;
 }
 .g .ac h2 {
-  font-size: 22px;
+  font-size: 20px;
   font-weight: 700;
   line-height: 1.3;
   letter-spacing: -0.03em;
 }
 .g .ac p {
   color: var(--mute);
-  margin-top: 4px;
-  font-size: 15px;
+  margin-top: 2px;
+  font-size: 14px;
 }
 .g .bt {
   display: flex;
   gap: 8px;
-  margin-top: 16px;
+  margin-top: 14px;
   align-items: center;
 }
 .g .go,
@@ -379,7 +574,7 @@
 .g .tm {
   height: 4px;
   background: var(--line);
-  margin-bottom: 16px;
+  margin-bottom: 12px;
   overflow: hidden;
 }
 .g .tm i {
@@ -391,7 +586,7 @@
 .g .lg {
   grid-area: lg;
   min-height: 0;
-  font-size: 15px;
+  font-size: 14px;
   color: var(--mute);
   display: flex;
   flex-direction: column;
@@ -401,18 +596,6 @@
 .g .lg b {
   color: var(--fg);
   font-weight: 600;
-}
-.g .lg .lg-chat-btn {
-  display: block;
-  text-align: left;
-  padding: 6px 0;
-  min-height: 44px;
-  white-space: normal;
-  color: var(--mute);
-  line-height: 1.4;
-}
-.g .lg .lg-chat-btn:hover {
-  color: var(--fg);
 }
 .g .lg > ol {
   display: grid;
@@ -442,118 +625,171 @@
   position: relative;
 }
 
-/* ── 배치 B: 판 게임 (판 + 오른쪽 줄) ── */
+/* ── 배치 B: 판 게임 (PC 통일 3열: 좌 참가자 · 중앙 정중앙 판+행동 · 우 채팅 대칭) ── */
 .g.B .in {
   grid-template:
-    "md hd" auto
-    "md op" auto
-    "md lg" 1fr
-    "md me" auto
-    "md ac" auto / minmax(0, 1fr) 340px;
-  padding: 20px 32px 28px 0;
-  column-gap: 0;
+    "hd hd hd" var(--g-hd-h, 44px)
+    "me md rt" auto
+    "op md rt" auto
+    ".  md rt" minmax(0, 1fr)
+    ".  ac rt" auto / var(--g-rail, 256px) minmax(0, 1fr) var(--g-rail, 256px);
+  padding: var(--g-pad-top, 12px) var(--g-pad-x, 24px) var(--g-pad-bot, 24px);
+  column-gap: var(--g-gap, 24px);
+  row-gap: 0;
+}
+.g.B .md {
+  container-type: size;
+  margin-top: 12px;
 }
 .g.B .ob {
-  width: min(calc(100cqh - 56px), calc(100cqw - 420px));
+  width: min(100cqw, 100cqh);
+  height: min(100cqw, 100cqh);
 }
 .g .ob svg {
   width: 100%;
   height: auto;
 }
-.g.B .op,
 .g.B .me {
-  margin: 0 -12px;
+  margin: 12px 0 0;
+}
+.g.B .me:empty {
+  margin: 0;
 }
 .g.B .op {
-  margin-top: 8px;
-}
-.g.B .lg {
-  padding: 20px 0;
+  margin: 4px 0 0;
 }
 .g.B .ac {
-  padding-top: 20px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0 20px;
+  padding-top: 14px;
+  width: 100%;
+  max-width: 740px;
+  justify-self: center;
+}
+.g.B .bt {
+  margin-top: 0;
+}
+.g.B .go {
+  min-width: 140px;
 }
 
-/* ── 배치 T: 둘러앉는 게임 (위에 상대, 가운데 판, 아래 내 손) ── */
+/* ── 배치 T: 둘러앉는 게임 (PC 통일 3열: 좌 참가자+상대패 · 중앙 정중앙 테이블+행동 · 우 채팅 대칭) ── */
 .g.T .in {
   grid-template:
-    "hd hd" 44px
-    "op op" auto
-    "md md" minmax(0, 1fr)
-    "hn hn" auto
-    "me ac" auto / 300px minmax(0, 1fr);
-  padding: 12px 32px 24px;
+    "hd hd hd" var(--g-hd-h, 44px)
+    "me md rt" auto
+    "op md rt" minmax(0, 1fr)
+    ".  hn rt" auto
+    ".  ac rt" auto / var(--g-rail, 256px) minmax(0, 1fr) var(--g-rail, 256px);
+  padding: var(--g-pad-top, 12px) var(--g-pad-x, 24px) var(--g-pad-bot, 24px);
+  column-gap: var(--g-gap, 24px);
   row-gap: 0;
 }
+.g.T .me {
+  align-self: start;
+  margin: 12px 0 0;
+}
+.g.T .me:empty {
+  margin: 0;
+}
 .g.T .op {
-  display: grid;
-  grid-auto-flow: column;
-  grid-auto-columns: minmax(0, 280px);
-  justify-content: center;
-  gap: 40px;
-  padding-top: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-top: 6px;
+  min-height: 0;
+  overflow-y: auto;
+}
+.g.T .op .seat {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.g.T .op .pl {
+  order: 1;
 }
 .g.T .op .hl {
-  height: 84px;
+  order: 2;
+  height: auto;
   display: flex;
-  gap: 6px;
-  justify-content: center;
+  gap: 4px;
+  justify-content: flex-start;
   align-items: flex-end;
+  padding: 0 0 2px 58px;
+}
+.g.T .op .hl:empty {
+  display: none;
 }
 .g.T .hn {
   grid-area: hn;
   display: flex;
   justify-content: center;
   align-items: flex-end;
-  padding-bottom: 20px;
+  padding-bottom: 14px;
 }
 .g.T .hn:empty {
   padding-bottom: 0;
 }
-.g.T .me {
-  align-self: end;
-  margin-left: -12px;
-}
 .g.T .ac {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: end;
-  gap: 4px 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding-top: 12px;
 }
 .g.T .ac .tm {
-  grid-column: 1 / -1;
-  margin: 0 0 12px;
+  margin: 0;
 }
 .g.T .ac .tt {
-  text-align: right;
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  text-align: left;
+}
+.g.T .ac .tt p {
+  margin-top: 0;
 }
 .g.T .bt {
   margin-top: 0;
+  justify-content: center;
+}
+.g.T .bt .al {
+  flex: 1 1 0%;
+  max-width: 106px;
+  padding: 0 6px;
 }
 .g.T .go {
-  min-width: 170px;
+  min-width: 132px;
+  flex: 1.35 1 0%;
+  max-width: 190px;
 }
 
-/* ── 배치 W: 말과 속도 게임 (왼쪽 사람 줄, 가운데 큰 물건, 아래 입력) ── */
+/* ── 배치 W: 말과 속도 게임 (PC 통일 3열: 좌 참가자 · 중앙 정중앙 단어+입력 · 우 채팅 대칭) ── */
 .g.W .in {
   grid-template:
-    "hd hd" 44px
-    "op md" minmax(0, 1fr)
-    "lg ac" auto / 248px minmax(0, 1fr);
-  padding: 12px 32px 28px 20px;
-  column-gap: 44px;
+    "hd hd hd" var(--g-hd-h, 44px)
+    "op md rt" minmax(0, 1fr)
+    "op ac rt" auto / var(--g-rail, 256px) minmax(0, 1fr) var(--g-rail, 256px);
+  padding: var(--g-pad-top, 12px) var(--g-pad-x, 24px) var(--g-pad-bot, 24px);
+  column-gap: var(--g-gap, 24px);
+  row-gap: 0;
 }
 .g.W .op {
-  padding-top: 16px;
-  display: grid;
-  gap: 2px;
-  align-content: start;
+  padding-top: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-height: 0;
+  overflow-y: auto;
 }
 .g.W .ac {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: end;
-  gap: 0 28px;
+  gap: 0 20px;
+  padding-top: 12px;
 }
 .g.W .ac .tm {
   grid-column: 1 / -1;
@@ -561,15 +797,12 @@
 .g.W .bt {
   margin: 0;
 }
-.g.W .lg {
-  padding: 0 0 4px 12px;
-}
 .g.W .go {
-  min-width: 120px;
+  min-width: 112px;
 }
 .g .fi {
   height: 52px;
-  width: 360px;
+  width: 300px;
   background: var(--soft);
   padding: 0 16px;
   font-size: 18px;
@@ -581,38 +814,85 @@
   opacity: 1;
 }
 
-/* ── 좁은 PC (1024×768 등) ── */
-@container (min-width: 761px) and (max-width: 1150px) {
-  .g.T .in {
-    grid-template-columns: 244px minmax(0, 1fr);
-    padding: 12px 20px 20px;
+/* ── 좁은 PC (1024×768 등: 761px ~ 1180px) ── */
+@container (min-width: 761px) and (max-width: 1180px) {
+  .g .pl {
+    padding: 7px 8px;
+    gap: 8px;
   }
-  .g.T .op {
-    gap: 20px;
+  .g .av {
+    width: 34px;
+    height: 34px;
   }
-  .g.T .ac {
-    gap: 4px 16px;
+  .g .av svg,
+  .g .av i.ga-avatar {
+    width: 22px;
+    height: 22px;
+  }
+  .g .pl b {
+    font-size: 14px;
+  }
+  .g .pl span.i {
+    font-size: 12px;
+  }
+  .g .pl .big {
+    font-size: 19px;
+  }
+  .g .pl .big small {
+    font-size: 12px;
+  }
+  .g.T .op .hl {
+    padding-left: 48px;
+  }
+  .g.T .ac .tt h2 {
+    font-size: 18px;
+  }
+  .g.T .bt {
+    gap: 6px;
+  }
+  .g.T .bt .tx {
+    padding: 0 8px;
+    font-size: 15px;
+  }
+  .g.T .bt .al {
+    padding: 0 4px;
+    font-size: 14px;
+  }
+  .g.T .bt .al small {
+    font-size: 12px;
   }
   .g.T .go {
-    min-width: 132px;
+    min-width: 104px;
+    padding: 0 12px;
+    font-size: 15px;
   }
-  .g.W .in {
-    grid-template-columns: 200px minmax(0, 1fr);
-    column-gap: 24px;
+  .g.W .ac {
+    gap: 0 14px;
+  }
+  .g.W .ac h2 {
+    font-size: 18px;
   }
   .g .fi {
-    width: 230px;
+    width: 210px;
+    padding: 0 12px;
+    font-size: 16px;
   }
-  .g.B .in {
-    grid-template-columns: minmax(0, 1fr) 290px;
-    padding: 20px 24px 24px 0;
+  .g.W .go {
+    min-width: 88px;
+    padding: 0 14px;
   }
-  .g.B .ob {
-    width: min(calc(100cqh - 56px), calc(100cqw - 350px));
+  .g.B .ac {
+    gap: 0 14px;
+  }
+  .g.B .ac h2 {
+    font-size: 18px;
+  }
+  .g.B .go {
+    min-width: 112px;
   }
 }
 
-/* ── 모바일 (≤760px) ── */
+/* ── 모바일 (≤760px: 세로 1열 중앙 정렬 + 채팅 시트) ── */
 @container (max-width: 760px) {
   .g .m,
   .g .hd button.m {
@@ -627,6 +907,25 @@
   .g .hd h1 span {
     display: none;
   }
+  .g .pl {
+    padding: 10px 12px;
+    gap: 12px;
+  }
+  .g .av {
+    width: 44px;
+    height: 44px;
+  }
+  .g .av svg,
+  .g .av i.ga-avatar {
+    width: 28px;
+    height: 28px;
+  }
+  .g .pl b {
+    font-size: 16px;
+  }
+  .g .pl span.i {
+    font-size: 14px;
+  }
   .g .pl .big {
     font-size: 26px;
   }
@@ -634,16 +933,17 @@
     grid-template:
       "hd" 48px
       "op" auto
-      "md" 1fr
+      "md" minmax(0, 1fr)
       "me" auto
       "ac" auto / minmax(0, 1fr);
     padding: 0 0 16px;
+    column-gap: 0;
   }
   .g .lg {
     display: none;
   }
-  .g.B .ob {
-    width: min(100cqw, calc(100cqh - 330px));
+  .g.B .md {
+    margin-top: 0;
   }
   .g.B .op,
   .g.B .me {
@@ -656,6 +956,14 @@
   }
   .g.B .pl.on {
     border-radius: 4px;
+  }
+  .g.B .ac {
+    display: block;
+    max-width: none;
+    padding: 14px 16px 0;
+  }
+  .g.B .bt {
+    margin-top: 14px;
   }
   .g .ac {
     padding: 14px 16px 0;
@@ -675,16 +983,27 @@
       "me" auto
       "ac" auto / minmax(0, 1fr);
     padding: 0 0 16px;
+    column-gap: 0;
   }
   .g.T .op {
+    display: grid;
+    grid-auto-flow: column;
     grid-auto-columns: minmax(0, 1fr);
     gap: 0;
     padding: 0 6px;
+    overflow: visible;
+  }
+  .g.T .op .seat {
+    display: block;
   }
   .g.T .op .hl {
+    order: 0;
     height: 52px;
+    justify-content: center;
+    padding: 0;
   }
   .g.T .op .pl {
+    order: 0;
     flex-direction: column;
     gap: 5px;
     padding: 8px 2px;
@@ -719,16 +1038,29 @@
   .g.W .ac {
     display: block;
   }
+  .g.T .ac .tm {
+    margin: 0 0 12px;
+  }
   .g.T .ac .tt {
+    display: block;
     text-align: left;
+  }
+  .g.T .ac .tt p {
+    margin-top: 4px;
   }
   .g.T .bt,
   .g.W .bt {
     margin-top: 14px;
+    justify-content: flex-start;
+  }
+  .g.T .bt .al {
+    max-width: none;
   }
   .g.T .go,
-  .g.W .go {
+  .g.W .go,
+  .g.B .go {
     min-width: 0;
+    max-width: none;
   }
   .g.T .hn {
     padding-bottom: 10px;
@@ -743,6 +1075,7 @@
       "md" minmax(0, 1fr)
       "ac" auto / minmax(0, 1fr);
     padding: 0 0 16px;
+    column-gap: 0;
   }
   .g.W .op {
     display: grid;
@@ -750,6 +1083,7 @@
     grid-auto-columns: minmax(0, 1fr);
     padding: 0 6px;
     gap: 2px;
+    overflow: visible;
   }
   .g.W .op .pl {
     flex-direction: column;

@@ -71,16 +71,16 @@
 /* ── 섯다 담요 & 화투패 ── */
 .g.seotda .rug {
   position: absolute;
-  inset: 18px 0 -1px;
+  inset: 12px 0 0;
   background:
     repeating-linear-gradient(0deg, rgba(0, 0, 0, 0.05) 0 1px, transparent 1px 3px),
     linear-gradient(
       90deg,
-      transparent 26px,
-      #4a4832 26px 38px,
-      transparent 38px calc(100% - 38px),
-      #4a4832 calc(100% - 38px) calc(100% - 26px),
-      transparent calc(100% - 26px)
+      transparent 22px,
+      #4a4832 22px 32px,
+      transparent 32px calc(100% - 32px),
+      #4a4832 calc(100% - 32px) calc(100% - 22px),
+      transparent calc(100% - 22px)
     ),
     #6a674a;
   border-radius: 2px;
@@ -90,7 +90,7 @@
   --fg: #fff;
   --mute: #f0edda;
   display: flex;
-  gap: 56px;
+  gap: 44px;
   justify-content: center;
   align-items: center;
 }
@@ -105,18 +105,22 @@
   font-size: 15px;
 }
 .g.seotda .hw {
-  width: 172px;
+  width: 164px;
   aspect-ratio: 0.611;
   object-fit: cover;
   display: block;
   border-radius: 5px;
   box-shadow: 0 3px 8px rgba(0, 0, 0, 0.3);
 }
+.g.seotda .sl {
+  width: 164px;
+}
+.g.seotda .op .cd.s,
 .g.seotda .hw-mini {
-  width: 54px;
+  width: 34px;
   aspect-ratio: 0.611;
   object-fit: cover;
-  border-radius: 4px;
+  border-radius: 3px;
   display: block;
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.24);
 }
@@ -128,7 +132,7 @@
   min-height: 44px;
 }
 .g.seotda .hw-peek-card {
-  width: 172px;
+  width: 164px;
   aspect-ratio: 0.611;
   border-radius: 5px;
   display: grid;
@@ -138,7 +142,26 @@
   font-weight: 600;
 }
 .g.seotda .num {
-  font-size: 96px;
+  font-size: 88px;
+}
+
+/* ── 좁은 PC (1024×768 등) 섯다 테이블 스케일 ── */
+@container (min-width: 761px) and (max-width: 1180px) {
+  .g.seotda .md {
+    gap: 24px;
+  }
+  .g.seotda .num {
+    font-size: 64px;
+  }
+  .g.seotda .hw,
+  .g.seotda .sl,
+  .g.seotda .hw-peek-card {
+    width: 126px;
+  }
+  .g.seotda .op .cd.s,
+  .g.seotda .hw-mini {
+    width: 28px;
+  }
 }
 
 /* ── 끝말잇기 큰 글자와 단어 줄 ── */

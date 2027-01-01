@@ -89,10 +89,31 @@
   }
 
   /**
+   * 현재 게임 스테이지(.g)의 잉크·바탕 토큰을 #screen-game에 동기화
+   * (PC 우측 도킹 채팅 패널이 다크 모드와 무관하게 게임 톤과 일치하도록 유지)
+   */
+  function syncStageTheme(rootEl) {
+    const screenGame = document.getElementById('screen-game');
+    if (!screenGame || !rootEl) return;
+    const cs = window.getComputedStyle(rootEl);
+    const bg = cs.getPropertyValue('--bg').trim();
+    const fg = cs.getPropertyValue('--fg').trim();
+    const mute = cs.getPropertyValue('--mute').trim();
+    const line = cs.getPropertyValue('--line').trim();
+    const soft = cs.getPropertyValue('--soft').trim();
+    if (bg) screenGame.style.setProperty('--g-bg', bg);
+    if (fg) screenGame.style.setProperty('--g-fg', fg);
+    if (mute) screenGame.style.setProperty('--g-mute', mute);
+    if (line) screenGame.style.setProperty('--g-line', line);
+    if (soft) screenGame.style.setProperty('--g-soft', soft);
+  }
+
+  /**
    * 헤더 버튼(규칙 / 채팅 / 나가기) 연결
    */
   function bindHeaderActions(rootEl, handlers) {
     if (!rootEl) return;
+    syncStageTheme(rootEl);
     const h = handlers || {};
     const rulesBtn = rootEl.querySelector('[data-gachi-act="rules"]');
     const chatBtn = rootEl.querySelector('[data-gachi-act="chat"]');
@@ -208,6 +229,7 @@
     escapeHtml,
     renderAvatar,
     renderPlayerStrip,
+    syncStageTheme,
     bindHeaderActions,
     mountChatLog,
     openRulesModal

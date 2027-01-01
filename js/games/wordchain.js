@@ -28,7 +28,6 @@ const WordchainGame = (() => {
 
   let containerEl = null;
   let rootEl = null;
-  let _chatCleanup = null;
   let _initSeq = 0;
 
   let words = [];
@@ -93,10 +92,6 @@ const WordchainGame = (() => {
   function init(container, onResult, context) {
     _stopTimer();
     _clearAllPendingTimers();
-    if (typeof _chatCleanup === 'function') {
-      _chatCleanup();
-      _chatCleanup = null;
-    }
 
     const mySeq = ++_initSeq;
     containerEl = container;
@@ -152,7 +147,6 @@ const WordchainGame = (() => {
               <p id="wc-chain"></p>
             </div>
           </main>
-          <div class="lg" id="wc-chat-log"></div>
           <footer class="ac">
             <div class="tm"><i id="wc-turn-bar" style="width:100%"></i></div>
             <div class="tt">
@@ -184,7 +178,6 @@ const WordchainGame = (() => {
           });
         }
       });
-      _chatCleanup = window.GachiStage.mountChatLog(rootEl.querySelector('#wc-chat-log'));
     }
 
     const input = rootEl.querySelector('#wc-input');
@@ -590,7 +583,10 @@ const WordchainGame = (() => {
       } else if (canAct && !isTurnTransitioning && !isRoundEnding && window.innerWidth > 760) {
         _setGameTimeout(() => {
           const el = document.getElementById('wc-input');
-          if (el && !el.disabled && document.activeElement !== el) el.focus();
+          const activeId = document.activeElement ? document.activeElement.id : '';
+          if (el && !el.disabled && document.activeElement !== el && activeId !== 'game-chat-input') {
+            el.focus();
+          }
         }, 60);
       }
     }
@@ -905,10 +901,6 @@ const WordchainGame = (() => {
     _initSeq += 1;
     _stopTimer();
     _clearAllPendingTimers();
-    if (typeof _chatCleanup === 'function') {
-      _chatCleanup();
-      _chatCleanup = null;
-    }
     isTurnTransitioning = false;
     if (typeof Sound !== 'undefined') Sound.startBgm('lobby');
     P2P.offMessage(_onMessage);

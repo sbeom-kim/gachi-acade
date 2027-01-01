@@ -15,7 +15,6 @@ const GomokuGame = (() => {
   let _rootEl = null;
   let _svgEl = null;
   let _stonesLayer = null;
-  let _chatCleanup = null;
 
   let board = [];          // 0=빈칸, 1=흑, 2=백
   let myColor = 1;         // 0=관전, 1=흑, 2=백
@@ -117,7 +116,6 @@ const GomokuGame = (() => {
           <main class="md">
             <div class="ob" id="gm-canvas-wrap">${_buildStaticGridSvg()}</div>
           </main>
-          <div class="lg" id="gm-chat-log"></div>
           <div class="me" id="gm-me-seat"></div>
           <footer class="ac">
             <div class="tt">
@@ -151,7 +149,6 @@ const GomokuGame = (() => {
           });
         }
       });
-      _chatCleanup = window.GachiStage.mountChatLog(_rootEl.querySelector('#gm-chat-log'));
     }
 
     if (_svgEl) {
@@ -603,10 +600,6 @@ const GomokuGame = (() => {
     if (_clockInterval) {
       clearInterval(_clockInterval);
       _clockInterval = null;
-    }
-    if (typeof _chatCleanup === 'function') {
-      _chatCleanup();
-      _chatCleanup = null;
     }
   }
 
