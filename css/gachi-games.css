@@ -61,15 +61,120 @@
   color: var(--mute);
 }
 
-/* ── 오목 · 체스 · 원 체스 · 장기 판 공통 ── */
+/* ── 오목 · 체스 · 원 체스 · 장기 · 쿼리도 · 윷놀이 판 공통 ── */
 .g.gomoku .ob svg,
 .g.chess .ob svg,
 .g.onechess .ob svg,
-.g.janggi .ob svg {
+.g.janggi .ob svg,
+.g.quoridor .ob svg,
+.g.yutnori .ob svg {
   cursor: pointer;
   touch-action: manipulation;
   user-select: none;
   border-radius: 12px;
+}
+
+/* ── 알까기 판 (캔버스 물리 엔진 · 오버행 포함 정중앙 배치) ── */
+.g.alkkagi .ob {
+  width: 100%;
+  height: 100%;
+  display: grid;
+  place-items: center;
+  overflow: visible;
+}
+#alkkagi-stage #ak-canvas {
+  position: static;
+  left: auto;
+  top: auto;
+  display: block;
+  width: min(100cqw, calc(100cqh * 532 / 582));
+  height: min(100cqh, calc(100cqw * 582 / 532));
+  max-width: 100%;
+  max-height: 100%;
+  pointer-events: auto;
+  touch-action: none;
+  user-select: none;
+  cursor: grab;
+}
+#alkkagi-stage #ak-canvas.is-dragging {
+  cursor: grabbing;
+}
+
+/* ── 윷놀이 보드 · 4가락 윷 · 다인원 좌석 ── */
+.g.yutnori .md {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.g.yutnori .op {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.g.yutnori .lg {
+  gap: 10px;
+}
+.g.yutnori .sticks {
+  width: 100%;
+}
+.g.yutnori .sticks svg {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+.g.yutnori .sticks.is-rolling svg {
+  animation: yut-sticks-shake 0.16s ease-in-out infinite alternate;
+}
+@keyframes yut-sticks-shake {
+  from { transform: translateY(-2px) rotate(-1.6deg); }
+  to { transform: translateY(2px) rotate(1.6deg); }
+}
+.g.yutnori .yut-lg-note {
+  font-size: 14px;
+  line-height: 1.4;
+  color: var(--mute);
+}
+.g.yutnori .yut-lg-note b {
+  color: var(--fg);
+  font-weight: 700;
+}
+.g.yutnori .yut-svg-av {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #ffffff;
+  pointer-events: none;
+}
+.g.yutnori .yut-svg-av i.ga-avatar {
+  width: 28px;
+  height: 28px;
+}
+.g.yutnori .yut-svg-av i:not(.ga-avatar) {
+  font-size: 20px;
+  line-height: 1;
+}
+.g.yutnori .ac .tm {
+  grid-column: 1 / -1;
+  margin-bottom: 10px;
+  opacity: 0.3;
+  transition: opacity 0.15s ease;
+}
+.g.yutnori .ac .tm.is-charging {
+  opacity: 1;
+}
+.g.yutnori .ac .tm i.is-hot {
+  background: #f06a5c;
+}
+.g.yutnori .yut-pulse-ring {
+  animation: yut-ring-pulse 1.15s ease-in-out infinite;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+@keyframes yut-ring-pulse {
+  0%, 100% { opacity: 0.95; }
+  50% { opacity: 0.42; }
 }
 
 /* ── 체스 기보 ── */
@@ -478,6 +583,77 @@
   .g.onechess .oc-cap-summary {
     display: none;
   }
+  /* 윷놀이 모바일: 윷 4가락 수평 줄 + 2~4인 상대 한 줄 압축으로 '윷 던지기' 무스크롤 보장 */
+  .g.B.yutnori .in {
+    grid-template:
+      "hd" 48px
+      "op" auto
+      "md" minmax(0, 1fr)
+      "st" auto
+      "me" auto
+      "ac" auto / minmax(0, 1fr);
+    padding: 0 0 12px;
+  }
+  .g.B.yutnori .op {
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(0, 1fr);
+    gap: 4px;
+    padding: 0 8px;
+  }
+  .g.B.yutnori .op[data-opp-count="2"] .pl,
+  .g.B.yutnori .op[data-opp-count="3"] .pl {
+    padding: 6px 6px;
+    gap: 6px;
+  }
+  .g.B.yutnori .op[data-opp-count="2"] .av,
+  .g.B.yutnori .op[data-opp-count="3"] .av {
+    width: 30px;
+    height: 30px;
+  }
+  .g.B.yutnori .op[data-opp-count="2"] .av i.ga-avatar,
+  .g.B.yutnori .op[data-opp-count="3"] .av i.ga-avatar {
+    width: 19px;
+    height: 19px;
+  }
+  .g.B.yutnori .op[data-opp-count="2"] .pl b,
+  .g.B.yutnori .op[data-opp-count="3"] .pl b {
+    font-size: 13px;
+  }
+  .g.B.yutnori .op[data-opp-count="2"] .pl span.i,
+  .g.B.yutnori .op[data-opp-count="3"] .pl span.i {
+    font-size: 12px;
+  }
+  .g.B.yutnori .op[data-opp-count="2"] .pl .big,
+  .g.B.yutnori .op[data-opp-count="3"] .pl .big {
+    font-size: 18px;
+  }
+  .g.B.yutnori .sticks.m {
+    grid-area: st;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 4px 16px 2px;
+    height: 44px;
+  }
+  .g.B.yutnori .sticks.m svg {
+    height: 100%;
+    width: auto;
+    max-width: 100%;
+  }
+  .g.B.yutnori .ob {
+    width: min(100cqw, 100cqh);
+    height: min(100cqw, 100cqh);
+  }
+  .g.B.yutnori .ac {
+    padding: 8px 16px 0;
+  }
+  .g.B.yutnori .ac .tm {
+    margin-bottom: 8px;
+  }
+  .g.B.yutnori .bt {
+    margin-top: 10px;
+  }
 }
 
 /* ── 소형 모바일 세로 압축 (360×640 등) ── */
@@ -549,6 +725,67 @@
   }
   .g.B.onechess .dec strong {
     font-size: 16px;
+  }
+  .g.B.yutnori .in {
+    padding: 0 0 10px;
+  }
+  .g.B.yutnori .pl {
+    padding: 5px 10px;
+    gap: 8px;
+  }
+  .g.B.yutnori .av {
+    width: 34px;
+    height: 34px;
+  }
+  .g.B.yutnori .av i.ga-avatar {
+    width: 22px;
+    height: 22px;
+  }
+  .g.B.yutnori .pl b {
+    font-size: 14px;
+  }
+  .g.B.yutnori .pl span.i {
+    font-size: 12px;
+  }
+  .g.B.yutnori .pl .big {
+    font-size: 20px;
+  }
+  .g.B.yutnori .sticks.m {
+    height: 34px;
+    padding: 2px 12px;
+  }
+  .g.B.yutnori .ac {
+    padding: 6px 14px 0;
+  }
+  .g.B.yutnori .ac .tm {
+    margin-bottom: 6px;
+  }
+  .g.B.yutnori .ac h2 {
+    font-size: 18px;
+  }
+  .g.B.yutnori .ac p {
+    font-size: 13px;
+  }
+  .g.B.yutnori .bt {
+    margin-top: 8px;
+  }
+  .g.B.yutnori .go,
+  .g.B.yutnori .al,
+  .g.B.yutnori .tx {
+    height: 46px;
+  }
+  .g.B.alkkagi .pl,
+  .g.B.quoridor .pl {
+    padding: 6px 10px;
+    gap: 8px;
+  }
+  .g.B.alkkagi .ac,
+  .g.B.quoridor .ac {
+    padding: 8px 14px 0;
+  }
+  .g.B.alkkagi .bt,
+  .g.B.quoridor .bt {
+    margin-top: 8px;
   }
 }
 

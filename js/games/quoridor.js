@@ -1,40 +1,85 @@
 /**
- * quoridor.js - 2인 실시간 P2P 명작 전략 보드게임 쿼리도 (Quoridor)
- * (9x9 보드, 10개 벽, 폰 점프/대각선 룰, BFS 경로 차단 방지 알고리즘, 반응형 3D 원목 보드)
+ * quoridor.js — 쿼리도 (배치 B: 좌측 참가자 + 정중앙 9×9 쿼리도판 + 우측 무경계 채팅)
+ * - 이동/가로 벽/세로 벽 모드 탭 완전 제거: 칸 클릭 = 즉시 이동, 칸 사이 틈 클릭 = 벽 미리보기(벽 세우기·돌리기)
+ * - 도착 줄 밝은 색 강조(#e5d2b0), 검은 말(#16181b) vs 흰 말(#fbf6ea), BFS 경로 차단 검증 및 점프/대각선 점프 유지
+ * - P2P: quoridor_move | quoridor_snapshot | quoridor_resign | quoridor_rematch
  */
 const QuoridorGame = (() => {
   'use strict';
 
   const BOARD_SIZE = 9;
   const INITIAL_WALLS = 10;
+  const VIEW_SIZE = 740;
+  const BOARD_PAD = 5;
+  const CELL_SIZE = 70;
+  const CELL_STEP = 82.5;
+  const WALL_THICK = 11.5;
+  const WALL_LEN = 152.5;
+  const GAP_OFFSET = 75.5; // BOARD_PAD + CELL_SIZE + 0.5
 
   let _container = null;
+  let _rootEl = null;
+  let _svgEl = null;
   let _onResult = null;
   let _context = null;
 
-  let myPlayerIdx = 0; // 0 (하단 파랑) or 1 (상단 빨강)
-  let currentTurn = 0; // 0 or 1
+  let myPlayerIdx = 0; // 0 (검은 말, 목표 row 0) or 1 (흰 말, 목표 row 8), -1 (관전자)
+  let amISpectator = false;
+  let currentTurn = 0;
+  let moveCount = 1;
   let gameOver = false;
   let _finishTimer = null;
 
-  // 폰 위치 { row, col }
   let pawns = [
-    { row: 8, col: 4 }, // 플레이어 0 (목표: row 0)
-    { row: 0, col: 4 }  // 플레이어 1 (목표: row 8)
+    { row: 8, col: 4 },
+    { row: 0, col: 4 }
   ];
-
-  // 남은 벽 개수
   let wallsLeft = [INITIAL_WALLS, INITIAL_WALLS];
+  let hWalls = new Set(); // "r,c" (0..7, 0..7)
+  let vWalls = new Set(); // "r,c" (0..7, 0..7)
 
-  // 설치된 벽 집합
-  // 가로벽 hWalls: 0~7 행, 0~7 열 (2칸 길이, (r,c)와 (r, c+1) 아래를 막음)
-  // 세로벽 vWalls: 0~7 행, 0~7 열 (2칸 길이, (r,c)와 (r+1, c) 오른쪽을 막음)
-  let hWalls = new Set(); // Key: "r,c"
-  let vWalls = new Set(); // Key: "r,c"
-
-  // 조작 모드: 'move' (말 이동), 'wall-h' (가로 벽), 'wall-v' (세로 벽)
-  let currentMode = 'move';
+  // 모드 탭 없음: 틈을 누르면 pendingWall에 미리보기 저장
+  let pendingWall = null; // { row, col, type: 'h'|'v' }
   let hoveredWall = null; // { row, col, type: 'h'|'v' }
+
+  function _isDevMode() {
+    return !!(_context && _context.isDevMode);
+  }
+
+  function _isFlipped() {
+    return !_isDevMode() && myPlayerIdx === 1;
+  }
+
+  function _isMyTurn() {
+    if (_isDevMode()) return true;
+    if (amISpectator || myPlayerIdx < 0) return false;
+    return currentTurn === myPlayerIdx;
+  }
+
+  function _activePlayerIdx() {
+    return _isDevMode() ? currentTurn : myPlayerIdx;
+  }
+
+  function _getPlayer(idx) {
+    const list = (_context && Array.isArray(_context.players)) ? _context.players : [];
+    return list[idx] || { id: `p${idx}`, name: idx === 0 ? '검은 말' : '흰 말' };
+  }
+
+  function _toVisualCell(r, c) {
+    return _isFlipped() ? { vr: 8 - r, vc: 8 - c } : { vr: r, vc: c };
+  }
+
+  function _toLogicalCell(vr, vc) {
+    return _isFlipped() ? { r: 8 - vr, c: 8 - vc } : { r: vr, c: vc };
+  }
+
+  function _toVisualWall(r, c) {
+    return _isFlipped() ? { gr: 7 - r, gc: 7 - c } : { gr: r, gc: c };
+  }
+
+  function _toLogicalWall(gr, gc) {
+    return _isFlipped() ? { r: 7 - gr, c: 7 - gc } : { r: gr, c: gc };
+  }
 
   function init(container, onResult, context) {
     _container = container;
@@ -49,16 +94,20 @@ const QuoridorGame = (() => {
     hWalls.clear();
     vWalls.clear();
     currentTurn = 0;
+    moveCount = 1;
     gameOver = false;
-    if (_finishTimer) { clearTimeout(_finishTimer); _finishTimer = null; }
-    currentMode = 'move';
+    if (_finishTimer) {
+      clearTimeout(_finishTimer);
+      _finishTimer = null;
+    }
+    pendingWall = null;
     hoveredWall = null;
 
-    const isDev = !!(_context && _context.isDevMode);
-    const isSpectator = !isDev && !!(_context && _context.isSpectator);
+    const isDev = _isDevMode();
+    amISpectator = !isDev && !!_context.isSpectator;
     const players = _context.players || [];
     const myId = _context.myId;
-    if (isSpectator) {
+    if (amISpectator) {
       myPlayerIdx = -1;
     } else if (players.length >= 2 && String(players[1].id) === String(myId)) {
       myPlayerIdx = 1;
@@ -67,321 +116,288 @@ const QuoridorGame = (() => {
     }
 
     _renderGameLayout();
-
-    const resignBtn = document.getElementById('btn-qd-resign');
-    if (resignBtn) {
-      if (isSpectator) {
-        resignBtn.classList.add('hidden');
-      } else {
-        resignBtn.addEventListener('click', async () => {
-          if (gameOver) return;
-          const ok = window.showConfirmDialog ? await window.showConfirmDialog({
-            title: '기권 확인',
-            message: '정말로 기권하시겠습니까? 즉시 패배 처리됩니다.',
-            confirmText: '기권',
-            cancelText: '취소',
-            icon: 'fa-regular fa-flag',
-            isDanger: true
-          }) : confirm('정말로 기권하시겠습니까?');
-          if (ok) {
-            _resign(true);
-          }
-        });
-      }
-    }
-
+    _renderBoard();
     _updateUI();
 
-    P2P.offMessage(_onMessage);
-    P2P.onMessage(_onMessage);
+    if (typeof P2P !== 'undefined') {
+      P2P.offMessage(_onMessage);
+      P2P.onMessage(_onMessage);
+    }
   }
 
   function _renderGameLayout() {
     _container.innerHTML = `
-      <div class="quoridor-wrap">
-        <!-- 상단 HUD 바: 턴 인디케이터 + 남은 벽 개수 + 우측 기권 버튼 (통일 규격) -->
-        <div class="quoridor-header-area game-hud-bar">
-          <div class="turn-indicator">
-            <span class="turn-label" id="qd-turn-label">
-              <i class="fa-solid fa-shapes"></i>
-              <span id="qd-turn-text">내 턴</span>
-            </span>
-          </div>
-          <div class="quoridor-header-actions game-hud-group">
-            <div class="qd-goal-hint game-hud-pill is-accent" id="qd-walls-pill">
-              벽 개수 <b id="qd-my-walls-count">${(_context && _context.isDevMode) ? wallsLeft[currentTurn] : (myPlayerIdx >= 0 ? wallsLeft[myPlayerIdx] : '-')}</b>
+      <div class="g B quoridor" id="quoridor-stage">
+        <div class="in">
+          <header class="hd">
+            <h1>쿼리도<span id="qd-move-meta">1번째 수</span></h1>
+            <button type="button" data-gachi-act="rules">규칙</button>
+            <button type="button" class="m" data-gachi-act="chat">채팅</button>
+            <button type="button" data-gachi-act="exit">나가기</button>
+          </header>
+          <div class="op" id="qd-op-slot"></div>
+          <main class="md">
+            <div class="ob">
+              <svg id="quoridor-svg" viewBox="0 0 ${VIEW_SIZE} ${VIEW_SIZE}" role="img" aria-label="쿼리도 판"></svg>
             </div>
-            <button type="button" class="btn-game-resign" id="btn-qd-resign" title="대국 기권">
-              <i class="fa-regular fa-flag"></i>
-              <span>기권</span>
-            </button>
-          </div>
-        </div>
-
-        <!-- 🎮 조작 모드 툴바 -->
-        <div class="quoridor-toolbar card">
-          <button type="button" class="qd-tool-btn active" id="qd-btn-move" data-mode="move">
-            <i class="fa-solid fa-person-walking"></i>
-            <span>말 이동</span>
-          </button>
-          <button type="button" class="qd-tool-btn" id="qd-btn-wall-h" data-mode="wall-h">
-            <span class="wall-icon-h"></span>
-            <span>가로 벽</span>
-          </button>
-          <button type="button" class="qd-tool-btn" id="qd-btn-wall-v" data-mode="wall-v">
-            <span class="wall-icon-v"></span>
-            <span>세로 벽</span>
-          </button>
-        </div>
-
-        <!-- 9x9 메인 쿼리도 보드 (외곽 카드 제거 · 툴바/정보바와 가로폭 일치) -->
-        <div class="quoridor-card">
-          <div class="quoridor-board-container" id="quoridor-board-container">
-            <div class="quoridor-cells-grid" id="quoridor-cells-grid"></div>
-            <div class="quoridor-walls-layer" id="quoridor-walls-layer"></div>
-          </div>
+          </main>
+          <div class="lg"></div>
+          <div class="me" id="qd-me-slot"></div>
+          <footer class="ac">
+            <div class="tt">
+              <h2 id="qd-prompt-title">말을 옮기거나 벽을 세우세요</h2>
+              <p id="qd-prompt-sub">맨 윗줄에 먼저 닿으면 이겨요. 칸을 누르면 이동, 틈을 누르면 벽이 미리 보여요.</p>
+            </div>
+            <div class="bt" id="qd-action-btns"></div>
+          </footer>
         </div>
       </div>
     `;
 
-    // 툴바 리스너
-    _container.querySelectorAll('.qd-tool-btn').forEach(btn => {
-      btn.addEventListener('click', () => {
-        if (!_isMyTurn() || gameOver) return;
-        const isDev = !!(_context && _context.isDevMode);
-        const activePlayer = isDev ? currentTurn : myPlayerIdx;
-        const mode = btn.dataset.mode;
-        if ((mode === 'wall-h' || mode === 'wall-v') && (activePlayer < 0 || wallsLeft[activePlayer] <= 0)) {
-          _showNotice('남은 벽이 없습니다!', true);
-          if (typeof Sound !== 'undefined') {
-        if (typeof Sound.play === 'function') Sound.play('alk.invalid');
-        else Sound.playError();
-      }
-          return;
-        }
-        _setMode(mode);
-      });
-    });
+    _rootEl = document.getElementById('quoridor-stage');
+    _svgEl = document.getElementById('quoridor-svg');
 
-    // 🌟 보드 컨테이너 레벨 스마트 자석 스냅 마우스/터치 리스너
-    const boardContainer = document.getElementById('quoridor-board-container');
-    if (boardContainer) {
-      boardContainer.addEventListener('mousemove', _onBoardMouseMove);
-      boardContainer.addEventListener('mouseleave', _onBoardMouseLeave);
-      boardContainer.addEventListener('click', _onBoardClick);
-      // 모바일 터치 지원
-      boardContainer.addEventListener('touchmove', _onBoardTouchMove, { passive: true });
-      boardContainer.addEventListener('touchend', _onBoardClick);
-    }
-
-    _renderBoard();
-  }
-
-  function _setMode(mode) {
-    currentMode = mode;
-    hoveredWall = null;
-    _container.querySelectorAll('.qd-tool-btn').forEach(b => {
-      b.classList.toggle('active', b.dataset.mode === mode);
-    });
-
-    const boardContainer = document.getElementById('quoridor-board-container');
-    if (boardContainer) {
-      boardContainer.classList.toggle('wall-mode-active', mode === 'wall-h' || mode === 'wall-v');
-    }
-
-    _renderBoard();
-  }
-
-  /* ── 🌟 스마트 자석 스냅: 마우스 위치에서 가장 가까운 (r, c) 교차점 계산 ── */
-  function _getSnappedWallCoords(clientX, clientY) {
-    const boardContainer = document.getElementById('quoridor-board-container');
-    if (!boardContainer) return null;
-
-    const rect = boardContainer.getBoundingClientRect();
-    const pad = 12; // padding
-    const innerW = rect.width - 2 * pad;
-    const innerH = rect.height - 2 * pad;
-    if (innerW <= 0 || innerH <= 0) return null;
-
-    const relX = clientX - rect.left - pad;
-    const relY = clientY - rect.top - pad;
-
-    const cellW = innerW / BOARD_SIZE;
-    const cellH = innerH / BOARD_SIZE;
-
-    // 8개의 교차점 (0 ~ 7)
-    let c = Math.round(relX / cellW - 1);
-    let r = Math.round(relY / cellH - 1);
-
-    c = Math.max(0, Math.min(BOARD_SIZE - 2, c));
-    r = Math.max(0, Math.min(BOARD_SIZE - 2, r));
-
-    return { row: r, col: c };
-  }
-
-  function _onBoardMouseMove(e) {
-    if (!_isMyTurn() || (currentMode !== 'wall-h' && currentMode !== 'wall-v') || gameOver) return;
-    const coords = _getSnappedWallCoords(e.clientX, e.clientY);
-    if (coords) {
-      const type = (currentMode === 'wall-h') ? 'h' : 'v';
-      if (!hoveredWall || hoveredWall.row !== coords.row || hoveredWall.col !== coords.col || hoveredWall.type !== type) {
-        hoveredWall = { row: coords.row, col: coords.col, type: type };
-        _renderWallsOnly();
-      }
-    }
-  }
-
-  function _onBoardTouchMove(e) {
-    if (e.touches && e.touches.length > 0) {
-      _onBoardMouseMove(e.touches[0]);
-    }
-  }
-
-  function _onBoardMouseLeave() {
-    if (hoveredWall) {
-      hoveredWall = null;
-      _renderWallsOnly();
-    }
-  }
-
-  function _onBoardClick(e) {
-    if (!_isMyTurn() || (currentMode !== 'wall-h' && currentMode !== 'wall-v') || gameOver) return;
-
-    // 폰 클릭인 경우 무시
-    if (e.target.closest('.qd-cell.valid-target')) return;
-
-    const clientX = e.clientX || (e.changedTouches && e.changedTouches[0]?.clientX);
-    const clientY = e.clientY || (e.changedTouches && e.changedTouches[0]?.clientY);
-    if (clientX === undefined) return;
-
-    const coords = _getSnappedWallCoords(clientX, clientY);
-    if (!coords) return;
-
-    if (e.type === 'touchend' && e.cancelable) e.preventDefault();
-    _handleWallClick(coords.row, coords.col);
-  }
-
-  function _renderBoard() {
-    const cellsGrid = document.getElementById('quoridor-cells-grid');
-    if (!cellsGrid) return;
-    cellsGrid.innerHTML = '';
-
-    const isDev = !!(_context && _context.isDevMode);
-    const activePlayer = isDev ? currentTurn : myPlayerIdx;
-    const isMyTurn = _isMyTurn();
-    const validMoves = (isMyTurn && currentMode === 'move' && !gameOver)
-      ? _getValidMoves(activePlayer)
-      : [];
-
-    // 1. 9x9 타일 셀 렌더링
-    for (let r = 0; r < BOARD_SIZE; r++) {
-      for (let c = 0; c < BOARD_SIZE; c++) {
-        const cell = document.createElement('div');
-        cell.className = 'qd-cell';
-        cell.dataset.row = r;
-        cell.dataset.col = c;
-
-        if (activePlayer === 0 && r === 0) cell.classList.add('goal-p0');
-        if (activePlayer === 1 && r === 8) cell.classList.add('goal-p1');
-
-        if (pawns[0].row === r && pawns[0].col === c) {
-          const pawn0 = document.createElement('div');
-          pawn0.className = 'qd-pawn pawn-p0' + (currentTurn === 0 ? ' is-turn' : '');
-          pawn0.innerHTML = '<span class="pawn-core"></span>';
-          cell.appendChild(pawn0);
-        } else if (pawns[1].row === r && pawns[1].col === c) {
-          const pawn1 = document.createElement('div');
-          pawn1.className = 'qd-pawn pawn-p1' + (currentTurn === 1 ? ' is-turn' : '');
-          pawn1.innerHTML = '<span class="pawn-core"></span>';
-          cell.appendChild(pawn1);
-        }
-
-        const isMoveTarget = validMoves.some(m => m.row === r && m.col === c);
-        if (isMoveTarget) {
-          const dot = document.createElement('div');
-          dot.className = 'qd-move-dot';
-          cell.appendChild(dot);
-          cell.classList.add('valid-target');
-          cell.addEventListener('click', (e) => {
-            e.stopPropagation();
-            _handleMovePawn(r, c);
+    if (window.GachiStage && _rootEl) {
+      window.GachiStage.bindHeaderActions(_rootEl, {
+        onRules: () => {
+          window.GachiStage.openRulesModal(_rootEl, {
+            id: 'quoridor-rules-modal',
+            title: '쿼리도 규칙',
+            sections: [
+              {
+                heading: '목표',
+                lines: ['색칠된 맨 윗줄(도착 줄)에 내 말이 먼저 닿으면 승리합니다.']
+              },
+              {
+                heading: '이동과 벽 세우기',
+                lines: [
+                  '내 차례에 이동 표시가 있는 칸을 누르면 말이 바로 움직입니다.',
+                  '칸 사이 틈을 누르면 벽이 미리 보이며, [돌리기]로 가로·세로를 바꾼 뒤 [벽 세우기]로 확정합니다.'
+                ]
+              },
+              {
+                heading: '점프와 경로 규칙',
+                lines: [
+                  '상대 말과 마주하면 뒤 칸으로 뛰어넘을 수 있고, 뒤가 벽으로 막혀 있으면 대각선 옆 칸으로 점프합니다.',
+                  '각자 벽 10개를 쓸 수 있으며, 양쪽 모두 도착 줄로 가는 길이 최소 하나는 남아 있어야 합니다.'
+                ]
+              }
+            ]
           });
         }
-
-        cellsGrid.appendChild(cell);
-      }
+      });
     }
 
-    _renderWallsOnly();
+    if (_svgEl) {
+      _svgEl.addEventListener('click', _onSvgClick);
+      _svgEl.addEventListener('pointermove', _onSvgPointerMove);
+      _svgEl.addEventListener('pointerleave', _onSvgPointerLeave);
+    }
   }
 
-  function _renderWallsOnly() {
-    const wallsLayer = document.getElementById('quoridor-walls-layer');
-    if (!wallsLayer) return;
-    wallsLayer.innerHTML = '';
+  function _clientToSvg(clientX, clientY) {
+    if (!_svgEl) return null;
+    const rect = _svgEl.getBoundingClientRect();
+    if (!rect.width || !rect.height) return null;
+    return {
+      x: ((clientX - rect.left) / rect.width) * VIEW_SIZE,
+      y: ((clientY - rect.top) / rect.height) * VIEW_SIZE
+    };
+  }
 
-    const isMyTurn = _isMyTurn();
+  function _analyzePointer(sx, sy) {
+    const vc = Math.max(0, Math.min(8, Math.floor((sx - BOARD_PAD) / CELL_STEP)));
+    const vr = Math.max(0, Math.min(8, Math.floor((sy - BOARD_PAD) / CELL_STEP)));
 
-    // 1. 설치된 가로 벽 렌더링
-    hWalls.forEach(k => {
-      const [r, c] = k.split(',').map(Number);
-      const wallEl = document.createElement('div');
-      wallEl.className = 'qd-placed-wall wall-h';
-      wallEl.style.top = `calc(${(r + 1) * (100 / 9)}% - 5px)`;
-      wallEl.style.left = `calc(${c * (100 / 9)}% + 3px)`;
-      wallEl.style.width = `calc(${2 * (100 / 9)}% - 6px)`;
-      wallsLayer.appendChild(wallEl);
-    });
+    // 가장 가까운 가로/세로 틈 인덱스(0..7) 및 거리
+    const nearGr = Math.max(0, Math.min(7, Math.round((sy - GAP_OFFSET - WALL_THICK * 0.5) / CELL_STEP)));
+    const nearGc = Math.max(0, Math.min(7, Math.round((sx - GAP_OFFSET - WALL_THICK * 0.5) / CELL_STEP)));
+    const gapY = GAP_OFFSET + nearGr * CELL_STEP + WALL_THICK * 0.5;
+    const gapX = GAP_OFFSET + nearGc * CELL_STEP + WALL_THICK * 0.5;
+    const distH = Math.abs(sy - gapY);
+    const distV = Math.abs(sx - gapX);
 
-    // 2. 설치된 세로 벽 렌더링
-    vWalls.forEach(k => {
-      const [r, c] = k.split(',').map(Number);
-      const wallEl = document.createElement('div');
-      wallEl.className = 'qd-placed-wall wall-v';
-      wallEl.style.left = `calc(${(c + 1) * (100 / 9)}% - 5px)`;
-      wallEl.style.top = `calc(${r * (100 / 9)}% + 3px)`;
-      wallEl.style.height = `calc(${2 * (100 / 9)}% - 6px)`;
-      wallsLayer.appendChild(wallEl);
-    });
+    const wallType = distH <= distV ? 'h' : 'v';
+    const anchorGr = wallType === 'h'
+      ? nearGr
+      : Math.max(0, Math.min(7, Math.round((sy - BOARD_PAD) / CELL_STEP - 1)));
+    const anchorGc = wallType === 'v'
+      ? nearGc
+      : Math.max(0, Math.min(7, Math.round((sx - BOARD_PAD) / CELL_STEP - 1)));
 
-    // 3. 호버 중인 고스트 벽 미리보기
-    if (hoveredWall && isMyTurn && (currentMode === 'wall-h' || currentMode === 'wall-v') && !gameOver) {
-      const { row: r, col: c, type } = hoveredWall;
-      const isValid = _isValidWallPlacement(r, c, type);
-      const ghostEl = document.createElement('div');
-      ghostEl.className = `qd-ghost-wall wall-${type} ${isValid ? 'valid' : 'invalid'}`;
+    const logicalCell = _toLogicalCell(vr, vc);
+    const logicalWall = _toLogicalWall(anchorGr, anchorGc);
 
-      if (type === 'h') {
-        ghostEl.style.top = `calc(${(r + 1) * (100 / 9)}% - 5px)`;
-        ghostEl.style.left = `calc(${c * (100 / 9)}% + 3px)`;
-        ghostEl.style.width = `calc(${2 * (100 / 9)}% - 6px)`;
-      } else {
-        ghostEl.style.left = `calc(${(c + 1) * (100 / 9)}% - 5px)`;
-        ghostEl.style.top = `calc(${r * (100 / 9)}% + 3px)`;
-        ghostEl.style.height = `calc(${2 * (100 / 9)}% - 6px)`;
+    return {
+      cellRow: logicalCell.r,
+      cellCol: logicalCell.c,
+      wallRow: logicalWall.r,
+      wallCol: logicalWall.c,
+      wallType,
+      minGapDist: Math.min(distH, distV)
+    };
+  }
+
+  function _onSvgPointerMove(e) {
+    if (e.pointerType !== 'mouse') return;
+    if (!_isMyTurn() || gameOver || pendingWall) return;
+    const active = _activePlayerIdx();
+    if (active < 0 || wallsLeft[active] <= 0) {
+      if (hoveredWall) {
+        hoveredWall = null;
+        _renderBoard();
       }
-      wallsLayer.appendChild(ghostEl);
+      return;
     }
+
+    const pt = _clientToSvg(e.clientX, e.clientY);
+    if (!pt) return;
+    const hit = _analyzePointer(pt.x, pt.y);
+    const validMoves = _getValidMoves(active);
+    const isMoveCell = validMoves.some((m) => m.row === hit.cellRow && m.col === hit.cellCol);
+
+    if (hit.minGapDist <= 16 && !(isMoveCell && hit.minGapDist > 10)) {
+      const nextHover = { row: hit.wallRow, col: hit.wallCol, type: hit.wallType };
+      if (
+        !hoveredWall ||
+        hoveredWall.row !== nextHover.row ||
+        hoveredWall.col !== nextHover.col ||
+        hoveredWall.type !== nextHover.type
+      ) {
+        hoveredWall = nextHover;
+        _renderBoard();
+      }
+    } else if (hoveredWall) {
+      hoveredWall = null;
+      _renderBoard();
+    }
+  }
+
+  function _onSvgPointerLeave() {
+    if (hoveredWall) {
+      hoveredWall = null;
+      _renderBoard();
+    }
+  }
+
+  function _onSvgClick(e) {
+    if (!_isMyTurn() || gameOver) return;
+    const active = _activePlayerIdx();
+    if (active < 0) return;
+
+    const pt = _clientToSvg(e.clientX, e.clientY);
+    if (!pt) return;
+
+    const hit = _analyzePointer(pt.x, pt.y);
+    const validMoves = _getValidMoves(active);
+    const isMoveCell = validMoves.some((m) => m.row === hit.cellRow && m.col === hit.cellCol);
+
+    // 1. 이동 가능한 칸 내부를 누르면 즉시 말 이동 (남은 벽이 없으면 틈 근처도 이동 우선)
+    if (isMoveCell && (hit.minGapDist > 13 || wallsLeft[active] <= 0)) {
+      pendingWall = null;
+      hoveredWall = null;
+      _handleMovePawn(hit.cellRow, hit.cellCol);
+      return;
+    }
+
+    // 2. 그 외 칸 사이 틈(또는 비이동 영역)을 누르면 벽 미리보기
+    if (wallsLeft[active] <= 0) {
+      _showNotice('남은 벽이 없습니다. 이동 표시가 있는 칸을 눌러 말을 옮기세요.', true);
+      if (typeof Sound !== 'undefined') {
+        if (typeof Sound.play === 'function') Sound.play('alk.invalid');
+        else if (Sound.playError) Sound.playError();
+      }
+      return;
+    }
+
+    pendingWall = { row: hit.wallRow, col: hit.wallCol, type: hit.wallType };
+    hoveredWall = null;
+    if (typeof Sound !== 'undefined' && Sound.playPieceSelect) {
+      Sound.playPieceSelect();
+    }
+    _renderBoard();
+    _updateUI();
+  }
+
+  function _rotatePendingWall() {
+    if (!pendingWall || !_isMyTurn() || gameOver) return;
+    pendingWall = {
+      row: pendingWall.row,
+      col: pendingWall.col,
+      type: pendingWall.type === 'h' ? 'v' : 'h'
+    };
+    if (typeof Sound !== 'undefined' && Sound.playPieceSelect) {
+      Sound.playPieceSelect();
+    }
+    _renderBoard();
+    _updateUI();
+  }
+
+  function _confirmPendingWall() {
+    if (!pendingWall || !_isMyTurn() || gameOver) return;
+    const active = _activePlayerIdx();
+    if (active < 0) return;
+
+    if (wallsLeft[active] <= 0) {
+      _showNotice('남은 벽이 없습니다!', true);
+      return;
+    }
+
+    const { row, col, type } = pendingWall;
+    if (!_isValidWallPlacement(row, col, type)) {
+      _showNotice('여기에 벽을 놓을 수 없거나 상대의 길이 완전히 막힙니다.', true);
+      if (typeof Sound !== 'undefined') {
+        if (typeof Sound.play === 'function') Sound.play('alk.invalid');
+        else if (Sound.playError) Sound.playError();
+      }
+      return;
+    }
+
+    if (type === 'h') hWalls.add(`${row},${col}`);
+    else vWalls.add(`${row},${col}`);
+
+    wallsLeft[active]--;
+    pendingWall = null;
+    hoveredWall = null;
+
+    if (typeof Sound !== 'undefined') {
+      if (typeof Sound.play === 'function') Sound.play('alk.wall');
+      else if (Sound.playApplePop) Sound.playApplePop();
+    }
+
+    if (!_isDevMode() && typeof P2P !== 'undefined') {
+      P2P.send({
+        type: 'quoridor_move',
+        action: 'wall',
+        playerIdx: active,
+        wallType: type,
+        row: row,
+        col: col
+      });
+    }
+
+    _nextTurn();
   }
 
   function _handleMovePawn(row, col) {
     if (!_isMyTurn() || gameOver) return;
+    const active = _activePlayerIdx();
+    if (active < 0) return;
 
-    const isDev = !!(_context && _context.isDevMode);
-    const activePlayer = isDev ? currentTurn : myPlayerIdx;
-
-    pawns[activePlayer] = { row, col };
+    pawns[active] = { row, col };
+    pendingWall = null;
+    hoveredWall = null;
 
     if (typeof Sound !== 'undefined') {
       if (typeof Sound.play === 'function') Sound.play('alk.pawn');
-      else Sound.playStone();
+      else if (Sound.playStone) Sound.playStone();
     }
 
-    if (!isDev) {
+    if (!_isDevMode() && typeof P2P !== 'undefined') {
       P2P.send({
         type: 'quoridor_move',
         action: 'pawn',
-        playerIdx: activePlayer,
+        playerIdx: active,
         row: row,
         col: col
       });
@@ -396,90 +412,134 @@ const QuoridorGame = (() => {
     }
   }
 
-  function _handleWallClick(row, col) {
-    if (!_isMyTurn() || (currentMode !== 'wall-h' && currentMode !== 'wall-v') || gameOver) return;
+  /* ═══════════════════════════════════════════════════════════════
+     SVG 보드 렌더링
+     ═══════════════════════════════════════════════════════════════ */
+  function _renderBoard() {
+    if (!_svgEl) return;
 
-    const isDev = !!(_context && _context.isDevMode);
-    const activePlayer = isDev ? currentTurn : myPlayerIdx;
+    const isDev = _isDevMode();
+    const active = _activePlayerIdx();
+    const isMyTurn = _isMyTurn();
+    const validMoves = (isMyTurn && !gameOver && active >= 0) ? _getValidMoves(active) : [];
 
-    if (wallsLeft[activePlayer] <= 0) {
-      _showNotice('남은 벽이 없습니다!', true);
-      if (typeof Sound !== 'undefined') {
-        if (typeof Sound.play === 'function') Sound.play('alk.invalid');
-        else Sound.playError();
+    // 어느 행을 도착 줄(#e5d2b0)로 칠할지: 일반 모드에선 항상 화면 맨 윗줄(내 도착 줄), 개발자 모드에선 현재 턴의 도착 줄
+    const goalLogicalRow = isDev
+      ? (currentTurn === 0 ? 0 : 8)
+      : (myPlayerIdx === 1 ? 8 : 0);
+
+    const parts = [];
+    parts.push(`<rect x="0" y="0" width="${VIEW_SIZE}" height="${VIEW_SIZE}" rx="14" fill="#5a3d26"/>`);
+
+    // 1. 9×9 칸 렌더링 (도착 줄 #e5d2b0, 일반 칸 #b98d5e)
+    for (let vr = 0; vr < BOARD_SIZE; vr++) {
+      for (let vc = 0; vc < BOARD_SIZE; vc++) {
+        const { r } = _toLogicalCell(vr, vc);
+        const x = (BOARD_PAD + vc * CELL_STEP).toFixed(1);
+        const y = (BOARD_PAD + vr * CELL_STEP).toFixed(1);
+        const fill = r === goalLogicalRow ? '#e5d2b0' : '#b98d5e';
+        parts.push(`<rect x="${x}" y="${y}" width="${CELL_SIZE}" height="${CELL_SIZE}" rx="2" fill="${fill}"/>`);
       }
-      return;
     }
 
-    const type = (currentMode === 'wall-h') ? 'h' : 'v';
-    if (!_isValidWallPlacement(row, col, type)) {
-      _showNotice('여기에 벽을 놓을 수 없거나 상대방의 길이 완전히 막힙니다!', true);
-      if (typeof Sound !== 'undefined') {
-        if (typeof Sound.play === 'function') Sound.play('alk.invalid');
-        else Sound.playError();
+    // 2. 설치된 가로/세로 벽 (#fbf6ea)
+    hWalls.forEach((k) => {
+      const [r, c] = k.split(',').map(Number);
+      const { gr, gc } = _toVisualWall(r, c);
+      const x = (BOARD_PAD + gc * CELL_STEP).toFixed(1);
+      const y = (GAP_OFFSET + gr * CELL_STEP).toFixed(1);
+      parts.push(`<rect x="${x}" y="${y}" width="${WALL_LEN}" height="${WALL_THICK}" rx="2" fill="#fbf6ea"/>`);
+    });
+
+    vWalls.forEach((k) => {
+      const [r, c] = k.split(',').map(Number);
+      const { gr, gc } = _toVisualWall(r, c);
+      const x = (GAP_OFFSET + gc * CELL_STEP).toFixed(1);
+      const y = (BOARD_PAD + gr * CELL_STEP).toFixed(1);
+      parts.push(`<rect x="${x}" y="${y}" width="${WALL_THICK}" height="${WALL_LEN}" rx="2" fill="#fbf6ea"/>`);
+    });
+
+    // 3. 벽 미리보기 (확정 대기 pendingWall 우선, 없으면 마우스 hover)
+    const preview = pendingWall || hoveredWall;
+    if (preview && isMyTurn && !gameOver && active >= 0 && wallsLeft[active] > 0) {
+      const isValid = _isValidWallPlacement(preview.row, preview.col, preview.type);
+      const { gr, gc } = _toVisualWall(preview.row, preview.col);
+      const isPending = !!pendingWall;
+      const strokeCol = isValid
+        ? (isPending ? '#fbf6ea' : 'rgba(251, 246, 234, 0.72)')
+        : '#f06a5c';
+      const fillCol = isValid
+        ? (isPending ? 'rgba(251, 246, 234, 0.16)' : 'rgba(251, 246, 234, 0.08)')
+        : 'rgba(240, 106, 92, 0.18)';
+
+      if (preview.type === 'h') {
+        const x = (BOARD_PAD + gc * CELL_STEP).toFixed(1);
+        const y = (GAP_OFFSET + gr * CELL_STEP).toFixed(1);
+        parts.push(`<rect x="${x}" y="${y}" width="${WALL_LEN}" height="${WALL_THICK}" rx="2" fill="${fillCol}" stroke="${strokeCol}" stroke-width="3" stroke-dasharray="9 6"/>`);
+      } else {
+        const x = (GAP_OFFSET + gc * CELL_STEP).toFixed(1);
+        const y = (BOARD_PAD + gr * CELL_STEP).toFixed(1);
+        parts.push(`<rect x="${x}" y="${y}" width="${WALL_THICK}" height="${WALL_LEN}" rx="2" fill="${fillCol}" stroke="${strokeCol}" stroke-width="3" stroke-dasharray="9 6"/>`);
       }
-      return;
     }
 
-    // 벽 설치 실행
-    if (type === 'h') hWalls.add(`${row},${col}`);
-    else vWalls.add(`${row},${col}`);
+    // 4. 이동 가능한 칸 점 표시
+    validMoves.forEach((m) => {
+      const { vr, vc } = _toVisualCell(m.row, m.col);
+      const cx = (BOARD_PAD + vc * CELL_STEP + CELL_SIZE * 0.5).toFixed(1);
+      const cy = (BOARD_PAD + vr * CELL_STEP + CELL_SIZE * 0.5).toFixed(1);
+      parts.push(`<circle cx="${cx}" cy="${cy}" r="11" fill="rgba(22, 24, 27, 0.34)" stroke="rgba(251, 246, 234, 0.72)" stroke-width="2"/>`);
+    });
 
-    wallsLeft[activePlayer]--;
-    hoveredWall = null;
+    // 5. 두 말 렌더링 (Player 0 = 검은 말 #16181b, Player 1 = 흰 말 #fbf6ea)
+    [1, 0].forEach((pIdx) => {
+      const pos = pawns[pIdx];
+      const { vr, vc } = _toVisualCell(pos.row, pos.col);
+      const cx = BOARD_PAD + vc * CELL_STEP + CELL_SIZE * 0.5;
+      const cy = BOARD_PAD + vr * CELL_STEP + CELL_SIZE * 0.5;
+      const isTurn = !gameOver && currentTurn === pIdx;
 
-    if (typeof Sound !== 'undefined') {
-      if (typeof Sound.play === 'function') Sound.play('alk.wall');
-      else Sound.playApplePop();
-    }
+      parts.push(`<circle cx="${(cx + 1).toFixed(1)}" cy="${(cy + 4).toFixed(1)}" r="25" fill="#1d1005" opacity=".35"/>`);
+      if (pIdx === 0) {
+        parts.push(`<circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="25" fill="#16181b" stroke="${isTurn ? '#fbf6ea' : '#16181b'}" stroke-width="${isTurn ? '3' : '2'}"/>`);
+      } else {
+        parts.push(`<circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="25" fill="#fbf6ea" stroke="${isTurn ? '#16181b' : '#8a6a40'}" stroke-width="${isTurn ? '3' : '2'}"/>`);
+      }
+    });
 
-    if (!isDev) {
-      P2P.send({
-        type: 'quoridor_move',
-        action: 'wall',
-        playerIdx: activePlayer,
-        wallType: type,
-        row: row,
-        col: col
-      });
-    }
-
-    _setMode('move');
-    _nextTurn();
+    _svgEl.innerHTML = parts.join('');
   }
 
-  /* ── 룰 검증: 벽 설치 가능 여부 & BFS 경로 차단 검사 ── */
+  /* ═══════════════════════════════════════════════════════════════
+     룰 검증: 벽 설치 & BFS 경로 존재 검사 & 점프 이동
+     ═══════════════════════════════════════════════════════════════ */
   function _isValidWallPlacement(r, c, type) {
     if (r < 0 || r >= BOARD_SIZE - 1 || c < 0 || c >= BOARD_SIZE - 1) return false;
 
-    // 1. 이미 같은 자리에 벽이 있는지
     if (type === 'h') {
       if (hWalls.has(`${r},${c}`)) return false;
       if (hWalls.has(`${r},${c - 1}`)) return false;
       if (hWalls.has(`${r},${c + 1}`)) return false;
-      if (vWalls.has(`${r},${c}`)) return false; // 정중앙 십자 교차 금지
+      if (vWalls.has(`${r},${c}`)) return false;
     } else {
       if (vWalls.has(`${r},${c}`)) return false;
       if (vWalls.has(`${r - 1},${c}`)) return false;
       if (vWalls.has(`${r + 1},${c}`)) return false;
-      if (hWalls.has(`${r},${c}`)) return false; // 정중앙 십자 교차 금지
+      if (hWalls.has(`${r},${c}`)) return false;
     }
 
-    // 2. 가상으로 벽을 넣고 BFS로 양쪽 플레이어 모두 목표 도달 경로가 있는지 검증
     if (type === 'h') hWalls.add(`${r},${c}`);
     else vWalls.add(`${r},${c}`);
 
     const p0CanReach = _hasPathToGoal(0);
     const p1CanReach = _hasPathToGoal(1);
 
-    // 가상 벽 원복
     if (type === 'h') hWalls.delete(`${r},${c}`);
     else vWalls.delete(`${r},${c}`);
 
     return p0CanReach && p1CanReach;
   }
 
-  // BFS 최단 경로 존재 검사
   function _hasPathToGoal(playerIdx) {
     const start = pawns[playerIdx];
     const targetRow = (playerIdx === 0) ? 0 : 8;
@@ -506,10 +566,10 @@ const QuoridorGame = (() => {
   function _getAccessibleNeighbors(r, c) {
     const list = [];
     const dirs = [
-      { dr: -1, dc: 0 }, // 상
-      { dr: 1, dc: 0 },  // 하
-      { dr: 0, dc: -1 }, // 좌
-      { dr: 0, dc: 1 }   // 우
+      { dr: -1, dc: 0 },
+      { dr: 1, dc: 0 },
+      { dr: 0, dc: -1 },
+      { dr: 0, dc: 1 }
     ];
 
     for (const d of dirs) {
@@ -524,19 +584,14 @@ const QuoridorGame = (() => {
     return list;
   }
 
-  // 두 칸 사이에 벽이 가로막고 있는지 검사
   function _isBlockedByWall(r1, c1, r2, c2) {
     if (r1 === r2) {
-      // 좌우 이동 (c1 -> c2)
       const minC = Math.min(c1, c2);
-      // minC 열 오른쪽에 세로벽이 있는지 검사 (r1 또는 r1-1 행)
       if (vWalls.has(`${r1},${minC}`) || vWalls.has(`${r1 - 1},${minC}`)) {
         return true;
       }
     } else if (c1 === c2) {
-      // 상하 이동 (r1 -> r2)
       const minR = Math.min(r1, r2);
-      // minR 행 아래쪽에 가로벽이 있는지 검사 (c1 또는 c1-1 열)
       if (hWalls.has(`${minR},${c1}`) || hWalls.has(`${minR},${c1 - 1}`)) {
         return true;
       }
@@ -544,17 +599,16 @@ const QuoridorGame = (() => {
     return false;
   }
 
-  /* ── 폰의 합법적 이동 가능 칸 계산 (점프 & 대각선 룰 포함) ── */
   function _getValidMoves(playerIdx) {
     const me = pawns[playerIdx];
     const opp = pawns[1 - playerIdx];
     const moves = [];
 
     const dirs = [
-      { dr: -1, dc: 0 }, // 상
-      { dr: 1, dc: 0 },  // 하
-      { dr: 0, dc: -1 }, // 좌
-      { dr: 0, dc: 1 }   // 우
+      { dr: -1, dc: 0 },
+      { dr: 1, dc: 0 },
+      { dr: 0, dc: -1 },
+      { dr: 0, dc: 1 }
     ];
 
     for (const d of dirs) {
@@ -564,7 +618,6 @@ const QuoridorGame = (() => {
       if (nr < 0 || nr >= BOARD_SIZE || nc < 0 || nc >= BOARD_SIZE) continue;
       if (_isBlockedByWall(me.row, me.col, nr, nc)) continue;
 
-      // 이동할 칸에 상대방 말이 있는 경우 (점프 룰)
       if (nr === opp.row && nc === opp.col) {
         const jumpR = nr + d.dr;
         const jumpC = nc + d.dc;
@@ -576,13 +629,11 @@ const QuoridorGame = (() => {
         );
 
         if (canJumpStraight) {
-          // 1. 일직선 2칸 점프
           moves.push({ row: jumpR, col: jumpC });
         } else {
-          // 2. 뒤에 벽이 있거나 보드 밖이면 대각선 점프 2방향 허용
           const sideDirs = (d.dr !== 0)
-            ? [{ dr: 0, dc: -1 }, { dr: 0, dc: 1 }] // 상하 이동 중이면 좌우로 대각 점프
-            : [{ dr: -1, dc: 0 }, { dr: 1, dc: 0 }]; // 좌우 이동 중이면 상하로 대각 점프
+            ? [{ dr: 0, dc: -1 }, { dr: 0, dc: 1 }]
+            : [{ dr: -1, dc: 0 }, { dr: 1, dc: 0 }];
 
           for (const sd of sideDirs) {
             const diagR = opp.row + sd.dr;
@@ -597,7 +648,6 @@ const QuoridorGame = (() => {
           }
         }
       } else {
-        // 일반 1칸 이동
         moves.push({ row: nr, col: nc });
       }
     }
@@ -607,13 +657,15 @@ const QuoridorGame = (() => {
 
   function _nextTurn() {
     currentTurn = 1 - currentTurn;
+    moveCount++;
+    pendingWall = null;
+    hoveredWall = null;
     _renderBoard();
     _updateUI();
   }
 
   function _checkWinCondition() {
     if (gameOver) return;
-
     if (pawns[0].row === 0) {
       _endGame(0);
     } else if (pawns[1].row === 8) {
@@ -624,28 +676,33 @@ const QuoridorGame = (() => {
   function _endGame(winnerIdx, reason) {
     if (gameOver) return;
     gameOver = true;
-    const iWon = (winnerIdx === myPlayerIdx);
+    pendingWall = null;
+    hoveredWall = null;
+    const iWon = !amISpectator && (winnerIdx === myPlayerIdx);
+
+    _renderBoard();
+    _updateUI();
 
     if (typeof Sound !== 'undefined') {
-      if (iWon) Sound.playWin();
-      else Sound.playLose();
+      if (iWon && Sound.playWin) Sound.playWin();
+      else if (Sound.playLose) Sound.playLose();
     }
 
     if (_finishTimer) clearTimeout(_finishTimer);
     _finishTimer = setTimeout(() => {
       _finishTimer = null;
-      _onResult && _onResult(iWon, reason || null);
+      if (_onResult) _onResult(iWon, reason || null);
     }, 600);
   }
 
   function removePlayer(playerId) {
     if (gameOver) return;
     const players = (_context && _context.players) || [];
-    const pIdx = players.findIndex(p => String(p.id) === String(playerId));
+    const pIdx = players.findIndex((p) => String(p.id) === String(playerId));
     if (pIdx !== 0 && pIdx !== 1) return;
     const winnerIdx = 1 - pIdx;
     const remainingPlayer = players[winnerIdx];
-    const iWon = (winnerIdx === myPlayerIdx);
+    const iWon = !amISpectator && (winnerIdx === myPlayerIdx);
     const reason = iWon
       ? '상대방이 나가서 승리했어요!'
       : `${remainingPlayer ? remainingPlayer.name : '상대방'} 승리! (상대방 퇴장)`;
@@ -654,45 +711,126 @@ const QuoridorGame = (() => {
 
   function _resign(isLocal) {
     if (isLocal) {
-      const isDev = !!(_context && _context.isDevMode);
+      const isDev = _isDevMode();
       const resignerIdx = isDev ? currentTurn : myPlayerIdx;
-      if (!isDev) P2P.send({ type: 'quoridor_resign', resignerIdx });
+      if (!isDev && typeof P2P !== 'undefined') {
+        P2P.send({ type: 'quoridor_resign', resignerIdx });
+      }
       const winnerIdx = 1 - resignerIdx;
-      const iWon = (winnerIdx === myPlayerIdx);
+      const iWon = !amISpectator && (winnerIdx === myPlayerIdx);
       _endGame(winnerIdx, iWon ? '상대방이 기권하여 승리했습니다!' : '기권하여 패배했습니다.');
     }
   }
 
-  function _isMyTurn() {
-    if (_context && _context.isDevMode) return true;
-    if (myPlayerIdx < 0 || (_context && _context.isSpectator)) return false;
-    return currentTurn === myPlayerIdx;
-  }
-
+  /* ═══════════════════════════════════════════════════════════════
+     UI 갱신 (사람 줄 · 진행 수 · 행동 막대)
+     ═══════════════════════════════════════════════════════════════ */
   function _updateUI() {
-    const label = document.getElementById('qd-turn-label');
-    const text = document.getElementById('qd-turn-text');
-    const myWallCount = document.getElementById('qd-my-walls-count');
-
-    const isDev = !!(_context && _context.isDevMode);
-    const activePlayer = isDev ? currentTurn : myPlayerIdx;
-    const isMySideTurn = (myPlayerIdx >= 0 && currentTurn === myPlayerIdx);
-    const players = (_context && _context.players) || [];
-    const turnName = (players[currentTurn] && players[currentTurn].name) || (currentTurn === 0 ? '파랑' : '빨강');
-    const sideLabel = (currentTurn === 0) ? '파랑' : '빨강';
+    const metaEl = document.getElementById('qd-move-meta');
+    if (metaEl) metaEl.textContent = `${moveCount}번째 수`;
 
     if (window.App && typeof window.App.updateInGameTurn === 'function') {
       window.App.updateInGameTurn(currentTurn);
     }
 
-    if (label) label.className = 'turn-label ' + ((isDev || isMySideTurn) ? 'my-turn' : 'opp-turn');
-    if (text) {
-      text.textContent = isDev
-        ? `${isMySideTurn ? '내' : turnName} 턴 (${sideLabel})`
-        : (myPlayerIdx < 0 ? `${turnName} 턴` : (isMySideTurn ? '내 턴' : '상대 턴'));
+    const opSlot = document.getElementById('qd-op-slot');
+    const meSlot = document.getElementById('qd-me-slot');
+    const bottomIdx = myPlayerIdx === 1 ? 1 : 0;
+    const topIdx = 1 - bottomIdx;
+    const mePlayer = _getPlayer(bottomIdx);
+    const opPlayer = _getPlayer(topIdx);
+
+    if (window.GachiStage) {
+      if (opSlot) {
+        opSlot.innerHTML = window.GachiStage.renderPlayerStrip({
+          player: opPlayer,
+          subText: `${topIdx === 0 ? '검은 말' : '흰 말'}, 남은 벽`,
+          bigHtml: `${wallsLeft[topIdx]}`,
+          isTurn: !gameOver && currentTurn === topIdx
+        });
+      }
+      if (meSlot) {
+        meSlot.innerHTML = window.GachiStage.renderPlayerStrip({
+          player: mePlayer,
+          nameOverride: amISpectator ? mePlayer.name : '나',
+          subText: `${bottomIdx === 0 ? '검은 말' : '흰 말'}, 남은 벽`,
+          bigHtml: `${wallsLeft[bottomIdx]}`,
+          isTurn: !gameOver && currentTurn === bottomIdx
+        });
+      }
     }
 
-    if (myWallCount) myWallCount.textContent = activePlayer >= 0 ? wallsLeft[activePlayer] : '-';
+    const titleEl = document.getElementById('qd-prompt-title');
+    const subEl = document.getElementById('qd-prompt-sub');
+    const btnsEl = document.getElementById('qd-action-btns');
+    if (!titleEl || !subEl || !btnsEl) return;
+
+    const isMyTurn = _isMyTurn();
+    const active = _activePlayerIdx();
+    const turnPlayer = _getPlayer(currentTurn);
+    const turnName = (turnPlayer && turnPlayer.name) || (currentTurn === 0 ? '검은 말' : '흰 말');
+
+    if (gameOver) {
+      titleEl.textContent = '대국이 끝났어요';
+      subEl.textContent = '잠시 후 결과 화면으로 넘어갑니다.';
+      btnsEl.innerHTML = '';
+      return;
+    }
+
+    if (amISpectator) {
+      titleEl.textContent = `${turnName} 차례예요`;
+      subEl.textContent = '관전 중입니다.';
+      btnsEl.innerHTML = '';
+      return;
+    }
+
+    if (isMyTurn && pendingWall) {
+      const canPlace = _isValidWallPlacement(pendingWall.row, pendingWall.col, pendingWall.type);
+      titleEl.textContent = canPlace ? '여기에 벽을 세울까요?' : '이 자리엔 벽을 세울 수 없어요';
+      subEl.textContent = canPlace
+        ? '맨 윗줄에 먼저 닿으면 이겨요. 칸을 누르면 말이 움직여요.'
+        : '돌리거나 다른 틈을 눌러 위치를 바꿔 보세요.';
+      btnsEl.innerHTML = `
+        <button type="button" class="go" id="btn-qd-place"${canPlace ? '' : ' disabled'}>벽 세우기</button>
+        <button type="button" class="al" id="btn-qd-rotate">돌리기</button>
+        <button type="button" class="tx" id="btn-qd-resign">기권</button>
+      `;
+    } else if (isMyTurn) {
+      const hasWalls = active >= 0 && wallsLeft[active] > 0;
+      titleEl.textContent = hasWalls ? '말을 옮기거나 벽을 세우세요' : '말을 옮기세요';
+      subEl.textContent = hasWalls
+        ? '맨 윗줄에 먼저 닿으면 이겨요. 칸을 누르면 이동, 틈을 누르면 벽이 미리 보여요.'
+        : '남은 벽이 없어요. 이동 표시가 있는 칸을 눌러 말을 옮기세요.';
+      btnsEl.innerHTML = '<button type="button" class="tx" id="btn-qd-resign">기권</button>';
+    } else {
+      titleEl.textContent = `${turnName} 차례예요`;
+      subEl.textContent = '상대가 말을 옮기거나 벽을 세우고 있어요.';
+      btnsEl.innerHTML = '<button type="button" class="tx" id="btn-qd-resign">기권</button>';
+    }
+
+    const placeBtn = document.getElementById('btn-qd-place');
+    if (placeBtn) placeBtn.addEventListener('click', _confirmPendingWall);
+
+    const rotateBtn = document.getElementById('btn-qd-rotate');
+    if (rotateBtn) rotateBtn.addEventListener('click', _rotatePendingWall);
+
+    const resignBtn = document.getElementById('btn-qd-resign');
+    if (resignBtn) {
+      resignBtn.addEventListener('click', async () => {
+        if (gameOver) return;
+        const ok = window.showConfirmDialog ? await window.showConfirmDialog({
+          title: '기권 확인',
+          message: '정말로 기권할까요? 즉시 패배 처리됩니다.',
+          confirmText: '기권',
+          cancelText: '취소',
+          icon: 'fa-regular fa-flag',
+          isDanger: true
+        }) : confirm('정말로 기권할까요?');
+        if (ok) {
+          _resign(true);
+        }
+      });
+    }
   }
 
   function _showNotice(msg, isError = false) {
@@ -701,6 +839,9 @@ const QuoridorGame = (() => {
     }
   }
 
+  /* ═══════════════════════════════════════════════════════════════
+     P2P 동기화
+     ═══════════════════════════════════════════════════════════════ */
   function _onMessage(data, senderId) {
     if (!data || typeof data !== 'object') return;
     if (gameOver && data.type !== 'quoridor_rematch') return;
@@ -708,7 +849,7 @@ const QuoridorGame = (() => {
     const isHost = typeof P2P !== 'undefined' && typeof P2P.isHost === 'function' && P2P.isHost();
     const players = (_context && _context.players) || [];
     const senderSeatIdx = (isHost && senderId && senderId !== 'host')
-      ? players.findIndex(p => String(p.id) === String(senderId))
+      ? players.findIndex((p) => String(p.id) === String(senderId))
       : -1;
 
     if (data.type === 'quoridor_move') {
@@ -719,7 +860,7 @@ const QuoridorGame = (() => {
         ? senderSeatIdx
         : ((typeof data.playerIdx === 'number') ? data.playerIdx : (1 - myPlayerIdx));
       if (playerIdx !== 0 && playerIdx !== 1) return;
-      if (playerIdx === myPlayerIdx) return; // 본인의 패킷 에코 방지
+      if (playerIdx === myPlayerIdx) return;
 
       const row = Number(data.row);
       const col = Number(data.col);
@@ -728,15 +869,14 @@ const QuoridorGame = (() => {
       if (data.action === 'pawn') {
         pawns[playerIdx] = { row, col };
         if (typeof Sound !== 'undefined') {
-      if (typeof Sound.play === 'function') Sound.play('alk.pawn');
-      else Sound.playStone();
-    }
+          if (typeof Sound.play === 'function') Sound.play('alk.pawn');
+          else if (Sound.playStone) Sound.playStone();
+        }
         _checkWinCondition();
         if (!gameOver) {
           currentTurn = 1 - playerIdx;
-          _renderBoard();
-          _updateUI();
-        } else {
+          moveCount++;
+          pendingWall = null;
           _renderBoard();
           _updateUI();
         }
@@ -751,17 +891,19 @@ const QuoridorGame = (() => {
         }
         wallsLeft[playerIdx]--;
         if (typeof Sound !== 'undefined') {
-      if (typeof Sound.play === 'function') Sound.play('alk.wall');
-      else Sound.playApplePop();
-    }
+          if (typeof Sound.play === 'function') Sound.play('alk.wall');
+          else if (Sound.playApplePop) Sound.playApplePop();
+        }
         currentTurn = 1 - playerIdx;
+        moveCount++;
+        pendingWall = null;
         _renderBoard();
         _updateUI();
       } else {
         return;
       }
 
-      if (isHost && senderId && senderId !== 'host') {
+      if (isHost && senderId && senderId !== 'host' && typeof P2P !== 'undefined') {
         P2P.send({ ...data, playerIdx }, null, senderId);
       }
     } else if (data.type === 'quoridor_snapshot') {
@@ -770,17 +912,19 @@ const QuoridorGame = (() => {
       hWalls = new Set(data.hWalls || []);
       vWalls = new Set(data.vWalls || []);
       currentTurn = (typeof data.currentTurn === 'number') ? data.currentTurn : currentTurn;
+      if (typeof data.moveCount === 'number' && data.moveCount >= 1) moveCount = data.moveCount;
       gameOver = !!data.gameOver;
+      pendingWall = null;
       _renderBoard();
       _updateUI();
     } else if (data.type === 'quoridor_resign') {
-      if (isHost && senderId && senderId !== 'host') {
-        if (senderSeatIdx !== 0 && senderSeatIdx !== 1) return; // 관전자 기권 차단
+      if (isHost && senderId && senderId !== 'host' && typeof P2P !== 'undefined') {
+        if (senderSeatIdx !== 0 && senderSeatIdx !== 1) return;
         P2P.send(data, null, senderId);
       }
-      _endGame(myPlayerIdx, '상대방이 기권하여 승리했습니다!');
+      _endGame(myPlayerIdx >= 0 ? myPlayerIdx : 0, '상대방이 기권하여 승리했습니다!');
     } else if (data.type === 'quoridor_rematch') {
-      if (isHost && senderId && senderId !== 'host') {
+      if (isHost && senderId && senderId !== 'host' && typeof P2P !== 'undefined') {
         if (senderSeatIdx !== 0 && senderSeatIdx !== 1) return;
         P2P.send(data, null, senderId);
       }
@@ -797,13 +941,16 @@ const QuoridorGame = (() => {
         hWalls: Array.from(hWalls),
         vWalls: Array.from(vWalls),
         currentTurn: currentTurn,
+        moveCount: moveCount,
         gameOver: gameOver
       }, targetPeerId);
     }
   }
 
   function rematch() {
-    P2P.send({ type: 'quoridor_rematch' });
+    if (typeof P2P !== 'undefined') {
+      P2P.send({ type: 'quoridor_rematch' });
+    }
     _doRematch();
   }
 
@@ -817,7 +964,16 @@ const QuoridorGame = (() => {
       clearTimeout(_finishTimer);
       _finishTimer = null;
     }
-    P2P.offMessage(_onMessage);
+    if (_svgEl) {
+      _svgEl.removeEventListener('click', _onSvgClick);
+      _svgEl.removeEventListener('pointermove', _onSvgPointerMove);
+      _svgEl.removeEventListener('pointerleave', _onSvgPointerLeave);
+      _svgEl = null;
+    }
+    _rootEl = null;
+    if (typeof P2P !== 'undefined') {
+      P2P.offMessage(_onMessage);
+    }
     gameOver = true;
   }
 
@@ -826,6 +982,19 @@ const QuoridorGame = (() => {
     destroy,
     rematch,
     sendSnapshotTo,
-    removePlayer
+    removePlayer,
+    _debug: {
+      getState: () => ({ pawns, wallsLeft, hWalls: Array.from(hWalls), vWalls: Array.from(vWalls), currentTurn, moveCount, pendingWall, gameOver }),
+      setPendingWall: (row, col, type) => {
+        pendingWall = { row, col, type };
+        _renderBoard();
+        _updateUI();
+      },
+      placeWallDirect: (row, col, type) => {
+        if (type === 'h') hWalls.add(`${row},${col}`);
+        else vWalls.add(`${row},${col}`);
+        _renderBoard();
+      }
+    }
   };
 })();

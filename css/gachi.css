@@ -33,7 +33,7 @@
   padding: 0;
   margin: 0;
   overflow: hidden;
-  background: transparent;
+  background: var(--g-bg);
 }
 #screen-game.is-gachi-stage[data-gachi-game="chess"] {
   --g-bg: #d5d9dc;
@@ -43,6 +43,19 @@
 }
 #screen-game.is-gachi-stage[data-gachi-game="janggi"] {
   --g-bg: #ece7db;
+}
+#screen-game.is-gachi-stage[data-gachi-game="alkkagi"] {
+  --g-bg: #dfe5e6;
+}
+#screen-game.is-gachi-stage[data-gachi-game="quoridor"] {
+  --g-bg: #dcd7cd;
+}
+#screen-game.is-gachi-stage[data-gachi-game="yutnori"] {
+  --g-bg: #1f3350;
+  --g-fg: #f4f4f2;
+  --g-mute: #b4b8bd;
+  --g-line: rgba(244, 244, 242, 0.18);
+  --g-soft: rgba(244, 244, 242, 0.11);
 }
 #screen-game.is-gachi-stage[data-gachi-game="seotda"] {
   --g-bg: #d9c9a3;
@@ -337,6 +350,8 @@
 .g.dark {
   --fg: #f4f4f2;
   --mute: #b4b8bd;
+  --line: rgba(244, 244, 242, 0.18);
+  --soft: rgba(244, 244, 242, 0.11);
   --hint: #fff;
 }
 .g * {
