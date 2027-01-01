@@ -57,6 +57,27 @@
   --g-line: rgba(244, 244, 242, 0.18);
   --g-soft: rgba(244, 244, 242, 0.11);
 }
+#screen-game.is-gachi-stage[data-gachi-game="blackjack"] {
+  --g-bg: #2a3547;
+  --g-fg: #f4f4f2;
+  --g-mute: #b4b8bd;
+  --g-line: rgba(244, 244, 242, 0.18);
+  --g-soft: rgba(244, 244, 242, 0.11);
+}
+#screen-game.is-gachi-stage[data-gachi-game="colorone"] {
+  --g-bg: #202226;
+  --g-fg: #f4f4f2;
+  --g-mute: #b4b8bd;
+  --g-line: rgba(244, 244, 242, 0.18);
+  --g-soft: rgba(244, 244, 242, 0.11);
+}
+#screen-game.is-gachi-stage[data-gachi-game="tilerummy"] {
+  --g-bg: #b4c0c6;
+  --g-fg: #16181b;
+  --g-mute: #3e494f;
+  --g-line: rgba(22, 24, 27, 0.16);
+  --g-soft: rgba(22, 24, 27, 0.09);
+}
 #screen-game.is-gachi-stage[data-gachi-game="seotda"] {
   --g-bg: #d9c9a3;
   --g-mute: #5a4c2c;

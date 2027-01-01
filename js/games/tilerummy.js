@@ -121,10 +121,8 @@ const TileRummyGame = (() => {
     return MIN_RACK_COLS;
   }
 
-  function _toggleHostMobileLayoutClass(active) {
-    if (typeof document === 'undefined') return;
-    const layout = document.querySelector('.game-main-layout');
-    if (layout) layout.classList.toggle('tilerummy-layout-mode', !!active);
+  function _toggleHostMobileLayoutClass() {
+    // GachiStage(.is-gachi-stage)가 PC·모바일 레이아웃을 통합 관리
   }
 
   /* ═══════════════════════════════════════════════════════════════════
@@ -2643,121 +2641,77 @@ const TileRummyGame = (() => {
     if (!_container) return;
 
     _container.innerHTML = `
-      <div class="tilerummy-wrap">
-        <!-- 상단 통일 HUD 바 -->
-        <div class="tilerummy-hud-bar game-hud-bar has-top-timer" id="tr-hud-bar">
-          <div class="game-top-timer-track" aria-hidden="true">
-            <div class="game-top-timer-fill" id="tr-timer-fill"></div>
-          </div>
-          <div class="turn-indicator" id="tr-turn-indicator">
-            <span class="turn-label" id="tr-turn-label">
-              <i class="fa-solid fa-layer-group"></i>
-              <span id="tr-turn-text">준비 중...</span>
-            </span>
-          </div>
-          <div class="game-hud-group">
-            <span class="game-hud-pill is-neutral" id="tr-deck-pill">타일 0</span>
-            <button type="button" class="btn-hud-action" id="btn-tr-rules">
-              <i class="fa-solid fa-book-open"></i> <span>규칙</span>
-            </button>
-          </div>
-        </div>
-
-        <!-- 메인 게임판 (제목·문구 배너 없이 큼지막한 2D 테이블 + 2열 랙) -->
-        <div class="tilerummy-board card">
-          <div class="tr-players-bar" id="tr-players-bar"></div>
-
-          <!-- 큼지막한 2D 그리드 테이블 -->
-          <div class="tr-table-zone" id="tr-table-zone">
-            <button type="button" class="tr-zoom-pill hidden" id="tr-zoom-pill" title="원래 크기로 되돌리기">
-              <i class="fa-solid fa-magnifying-glass-minus"></i>
-              <span id="tr-zoom-text">1.0×</span>
-            </button>
-            <div class="tr-table-scroll" id="tr-table-scroll">
-              <div class="tr-table-grid" id="tr-table-grid"></div>
-            </div>
-          </div>
-
-          <!-- 게임 종료 시에만 표시되는 컴팩트 점수 바 -->
-          <div class="tr-gameover-bar hidden" id="tr-gameover-bar"></div>
-
-          <!-- 2열 개인 타일 랙 & 컴팩트 컨트롤 바 -->
-          <div class="tr-my-rack-card" id="tr-my-rack-card">
-            <div class="tr-rack-toolbar" id="tr-rack-toolbar">
-              <div class="tr-rack-tools-left">
-                ${_isDevMode ? '<span class="tr-dev-owner" id="tr-dev-owner"></span>' : ''}
-                <button type="button" class="tr-sort-btn active" id="btn-tr-sort-color" title="색상·연속별 2열 정렬">123</button>
-                <button type="button" class="tr-sort-btn" id="btn-tr-sort-num" title="숫자별 2열 정렬">777</button>
+      <div class="g T tilerummy" id="tilerummy-stage">
+        <div class="in">
+          <header class="hd">
+            <h1>타일 러미<span id="tr-deck-meta">남은 타일 0개</span></h1>
+            <button type="button" data-gachi-act="rules">규칙</button>
+            <button type="button" class="m" data-gachi-act="chat">채팅</button>
+            <button type="button" data-gachi-act="exit">나가기</button>
+          </header>
+          <div class="op" id="tr-op-slot"></div>
+          <main class="md">
+            <div class="tr-table-zone" id="tr-table-zone">
+              <button type="button" class="tr-zoom-pill hidden" id="tr-zoom-pill" title="원래 크기로 되돌리기">
+                <span id="tr-zoom-text">1.0×</span>
+              </button>
+              <div class="tr-table-scroll" id="tr-table-scroll">
+                <div class="tr-table-grid" id="tr-table-grid"></div>
               </div>
-              <div class="tr-rack-tools-right" id="tr-action-row"></div>
             </div>
-            <div class="tr-rack-scroll" id="tr-rack-scroll">
-              <div class="tr-rack-grid" id="tr-rack-grid"></div>
-            </div>
-          </div>
-        </div>
-
-        <!-- 규칙 안내 모달 (버튼 클릭 시에만 표시) -->
-        <div class="tr-rules-modal hidden" id="tr-rules-modal">
-          <div class="tr-rules-content card">
-            <div class="tr-rules-header">
-              <span><i class="fa-solid fa-layer-group" style="color:var(--green);"></i> 타일 러미 규칙</span>
-              <button type="button" class="btn-icon sm" id="btn-close-tr-rules"><i class="fa-solid fa-xmark"></i></button>
-            </div>
-            <div class="tr-rules-body">
-              <p><strong>1. 세트 조합 (3장 이상)</strong>: <strong>그룹</strong>(같은 숫자·다른 색 3~4장) 또는 <strong>런</strong>(같은 색 연속 오름차순 3장 이상, 13→1 불가)으로 가로로 나란히 놓습니다.</p>
-              <p><strong>2. 최초 등록 (30점 이상)</strong>: 처음에는 내 타일만으로 합계 30점 이상을 새 세트로 등록해야 합니다. 등록 후에는 테이블의 모든 타일을 자유롭게 분할·재배치하고 와일드(★)를 교체해 재활용할 수 있습니다.</p>
-              <p><strong>3. 드래그 & 꾹 누르기</strong>: 타일을 끌어 원하는 칸에 놓을 수 있고, <strong>타일을 꾹 누르면(0.3초) 옆에 붙어 있는 묶음 전체가 한꺼번에 들립니다.</strong> (짧게 두 번 탭해도 묶음 선택 가능)</p>
-              <p><strong>4. 2열 랙 자유 정리</strong>: 상대 차례에도 내 2열 랙 안에서 타일을 자유롭게 옮기거나 <strong>123 / 777</strong>로 정렬할 수 있습니다.</p>
-              <p><strong>5. 승리 조건</strong>: 내 타일을 모두 털면 즉시 승리! 덱 소진 후 전원 패스 시 남은 점수(★=30점)가 가장 적은 사람이 이깁니다.</p>
+          </main>
+          <div class="hn">
+            <div class="rk">
+              <div class="tr-rack-scroll" id="tr-rack-scroll">
+                <div class="tr-rack-grid" id="tr-rack-grid"></div>
+              </div>
             </div>
           </div>
+          <div class="me" id="tr-me-slot"></div>
+          <footer class="ac">
+            <div class="tm"><i id="tr-timer-fill" style="width:100%"></i></div>
+            <div class="tt">
+              <h2 id="tr-prompt-title">타일을 놓아 보세요</h2>
+              <p id="tr-prompt-sub">같은 색 연속 3개 이상이나 같은 숫자 다른 색 3~4개를 만드세요.</p>
+            </div>
+            <div class="bt" id="tr-action-row"></div>
+          </footer>
         </div>
       </div>
     `;
 
-    const btnColor = document.getElementById('btn-tr-sort-color');
-    const btnNum = document.getElementById('btn-tr-sort-num');
-    if (btnColor) {
-      btnColor.addEventListener('click', () => {
-        _rackSortMode = 'color';
-        _arrangeRackSorted(_getGridTileIds(_rackGrid), 'color');
-        _tapSelected = null;
-        if (window.Sound && typeof Sound.playTileSort === 'function') Sound.playTileSort();
-        _updateSortButtons();
-        _renderAllBoards();
-      });
-    }
-    if (btnNum) {
-      btnNum.addEventListener('click', () => {
-        _rackSortMode = 'num';
-        _arrangeRackSorted(_getGridTileIds(_rackGrid), 'num');
-        _tapSelected = null;
-        if (window.Sound && typeof Sound.playTileSort === 'function') Sound.playTileSort();
-        _updateSortButtons();
-        _renderAllBoards();
-      });
-    }
-
-    const rulesBtn = document.getElementById('btn-tr-rules');
-    const rulesModal = document.getElementById('tr-rules-modal');
-    const closeRules = document.getElementById('btn-close-tr-rules');
-    if (rulesBtn && rulesModal) {
-      rulesBtn.addEventListener('click', () => {
-        if (window.Sound && typeof Sound.playPop === 'function') Sound.playPop();
-        rulesModal.classList.remove('hidden');
-      });
-      rulesModal.addEventListener('click', (e) => {
-        if (e.target === rulesModal) {
-          if (window.Sound && typeof Sound.playClick === 'function') Sound.playClick();
-          rulesModal.classList.add('hidden');
+    const rootEl = document.getElementById('tilerummy-stage');
+    if (window.GachiStage && rootEl) {
+      window.GachiStage.bindHeaderActions(rootEl, {
+        onRules: () => {
+          window.GachiStage.openRulesModal(rootEl, {
+            id: 'tilerummy-rules-modal',
+            title: '타일 러미 규칙',
+            sections: [
+              {
+                heading: '세트 조합 (3개 이상)',
+                lines: [
+                  '같은 숫자·다른 색 3~4개(그룹) 또는 같은 색 연속 오름차순 3개 이상(런, 13→1 불가)으로 가로로 나란히 놓습니다.',
+                  '빨강은 가로 막대, 파랑은 네모, 주황은 마름모, 검정은 동그라미 표시로 색을 함께 구분합니다.'
+                ]
+              },
+              {
+                heading: '처음 등록 (30점 이상)',
+                lines: [
+                  '처음에는 내 타일만으로 합계 30점 이상을 새 세트로 등록해야 합니다.',
+                  '등록한 뒤에는 보드 위 모든 타일을 자유롭게 분할·재배치하고 별(★) 타일을 교체해 다시 쓸 수 있습니다.'
+                ]
+              },
+              {
+                heading: '드래그 · 꾹 누르기 · 승리',
+                lines: [
+                  '타일을 끌어 원하는 칸에 놓거나, 0.3초 꾹 눌러 옆에 붙은 묶음 전체를 한꺼번에 들 수 있습니다.',
+                  '내 타일을 모두 내려놓으면 승리하며, 덱 소진 후 전원 패스 시 남은 점수가 가장 적은 사람이 이깁니다.'
+                ]
+              }
+            ]
+          });
         }
-      });
-    }
-    if (closeRules && rulesModal) {
-      closeRules.addEventListener('click', () => {
-        if (window.Sound && typeof Sound.playClick === 'function') Sound.playClick();
-        rulesModal.classList.add('hidden');
       });
     }
 
@@ -2775,7 +2729,7 @@ const TileRummyGame = (() => {
 
     if (typeof ResizeObserver !== 'undefined') {
       if (_resizeObserver) {
-        try { _resizeObserver.disconnect(); } catch (_) {}
+        _resizeObserver.disconnect();
       }
       _resizeObserver = new ResizeObserver(() => {
         if (_pointerState) return;
@@ -2798,10 +2752,10 @@ const TileRummyGame = (() => {
   }
 
   function _updateSortButtons() {
-    const btnColor = document.getElementById('btn-tr-sort-color');
-    const btnNum = document.getElementById('btn-tr-sort-num');
-    if (btnColor) btnColor.classList.toggle('active', _rackSortMode === 'color');
-    if (btnNum) btnNum.classList.toggle('active', _rackSortMode === 'num');
+    const btnSort = document.getElementById('btn-tr-sort');
+    if (btnSort) {
+      btnSort.textContent = _rackSortMode === 'color' ? '정리 123' : '정리 777';
+    }
   }
 
   function _renderTileInnerHtml(tid, isRack) {
@@ -2988,57 +2942,71 @@ const TileRummyGame = (() => {
   }
 
   function _renderPlayersBar() {
-    const bar = document.getElementById('tr-players-bar');
-    if (!bar) return;
+    if (!window.GachiStage) return;
+    const opSlot = document.getElementById('tr-op-slot');
+    const meSlot = document.getElementById('tr-me-slot');
+    if (!opSlot || !meSlot) return;
+
     const curPlayer = _state.players[_state.currentTurnIdx];
     const viewPlayer = _getMyPlayer();
+    const realMe = _state.players.find((p) => String(p.id) === _myId);
+    const isSpectator = !_isDevMode && (!!(_context && _context.isSpectator) || !realMe);
+    const meForSeat = viewPlayer || _state.players[0];
     const myTurn = _isMyTurn();
 
-    bar.innerHTML = _state.players.map(p => {
-      const isTurn = _state.phase === 'playing' && curPlayer && String(curPlayer.id) === String(p.id);
-      const isMe = viewPlayer && String(p.id) === String(viewPlayer.id);
-      const isWin = _state.winnerId && String(_state.winnerId) === String(p.id);
+    const getTileCount = (p, isMe) => {
       let tileCount = p.tiles.length;
       if (isMe && myTurn) {
         tileCount = _getGridTileIds(_rackGrid).length;
-      } else if (isTurn && _state.phase === 'playing') {
+      } else if (_state.phase === 'playing' && curPlayer && String(curPlayer.id) === String(p.id)) {
         const startSet = new Set(_getGridTileIds(_state.turnStartGrid));
-        const placedNow = _getGridTileIds(_state.tableGrid).filter(id => !startSet.has(id)).length;
+        const placedNow = _getGridTileIds(_state.tableGrid).filter((id) => !startSet.has(id)).length;
         tileCount = Math.max(0, p.tiles.length - placedNow);
       }
+      return tileCount;
+    };
 
-      const cardId = (p.profileCard && p.profileCard !== 'default' && /^[a-z0-9-]{1,32}$/.test(String(p.profileCard))) ? String(p.profileCard) : '';
-      const cardCls = cardId ? `pcard-theme-${cardId}` : '';
-      const frameRaw = String(p.avatarFrame || '').trim().replace(/_/g, '-');
-      const frameCls = (frameRaw && frameRaw !== 'default' && frameRaw !== 'frame-default' && /^[a-z0-9-]{1,32}$/.test(frameRaw))
-        ? (frameRaw.startsWith('frame-') ? frameRaw : `frame-${frameRaw}`) : '';
-      const safeBg = /^#[0-9a-fA-F]{3,8}$/.test(String(p.avatarColor || '').trim()) ? String(p.avatarColor).trim() : '#38a169';
-      const safeAvIcon = /^(?:ga-avatar ga-av-[a-z0-9-]{1,24}|fa-(?:solid|regular) fa-[a-z0-9-]{1,24})$/.test(String(p.avatarIcon || '').trim())
-        ? String(p.avatarIcon).trim() : 'ga-avatar ga-av-dog';
+    const oppPlayers = _state.players.filter((p) => !meForSeat || String(p.id) !== String(meForSeat.id));
+    opSlot.innerHTML = oppPlayers.map((p) => {
+      const isTurn = _state.phase === 'playing' && curPlayer && String(curPlayer.id) === String(p.id);
+      const isWin = _state.phase === 'gameover' && _state.winnerId && String(_state.winnerId) === String(p.id);
+      const tileCount = getTileCount(p, false);
+      let subText = p.hasMelded ? '등록함' : '아직 30점 전';
+      if (p.eliminated) subText = '나갔어요';
+      else if (isWin) subText = '이겼어요';
 
-      return `
-        <div class="tr-player-chip ${cardCls} ${isTurn ? 'is-turn' : ''} ${isMe ? 'is-me' : ''} ${p.eliminated ? 'is-out' : ''} ${isWin ? 'is-win' : ''}">
-          <span class="g-mini-opp-av ${cardCls} ${frameCls}" style="${cardCls ? '' : `background:${safeBg};`}"><i class="${safeAvIcon}" aria-hidden="true"></i></span>
-          <span class="tr-p-dot ${p.hasMelded ? 'is-on' : ''}" title="${p.hasMelded ? '등록 완료' : '미등록'}"></span>
-          <span class="tr-p-name">${_escapeHtml(p.name)}</span>
-          <span class="tr-p-count">${tileCount}</span>
-        </div>
-      `;
+      return window.GachiStage.renderPlayerStrip({
+        player: p,
+        subText,
+        bigHtml: `${tileCount}<small>개</small>`,
+        isTurn,
+        isOut: !!p.eliminated
+      });
     }).join('');
 
-    const goBar = document.getElementById('tr-gameover-bar');
-    if (goBar) {
-      if (_state.phase === 'gameover' && _state.finalScores) {
-        goBar.classList.remove('hidden');
-        goBar.innerHTML = _state.finalScores.map(r => `
-          <span class="tr-final-pill ${r.isWinner ? 'is-win' : ''}">
-            ${r.isWinner ? '<i class="fa-solid fa-trophy"></i> ' : ''}${_escapeHtml(r.name)} (${r.remainingCount}장 · ${r.score}점)
-          </span>
-        `).join('');
+    if (meForSeat) {
+      const isMeTurn = _state.phase === 'playing' && curPlayer && String(curPlayer.id) === String(meForSeat.id);
+      const myTileCount = getTileCount(meForSeat, true);
+      let meSub = '';
+      if (_state.phase === 'gameover') {
+        meSub = _state.winnerId && String(_state.winnerId) === String(meForSeat.id) ? '이겼어요' : '경기 종료';
+      } else if (isSpectator) {
+        meSub = '관전 중';
+      } else if (!meForSeat.hasMelded) {
+        const pts = myTurn ? _calcLiveInitialPoints() : 0;
+        meSub = pts > 0 ? `처음 등록 ${pts}/${INITIAL_MELD_MIN_POINTS}점` : '아직 30점 전';
       } else {
-        goBar.classList.add('hidden');
-        goBar.innerHTML = '';
+        meSub = '등록함';
       }
+
+      meSlot.innerHTML = window.GachiStage.renderPlayerStrip({
+        player: meForSeat,
+        nameOverride: isSpectator ? meForSeat.name : (_isDevMode ? meForSeat.name : '나'),
+        subText: meSub,
+        bigHtml: `${myTileCount}<small>개</small>`,
+        isTurn: isMeTurn,
+        isOut: !!meForSeat.eliminated
+      });
     }
   }
 
@@ -3334,9 +3302,12 @@ const TileRummyGame = (() => {
 
   function _renderActionControls() {
     const row = document.getElementById('tr-action-row');
+    const titleEl = document.getElementById('tr-prompt-title');
+    const subEl = document.getElementById('tr-prompt-sub');
     if (!row) return;
     const myTurn = _isMyTurn();
     const me = _getMyPlayer();
+    const curPlayer = _state.players[_state.currentTurnIdx];
 
     const commitCheck = myTurn
       ? _validateTurnCommit(
@@ -3349,43 +3320,84 @@ const TileRummyGame = (() => {
       : { ok: false };
 
     const hasUndo = myTurn && _undoStack.length > 0;
-    let meterHtml = '';
-    if (me && !me.hasMelded) {
-      const pts = myTurn ? _calcLiveInitialPoints() : 0;
-      meterHtml = `<span class="tr-score-meter ${pts >= INITIAL_MELD_MIN_POINTS ? 'is-ok' : ''} ${myTurn ? '' : 'is-dim'}" id="tr-score-meter">${pts}/${INITIAL_MELD_MIN_POINTS}</span>`;
+    const pts = (myTurn && me && !me.hasMelded) ? _calcLiveInitialPoints() : 0;
+
+    if (titleEl && subEl) {
+      if (_state.phase === 'gameover') {
+        const w = _state.players.find((p) => String(p.id) === String(_state.winnerId));
+        titleEl.textContent = w ? `${w.name} 승리!` : '경기가 끝났어요';
+        subEl.textContent = Array.isArray(_state.finalScores)
+          ? _state.finalScores.map((r) => `${r.name} ${r.remainingCount}개(${r.score}점)`).join(' · ')
+          : '잠시 후 결과 화면으로 넘어갑니다.';
+      } else if (!myTurn) {
+        titleEl.textContent = curPlayer ? `${curPlayer.name} 차례예요` : '차례를 기다리고 있어요';
+        subEl.textContent = '상대가 타일을 놓는 동안 내 랙을 미리 정리할 수 있어요.';
+      } else if (commitCheck.ok) {
+        titleEl.textContent = (me && !me.hasMelded)
+          ? `처음 등록 조건을 채웠어요 (${pts}점)`
+          : '타일을 놓았어요';
+        subEl.textContent = '더 놓아도 되고, 여기서 끝내도 돼요.';
+      } else if (hasUndo) {
+        if (me && !me.hasMelded) {
+          titleEl.textContent = `처음 등록은 ${INITIAL_MELD_MIN_POINTS}점 이상이어야 해요`;
+          subEl.innerHTML = `<span id="tr-score-meter">지금 놓은 점수 ${pts} / ${INITIAL_MELD_MIN_POINTS}점</span>`;
+        } else {
+          titleEl.textContent = '모든 줄을 3개 이상 세트로 맞춰 주세요';
+          subEl.textContent = '빨간 밑줄이 있는 타일을 정리하거나 되돌릴 수 있어요.';
+        }
+      } else {
+        titleEl.textContent = '내 차례예요';
+        subEl.innerHTML = (me && !me.hasMelded)
+          ? `<span id="tr-score-meter">같은 색 연속이나 같은 숫자로 ${INITIAL_MELD_MIN_POINTS}점 이상 등록해 보세요.</span>`
+          : '타일을 끌어 보드에 놓거나 타일 하나를 뽑으세요.';
+      }
     }
 
-    // 상대 턴에도 동일한 버튼 높이를 유지해 화면 길이가 출렁이지 않도록 고정
-    row.innerHTML = `
-      ${meterHtml}
-      <button type="button" class="tr-act-btn is-util" id="btn-tr-undo" ${hasUndo ? '' : 'disabled'} title="되돌리기">
-        <i class="fa-solid fa-rotate-left"></i>
-      </button>
-      <button type="button" class="tr-act-btn is-util" id="btn-tr-reset" ${hasUndo ? '' : 'disabled'} title="원복">
-        <i class="fa-solid fa-arrows-rotate"></i>
-      </button>
-      <button type="button" class="tr-act-btn is-draw" id="btn-tr-draw-pass" ${myTurn ? '' : 'disabled'}>
-        <i class="fa-solid fa-plus"></i> ${_state.deck.length > 0 ? '뽑기' : '패스'}
-      </button>
-      <button type="button" class="tr-act-btn is-commit" id="btn-tr-commit" ${(myTurn && commitCheck.ok) ? '' : 'disabled'}>
-        <i class="fa-solid fa-check"></i> 완료
-      </button>
-    `;
-
-    if (!myTurn) return;
+    const sortLabel = _rackSortMode === 'color' ? '정리 123' : '정리 777';
+    const parts = [];
+    if (_state.phase !== 'gameover') {
+      if (hasUndo && _undoStack.length >= 2) {
+        parts.push('<button type="button" class="tx" id="btn-tr-reset">원복</button>');
+      }
+      parts.push(`<button type="button" class="al" id="btn-tr-undo"${hasUndo ? '' : ' disabled'}>되돌리기</button>`);
+      parts.push(`<button type="button" class="al" id="btn-tr-sort">${sortLabel}</button>`);
+      if (myTurn) {
+        if (commitCheck.ok) {
+          parts.push(`<button type="button" class="go" id="btn-tr-commit"${_pendingActionLock ? ' disabled' : ''}>차례 마치기</button>`);
+        } else {
+          parts.push(`<button type="button" class="go" id="btn-tr-draw-pass"${_pendingActionLock ? ' disabled' : ''}>${_state.deck.length > 0 ? '타일 뽑기' : '패스'}</button>`);
+        }
+      } else {
+        parts.push('<button type="button" class="al" disabled>상대 차례</button>');
+      }
+    }
+    row.innerHTML = parts.join('');
 
     const bind = (id, fn) => {
       const el = document.getElementById(id);
       if (el) el.addEventListener('click', fn);
     };
+
+    bind('btn-tr-sort', () => {
+      _rackSortMode = _rackSortMode === 'color' ? 'num' : 'color';
+      _arrangeRackSorted(_getGridTileIds(_rackGrid), _rackSortMode);
+      _tapSelected = null;
+      if (window.Sound && typeof Sound.playTileSort === 'function') Sound.playTileSort();
+      _renderAllBoards();
+    });
+
+    if (!myTurn) return;
+
     bind('btn-tr-undo', _undoLastMove);
     bind('btn-tr-reset', _resetTurnBoard);
     bind('btn-tr-draw-pass', () => {
+      if (_pendingActionLock) return;
       _cleanupPointerDrag();
       _tapSelected = null;
       _dispatchAction({ action: 'draw_pass' });
     });
     bind('btn-tr-commit', () => {
+      if (_pendingActionLock) return;
       const recheck = _validateTurnCommit(
         _state.turnStartGrid,
         [..._turnStartHandSet],
@@ -3403,49 +3415,25 @@ const TileRummyGame = (() => {
   }
 
   function _updateTurnHud(remMsOverride) {
-    const turnLabel = document.getElementById('tr-turn-label');
-    const turnText = document.getElementById('tr-turn-text');
-    const deckPill = document.getElementById('tr-deck-pill');
+    const deckMeta = document.getElementById('tr-deck-meta');
     const timerFill = document.getElementById('tr-timer-fill');
 
-    const curPlayer = _state.players[_state.currentTurnIdx];
-    const isMine = curPlayer && (_isDevMode || String(curPlayer.id) === _myId);
-    const isActualMe = curPlayer && String(curPlayer.id) === _myId;
-
-    if (deckPill) {
-      deckPill.textContent = `타일 ${_state.deck.length}`;
+    if (deckMeta) {
+      deckMeta.textContent = `남은 타일 ${_state.deck.length}개`;
     }
 
-    if (!turnText) return;
+    if (!timerFill) return;
     if (_state.phase === 'gameover') {
-      if (turnLabel) turnLabel.className = 'turn-label';
-      if (timerFill) {
-        timerFill.style.width = '0%';
-        timerFill.className = 'game-top-timer-fill';
-      }
-      const w = _state.players.find(p => String(p.id) === String(_state.winnerId));
-      turnText.textContent = w ? `${w.name} 승리` : '종료';
+      timerFill.style.width = '0%';
       return;
     }
 
-    if (!curPlayer) return;
-    const isUrgent = _turnTimeLeft > 0 && _turnTimeLeft <= 10;
-    if (turnLabel) {
-      turnLabel.className = `turn-label ${isMine ? 'my-turn' : 'opp-turn'}${isUrgent ? ' is-time-urgent' : ''}`;
-    }
-    turnText.textContent = isActualMe
-      ? `내 턴 ${_turnTimeLeft}초`
-      : (_isDevMode ? `${curPlayer.name} 턴 ${_turnTimeLeft}초` : `${curPlayer.name} ${_turnTimeLeft}초`);
-
-    if (timerFill) {
-      const totalMs = TURN_SECONDS * 1000;
-      const remMs = (typeof remMsOverride === 'number')
-        ? remMsOverride
-        : (_turnDeadlineMs > 0 ? Math.max(0, _turnDeadlineMs - Date.now()) : _turnTimeLeft * 1000);
-      const pct = Math.max(0, Math.min(100, (remMs / totalMs) * 100));
-      timerFill.style.width = `${pct.toFixed(1)}%`;
-      timerFill.className = `game-top-timer-fill${isMine ? '' : ' is-opp'}${isUrgent ? ' is-urgent' : ''}`;
-    }
+    const totalMs = TURN_SECONDS * 1000;
+    const remMs = (typeof remMsOverride === 'number')
+      ? remMsOverride
+      : (_turnDeadlineMs > 0 ? Math.max(0, _turnDeadlineMs - Date.now()) : _turnTimeLeft * 1000);
+    const pct = Math.max(0, Math.min(100, (remMs / totalMs) * 100));
+    timerFill.style.width = `${pct.toFixed(1)}%`;
   }
 
   function _dispatchAction(payload) {
@@ -3612,7 +3600,40 @@ const TileRummyGame = (() => {
     init,
     destroy,
     sendSnapshotTo,
-    removePlayer
+    removePlayer,
+    _debug: {
+      getState: () => _state,
+      setDemoState: (patch) => {
+        clearInterval(_turnTimer);
+        clearTimeout(_botTimer);
+        if (patch && patch.tableGrid) {
+          _state.tableGrid = _cloneGrid(patch.tableGrid);
+          _state.turnStartGrid = _cloneGrid(patch.turnStartGrid || patch.tableGrid);
+          _turnStartGridIds = new Set(_getGridTileIds(_state.turnStartGrid));
+        }
+        if (patch) {
+          const rest = { ...patch };
+          delete rest.tableGrid;
+          delete rest.turnStartGrid;
+          delete rest.turnStartHand;
+          delete rest.draftMoves;
+          Object.assign(_state, rest);
+        }
+        const me = _getMyPlayer();
+        if (me) {
+          _turnStartHandSet = new Set(Array.isArray(patch && patch.turnStartHand) ? patch.turnStartHand : me.tiles);
+          _arrangeRackSorted(me.tiles, _rackSortMode);
+        }
+        if (patch && patch.draftMoves) {
+          _undoStack = [{ tableGrid: _cloneGrid(_state.turnStartGrid), rackGrid: _cloneGrid(_rackGrid) }];
+        } else {
+          _undoStack = [];
+        }
+        _turnTimeLeft = 34;
+        _turnDeadlineMs = Date.now() + 34000;
+        _renderAllBoards();
+      }
+    }
   };
 })();
 if (typeof window !== 'undefined') window.TileRummyGame = TileRummyGame;

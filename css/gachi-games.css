@@ -399,8 +399,548 @@
   font-size: 92px;
 }
 
-/* ── 좁은 PC (1024×768 등) 섯다 테이블 스케일 ── */
+/* ── 블랙잭 트럼프 카드 · 딜러/내 패 · 점수 설정 ── */
+.g.blackjack .bk {
+  background: #54708f;
+  box-shadow:
+    inset 0 0 0 5px #54708f,
+    inset 0 0 0 6px #c3d0dd,
+    0 2px 5px rgba(0, 0, 0, 0.24);
+}
+.g.blackjack .bk.s {
+  box-shadow:
+    inset 0 0 0 3px #54708f,
+    inset 0 0 0 4px #c3d0dd,
+    0 1px 3px rgba(0, 0, 0, 0.2);
+}
+.g .pc2 .r {
+  position: absolute;
+  left: 9%;
+  top: 6%;
+  font-weight: 700;
+  font-size: 34px;
+  line-height: 1;
+  letter-spacing: -0.05em;
+}
+.g .pc2.l .r {
+  font-size: 46px;
+}
+.g .pc2.s .r {
+  font-size: 19px;
+  left: 5px;
+  top: 5px;
+}
+.g .pc2 svg {
+  position: absolute;
+  right: 10%;
+  bottom: 8%;
+  width: 54%;
+}
+.g .pc2.s svg {
+  width: 50%;
+}
+.g .rd {
+  color: #c3281f;
+}
+.g .fan {
+  display: flex;
+}
+.g .fan .cd + .cd {
+  margin-left: -58px;
+}
+.g.blackjack .md {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 64px;
+  width: 100%;
+  padding: 0 12px;
+}
+.g.blackjack .md > div > p {
+  color: var(--mute);
+  margin-bottom: 10px;
+  font-size: 15px;
+}
+.g.blackjack .sumbox {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+}
+.g.blackjack .sumbox .num {
+  font-size: 112px;
+  color: var(--fg);
+}
+.g.blackjack .sumbox .bj-sum-sub {
+  font-size: 14px;
+  color: var(--mute);
+}
+.g.blackjack .op .hl .cd.s + .cd.s {
+  margin-left: 3px;
+}
+.g.blackjack .bj-bet-stage {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+  width: 100%;
+  max-width: 460px;
+  text-align: center;
+}
+.g.blackjack .bj-bet-stage .bj-bet-cap {
+  font-size: 15px;
+  color: var(--mute);
+}
+.g.blackjack .bj-bet-stage .num {
+  font-size: 96px;
+  color: var(--fg);
+}
+.g.blackjack .bj-bet-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.g.blackjack .bj-bet-row button {
+  height: 44px;
+  min-width: 64px;
+  padding: 0 14px;
+  border-radius: 4px;
+  background: var(--soft);
+  color: var(--fg);
+  font-size: 15px;
+  font-weight: 700;
+}
+.g.blackjack .bj-bet-row button:hover:not(:disabled) {
+  background: var(--line);
+}
+.g.blackjack .bj-bet-dev-bar {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+.g.blackjack .bj-bet-dev-bar button {
+  height: 40px;
+  padding: 0 12px;
+  border-radius: 4px;
+  background: var(--soft);
+  color: var(--fg);
+  font-size: 13px;
+  font-weight: 600;
+}
+.g.blackjack .bj-bet-dev-bar button.is-sel {
+  background: var(--fg);
+  color: var(--bg);
+}
+
+/* ── 컬러원 카드 더미 · 도형 카드 손패 · 와일드 색상 선택 ── */
+.g.colorone .bk {
+  background: #565a61;
+  box-shadow:
+    inset 0 0 0 5px #565a61,
+    inset 0 0 0 6px #b9bcc1,
+    0 2px 5px rgba(0, 0, 0, 0.24);
+}
+.g.colorone .bk.s {
+  box-shadow:
+    inset 0 0 0 3px #565a61,
+    inset 0 0 0 4px #b9bcc1,
+    0 1px 3px rgba(0, 0, 0, 0.22);
+}
+.g.colorone .op .hl .cd.s + .cd.s {
+  margin-left: -42px;
+}
+.g.colorone .piles {
+  display: flex;
+  gap: 32px;
+  align-items: center;
+  justify-content: center;
+}
+.g.colorone .piles > div {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+.g.colorone .piles p {
+  color: var(--mute);
+  text-align: center;
+  margin-top: 10px;
+  font-size: 15px;
+  font-weight: 500;
+}
+.g.colorone .co-pile-btn {
+  padding: 0;
+  border-radius: 7px;
+  display: block;
+}
+.g.colorone .co-pile-btn:disabled {
+  opacity: 0.72;
+}
+.g.colorone .hn {
+  width: 100%;
+  overflow-x: auto;
+  overflow-y: visible;
+  padding: 28px 12px 10px;
+  justify-content: safe center;
+}
+.g.colorone .hand.cof {
+  display: flex;
+  align-items: flex-end;
+  gap: 6px;
+}
+.g.colorone .hand.cof .co-hand-btn {
+  padding: 0;
+  border-radius: 7px;
+  flex: none;
+  display: block;
+  transition: transform 0.14s ease, filter 0.14s ease;
+}
+.g.colorone .hand.cof .co-hand-btn.up {
+  transform: translateY(-24px);
+}
+.g.colorone .hand.cof .co-hand-btn.no {
+  filter: brightness(0.46);
+}
+.g.colorone .co {
+  border-width: 7px;
+}
+.g.colorone .co .n {
+  font-size: 76px;
+}
+.g.colorone .co.is-two-char .n {
+  font-size: 54px;
+}
+.g.colorone .co i {
+  left: 8px;
+  top: 8px;
+  width: 18px;
+  height: 18px;
+}
+.g.colorone .co-sym-svg {
+  width: 58%;
+  height: auto;
+}
+.g.colorone .co-pick-backdrop {
+  position: absolute;
+  inset: 0;
+  z-index: 65;
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  background: rgba(22, 24, 27, 0.62);
+}
+.g.colorone .co-pick-backdrop.hidden {
+  display: none;
+}
+.g.colorone .co-pick-card {
+  width: min(360px, 100%);
+  background: #fbfaf6;
+  color: #16181b;
+  border-radius: 6px;
+  padding: 18px;
+  display: grid;
+  gap: 14px;
+}
+.g.colorone .co-pick-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.g.colorone .co-pick-head h3 {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 700;
+}
+.g.colorone .co-pick-close {
+  height: 44px;
+  min-width: 44px;
+  color: #55585c;
+  font-size: 14px;
+  font-weight: 600;
+}
+.g.colorone .co-pick-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.g.colorone .co-pick-btn {
+  height: 54px;
+  border-radius: 5px;
+  font-size: 16px;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  color: #ffffff;
+}
+.g.colorone .co-pick-btn.is-red { background: #d1372c; }
+.g.colorone .co-pick-btn.is-blue { background: #1c62b0; }
+.g.colorone .co-pick-btn.is-yellow { background: #edb41c; color: #16181b; }
+.g.colorone .co-pick-btn.is-green { background: #1f7f4d; }
+.g.colorone .co-pick-btn svg {
+  width: 16px;
+  height: 16px;
+}
+
+/* ── 타일 러미 2D 보드 · 4색 도형 표시 · 원목 2열 랙 ── */
+#tilerummy-stage .md {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 6px 0;
+}
+#tilerummy-stage .tr-table-zone {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  padding: 0;
+  overflow: hidden;
+}
+#tilerummy-stage .tr-table-scroll {
+  width: 100%;
+  height: 100%;
+  overflow: auto;
+  display: flex;
+  align-items: center;
+  justify-content: safe center;
+  padding: 4px;
+  touch-action: pan-x pan-y;
+}
+#tilerummy-stage .tr-table-grid {
+  display: grid;
+  grid-template-columns: repeat(var(--tr-cols, 16), var(--tr-col-w, 46px));
+  grid-template-rows: repeat(var(--tr-rows, 7), var(--tr-row-h, 58px));
+  column-gap: var(--tr-grid-col-gap, 2px);
+  row-gap: var(--tr-grid-row-gap, 4px);
+  width: auto;
+  min-width: 0;
+  min-height: 0;
+  margin: auto;
+  align-items: center;
+  justify-items: center;
+}
+#tilerummy-stage .tr-grid-cell {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+  border-radius: 4px;
+}
+#tilerummy-stage .tr-grid-cell.is-empty {
+  background: rgba(22, 24, 27, 0.028);
+}
+#tilerummy-stage .tr-grid-cell.is-empty:hover {
+  background: rgba(22, 24, 27, 0.09);
+}
+#tilerummy-stage .tr-grid-cell.is-set-valid {
+  box-shadow: none;
+}
+#tilerummy-stage .tr-grid-cell.is-set-valid::after {
+  content: none;
+}
+#tilerummy-stage .tr-grid-cell.is-set-invalid {
+  box-shadow: none;
+}
+#tilerummy-stage .tr-grid-cell.is-set-invalid::after {
+  background: #c3281f;
+  box-shadow: none;
+}
+#tilerummy-stage .tr-grid-cell.is-drop-preview {
+  background: rgba(22, 24, 27, 0.16);
+}
+#tilerummy-stage .tr-zoom-pill {
+  position: absolute;
+  top: 6px;
+  right: 8px;
+  z-index: 10;
+  height: 36px;
+  padding: 0 10px;
+  border-radius: 4px;
+  background: #16181b;
+  color: #ffffff;
+  font-size: 13px;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+#tilerummy-stage .tr-zoom-pill.hidden {
+  display: none;
+}
+#tilerummy-stage .hn {
+  width: 100%;
+  padding-bottom: 10px;
+  justify-content: center;
+}
+#tilerummy-stage .rk {
+  background: #9c6f3d;
+  padding: 10px 14px 12px;
+  border-radius: 6px;
+  box-shadow: inset 0 -5px 0 #7c552b;
+  max-width: 100%;
+  overflow: hidden;
+}
+#tilerummy-stage .tr-rack-scroll {
+  height: 140px;
+  display: flex;
+  align-items: center;
+  justify-content: safe center;
+  overflow-x: auto;
+  overflow-y: hidden;
+  max-width: 100%;
+}
+#tilerummy-stage .tr-rack-grid {
+  display: grid;
+  grid-template-columns: repeat(var(--tr-rack-cols, 14), minmax(var(--tr-rack-col-w, 42px), var(--tr-rack-tile-max-w, 48px)));
+  grid-template-rows: repeat(2, var(--tr-rack-row-h, 58px));
+  column-gap: var(--tr-rack-col-gap, 4px);
+  row-gap: 6px;
+  width: auto;
+  min-width: 0;
+  min-height: 0;
+  background: transparent;
+  box-shadow: none;
+  padding: 0;
+  border: 0;
+}
+#tilerummy-stage .tr-rack-cell {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 4px;
+}
+#tilerummy-stage .tr-rack-cell.is-empty {
+  background: rgba(0, 0, 0, 0.14);
+}
+#tilerummy-stage .tr-tile {
+  width: 100%;
+  height: 100%;
+  max-width: var(--tr-board-tile-w, 46px);
+  max-height: var(--tr-board-tile-h, 58px);
+  border-radius: var(--tr-board-tile-radius, 5px);
+  background: #fbfaf6;
+  color: #16181b;
+  border: 0;
+  padding: 0 0 11px;
+  display: grid;
+  place-items: center;
+  position: relative;
+  font-size: var(--tr-board-tile-fs, 24px);
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: -0.05em;
+  box-shadow: 0 2px 0 #b9b5aa, 0 3px 4px rgba(0, 0, 0, 0.18);
+  touch-action: none;
+  user-select: none;
+}
+#tilerummy-stage .tr-tile.is-rack {
+  max-width: var(--tr-rack-tile-max-w, 48px);
+  max-height: var(--tr-rack-row-h, 58px);
+  border: 0;
+  font-size: var(--tr-rack-fs, 24px);
+}
+#tilerummy-stage .tr-tile.is-red { color: #c3281f; }
+#tilerummy-stage .tr-tile.is-blue { color: #1759a6; }
+#tilerummy-stage .tr-tile.is-amber { color: #a35a00; }
+#tilerummy-stage .tr-tile.is-black { color: #16181b; }
+#tilerummy-stage .tr-tile.is-joker-dark {
+  background: #fbfaf6;
+  color: #16181b;
+}
+#tilerummy-stage .tr-tile.is-joker-red {
+  background: #fbfaf6;
+  color: #c3281f;
+}
+#tilerummy-stage .tr-tile.is-my-draft {
+  outline: 2.5px solid #16181b;
+  outline-offset: 1px;
+  box-shadow: 0 2px 0 #16181b, 0 3px 4px rgba(0, 0, 0, 0.2);
+}
+#tilerummy-stage .tr-tile.is-selected {
+  outline: 3px solid #16181b;
+  outline-offset: 2px;
+  box-shadow: 0 4px 0 #16181b, 0 6px 10px rgba(0, 0, 0, 0.24);
+  transform: translateY(-4px);
+}
+#tilerummy-stage .tr-tile.is-locked {
+  opacity: 0.92;
+}
+#tilerummy-stage .tr-tile.is-remote-ghost {
+  opacity: 0.55;
+  outline: 2px dashed #16181b;
+}
+/* 4색 색약 대응 도형 마크: 빨강=가로 막대, 파랑=네모, 주황=마름모, 검정=동그라미 */
+#tilerummy-stage .tr-tile .tr-tile-dot {
+  position: absolute;
+  bottom: 5px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 7px;
+  height: 7px;
+  background: currentColor;
+  border-radius: 50%;
+  opacity: 1;
+  display: block;
+}
+#tilerummy-stage .tr-tile.is-red .tr-tile-dot {
+  width: 12px;
+  height: 3px;
+  border-radius: 0;
+  bottom: 7px;
+}
+#tilerummy-stage .tr-tile.is-blue .tr-tile-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 0;
+}
+#tilerummy-stage .tr-tile.is-amber .tr-tile-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 0;
+  transform: translateX(-50%) rotate(45deg);
+}
+#tilerummy-stage .tr-tile.is-joker-dark .tr-tile-dot,
+#tilerummy-stage .tr-tile.is-joker-red .tr-tile-dot {
+  display: none;
+}
+
+/* ── 좁은 PC (1024×768 등) 섯다 · 블랙잭 · 컬러원 스케일 ── */
 @container (min-width: 761px) and (max-width: 1180px) {
+  .g.blackjack .md {
+    gap: 32px;
+  }
+  .g.blackjack .sumbox .num {
+    font-size: 84px;
+  }
+  .g.blackjack .cd.l {
+    width: 138px;
+  }
+  .g.blackjack .cd:not(.s):not(.l) {
+    width: 108px;
+  }
+  .g.colorone .hand.cof .cd {
+    width: 104px;
+  }
+  .g.colorone .co .n {
+    font-size: 62px;
+  }
   .g.seotda .md {
     gap: 32px;
   }
@@ -654,6 +1194,126 @@
   .g.B.yutnori .bt {
     margin-top: 10px;
   }
+  /* 블랙잭 모바일 */
+  .g .pc2 .r { font-size: 25px; }
+  .g .pc2.l .r { font-size: 30px; }
+  .g .pc2.s .r { font-size: 13px; left: 3px; top: 3px; }
+  .g .fan .cd + .cd { margin-left: -38px; }
+  .g.blackjack .op .hl .cd.s + .cd.s { margin-left: 3px; }
+  .g.blackjack .md {
+    gap: 18px;
+    flex-direction: column;
+    justify-content: center;
+  }
+  .g.blackjack .md > div {
+    display: flex;
+    gap: 14px;
+    align-items: center;
+  }
+  .g.blackjack .md > div > p {
+    margin-bottom: 0;
+    min-width: 42px;
+  }
+  .g.blackjack .sumbox .num {
+    font-size: 76px;
+  }
+  .g.blackjack .bj-bet-stage .num {
+    font-size: 64px;
+  }
+  /* 컬러원 모바일 */
+  .g.colorone .op .hl .cd.s + .cd.s {
+    margin-left: -24px;
+  }
+  .g.colorone .piles {
+    gap: 20px;
+  }
+  .g.colorone .hn {
+    padding: 20px 8px 6px;
+  }
+  .g.colorone .hand.cof {
+    gap: 0;
+  }
+  .g.colorone .hand.cof .cd {
+    width: 64px;
+  }
+  .g.colorone .hand.cof .co-hand-btn + .co-hand-btn {
+    margin-left: -18px;
+  }
+  .g.colorone .hand.cof .co-hand-btn.up {
+    transform: translateY(-18px);
+  }
+  .g.colorone .co {
+    border-width: 5px;
+  }
+  .g.colorone .co .n {
+    font-size: 40px;
+  }
+  .g.colorone .co.is-two-char .n {
+    font-size: 28px;
+  }
+  .g.colorone .co i {
+    width: 13px;
+    height: 13px;
+    left: 5px;
+    top: 5px;
+  }
+  /* 타일 러미 모바일 */
+  .g.T.tilerummy .in {
+    grid-template:
+      "hd" 48px
+      "op" auto
+      "md" minmax(0, 1fr)
+      "hn" auto
+      "me" auto
+      "ac" auto / minmax(0, 1fr);
+    padding: 0 0 12px;
+  }
+  #tilerummy-stage .op .pl {
+    padding: 5px 4px;
+    gap: 3px;
+  }
+  #tilerummy-stage .hn {
+    padding: 0 8px 6px;
+  }
+  #tilerummy-stage .rk {
+    width: 100%;
+    padding: 6px 8px 8px;
+  }
+  #tilerummy-stage .tr-rack-scroll {
+    height: 108px;
+  }
+  #tilerummy-stage .tr-rack-grid {
+    --tr-rack-col-w: 32px;
+    --tr-rack-tile-max-w: 36px;
+    --tr-rack-row-h: 46px;
+    --tr-rack-fs: 18px;
+    --tr-rack-col-gap: 3px;
+  }
+  #tilerummy-stage .tr-tile {
+    padding-bottom: 8px;
+  }
+  #tilerummy-stage .tr-tile .tr-tile-dot {
+    width: 5px;
+    height: 5px;
+    bottom: 4px;
+  }
+  #tilerummy-stage .tr-tile.is-red .tr-tile-dot {
+    width: 9px;
+    height: 2px;
+    bottom: 5px;
+  }
+  #tilerummy-stage .tr-tile.is-blue .tr-tile-dot,
+  #tilerummy-stage .tr-tile.is-amber .tr-tile-dot {
+    width: 5px;
+    height: 5px;
+  }
+  #tilerummy-stage .ac {
+    padding: 8px 14px 0;
+  }
+  #tilerummy-stage .bt {
+    margin-top: 8px;
+    gap: 6px;
+  }
 }
 
 /* ── 소형 모바일 세로 압축 (360×640 등) ── */
@@ -786,6 +1446,86 @@
   .g.B.alkkagi .bt,
   .g.B.quoridor .bt {
     margin-top: 8px;
+  }
+  /* 소형 모바일 (360×640) 블랙잭 · 컬러원 · 타일 러미 세로 압축 */
+  .g.blackjack .md {
+    gap: 6px;
+  }
+  .g.blackjack .cd.l {
+    width: 70px;
+  }
+  .g.blackjack .fan .cd {
+    width: 58px;
+  }
+  .g.blackjack .sumbox .num {
+    font-size: 46px;
+  }
+  .g.blackjack .bj-bet-stage .num {
+    font-size: 48px;
+  }
+  .g.blackjack .op .hl {
+    height: 40px;
+  }
+  .g.blackjack .op .pl,
+  .g.colorone .op .pl {
+    padding: 4px 2px;
+    gap: 2px;
+  }
+  .g.blackjack .ac,
+  .g.colorone .ac,
+  .g.tilerummy .ac {
+    padding: 6px 12px 0;
+  }
+  .g.blackjack .bt,
+  .g.colorone .bt,
+  .g.tilerummy .bt {
+    margin-top: 8px;
+    gap: 6px;
+  }
+  .g.blackjack .go,
+  .g.blackjack .al,
+  .g.colorone .go,
+  .g.colorone .al,
+  .g.colorone .tx,
+  .g.tilerummy .go,
+  .g.tilerummy .al,
+  .g.tilerummy .tx {
+    height: 46px;
+    font-size: 15px;
+    padding: 0 10px;
+  }
+  .g.colorone .op .hl {
+    height: 36px;
+  }
+  .g.colorone .piles .cd {
+    width: 72px;
+  }
+  .g.colorone .piles p {
+    margin-top: 4px;
+    font-size: 13px;
+  }
+  .g.colorone .hn {
+    padding: 14px 8px 4px;
+  }
+  .g.colorone .hand.cof .cd {
+    width: 62px;
+  }
+  .g.colorone .co .n {
+    font-size: 36px;
+  }
+  .g.colorone .co.is-two-char .n {
+    font-size: 26px;
+  }
+  #tilerummy-stage .me .pl {
+    padding: 5px 10px;
+  }
+  #tilerummy-stage .me .av {
+    width: 34px;
+    height: 34px;
+  }
+  #tilerummy-stage .me .av i.ga-avatar {
+    width: 22px;
+    height: 22px;
   }
 }
 

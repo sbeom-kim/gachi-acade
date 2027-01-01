@@ -1,10 +1,8 @@
 /**
- * colorone.js - 가치아케이드 컬러원 (Color One — 표준 108장 카드 게임)
- * 2~6인 실시간 P2P 멀티플레이 & 스마트 AI 봇
- * - 정통 108장 구성: 4색(빨강/노랑/초록/파랑) × 25장(0 1장, 1~9 각 2장, 스킵/리버스/+2 각 2장) + 와일드 4장 + 와일드+4 4장
- * - 2인전 리버스=스킵 규칙, 드로우 후 즉시 사용 가능 카드 플레이/패스, 와일드 +4(+4 드로우 & 스킵),
- *   "원!" 선언 & 미선언(+2 벌칙) 잡기, 덱 소진 시 자동 리셔플 등 정통 기본 룰
- * - PC · 모바일(<= 640px) 넓은 카드 트레이 & 좌우 드래그 슬라이드 최적화
+ * colorone.js — 컬러원 (배치 T 다크: 상단 상대 · 중앙 더미 · 4색 도형 카드 손패 · 하단 내 차례/행동 · 우측 무경계 채팅)
+ * - 4색마다 색약 대응 도형(빨강 ▲, 파랑 ■, 노랑 ◆, 초록 ●)을 카드 모서리에 표시
+ * - 지금 못 내는 카드는 흐리게(.no), 선택한 카드는 들어 올려(.up) "파랑 3을 낼까요?" 안내 후 내기
+ * - 표준 108장 · +2/+4 누적 스택 · 뽑은 카드 즉시 내기 · 원! 선언/잡기 · 2~6인 P2P 마스킹(_maskStateForPeer) 유지
  */
 const ColorOneGame = (() => {
   'use strict';
@@ -15,34 +13,48 @@ const ColorOneGame = (() => {
     yellow: '노랑',
     green: '초록',
     blue: '파랑',
-    wild: '와일드'
+    wild: '색 고르기'
+  };
+  const COLOR_CLASS = {
+    red: 'co-r',
+    blue: 'co-b',
+    yellow: 'co-y',
+    green: 'co-g',
+    wild: 'co-w'
+  };
+  const SHAPE_SVGS = {
+    red: '<svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 2l6.5 12h-13z"/></svg>',
+    blue: '<svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><rect x="2.5" y="2.5" width="11" height="11"/></svg>',
+    yellow: '<svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 1l6.5 7L8 15 1.5 8z"/></svg>',
+    green: '<svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><circle cx="8" cy="8" r="5.5"/></svg>'
   };
   const COLOR_ORDER = { red: 0, yellow: 1, green: 2, blue: 3, wild: 4 };
   const TURN_SECONDS = 25;
   const INITIAL_HAND_SIZE = 7;
 
   let _container = null;
+  let _rootEl = null;
   let _onResult = null;
   let _context = null;
   let _myId = 'host';
   let _isHost = false;
 
   let _state = {
-    players: [],            // { id, name, isBot, hand: [cardId], unoSafe: false, eliminated: false }
-    deck: [],               // 남은 뽑기 더미
-    discardPile: [],        // 버림 더미 (마지막 요소가 top)
-    allCardsMap: {},        // cardId -> { id, color, kind, value, label, points }
+    players: [],
+    deck: [],
+    discardPile: [],
+    allCardsMap: {},
     activeColor: 'red',
-    direction: 1,           // 1: 시계, -1: 반시계
+    direction: 1,
     currentTurnIdx: 0,
-    phase: 'play',          // 'play' | 'drawn_playable' | 'choose_start_color' | 'gameover'
-    drawStack: 0,           // +2 / +4 누적 스택 장수 (하우스룰)
-    drawnCardId: null,      // 'drawn_playable'에서 방금 뽑은 카드
+    phase: 'play', // 'play' | 'drawn_playable' | 'choose_start_color' | 'gameover'
+    drawStack: 0,
+    drawnCardId: null,
     winnerId: null,
     finalScores: null,
     lastActionMsg: '',
     eventSeq: 0,
-    lastEvent: null,        // { seq, type, actorId, cardId, value, color, count, stackCount, drawnIds, dangerId, caughtId, winnerId }
+    lastEvent: null,
     turnTimerSeq: 0,
     turnRemainingSec: TURN_SECONDS
   };
@@ -62,21 +74,69 @@ const ColorOneGame = (() => {
   let _lastNotifiedTurnKey = '';
   let _pendingActionLock = false;
 
-  // UI 로컬 상태 (색상 모달 & 가운데 기준 Cover-Flow 드래그 슬라이드)
   let _pendingWildCardId = null;
-  let _handDragged = false;
-  let _lastHandDragMs = 0;
-  let _dragInertiaRaf = 0;
-  let _snapRaf = 0;
-  let _scrollSnapTimer = null;
-  let _centerCardIdx = 0;
-  let _hasInitCentered = false;
-  let _cleanupDragListeners = null;
-  let _resizeObserver = null;
-  let _resizeTimer = null;
+  let _selectedCardId = null;
   let _isDevMode = false;
   let _lastViewedHandPlayerId = null;
   let _botUnoCatchTimer = null;
+
+  function _escapeHtml(str) {
+    if (window.GachiStage && typeof window.GachiStage.escapeHtml === 'function') {
+      return window.GachiStage.escapeHtml(str);
+    }
+    return String(str || '').replace(/[&<>"']/g, (m) => ({
+      '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+    })[m]);
+  }
+
+  function _hasBatchim(word) {
+    const s = String(word || '').trim();
+    if (!s) return false;
+    const ch = s.charAt(s.length - 1);
+    const digitBatchim = { '0': true, '1': true, '2': false, '3': true, '4': false, '5': false, '6': true, '7': true, '8': true, '9': false };
+    if (Object.prototype.hasOwnProperty.call(digitBatchim, ch)) {
+      return digitBatchim[ch];
+    }
+    const code = ch.charCodeAt(0);
+    if (code >= 0xAC00 && code <= 0xD7A3) {
+      return (code - 0xAC00) % 28 !== 0;
+    }
+    return false;
+  }
+
+  function _eulReul(word) {
+    return `${word}${_hasBatchim(word) ? '을' : '를'}`;
+  }
+
+  function _iGa(word) {
+    return `${word}${_hasBatchim(word) ? '이' : '가'}`;
+  }
+
+  function _cardKoreanName(card) {
+    if (!card) return '카드';
+    if (card.value === 'wild') return '색 고르기';
+    if (card.value === 'wild4') return '색 고르기 +4';
+    const cName = COLOR_NAMES[card.color] || '';
+    if (card.kind === 'number') return `${cName} ${card.value}`;
+    if (card.value === 'skip') return `${cName} 건너뛰기`;
+    if (card.value === 'reverse') return `${cName} 방향 바꾸기`;
+    if (card.value === 'draw2') return `${cName} +2`;
+    return `${cName} ${card.label}`;
+  }
+
+  function _topRuleHint(top, activeColor) {
+    const cName = COLOR_NAMES[activeColor] || '빨강';
+    if (!top || top.kind === 'wild' || top.kind === 'wild4') {
+      return `${cName} 카드나 색 고르기 카드를 낼 수 있어요.`;
+    }
+    let valName = String(top.value);
+    if (top.value === 'skip') valName = '건너뛰기';
+    else if (top.value === 'reverse') valName = '방향 바꾸기';
+    else if (top.value === 'draw2') valName = '+2';
+    const orParticle = _hasBatchim(cName) ? '이나' : '나';
+    const condParticle = _hasBatchim(valName) ? '이면' : '면';
+    return `${cName}${orParticle} ${valName}${condParticle} 낼 수 있어요.`;
+  }
 
   function _bumpTurnTimerFields(sec = TURN_SECONDS) {
     _state.turnTimerSeq = (_state.turnTimerSeq || 0) + 1;
@@ -97,15 +157,12 @@ const ColorOneGame = (() => {
       deck.push(id);
     };
 
-    COLORS.forEach(color => {
-      // 숫자 0 (각 색 1장)
+    COLORS.forEach((color) => {
       addCard(color, 'number', 0, '0', 0);
-      // 숫자 1~9 (각 색 2장)
       for (let n = 1; n <= 9; n++) {
         addCard(color, 'number', n, String(n), n);
         addCard(color, 'number', n, String(n), n);
       }
-      // 액션 카드: 스킵, 리버스, +2 (각 색 2장, 각 20점)
       for (let copy = 0; copy < 2; copy++) {
         addCard(color, 'action', 'skip', '⊘', 20);
         addCard(color, 'action', 'reverse', '⇄', 20);
@@ -113,7 +170,6 @@ const ColorOneGame = (() => {
       }
     });
 
-    // 와일드 4장 + 와일드 +4 4장 (각 50점)
     for (let i = 0; i < 4; i++) {
       addCard('wild', 'wild', 'wild', '★', 50);
       addCard('wild', 'wild4', 'wild4', '+4', 50);
@@ -131,7 +187,7 @@ const ColorOneGame = (() => {
   }
 
   function _alivePlayers() {
-    return _state.players.filter(p => !p.eliminated);
+    return _state.players.filter((p) => !p.eliminated);
   }
 
   function _nextAliveIdx(fromIdx, steps = 1, dirOverride = null) {
@@ -218,14 +274,6 @@ const ColorOneGame = (() => {
   /* ═══════════════════════════════════════════════════════════════════
      2. 초기화 / 생명주기
      ═══════════════════════════════════════════════════════════════════ */
-  function _toggleMobileLayoutClass(active) {
-    if (typeof document === 'undefined' || !document.querySelector) return;
-    const layout = document.querySelector('.game-main-layout');
-    if (layout && layout.classList) {
-      layout.classList.toggle('colorone-layout-mode', !!active);
-    }
-  }
-
   function init(container, onResult, context) {
     _container = container;
     _onResult = onResult;
@@ -244,10 +292,7 @@ const ColorOneGame = (() => {
 
     _pendingActionLock = false;
     _pendingWildCardId = null;
-    _handDragged = false;
-    _lastHandDragMs = 0;
-    _centerCardIdx = 0;
-    _hasInitCentered = false;
+    _selectedCardId = null;
     _playedEventSeq = 0;
     _lastReportedTurnId = null;
     _lastNotifiedTurnKey = '';
@@ -256,16 +301,10 @@ const ColorOneGame = (() => {
     clearTimeout(_endTimer);
     clearTimeout(_turnChimeTimer);
     _endResultScheduled = false;
-    _sfxTimeoutIds.forEach(id => clearTimeout(id));
+    _sfxTimeoutIds.forEach((id) => clearTimeout(id));
     _sfxTimeoutIds = [];
 
-    _toggleMobileLayoutClass(true);
     _renderShell();
-
-    if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
-      window.removeEventListener('resize', _onWindowResize);
-      window.addEventListener('resize', _onWindowResize);
-    }
 
     if (_isHost) {
       _setupInitialDeal();
@@ -280,40 +319,18 @@ const ColorOneGame = (() => {
     clearTimeout(_endTimer);
     _endResultScheduled = false;
     clearTimeout(_turnChimeTimer);
-    _sfxTimeoutIds.forEach(id => clearTimeout(id));
+    _sfxTimeoutIds.forEach((id) => clearTimeout(id));
     _sfxTimeoutIds = [];
-    clearTimeout(_resizeTimer);
-    clearTimeout(_scrollSnapTimer);
-    if (_dragInertiaRaf && typeof cancelAnimationFrame === 'function') {
-      cancelAnimationFrame(_dragInertiaRaf);
-      _dragInertiaRaf = 0;
-    }
-    if (_snapRaf && typeof cancelAnimationFrame === 'function') {
-      cancelAnimationFrame(_snapRaf);
-      _snapRaf = 0;
-    }
-    if (typeof _cleanupDragListeners === 'function') {
-      try { _cleanupDragListeners(); } catch (_) {}
-      _cleanupDragListeners = null;
-    }
-    if (_resizeObserver) {
-      try { _resizeObserver.disconnect(); } catch (_) {}
-      _resizeObserver = null;
-    }
-    if (typeof window !== 'undefined' && typeof window.removeEventListener === 'function') {
-      window.removeEventListener('resize', _onWindowResize);
-    }
     if (typeof P2P !== 'undefined' && typeof P2P.offMessage === 'function') {
       P2P.offMessage(_onP2PMessage);
     }
-    _toggleMobileLayoutClass(false);
     _pendingWildCardId = null;
-    _handDragged = false;
-    _lastHandDragMs = 0;
+    _selectedCardId = null;
     _pendingActionLock = false;
     _lastReportedTurnId = null;
     _lastNotifiedTurnKey = '';
     _lastSyncedTimerSeq = -1;
+    _rootEl = null;
     if (_container) {
       _container.innerHTML = '';
       _container = null;
@@ -328,7 +345,7 @@ const ColorOneGame = (() => {
     const { map, deck } = _buildDeck();
     _shuffle(deck);
 
-    const players = rawPlayers.map(p => {
+    const players = rawPlayers.map((p) => {
       const dealt = deck.splice(0, INITIAL_HAND_SIZE);
       return {
         id: String(p.id),
@@ -344,7 +361,6 @@ const ColorOneGame = (() => {
       };
     });
 
-    // 첫 오픈 카드 뽑기: 정통 룰에 따라 wild4가 나오면 덱에 도로 섞어 넣고 다시 뽑음
     let firstId = deck.pop();
     let safety = 0;
     while (map[firstId] && map[firstId].value === 'wild4' && safety < 20) {
@@ -375,18 +391,15 @@ const ColorOneGame = (() => {
       turnRemainingSec: TURN_SECONDS
     };
 
-    // 첫 카드 특수효과 정통 처리
     if (firstCard.color === 'wild') {
       _state.phase = 'choose_start_color';
     } else if (firstCard.value === 'skip') {
       _state.currentTurnIdx = _nextAliveIdx(0, 1);
     } else if (firstCard.value === 'reverse') {
       _state.direction = -1;
-      if (_alivePlayers().length === 2) {
-        _state.currentTurnIdx = _nextAliveIdx(0, 1);
-      } else {
-        _state.currentTurnIdx = _nextAliveIdx(0, 1, -1);
-      }
+      _state.currentTurnIdx = _alivePlayers().length === 2
+        ? _nextAliveIdx(0, 1)
+        : _nextAliveIdx(0, 1, -1);
     } else if (firstCard.value === 'draw2') {
       const drawn = _drawCards(2);
       players[0].hand.push(...drawn);
@@ -404,9 +417,9 @@ const ColorOneGame = (() => {
      ═══════════════════════════════════════════════════════════════════ */
   function _getMyPlayer() {
     if (_isDevMode) {
-      return _state.players[_state.currentTurnIdx] || _state.players.find(p => String(p.id) === _myId) || null;
+      return _state.players[_state.currentTurnIdx] || _state.players.find((p) => String(p.id) === _myId) || null;
     }
-    return _state.players.find(p => String(p.id) === _myId) || null;
+    return _state.players.find((p) => String(p.id) === _myId) || null;
   }
 
   function _isMyTurn() {
@@ -417,13 +430,12 @@ const ColorOneGame = (() => {
   function _handleAction(payload, actorId) {
     if (!_isHost || !payload || _state.phase === 'gameover') return;
     const actor = String(actorId || '');
-    const actorIdx = _state.players.findIndex(p => String(p.id) === actor && !p.eliminated);
+    const actorIdx = _state.players.findIndex((p) => String(p.id) === actor && !p.eliminated);
     if (actorIdx === -1) return;
     const actorPlayer = _state.players[actorIdx];
     const curPlayer = _state.players[_state.currentTurnIdx];
     const act = payload.action;
 
-    // 1. "원!" 선언 (누구나 자신의 패가 1장이거나 2장일 때 선제 선언 가능)
     if (act === 'call_uno') {
       if (actorPlayer.hand.length <= 2 && actorPlayer.hand.length >= 1 && !actorPlayer.unoSafe) {
         actorPlayer.unoSafe = true;
@@ -434,10 +446,9 @@ const ColorOneGame = (() => {
       return;
     }
 
-    // 2. "원 미선언 잡기! (+2)" — 다른 플레이어가 손패 1장인데 unoSafe가 아닌 대상을 적발!
     if (act === 'catch_uno') {
       const targetId = String(payload.targetId || '');
-      const target = _state.players.find(p => String(p.id) === targetId && !p.eliminated);
+      const target = _state.players.find((p) => String(p.id) === targetId && !p.eliminated);
       if (!target || String(target.id) === actor) return;
       if (target.hand.length === 1 && !target.unoSafe) {
         const penalty = _drawCards(2);
@@ -450,10 +461,14 @@ const ColorOneGame = (() => {
       return;
     }
 
-    // 이하 액션은 현재 턴 플레이어만 가능
+    if (act === 'sort_hand') {
+      actorPlayer.hand = _sortHandIds(actorPlayer.hand);
+      _syncAndRender();
+      return;
+    }
+
     if (!curPlayer || String(curPlayer.id) !== actor) return;
 
-    // 3. 시작 와일드 카드 색상 선택
     if (act === 'choose_start_color' && _state.phase === 'choose_start_color') {
       const col = COLORS.includes(payload.color) ? payload.color : COLORS[0];
       _state.activeColor = col;
@@ -466,14 +481,6 @@ const ColorOneGame = (() => {
       return;
     }
 
-    // 4. 손패 정렬 (플레이어 개인 정렬 편의 기능)
-    if (act === 'sort_hand') {
-      actorPlayer.hand = _sortHandIds(actorPlayer.hand);
-      _syncAndRender();
-      return;
-    }
-
-    // 5. 누적 스택(+2/+4) 받기 OR 일반 덱 뽑기
     if ((act === 'accept_stack' || act === 'draw') && _state.phase === 'play' && (_state.drawStack || 0) > 0) {
       clearInterval(_turnTimer);
       clearTimeout(_botTimer);
@@ -488,7 +495,6 @@ const ColorOneGame = (() => {
       return;
     }
 
-    // 6. 일반 덱에서 1장 뽑기
     if (act === 'draw' && _state.phase === 'play') {
       clearInterval(_turnTimer);
       clearTimeout(_botTimer);
@@ -505,9 +511,9 @@ const ColorOneGame = (() => {
       curPlayer.unoSafe = false;
 
       if (_canPlayCard(cardId)) {
-        // 뽑은 카드가 즉시 낼 수 있으면 '즉시 내기 / 넘기기' 선택 기회 부여!
         _state.phase = 'drawn_playable';
         _state.drawnCardId = cardId;
+        _selectedCardId = cardId;
         _state.eventSeq++;
         _state.lastEvent = { seq: _state.eventSeq, type: 'draw', actorId: curPlayer.id, count: 1, drawnIds: [cardId] };
         _bumpTurnTimerFields(TURN_SECONDS);
@@ -521,18 +527,17 @@ const ColorOneGame = (() => {
       return;
     }
 
-    // 7. 뽑은 카드 안 내고 패스
     if (act === 'pass_drawn' && _state.phase === 'drawn_playable') {
       clearInterval(_turnTimer);
       clearTimeout(_botTimer);
       _state.drawnCardId = null;
+      _selectedCardId = null;
       _state.eventSeq++;
       _state.lastEvent = { seq: _state.eventSeq, type: 'pass', actorId: curPlayer.id };
       _advanceTurnFrom(_state.currentTurnIdx, 1);
       return;
     }
 
-    // 8. 카드 내기 ('play' 또는 'drawn_playable' 상태에서 방금 뽑은 카드)
     if (act === 'play_card' && (_state.phase === 'play' || _state.phase === 'drawn_playable')) {
       const cardId = String(payload.cardId || '');
       if (_state.phase === 'drawn_playable' && cardId !== _state.drawnCardId) return;
@@ -551,12 +556,12 @@ const ColorOneGame = (() => {
       curPlayer.hand.splice(cardPos, 1);
       _state.discardPile.push(cardId);
       _state.drawnCardId = null;
+      _selectedCardId = null;
 
       if (curPlayer.hand.length !== 1) {
         curPlayer.unoSafe = false;
       }
 
-      // 0장 달성 -> 누적 스택 및 마지막 +2/+4까지 다음 피해자에게 부과 후 승리!
       if (curPlayer.hand.length === 0) {
         let totalEndDraw = _state.drawStack || 0;
         if (card.value === 'draw2') totalEndDraw += 2;
@@ -577,7 +582,6 @@ const ColorOneGame = (() => {
 
       const dangerId = (curPlayer.hand.length === 1 && !curPlayer.unoSafe) ? curPlayer.id : null;
 
-      // 하우스룰: +2 또는 +4 내면 drawStack 누적 후 다음 턴으로!
       if (card.kind === 'number') {
         _state.activeColor = card.color;
         _state.eventSeq++;
@@ -618,6 +622,7 @@ const ColorOneGame = (() => {
   function _advanceTurnFrom(fromIdx, steps = 1) {
     _closeColorModal();
     _state.drawnCardId = null;
+    _selectedCardId = null;
     _state.phase = 'play';
     _state.currentTurnIdx = _nextAliveIdx(fromIdx, steps);
     _bumpTurnTimerFields(TURN_SECONDS);
@@ -631,9 +636,10 @@ const ColorOneGame = (() => {
     _state.phase = 'gameover';
     _state.turnRemainingSec = 0;
     _state.drawnCardId = null;
+    _selectedCardId = null;
     _state.winnerId = winner ? winner.id : null;
 
-    const scoreRows = _state.players.map(p => {
+    const scoreRows = _state.players.map((p) => {
       const penaltyPts = p.hand.reduce((sum, cid) => sum + ((_state.allCardsMap[cid] && _state.allCardsMap[cid].points) || 0), 0);
       return {
         id: p.id,
@@ -669,7 +675,7 @@ const ColorOneGame = (() => {
   }
 
   /* ═══════════════════════════════════════════════════════════════════
-     4. 턴 타이머 & 스마트 AI 봇 (최대 6인 지원)
+     4. 턴 타이머 & 스마트 AI 봇
      ═══════════════════════════════════════════════════════════════════ */
   function _startTurnTimer(initialSec = TURN_SECONDS) {
     clearInterval(_turnTimer);
@@ -688,7 +694,6 @@ const ColorOneGame = (() => {
     _lastWarnSec = -1;
     _updateTurnHud();
 
-    // 호스트: 다른 봇이 "원!" 미선언 플레이어를 가끔 잡아내도록 스마트 반응
     if (_isHost && !_isDevMode) {
       _scheduleBotUnoCatchCheck();
     }
@@ -748,13 +753,12 @@ const ColorOneGame = (() => {
 
   function _scheduleBotUnoCatchCheck() {
     if (_isDevMode) return;
-    const bots = _state.players.filter(p => p.isBot && !p.eliminated);
+    const bots = _state.players.filter((p) => p.isBot && !p.eliminated);
     if (bots.length === 0) return;
-    const vulnerable = _state.players.find(p => !p.eliminated && p.hand.length === 1 && !p.unoSafe);
+    const vulnerable = _state.players.find((p) => !p.eliminated && p.hand.length === 1 && !p.unoSafe);
     if (!vulnerable) return;
-    const catcher = bots.find(b => String(b.id) !== String(vulnerable.id));
+    const catcher = bots.find((b) => String(b.id) !== String(vulnerable.id));
     if (!catcher) return;
-    // 봇도 인간 플레이어에게 반격 기회를 주면서 일정 시간 후(1.4~2.2초) 적발
     clearTimeout(_botUnoCatchTimer);
     _botUnoCatchTimer = setTimeout(() => {
       _botUnoCatchTimer = null;
@@ -766,13 +770,13 @@ const ColorOneGame = (() => {
 
   function _pickDominantColor(handIds) {
     const counts = { red: 0, yellow: 0, green: 0, blue: 0 };
-    (handIds || []).forEach(id => {
+    (handIds || []).forEach((id) => {
       const c = _state.allCardsMap[id];
       if (c && counts[c.color] !== undefined) counts[c.color]++;
     });
     let best = COLORS[0];
     let max = -1;
-    COLORS.forEach(c => {
+    COLORS.forEach((c) => {
       if (counts[c] > max) {
         max = counts[c];
         best = c;
@@ -803,8 +807,7 @@ const ColorOneGame = (() => {
       return;
     }
 
-    // 낼 수 있는 카드 목록 분석 (누적 스택 방어 포함)
-    const playable = bot.hand.filter(id => _canPlayCard(id));
+    const playable = bot.hand.filter((id) => _canPlayCard(id));
     if (playable.length === 0) {
       if ((_state.drawStack || 0) > 0) {
         _handleAction({ action: 'accept_stack' }, bot.id);
@@ -814,10 +817,9 @@ const ColorOneGame = (() => {
       return;
     }
 
-    // 다음 플레이어 카드 수가 적으면 공격 카드(+2, 스킵, +4) 우선, 평상시 고득점 일반/액션 카드 우선
     const nextP = _state.players[_nextAliveIdx(_state.currentTurnIdx, 1)];
     const threatLow = nextP && nextP.hand.length <= 2;
-    const scored = playable.map(id => {
+    const scored = playable.map((id) => {
       const c = _state.allCardsMap[id];
       let score = c.points;
       if (c.kind === 'wild4') {
@@ -831,156 +833,88 @@ const ColorOneGame = (() => {
     }).sort((a, b) => b.score - a.score);
 
     const pick = scored[0];
-    // 2장 남았을 때 72% 확률로 미리 "원!" 선언 (28%는 깜빡해서 유저가 잡을 기회 제공)
     if (bot.hand.length === 2 && Math.random() < 0.72) {
       _handleAction({ action: 'call_uno' }, bot.id);
     }
 
     const chosenColor = (pick.card.kind === 'wild' || pick.card.kind === 'wild4')
-      ? _pickDominantColor(bot.hand.filter(x => x !== pick.id))
+      ? _pickDominantColor(bot.hand.filter((x) => x !== pick.id))
       : undefined;
 
     _handleAction({ action: 'play_card', cardId: pick.id, chosenColor }, bot.id);
   }
 
   /* ═══════════════════════════════════════════════════════════════════
-     5. UI 렌더링 (PC + 모바일 최대 6인 최적화)
+     5. GachiStage T 배치 UI 렌더링
      ═══════════════════════════════════════════════════════════════════ */
   function _renderShell() {
     if (!_container) return;
 
     _container.innerHTML = `
-      <div class="colorone-wrap">
-        <!-- 상단 통일 HUD 바 -->
-        <div class="colorone-hud-bar game-hud-bar has-top-timer" id="co-hud-bar">
-          <div class="game-top-timer-track" aria-hidden="true">
-            <div class="game-top-timer-fill" id="co-timer-fill"></div>
-          </div>
-          <div class="turn-indicator" id="co-turn-indicator">
-            <span class="turn-label" id="co-turn-label">
-              <i class="fa-solid fa-swatchbook"></i>
-              <span id="co-turn-text">준비 중...</span>
-            </span>
-          </div>
-          <div class="game-hud-group">
-            <span class="game-hud-pill is-neutral" id="co-deck-pill">덱 0</span>
-            <span class="game-hud-pill is-accent" id="co-dir-pill" title="진행 방향"><i class="fa-solid fa-rotate-right" aria-hidden="true"></i></span>
-            <button type="button" class="btn-hud-action" id="btn-co-rules">
-              <i class="fa-solid fa-book-open"></i> <span>규칙</span>
-            </button>
-          </div>
+      <div class="g T colorone dark" id="colorone-stage">
+        <div class="in">
+          <header class="hd">
+            <h1>컬러원<span id="co-dir-meta">시계 방향</span></h1>
+            <button type="button" data-gachi-act="rules">규칙</button>
+            <button type="button" class="m" data-gachi-act="chat">채팅</button>
+            <button type="button" data-gachi-act="exit">나가기</button>
+          </header>
+          <div class="op" id="co-op-slot"></div>
+          <main class="md" id="co-md-slot"></main>
+          <div class="hn" id="co-hn-slot"></div>
+          <div class="me" id="co-me-slot"></div>
+          <footer class="ac">
+            <div class="tm"><i id="co-timer-fill" style="width:100%"></i></div>
+            <div class="tt">
+              <h2 id="co-prompt-title">준비 중이에요</h2>
+              <p id="co-prompt-sub">같은 색이나 같은 숫자 카드를 낼 수 있어요.</p>
+            </div>
+            <div class="bt" id="co-action-btns"></div>
+          </footer>
         </div>
 
-        <!-- 메인 게임 테이블 -->
-        <div class="colorone-board card" id="co-board">
-          <!-- 최대 5명 상대방 시트 영역 (2~6인 자동 컴팩트 그리드) -->
-          <div class="co-opponents-grid" id="co-opponents-grid"></div>
-
-          <!-- 중앙 테이블 (활성 색상 배지 + 뽑기 더미 + 버림 더미 + 액션 바) -->
-          <div class="co-center-felt" id="co-center-felt">
-            <div class="co-table-status" id="co-table-status">
-              <span class="co-active-color-pill" id="co-active-color-pill">빨강</span>
-              <span class="co-stack-badge hidden" id="co-stack-badge">+0</span>
+        <div class="co-pick-backdrop hidden" id="co-color-modal">
+          <div class="co-pick-card" role="dialog" aria-modal="true" aria-labelledby="co-color-modal-title">
+            <div class="co-pick-head">
+              <h3 id="co-color-modal-title">색 고르기</h3>
+              <button type="button" class="co-pick-close" id="btn-close-co-color">닫기</button>
             </div>
-
-            <div class="co-piles-stage">
-              <button type="button" class="co-draw-pile" id="btn-co-draw" title="카드 뽑기">
-                <div class="co-card-back-stack">
-                  <div class="co-card-back">
-                    <span class="co-back-oval">COLOR<br/>ONE</span>
-                  </div>
-                </div>
-              </button>
-
-              <div class="co-discard-slot" id="co-discard-slot"></div>
-            </div>
-
-            <div class="co-action-bar" id="co-action-bar"></div>
-          </div>
-
-          <!-- 게임 종료 점수 요약 바 -->
-          <div class="co-gameover-bar hidden" id="co-gameover-bar"></div>
-
-          <!-- 내 손패 영역 -->
-          <div class="co-my-hand-card" id="co-my-hand-card">
-            <div class="co-hand-header">
-              <span class="co-hand-title">
-                <i class="fa-solid fa-hand-sparkles"></i>
-                <span><span id="co-hand-owner-label">내 카드</span> (<strong id="co-my-count">0</strong>장)</span>
-                <span class="co-uno-safe-tag hidden" id="co-my-uno-tag">원! 완료</span>
-              </span>
-              <div class="co-hand-tools">
-                <button type="button" class="co-tool-btn" id="btn-co-sort" title="색상·숫자순 정렬">
-                  <i class="fa-solid fa-arrow-down-short-wide"></i> <span>정렬</span>
-                </button>
-              </div>
-            </div>
-            <div class="co-hand-scroll" id="co-hand-scroll">
-              <div class="co-hand-row" id="co-hand-row"></div>
-            </div>
-          </div>
-        </div>
-
-        <!-- 와일드 색상 선택 모달 -->
-        <div class="co-modal hidden" id="co-color-modal">
-          <div class="co-modal-card card">
-            <div class="co-modal-head">
-              <span id="co-color-modal-title">색상 선택</span>
-              <button type="button" class="btn-icon sm" id="btn-close-co-color"><i class="fa-solid fa-xmark"></i></button>
-            </div>
-            <div class="co-color-grid">
-              <button type="button" class="co-color-choice is-red" data-color="red">빨강</button>
-              <button type="button" class="co-color-choice is-yellow" data-color="yellow">노랑</button>
-              <button type="button" class="co-color-choice is-green" data-color="green">초록</button>
-              <button type="button" class="co-color-choice is-blue" data-color="blue">파랑</button>
-            </div>
-          </div>
-        </div>
-
-        <!-- 규칙 안내 모달 -->
-        <div class="co-modal hidden" id="co-rules-modal">
-          <div class="co-modal-card card co-rules-card">
-            <div class="co-modal-head">
-              <span><i class="fa-solid fa-swatchbook" style="color:var(--green);"></i> 컬러원 (2~6인) 규칙</span>
-              <button type="button" class="btn-icon sm" id="btn-close-co-rules"><i class="fa-solid fa-xmark"></i></button>
-            </div>
-            <div class="co-rules-body">
-              <p><strong>1. 기본 룰 (108장)</strong>: 중앙 카드와 <strong>색상</strong> 또는 <strong>숫자/기호</strong>가 같거나 <strong>와일드</strong> 카드를 내어 손패 0장을 가장 먼저 달성하면 승리!</p>
-              <p><strong>2. 액션 카드</strong>: <strong>⊘ 스킵</strong>(다음 1명 건너뜀), <strong>⇄ 리버스</strong>(진행 방향 반전 · 2인전은 스킵), <strong>+2</strong>(다음 사람에게 +2 누적).</p>
-              <p><strong>3. +2 / +4 누적 스택 (하우스룰)</strong>: <strong>+2</strong>나 <strong>와일드 +4</strong>를 받으면 같은 +2(색 일치 또는 +2 위)나 +4를 이어 내어 벌칙 장수를 누적할 수 있습니다. 낼 수 없으면 누적된 카드를 모두 뽑습니다.</p>
-              <p><strong>4. 뽑은 카드 바로 내기</strong>: 낼 카드가 없어 1장을 뽑았는데 그 카드가 바로 낼 수 있는 카드면 즉시 내거나 넘길 수 있습니다.</p>
-              <p><strong>5. "원!" 선언 & 잡기</strong>: 남은 카드가 <strong>2장 → 1장</strong>이 될 때 <strong>원! 외치기</strong>를 눌러야 합니다. 선언하지 않은 플레이어는 다른 사람이 <strong>잡았다! (+2)</strong>로 벌칙을 줄 수 있습니다.</p>
+            <div class="co-pick-grid">
+              <button type="button" class="co-pick-btn is-red" data-color="red">${SHAPE_SVGS.red}<span>빨강</span></button>
+              <button type="button" class="co-pick-btn is-blue" data-color="blue">${SHAPE_SVGS.blue}<span>파랑</span></button>
+              <button type="button" class="co-pick-btn is-yellow" data-color="yellow">${SHAPE_SVGS.yellow}<span>노랑</span></button>
+              <button type="button" class="co-pick-btn is-green" data-color="green">${SHAPE_SVGS.green}<span>초록</span></button>
             </div>
           </div>
         </div>
       </div>
     `;
 
-    const drawBtn = document.getElementById('btn-co-draw');
-    if (drawBtn) {
-      drawBtn.addEventListener('click', () => {
-        if (!_isMyTurn() || _pendingActionLock || _state.phase !== 'play') return;
-        if (window.Sound && typeof Sound.playCardSelect === 'function') Sound.playCardSelect();
-        else if (window.Sound && typeof Sound.playTileDraw === 'function') Sound.playTileDraw();
-        _dispatchAction({ action: (_state.drawStack || 0) > 0 ? 'accept_stack' : 'draw' });
-      });
-    }
-
-    const sortBtn = document.getElementById('btn-co-sort');
-    if (sortBtn) {
-      sortBtn.addEventListener('click', () => {
-        const me = _getMyPlayer();
-        if (!me || me.hand.length <= 1) return;
-        if (window.Sound && typeof Sound.playCardSort === 'function') Sound.playCardSort();
-        else if (window.Sound && typeof Sound.playTileSort === 'function') Sound.playTileSort();
-        const handRowEl = document.getElementById('co-hand-row');
-        _triggerClassAnim(handRowEl, 'is-anim-sort');
-        if (_isHost) {
-          _dispatchAction({ action: 'sort_hand' });
-        } else {
-          me.hand = _sortHandIds(me.hand);
-          _renderHand();
-          _dispatchAction({ action: 'sort_hand' });
+    _rootEl = document.getElementById('colorone-stage');
+    if (window.GachiStage && _rootEl) {
+      window.GachiStage.bindHeaderActions(_rootEl, {
+        onRules: () => {
+          window.GachiStage.openRulesModal(_rootEl, {
+            id: 'colorone-rules-modal',
+            title: '컬러원 규칙',
+            sections: [
+              {
+                heading: '목표',
+                lines: ['가운데 카드와 색이나 숫자·기호가 같은 카드 또는 색 고르기 카드를 내어 손패를 가장 먼저 비우면 이깁니다.']
+              },
+              {
+                heading: '특수 카드와 누적',
+                lines: [
+                  '건너뛰기(다음 차례 생략), 방향 바꾸기(진행 방향 반전 · 2인은 건너뛰기), +2, 색 고르기, 색 고르기 +4가 있습니다.',
+                  '+2나 +4를 받으면 같은 +2나 +4로 이어서 벌칙을 넘길 수 있고, 낼 카드가 없으면 쌓인 장수만큼 뽑습니다.'
+                ]
+              },
+              {
+                heading: '원! 선언',
+                lines: ['남은 카드가 2장 → 1장이 될 때 원! 외치기를 누르세요. 외치지 않으면 다른 사람이 잡아 2장을 더 뽑게 만들 수 있습니다.']
+              }
+            ]
+          });
         }
       });
     }
@@ -988,7 +922,7 @@ const ColorOneGame = (() => {
     const colorModal = document.getElementById('co-color-modal');
     const closeColor = document.getElementById('btn-close-co-color');
     if (colorModal) {
-      colorModal.querySelectorAll('.co-color-choice').forEach(btn => {
+      colorModal.querySelectorAll('.co-pick-btn').forEach((btn) => {
         btn.addEventListener('click', () => {
           const chosenColor = btn.dataset.color;
           if (!COLORS.includes(chosenColor) || _pendingActionLock) return;
@@ -1018,248 +952,6 @@ const ColorOneGame = (() => {
         _closeColorModal();
       });
     }
-
-    const rulesBtn = document.getElementById('btn-co-rules');
-    const rulesModal = document.getElementById('co-rules-modal');
-    const closeRules = document.getElementById('btn-close-co-rules');
-    if (rulesBtn && rulesModal) {
-      rulesBtn.addEventListener('click', () => {
-        if (window.Sound && typeof Sound.playPop === 'function') Sound.playPop();
-        rulesModal.classList.remove('hidden');
-      });
-      rulesModal.addEventListener('click', (e) => {
-        if (e.target === rulesModal) rulesModal.classList.add('hidden');
-      });
-    }
-    if (closeRules && rulesModal) {
-      closeRules.addEventListener('click', () => {
-        if (window.Sound && typeof Sound.playClick === 'function') Sound.playClick();
-        rulesModal.classList.add('hidden');
-      });
-    }
-
-    const handScrollEl = document.getElementById('co-hand-scroll');
-    _bindHandDragScroll(handScrollEl);
-
-    if (typeof ResizeObserver !== 'undefined') {
-      if (_resizeObserver) {
-        try { _resizeObserver.disconnect(); } catch (_) {}
-      }
-      _resizeObserver = new ResizeObserver(() => {
-        const prevW = _cachedHandLayout ? _cachedHandLayout.boxW : 0;
-        const lay = _updateDynamicHandLayout();
-        if (lay && Math.abs(lay.boxW - prevW) > 2) {
-          _scrollCardToCenter(_centerCardIdx, false);
-        } else {
-          _applyHandCoverFlow(lay);
-        }
-      });
-      if (handScrollEl) _resizeObserver.observe(handScrollEl);
-    }
-  }
-
-  function _bindHandDragScroll(handScroll) {
-    if (typeof _cleanupDragListeners === 'function') {
-      try { _cleanupDragListeners(); } catch (_) {}
-      _cleanupDragListeners = null;
-    }
-    if (!handScroll || typeof handScroll.addEventListener !== 'function') return;
-
-    let pointerDown = false;
-    let pointerId = null;
-    let startX = 0;
-    let startScrollLeft = 0;
-    let samples = [];
-
-    const stopInertia = () => {
-      if (_dragInertiaRaf && typeof cancelAnimationFrame === 'function') {
-        cancelAnimationFrame(_dragInertiaRaf);
-        _dragInertiaRaf = 0;
-      }
-      if (_snapRaf && typeof cancelAnimationFrame === 'function') {
-        cancelAnimationFrame(_snapRaf);
-        _snapRaf = 0;
-      }
-      clearTimeout(_scrollSnapTimer);
-    };
-
-    const startInertia = (vx) => {
-      stopInertia();
-      if (typeof requestAnimationFrame !== 'function' || Math.abs(vx) < 0.08) {
-        _snapToNearestCard();
-        return;
-      }
-      let vel = Math.max(-2.4, Math.min(2.4, vx));
-      let lastTs = Date.now();
-      const step = () => {
-        if (!_container || pointerDown) {
-          _dragInertiaRaf = 0;
-          return;
-        }
-        const now = Date.now();
-        const dt = Math.min(40, Math.max(8, now - lastTs));
-        lastTs = now;
-        const maxS = Math.max(0, (handScroll.scrollWidth || 0) - (handScroll.clientWidth || 0));
-        const nextLeft = (handScroll.scrollLeft || 0) - vel * dt;
-        if (nextLeft <= 0 || nextLeft >= maxS) {
-          handScroll.scrollLeft = Math.max(0, Math.min(maxS, nextLeft));
-          _applyHandCoverFlow();
-          _dragInertiaRaf = 0;
-          _snapToNearestCard();
-          return;
-        }
-        handScroll.scrollLeft = nextLeft;
-        _applyHandCoverFlow();
-        vel *= Math.pow(0.92, dt / 16);
-        if (Math.abs(vel) < 0.06) {
-          _dragInertiaRaf = 0;
-          _snapToNearestCard();
-          return;
-        }
-        _dragInertiaRaf = requestAnimationFrame(step);
-      };
-      _dragInertiaRaf = requestAnimationFrame(step);
-    };
-
-    const onPointerDown = (e) => {
-      if (!e) return;
-      stopInertia();
-      _handDragged = false;
-      if (e.pointerType === 'touch') return;
-      if (typeof e.button === 'number' && e.button !== 0) return;
-      pointerDown = true;
-      pointerId = e.pointerId !== undefined ? e.pointerId : null;
-      startX = e.clientX || 0;
-      startScrollLeft = handScroll.scrollLeft || 0;
-      samples = [{ x: startX, t: Date.now() }];
-    };
-
-    const onPointerMove = (e) => {
-      if (!pointerDown || !e) return;
-      if (pointerId !== null && e.pointerId !== undefined && e.pointerId !== pointerId) return;
-      const x = e.clientX || 0;
-      const dx = x - startX;
-      if (Math.abs(dx) >= 6) {
-        _handDragged = true;
-        _lastHandDragMs = Date.now();
-        if (handScroll.classList) handScroll.classList.add('is-dragging');
-      }
-      if (_handDragged && typeof handScroll.scrollLeft === 'number') {
-        const maxS = Math.max(0, (handScroll.scrollWidth || 0) - (handScroll.clientWidth || 0));
-        handScroll.scrollLeft = Math.max(0, Math.min(maxS, startScrollLeft - dx));
-        _applyHandCoverFlow();
-        const now = Date.now();
-        samples.push({ x, t: now });
-        while (samples.length > 4 && now - samples[0].t > 90) samples.shift();
-      }
-    };
-
-    const onPointerUp = (e) => {
-      if (!pointerDown) return;
-      if (pointerId !== null && e && e.pointerId !== undefined && e.pointerId !== pointerId) return;
-      pointerDown = false;
-      pointerId = null;
-      if (handScroll.classList) handScroll.classList.remove('is-dragging');
-      if (_handDragged) {
-        if (samples.length >= 2) {
-          const first = samples[0];
-          const last = samples[samples.length - 1];
-          const dt = Math.max(10, last.t - first.t);
-          if (Date.now() - last.t < 80) {
-            startInertia((last.x - first.x) / dt);
-            samples = [];
-            return;
-          }
-        }
-        _snapToNearestCard();
-      }
-      samples = [];
-    };
-
-    let touchStartX = 0;
-    let touching = false;
-    const onTouchStart = (e) => {
-      stopInertia();
-      _handDragged = false;
-      touching = true;
-      const t = e && e.touches && e.touches[0];
-      if (t) touchStartX = t.clientX;
-    };
-    const onTouchMove = (e) => {
-      const t = e && e.touches && e.touches[0];
-      if (t && Math.abs(t.clientX - touchStartX) >= 8) {
-        _handDragged = true;
-        _lastHandDragMs = Date.now();
-      }
-    };
-    const onTouchEnd = () => {
-      touching = false;
-      clearTimeout(_scrollSnapTimer);
-      _scrollSnapTimer = setTimeout(() => {
-        if (!touching && !pointerDown && !_dragInertiaRaf) _snapToNearestCard();
-      }, 130);
-    };
-    const onNativeScroll = () => {
-      _applyHandCoverFlow();
-      if (!pointerDown && !_dragInertiaRaf && !_snapRaf) {
-        clearTimeout(_scrollSnapTimer);
-        _scrollSnapTimer = setTimeout(() => {
-          if (!touching && !pointerDown && !_dragInertiaRaf) _snapToNearestCard();
-        }, 140);
-      }
-    };
-    const onWheel = (e) => {
-      if (!e || typeof handScroll.scrollLeft !== 'number') return;
-      const maxS = Math.max(0, (handScroll.scrollWidth || 0) - (handScroll.clientWidth || 0));
-      if (maxS <= 0) return;
-      if (Math.abs(e.deltaY || 0) > Math.abs(e.deltaX || 0) && e.deltaY !== 0) {
-        if (typeof e.preventDefault === 'function') e.preventDefault();
-        stopInertia();
-        handScroll.scrollLeft = Math.max(0, Math.min(maxS, handScroll.scrollLeft + e.deltaY * 0.9));
-        _applyHandCoverFlow();
-        clearTimeout(_scrollSnapTimer);
-        _scrollSnapTimer = setTimeout(() => _snapToNearestCard(), 160);
-      }
-    };
-
-    handScroll.addEventListener('pointerdown', onPointerDown);
-    handScroll.addEventListener('touchstart', onTouchStart, { passive: true });
-    handScroll.addEventListener('touchmove', onTouchMove, { passive: true });
-    handScroll.addEventListener('touchend', onTouchEnd, { passive: true });
-    handScroll.addEventListener('touchcancel', onTouchEnd, { passive: true });
-    handScroll.addEventListener('scroll', onNativeScroll, { passive: true });
-    handScroll.addEventListener('wheel', onWheel, { passive: false });
-    if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
-      window.addEventListener('pointermove', onPointerMove);
-      window.addEventListener('pointerup', onPointerUp);
-      window.addEventListener('pointercancel', onPointerUp);
-    }
-
-    _cleanupDragListeners = () => {
-      stopInertia();
-      handScroll.removeEventListener('pointerdown', onPointerDown);
-      handScroll.removeEventListener('touchstart', onTouchStart);
-      handScroll.removeEventListener('touchmove', onTouchMove);
-      handScroll.removeEventListener('touchend', onTouchEnd);
-      handScroll.removeEventListener('touchcancel', onTouchEnd);
-      handScroll.removeEventListener('scroll', onNativeScroll);
-      handScroll.removeEventListener('wheel', onWheel);
-      if (typeof window !== 'undefined' && typeof window.removeEventListener === 'function') {
-        window.removeEventListener('pointermove', onPointerMove);
-        window.removeEventListener('pointerup', onPointerUp);
-        window.removeEventListener('pointercancel', onPointerUp);
-      }
-    };
-  }
-
-  function _onWindowResize() {
-    clearTimeout(_resizeTimer);
-    _resizeTimer = setTimeout(() => {
-      if (_container) {
-        const lay = _updateDynamicHandLayout();
-        _applyHandCoverFlow(lay);
-      }
-    }, 90);
   }
 
   function _openColorModal(isStartChoice = false) {
@@ -1267,7 +959,7 @@ const ColorOneGame = (() => {
     const titleEl = document.getElementById('co-color-modal-title');
     const closeBtn = document.getElementById('btn-close-co-color');
     if (!modal) return;
-    if (titleEl) titleEl.textContent = isStartChoice ? '시작 색상 선택' : '색상 선택';
+    if (titleEl) titleEl.textContent = isStartChoice ? '시작 색 고르기' : '바꿀 색 고르기';
     if (closeBtn) closeBtn.classList.toggle('hidden', !!isStartChoice);
     modal.classList.remove('hidden');
   }
@@ -1278,44 +970,52 @@ const ColorOneGame = (() => {
     if (modal) modal.classList.add('hidden');
   }
 
-  function _renderCardHtml(card, extraCls = '', isInteractive = false, dataId = '') {
-    if (!card) return '';
-    const colorCls = card.color === 'wild' ? 'is-wild' : `is-${card.color}`;
-    const symbolHtml = card.value === 'wild'
-      ? '<span class="co-wild-pie" aria-hidden="true"></span>'
-      : card.value === 'wild4'
-        ? '<span class="co-wild-four" aria-hidden="true"><i></i><i></i><i></i><i></i></span><span class="co-wild4-txt">+4</span>'
-        : `<span class="co-center-sym">${card.label}</span>`;
+  function _renderCardFace(card) {
+    if (!card) return '<span class="cd bk"></span>';
+    const colorCls = COLOR_CLASS[card.color] || 'co-w';
 
-    const corner = card.value === 'wild' ? '★' : card.label;
-    const tag = isInteractive ? 'button' : 'div';
-    const typeAttr = isInteractive ? 'type="button"' : '';
-    const idAttr = dataId ? `data-cid="${_escapeHtml(dataId)}"` : '';
+    if (card.color === 'wild') {
+      if (card.value === 'wild4') {
+        return `<span class="cd co co-w is-two-char" aria-label="색 고르기 +4"><span class="n">+4</span><span class="co-w-quad has-txt" aria-hidden="true"><span class="co-r"></span><span class="co-b"></span><span class="co-y"></span><span class="co-g"></span></span></span>`;
+      }
+      return '<span class="cd co co-w" aria-label="색 고르기"><span class="co-w-quad" aria-hidden="true"><span class="co-r"></span><span class="co-b"></span><span class="co-y"></span><span class="co-g"></span></span></span>';
+    }
 
-    return `
-      <${tag} ${typeAttr} class="co-card ${colorCls} ${extraCls}" ${idAttr}>
-        <span class="co-corner co-top">${corner}</span>
-        <span class="co-oval">${symbolHtml}</span>
-        <span class="co-corner co-bot">${corner}</span>
-      </${tag}>
-    `;
+    const shapeHtml = SHAPE_SVGS[card.color] ? `<i>${SHAPE_SVGS[card.color]}</i>` : '';
+    let bodyHtml = '';
+    let extraCls = '';
+    if (card.value === 'skip') {
+      bodyHtml = '<svg class="co-sym-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" aria-label="건너뛰기"><circle cx="12" cy="12" r="9"/><path d="M6 18L18 6"/></svg>';
+    } else if (card.value === 'reverse') {
+      bodyHtml = '<svg class="co-sym-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" aria-label="방향 바꾸기"><path d="M3 8h15l-4-4M21 16H6l4 4"/></svg>';
+    } else if (card.value === 'draw2') {
+      bodyHtml = '<span class="n">+2</span>';
+      extraCls = ' is-two-char';
+    } else {
+      bodyHtml = `<span class="n">${_escapeHtml(String(card.value))}</span>`;
+    }
+
+    return `<span class="cd co ${colorCls}${extraCls}" aria-label="${_escapeHtml(_cardKoreanName(card))}">${shapeHtml}${bodyHtml}</span>`;
+  }
+
+  function _playSelectedOrOpenWild(cid) {
+    if (!cid || !_canPlayCard(cid)) return;
+    const card = _state.allCardsMap[cid];
+    if (card && (card.kind === 'wild' || card.kind === 'wild4')) {
+      _pendingWildCardId = cid;
+      if (window.Sound && typeof Sound.playPop === 'function') Sound.playPop();
+      _openColorModal(false);
+      return;
+    }
+    _dispatchAction({ action: 'play_card', cardId: cid });
   }
 
   function _syncAndRender() {
     if (!_container) return;
     const isNewEv = _state.eventSeq > _playedEventSeq;
-    const activeEv = isNewEv ? _state.lastEvent : null;
 
-    _renderOpponents(activeEv);
-    _renderCenterTable(activeEv);
-    _renderHand(activeEv);
-    _updateTurnHud();
+    _renderStage();
 
-    if (activeEv) {
-      _triggerEventAnimations(activeEv);
-    }
-
-    // 시작 카드 와일드인 경우 현재 턴 인간 플레이어에게 색상 선택 모달 자동 오픈
     if (_state.phase === 'choose_start_color' && _isMyTurn() && !_pendingActionLock) {
       _openColorModal(true);
     } else if (_state.phase !== 'choose_start_color' && !_pendingWildCardId) {
@@ -1357,105 +1057,440 @@ const ColorOneGame = (() => {
     _broadcastMaskedState();
   }
 
-  function _maskStateForPeer(state, viewerPeerId) {
-    const cloned = JSON.parse(JSON.stringify(state));
-    const isGameOver = cloned.phase === 'gameover';
-    const vid = String(viewerPeerId || '');
+  function _renderStage() {
+    if (!_container || !window.GachiStage) return;
 
-    // 덱 카드 ID 노출 차단 (남은 장수 length만 유지)
-    cloned.deck = new Array(Array.isArray(state.deck) ? state.deck.length : 0).fill('hidden');
+    const dirMeta = document.getElementById('co-dir-meta');
+    if (dirMeta) {
+      dirMeta.textContent = _state.direction === 1 ? '시계 방향' : '반시계 방향';
+    }
 
-    const visibleCardIds = new Set(Array.isArray(cloned.discardPile) ? cloned.discardPile : []);
+    const viewPlayer = _getMyPlayer();
+    const myTurn = _isMyTurn();
+    const meIdStr = viewPlayer ? String(viewPlayer.id) : '';
+    if (_lastViewedHandPlayerId !== meIdStr) {
+      _lastViewedHandPlayerId = meIdStr;
+      _pendingWildCardId = null;
+      _selectedCardId = null;
+    }
 
-    if (Array.isArray(cloned.players)) {
-      cloned.players = cloned.players.map(p => {
-        if (!p || !Array.isArray(p.hand)) return p;
-        const isRecipient = vid && String(p.id) === vid;
-        if (isGameOver || isRecipient) {
-          p.hand.forEach(cid => visibleCardIds.add(cid));
-        } else {
-          p.hand = p.hand.map((_, idx) => `hidden_${p.id}_${idx}`);
-        }
-        return p;
+    // 선택 카드 유효성 정리
+    if (!myTurn || !viewPlayer || !_selectedCardId || !viewPlayer.hand.includes(_selectedCardId)) {
+      _selectedCardId = null;
+    } else if (_state.phase === 'drawn_playable' && _selectedCardId !== _state.drawnCardId) {
+      _selectedCardId = _state.drawnCardId;
+    } else if (!_canPlayCard(_selectedCardId)) {
+      _selectedCardId = null;
+    }
+    if (myTurn && _state.phase === 'drawn_playable' && _state.drawnCardId && viewPlayer && viewPlayer.hand.includes(_state.drawnCardId)) {
+      _selectedCardId = _state.drawnCardId;
+    }
+
+    _renderOpponents(viewPlayer);
+    _renderCenterTable(viewPlayer, myTurn);
+    _renderHand(viewPlayer, myTurn);
+    _renderMeSeat(viewPlayer, myTurn);
+    _renderActionBar(viewPlayer, myTurn);
+    _updateTurnHud();
+    if (_state.phase !== 'choose_start_color' && !_pendingWildCardId) {
+      _closeColorModal();
+    }
+  }
+
+  function _renderOpponents(viewPlayer) {
+    const opSlot = document.getElementById('co-op-slot');
+    if (!opSlot) return;
+
+    const myIdx = viewPlayer ? _state.players.findIndex((p) => String(p.id) === String(viewPlayer.id)) : -1;
+    const ordered = [];
+    const total = _state.players.length;
+    if (myIdx >= 0) {
+      for (let offset = 1; offset < total; offset++) {
+        ordered.push(_state.players[(myIdx + offset) % total]);
+      }
+    } else {
+      ordered.push(..._state.players);
+    }
+
+    const curPlayer = _state.players[_state.currentTurnIdx];
+    const nextIdx = _nextAliveIdx(_state.currentTurnIdx, 1);
+    const nextPlayer = _state.players[nextIdx];
+    const lastEv = _state.lastEvent;
+
+    opSlot.innerHTML = ordered.map((p) => {
+      const pid = String(p.id);
+      const isTurn = _state.phase !== 'gameover' && curPlayer && String(curPlayer.id) === pid;
+      const isWin = _state.phase === 'gameover' && _state.winnerId && String(_state.winnerId) === pid;
+      const isUnoVuln = !p.eliminated && p.hand.length === 1 && !p.unoSafe;
+      const isUnoSafe = !p.eliminated && p.hand.length === 1 && p.unoSafe;
+
+      let subText = '';
+      if (p.eliminated) subText = '나갔어요';
+      else if (isWin) subText = '이겼어요';
+      else if (isUnoVuln) subText = '원! 미선언';
+      else if (isUnoSafe) subText = '원! 외쳤어요';
+      else if (isTurn) subText = '고르는 중';
+      else if (lastEv && lastEv.type === 'play' && String(lastEv.actorId) === pid) subText = '방금 냈어요';
+      else if (nextPlayer && String(nextPlayer.id) === pid && total > 2) subText = '다음 차례';
+      else subText = '기다리는 중';
+
+      const miniCount = Math.min(6, p.hand.length);
+      let backsHtml = '';
+      for (let i = 0; i < miniCount; i++) {
+        backsHtml += '<span class="cd bk s"></span>';
+      }
+
+      const strip = window.GachiStage.renderPlayerStrip({
+        player: p,
+        subText,
+        bigHtml: `${p.hand.length}<small>장</small>`,
+        isTurn,
+        isOut: !!p.eliminated
+      });
+      return strip.replace('<div class="seat">', `<div class="seat"><div class="hl">${backsHtml}</div>`);
+    }).join('');
+  }
+
+  function _renderCenterTable(viewPlayer, myTurn) {
+    const mdSlot = document.getElementById('co-md-slot');
+    if (!mdSlot) return;
+
+    const activeColor = COLORS.includes(_state.activeColor) ? _state.activeColor : 'red';
+    const top = _getTopDiscard();
+    const drawStack = _state.drawStack || 0;
+    const canDraw = myTurn && _state.phase === 'play' && !_pendingActionLock;
+
+    const colorCaption = drawStack > 0
+      ? `${COLOR_NAMES[activeColor]} · +${drawStack}장 쌓임`
+      : `${COLOR_NAMES[activeColor]} 차례`;
+
+    mdSlot.innerHTML = `
+      <div class="piles">
+        <div>
+          <button type="button" class="co-pile-btn" id="btn-co-draw" aria-label="${drawStack > 0 ? `+${drawStack}장 받기` : '한 장 뽑기'}"${canDraw ? '' : ' disabled'}>
+            <span class="cd bk"></span>
+          </button>
+          <p>${_state.deck.length}장</p>
+        </div>
+        <div>
+          ${_renderCardFace(top)}
+          <p>${colorCaption}</p>
+        </div>
+      </div>
+    `;
+
+    const drawBtn = document.getElementById('btn-co-draw');
+    if (drawBtn) {
+      drawBtn.addEventListener('click', () => {
+        if (!_isMyTurn() || _pendingActionLock || _state.phase !== 'play') return;
+        if (window.Sound && typeof Sound.playCardSelect === 'function') Sound.playCardSelect();
+        else if (window.Sound && typeof Sound.playTileDraw === 'function') Sound.playTileDraw();
+        _dispatchAction({ action: (_state.drawStack || 0) > 0 ? 'accept_stack' : 'draw' });
       });
     }
+  }
 
-    if (!isGameOver && cloned.drawnCardId && !visibleCardIds.has(cloned.drawnCardId)) {
-      cloned.drawnCardId = null;
+  function _renderHand(viewPlayer, myTurn) {
+    const hnSlot = document.getElementById('co-hn-slot');
+    if (!hnSlot) return;
+
+    if (!viewPlayer) {
+      hnSlot.innerHTML = '<div class="hand cof"></div>';
+      return;
     }
 
-    if (!isGameOver && cloned.lastEvent && Array.isArray(cloned.lastEvent.drawnIds)) {
-      if (!vid || String(cloned.lastEvent.actorId) !== vid) {
-        cloned.lastEvent.drawnIds = [];
+    const canChooseDrawnOnly = _state.phase === 'drawn_playable';
+    const cardsHtml = viewPlayer.hand.map((cid) => {
+      const card = _state.allCardsMap[cid];
+      if (!card) return '';
+      let playable = false;
+      if (myTurn && !_pendingActionLock) {
+        if (canChooseDrawnOnly) {
+          playable = cid === _state.drawnCardId;
+        } else if (_state.phase === 'play') {
+          playable = _canPlayCard(cid);
+        }
+      }
+      const isSelected = myTurn && _selectedCardId === cid && playable;
+      const isDimmed = myTurn && !playable;
+      return `
+        <button type="button"
+          class="co-hand-btn${isSelected ? ' up' : ''}${isDimmed ? ' no' : ''}"
+          data-cid="${_escapeHtml(cid)}"
+          aria-pressed="${isSelected ? 'true' : 'false'}"
+          aria-label="${_escapeHtml(_cardKoreanName(card))}${isDimmed ? ' (낼 수 없음)' : ''}">
+          ${_renderCardFace(card)}
+        </button>
+      `;
+    }).join('');
+
+    hnSlot.innerHTML = `<div class="hand cof" id="co-hand-row">${cardsHtml}</div>`;
+
+    hnSlot.querySelectorAll('.co-hand-btn[data-cid]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        if (!myTurn || _pendingActionLock || (_state.phase !== 'play' && _state.phase !== 'drawn_playable')) return;
+        const cid = btn.dataset.cid;
+        if (canChooseDrawnOnly && cid !== _state.drawnCardId) return;
+        if (!_canPlayCard(cid)) {
+          if (window.Sound && typeof Sound.playTileInvalid === 'function') Sound.playTileInvalid();
+          return;
+        }
+        if (_selectedCardId === cid) {
+          _playSelectedOrOpenWild(cid);
+          return;
+        }
+        _selectedCardId = cid;
+        if (window.Sound && typeof Sound.playCardSelect === 'function') Sound.playCardSelect();
+        _renderStage();
+      });
+    });
+  }
+
+  function _renderMeSeat(viewPlayer, myTurn) {
+    const meSlot = document.getElementById('co-me-slot');
+    if (!meSlot) return;
+
+    const realMe = _state.players.find((p) => String(p.id) === _myId);
+    const isSpectator = !_isDevMode && (!!(_context && _context.isSpectator) || !realMe);
+    const target = viewPlayer || _state.players[0];
+    if (!target) {
+      meSlot.innerHTML = '';
+      return;
+    }
+
+    let meSub = '';
+    if (_state.phase === 'gameover') {
+      meSub = _state.winnerId && String(_state.winnerId) === String(target.id) ? '이겼어요' : '경기 종료';
+    } else if (target.unoSafe && target.hand.length <= 2) {
+      meSub = '원! 외쳤어요';
+    } else if (target.hand.length === 1 && !target.unoSafe) {
+      meSub = '원! 외쳐 주세요';
+    } else if (isSpectator) {
+      meSub = '관전 중';
+    }
+
+    meSlot.innerHTML = window.GachiStage.renderPlayerStrip({
+      player: target,
+      nameOverride: isSpectator ? target.name : (_isDevMode ? target.name : '나'),
+      subText: meSub,
+      bigHtml: `${target.hand.length}<small>장</small>`,
+      isTurn: myTurn && _state.phase !== 'gameover',
+      isOut: !!target.eliminated
+    });
+  }
+
+  function _renderActionBar(viewPlayer, myTurn) {
+    const titleEl = document.getElementById('co-prompt-title');
+    const subEl = document.getElementById('co-prompt-sub');
+    const btnsEl = document.getElementById('co-action-btns');
+    if (!titleEl || !subEl || !btnsEl) return;
+
+    const curPlayer = _state.players[_state.currentTurnIdx];
+    const top = _getTopDiscard();
+    const activeColor = COLORS.includes(_state.activeColor) ? _state.activeColor : 'red';
+    const drawStack = _state.drawStack || 0;
+
+    if (_state.phase === 'gameover') {
+      const winner = _state.players.find((p) => String(p.id) === String(_state.winnerId));
+      titleEl.textContent = winner ? `${_iGa(winner.name)} 이겼어요` : '경기가 끝났어요';
+      const summary = Array.isArray(_state.finalScores)
+        ? _state.finalScores.map((r) => `${r.name} ${r.cardCount}장`).join(' · ')
+        : '잠시 후 결과 화면으로 넘어갑니다.';
+      subEl.textContent = summary;
+      btnsEl.innerHTML = '';
+      return;
+    }
+
+    const myHasPlayable = viewPlayer && viewPlayer.hand.some((id) => {
+      if (_state.phase === 'drawn_playable') return id === _state.drawnCardId && _canPlayCard(id);
+      return _canPlayCard(id);
+    });
+
+    if (myTurn) {
+      if (_state.phase === 'choose_start_color') {
+        titleEl.textContent = '시작할 색을 골라 주세요';
+        subEl.textContent = '첫 카드가 색 고르기 카드예요.';
+      } else if (_state.phase === 'drawn_playable' && _state.drawnCardId) {
+        const dc = _state.allCardsMap[_state.drawnCardId];
+        titleEl.textContent = `뽑은 ${_eulReul(_cardKoreanName(dc))} 바로 낼까요?`;
+        subEl.textContent = '내거나 안 내고 넘길 수 있어요.';
+      } else if (drawStack > 0) {
+        if (_selectedCardId && _state.allCardsMap[_selectedCardId]) {
+          titleEl.textContent = `${_eulReul(_cardKoreanName(_state.allCardsMap[_selectedCardId]))} 이어 낼까요?`;
+          subEl.textContent = `이어 내면 다음 사람이 더 많이 뽑아요 (현재 +${drawStack}장).`;
+        } else {
+          titleEl.textContent = myHasPlayable ? `+${drawStack}장 공격! 이어 낼까요?` : `+${drawStack}장을 뽑아야 해요`;
+          subEl.textContent = myHasPlayable ? '+2나 +4 카드를 눌러 이어 내거나 그냥 받을 수 있어요.' : '이어 낼 카드가 없어서 쌓인 카드를 받아요.';
+        }
+      } else if (_selectedCardId && _state.allCardsMap[_selectedCardId]) {
+        titleEl.textContent = `${_eulReul(_cardKoreanName(_state.allCardsMap[_selectedCardId]))} 낼까요?`;
+        subEl.textContent = _topRuleHint(top, activeColor);
+      } else if (myHasPlayable) {
+        titleEl.textContent = '낼 카드를 골라 주세요';
+        subEl.textContent = _topRuleHint(top, activeColor);
+      } else {
+        titleEl.textContent = '낼 수 있는 카드가 없어요';
+        subEl.textContent = '더미에서 한 장 뽑아 보세요.';
+      }
+    } else {
+      titleEl.textContent = curPlayer ? `${curPlayer.name} 차례예요` : '차례를 기다리고 있어요';
+      subEl.textContent = drawStack > 0
+        ? `현재 +${drawStack}장이 쌓여 있어요.`
+        : _topRuleHint(top, activeColor);
+    }
+
+    const parts = [];
+
+    // 1) 정렬 버튼 (내 손패 2장 이상이면 언제든)
+    if (viewPlayer && viewPlayer.hand.length > 1) {
+      parts.push('<button type="button" class="tx" id="btn-co-sort">정렬</button>');
+    }
+
+    // 2) 원! 외치기 버튼
+    if (viewPlayer && !viewPlayer.eliminated) {
+      const canShoutUno = (viewPlayer.hand.length === 1 && !viewPlayer.unoSafe) ||
+        (viewPlayer.hand.length === 2 && myTurn && myHasPlayable && !viewPlayer.unoSafe);
+      if (canShoutUno) {
+        parts.push('<button type="button" class="al" id="btn-co-shout-uno">원! 외치기</button>');
       }
     }
 
-    const maskedMap = {};
-    const srcMap = state.allCardsMap || {};
-    visibleCardIds.forEach(cid => {
-      if (srcMap[cid]) maskedMap[cid] = srcMap[cid];
-    });
-    cloned.allCardsMap = maskedMap;
+    // 3) 다른 사람 원! 미선언 잡기 (+2)
+    const catchTarget = viewPlayer
+      ? _state.players.find((p) => String(p.id) !== String(viewPlayer.id) && !p.eliminated && p.hand.length === 1 && !p.unoSafe)
+      : null;
+    if (catchTarget) {
+      parts.push(`<button type="button" class="al" id="btn-co-catch-uno" data-tid="${_escapeHtml(catchTarget.id)}">${_escapeHtml(catchTarget.name)} 잡기</button>`);
+      if (_isDevMode) {
+        parts.push(`<button type="button" class="tx" id="btn-co-dev-late-uno" data-tid="${_escapeHtml(catchTarget.id)}">${_escapeHtml(catchTarget.name)} 원!</button>`);
+      }
+    }
 
-    return cloned;
+    // 4) 내 차례 핵심 행동 버튼
+    if (myTurn && !_pendingActionLock) {
+      if (_state.phase === 'drawn_playable') {
+        parts.push('<button type="button" class="al" id="btn-co-pass-drawn">넘기기</button>');
+        parts.push(`<button type="button" class="go" id="btn-co-play"${_selectedCardId ? '' : ' disabled'}>내기</button>`);
+      } else if (_state.phase === 'play') {
+        if (drawStack > 0) {
+          if (myHasPlayable) {
+            parts.push(`<button type="button" class="al" id="btn-co-accept-stack">+${drawStack}장 받기</button>`);
+            parts.push(`<button type="button" class="go" id="btn-co-play"${_selectedCardId ? '' : ' disabled'}>이어 내기</button>`);
+          } else {
+            parts.push(`<button type="button" class="go" id="btn-co-accept-stack">+${drawStack}장 받기</button>`);
+          }
+        } else if (myHasPlayable) {
+          parts.push('<button type="button" class="al" id="btn-co-draw-act">한 장 뽑기</button>');
+          parts.push(`<button type="button" class="go" id="btn-co-play"${_selectedCardId ? '' : ' disabled'}>내기</button>`);
+        } else {
+          parts.push('<button type="button" class="go" id="btn-co-draw-act">한 장 뽑기</button>');
+        }
+      }
+    }
+
+    btnsEl.innerHTML = parts.join('');
+
+    const sortBtn = document.getElementById('btn-co-sort');
+    if (sortBtn) {
+      sortBtn.addEventListener('click', () => {
+        const me = _getMyPlayer();
+        if (!me || me.hand.length <= 1) return;
+        if (window.Sound && typeof Sound.playCardSort === 'function') Sound.playCardSort();
+        else if (window.Sound && typeof Sound.playTileSort === 'function') Sound.playTileSort();
+        if (_isHost) {
+          _dispatchAction({ action: 'sort_hand' });
+        } else {
+          me.hand = _sortHandIds(me.hand);
+          _renderStage();
+          _dispatchAction({ action: 'sort_hand' });
+        }
+      });
+    }
+
+    const drawActBtn = document.getElementById('btn-co-draw-act');
+    if (drawActBtn) {
+      drawActBtn.addEventListener('click', () => {
+        if (_pendingActionLock) return;
+        if (window.Sound && typeof Sound.playCardSelect === 'function') Sound.playCardSelect();
+        _dispatchAction({ action: 'draw' });
+      });
+    }
+
+    const acceptStackBtn = document.getElementById('btn-co-accept-stack');
+    if (acceptStackBtn) {
+      acceptStackBtn.addEventListener('click', () => {
+        if (_pendingActionLock) return;
+        if (window.Sound && typeof Sound.playCardSelect === 'function') Sound.playCardSelect();
+        _dispatchAction({ action: 'accept_stack' });
+      });
+    }
+
+    const passBtn = document.getElementById('btn-co-pass-drawn');
+    if (passBtn) {
+      passBtn.addEventListener('click', () => {
+        if (_pendingActionLock) return;
+        if (window.Sound && typeof Sound.playCardPass === 'function') Sound.playCardPass();
+        else if (window.Sound && typeof Sound.playClick === 'function') Sound.playClick();
+        _dispatchAction({ action: 'pass_drawn' });
+      });
+    }
+
+    const playBtn = document.getElementById('btn-co-play');
+    if (playBtn) {
+      playBtn.addEventListener('click', () => {
+        if (_pendingActionLock || !_selectedCardId) return;
+        _playSelectedOrOpenWild(_selectedCardId);
+      });
+    }
+
+    const unoBtn = document.getElementById('btn-co-shout-uno');
+    if (unoBtn) {
+      unoBtn.addEventListener('click', () => {
+        if (window.Sound && typeof Sound.playUnoShout === 'function') Sound.playUnoShout();
+        else if (window.Sound && typeof Sound.playComboAnnouncement === 'function') Sound.playComboAnnouncement(2);
+        _dispatchAction({ action: 'call_uno' });
+      });
+    }
+
+    const catchBtn = document.getElementById('btn-co-catch-uno');
+    if (catchBtn) {
+      catchBtn.addEventListener('click', () => {
+        if (window.Sound && typeof Sound.playUnoCatch === 'function') Sound.playUnoCatch();
+        else if (window.Sound && typeof Sound.playBomb === 'function') Sound.playBomb();
+        _dispatchAction({ action: 'catch_uno', targetId: catchBtn.dataset.tid });
+      });
+    }
+
+    const lateUnoBtn = document.getElementById('btn-co-dev-late-uno');
+    if (lateUnoBtn) {
+      lateUnoBtn.addEventListener('click', () => {
+        if (window.Sound && typeof Sound.playUnoShout === 'function') Sound.playUnoShout();
+        _dispatchAction({ action: 'call_uno' }, lateUnoBtn.dataset.tid);
+      });
+    }
   }
 
-  function _broadcastMaskedState(targetPeerId) {
-    if (!_isHost || _isDevMode || typeof P2P === 'undefined' || typeof P2P.send !== 'function') return;
-    if (targetPeerId) {
-      P2P.send({ type: 'colorone_sync', state: _maskStateForPeer(_state, targetPeerId) }, targetPeerId);
+  function _updateTurnHud(remMsOverride) {
+    const timerFill = document.getElementById('co-timer-fill');
+    if (!timerFill) return;
+    if (_state.phase === 'gameover') {
+      timerFill.style.width = '0%';
       return;
     }
-    const peerIds = typeof P2P.getAuthorizedPeers === 'function'
-      ? P2P.getAuthorizedPeers()
-      : _state.players.filter(p => !p.isHost && !p.isBot && p.id).map(p => p.id);
-    peerIds.forEach(peerId => {
-      if (!peerId) return;
-      P2P.send({ type: 'colorone_sync', state: _maskStateForPeer(_state, peerId) }, peerId);
-    });
+    const totalMs = TURN_SECONDS * 1000;
+    const remMs = (typeof remMsOverride === 'number')
+      ? remMsOverride
+      : (_turnDeadlineMs > 0 ? Math.max(0, _turnDeadlineMs - Date.now()) : _turnTimeLeft * 1000);
+    const pct = Math.max(0, Math.min(100, (remMs / totalMs) * 100));
+    timerFill.style.width = `${pct.toFixed(1)}%`;
   }
 
   function _scheduleSfxTimeout(fn, delayMs) {
     const id = setTimeout(() => {
-      _sfxTimeoutIds = _sfxTimeoutIds.filter(x => x !== id);
+      _sfxTimeoutIds = _sfxTimeoutIds.filter((x) => x !== id);
       if (_state.phase !== 'gameover') fn();
     }, delayMs);
     _sfxTimeoutIds.push(id);
-  }
-
-  function _triggerClassAnim(el, cls) {
-    if (!el || !el.classList) return;
-    el.classList.remove(cls);
-    try { void el.offsetWidth; } catch (_) {}
-    el.classList.add(cls);
-  }
-
-  function _triggerEventAnimations(ev) {
-    if (!ev) return;
-    if (ev.type === 'play') {
-      const discardCard = document.querySelector('#co-discard-slot .co-card.is-discard');
-      _triggerClassAnim(discardCard, 'is-anim-slam');
-      if (ev.value === 'draw2' || ev.value === 'wild4') {
-        _triggerClassAnim(document.getElementById('co-center-felt'), 'is-anim-impact');
-        _triggerClassAnim(document.getElementById('co-stack-badge'), 'is-anim-pop');
-      }
-      if (ev.value === 'reverse') {
-        _triggerClassAnim(document.getElementById('co-dir-pill'), 'is-anim-spin');
-      }
-      if (ev.color) {
-        _triggerClassAnim(document.getElementById('co-active-color-pill'), 'is-anim-pop');
-      }
-    } else if (ev.type === 'color') {
-      _triggerClassAnim(document.getElementById('co-active-color-pill'), 'is-anim-pop');
-    } else if (ev.type === 'draw' || ev.type === 'draw_penalty') {
-      _triggerClassAnim(document.getElementById('btn-co-draw'), 'is-anim-deck-pop');
-      if (ev.type === 'draw_penalty' && ev.actorId && String(ev.actorId) === String(_getMyPlayer()?.id || _myId)) {
-        _triggerClassAnim(document.getElementById('co-my-hand-card'), 'is-anim-impact');
-      }
-    } else if (ev.type === 'deal') {
-      _triggerClassAnim(document.getElementById('co-discard-slot'), 'is-anim-slam');
-      _triggerClassAnim(document.getElementById('co-hand-row'), 'is-anim-sort');
-    }
   }
 
   function _playSyncedSfx(ev) {
@@ -1505,566 +1540,66 @@ const ColorOneGame = (() => {
     }
   }
 
-  function _renderOpponents(activeEv = null) {
-    const grid = document.getElementById('co-opponents-grid');
-    if (!grid) return;
-
-    const viewPlayer = _getMyPlayer();
-    const myIdx = viewPlayer ? _state.players.findIndex(p => String(p.id) === String(viewPlayer.id)) : -1;
-    const ordered = [];
-    const total = _state.players.length;
-    if (myIdx >= 0) {
-      for (let offset = 1; offset < total; offset++) {
-        ordered.push(_state.players[(myIdx + offset) % total]);
-      }
-    } else {
-      ordered.push(..._state.players);
-    }
-
-    grid.className = `co-opponents-grid co-opp-count-${Math.min(5, ordered.length)}`;
-    const curPlayer = _state.players[_state.currentTurnIdx];
-
-    grid.innerHTML = ordered.map(p => {
-      const pid = String(p.id);
-      const isTurn = _state.phase !== 'gameover' && curPlayer && String(curPlayer.id) === pid;
-      const isWin = _state.phase === 'gameover' && _state.winnerId && String(_state.winnerId) === pid;
-      const isUnoVuln = !p.eliminated && p.hand.length === 1 && !p.unoSafe;
-      const isUnoSafe = !p.eliminated && p.hand.length === 1 && p.unoSafe;
-
-      let animCls = '';
-      if (activeEv) {
-        if (activeEv.type === 'play' && String(activeEv.actorId) === pid) animCls = 'is-anim-bounce';
-        else if (activeEv.type === 'draw_penalty' && String(activeEv.actorId) === pid) animCls = 'is-anim-shake';
-        else if (activeEv.type === 'uno_catch' && String(activeEv.caughtId) === pid) animCls = 'is-anim-shake';
-        else if (activeEv.type === 'uno_call' && String(activeEv.actorId) === pid) animCls = 'is-anim-uno';
-      }
-
-      const miniBacks = Math.min(5, p.hand.length);
-      let fansHtml = '';
-      for (let i = 0; i < miniBacks; i++) {
-        fansHtml += '<span class="co-mini-back"></span>';
-      }
-
-      const cardId = (p.profileCard && p.profileCard !== 'default' && /^[a-z0-9-]{1,32}$/.test(String(p.profileCard))) ? String(p.profileCard) : '';
-      const cardCls = cardId ? `pcard-theme-${cardId}` : '';
-      const frameRaw = String(p.avatarFrame || '').trim().replace(/_/g, '-');
-      const frameCls = (frameRaw && frameRaw !== 'default' && frameRaw !== 'frame-default' && /^[a-z0-9-]{1,32}$/.test(frameRaw))
-        ? (frameRaw.startsWith('frame-') ? frameRaw : `frame-${frameRaw}`) : '';
-      const safeBg = /^#[0-9a-fA-F]{3,8}$/.test(String(p.avatarColor || '').trim()) ? String(p.avatarColor).trim() : '#38a169';
-      const safeAvIcon = /^(?:ga-avatar ga-av-[a-z0-9-]{1,24}|fa-(?:solid|regular) fa-[a-z0-9-]{1,24})$/.test(String(p.avatarIcon || '').trim())
-        ? String(p.avatarIcon).trim() : 'ga-avatar ga-av-dog';
-
-      return `
-        <div class="co-opp-seat ${cardCls} ${isTurn ? 'is-turn' : ''} ${isWin ? 'is-win' : ''} ${p.eliminated ? 'is-out' : ''} ${isUnoVuln ? 'is-uno-vuln' : ''} ${animCls}">
-          <div class="co-opp-top">
-            <span class="g-mini-opp-av ${cardCls} ${frameCls}" style="${cardCls ? '' : `background:${safeBg};`}"><i class="${safeAvIcon}" aria-hidden="true"></i></span>
-            <span class="co-opp-name">${_escapeHtml(p.name)}</span>
-            ${isUnoSafe ? '<span class="co-opp-uno-badge is-safe">원!</span>' : ''}
-            ${isUnoVuln ? '<span class="co-opp-uno-badge is-danger">미선언!</span>' : ''}
-            ${isWin ? '<span class="co-opp-uno-badge is-win">승리</span>' : ''}
-          </div>
-          <div class="co-opp-bottom">
-            <div class="co-opp-fans">${fansHtml}</div>
-            <span class="co-opp-count">${p.hand.length}장</span>
-          </div>
-        </div>
-      `;
-    }).join('');
-  }
-
-  function _renderCenterTable(activeEv = null) {
-    const felt = document.getElementById('co-center-felt');
-    const colorPill = document.getElementById('co-active-color-pill');
-    const stackBadge = document.getElementById('co-stack-badge');
-    const discardSlot = document.getElementById('co-discard-slot');
-    const drawBtn = document.getElementById('btn-co-draw');
-    const actionBar = document.getElementById('co-action-bar');
-    const goBar = document.getElementById('co-gameover-bar');
-
-    const activeColor = COLORS.includes(_state.activeColor) ? _state.activeColor : 'red';
-    if (felt) {
-      felt.className = `co-center-felt active-${activeColor}`;
-    }
-    if (colorPill) {
-      colorPill.className = `co-active-color-pill is-${activeColor}`;
-      colorPill.textContent = COLOR_NAMES[activeColor] || '빨강';
-    }
-    const drawStack = _state.drawStack || 0;
-    if (stackBadge) {
-      stackBadge.classList.toggle('hidden', drawStack <= 0);
-      stackBadge.textContent = `+${drawStack}`;
-    }
-
-    const top = _getTopDiscard();
-    if (discardSlot) {
-      const slamCls = (activeEv && (activeEv.type === 'play' || activeEv.type === 'deal')) ? 'is-anim-slam' : '';
-      discardSlot.innerHTML = top ? _renderCardHtml(top, `is-discard ${slamCls}`.trim()) : '';
-    }
-
-    const myTurn = _isMyTurn();
-    const me = _getMyPlayer();
-    const myHasPlayable = me && me.hand.some(id => _canPlayCard(id));
-    if (drawBtn) {
-      const canClickDraw = myTurn && _state.phase === 'play' && !_pendingActionLock;
-      drawBtn.disabled = !canClickDraw;
-      drawBtn.classList.toggle('is-need-draw', canClickDraw && !myHasPlayable);
-    }
-
-    if (actionBar) {
-      const btns = [];
-
-      // 1) 누적 스택(+2/+4) 받기 버튼 (스택 이어 낼 카드 없을 때 즉시 수락 가능)
-      if (drawStack > 0 && _state.phase === 'play' && myTurn) {
-        btns.push(`
-          <button type="button" class="co-act-btn is-danger" id="btn-co-accept-stack">
-            <i class="fa-solid fa-layer-group"></i> +${drawStack}장 받기
-          </button>
-        `);
-      }
-
-      // 2) 뽑은 카드가 낼 수 있을 때 넘기기 버튼
-      if (_state.phase === 'drawn_playable' && myTurn) {
-        btns.push(`
-          <button type="button" class="co-act-btn is-neutral" id="btn-co-pass-drawn">
-            <i class="fa-solid fa-forward"></i> 안 내고 넘기기
-          </button>
-        `);
-      }
-
-      // 3) 본인 "원!" 외치기 버튼
-      if (me && !me.eliminated && _state.phase !== 'gameover') {
-        const canShoutUno = (me.hand.length === 1 && !me.unoSafe) ||
-                            (me.hand.length === 2 && myTurn && myHasPlayable && !me.unoSafe);
-        if (canShoutUno) {
-          btns.push(`
-            <button type="button" class="co-act-btn is-uno-shout" id="btn-co-shout-uno">
-              <i class="fa-solid fa-bullhorn"></i> 원! 외치기
-            </button>
-          `);
-        }
-      }
-
-      // 4) 다른 플레이어의 "원" 미선언 적발 버튼 (+2)
-      const catchTarget = me
-        ? _state.players.find(p => String(p.id) !== String(me.id) && !p.eliminated && p.hand.length === 1 && !p.unoSafe)
-        : null;
-      if (catchTarget && _state.phase !== 'gameover') {
-        btns.push(`
-          <button type="button" class="co-act-btn is-catch" id="btn-co-catch-uno" data-tid="${_escapeHtml(catchTarget.id)}">
-            <i class="fa-solid fa-hand-point-up"></i> ${_escapeHtml(catchTarget.name)} 원 미선언 잡기! (+2)
-          </button>
-        `);
-        if (_isDevMode) {
-          btns.push(`
-            <button type="button" class="co-act-btn is-uno-shout co-dev-late-uno-btn" id="btn-co-dev-late-uno" data-tid="${_escapeHtml(catchTarget.id)}">
-              <i class="fa-solid fa-bullhorn"></i> ${_escapeHtml(catchTarget.name)} 원! 외치기
-            </button>
-          `);
-        }
-      }
-
-      actionBar.innerHTML = btns.join('');
-
-      const acceptStackBtn = document.getElementById('btn-co-accept-stack');
-      if (acceptStackBtn) acceptStackBtn.addEventListener('click', () => {
-        if (_pendingActionLock) return;
-        if (window.Sound && typeof Sound.playCardSelect === 'function') Sound.playCardSelect();
-        _dispatchAction({ action: 'accept_stack' });
-      });
-
-      const passBtn = document.getElementById('btn-co-pass-drawn');
-      if (passBtn) passBtn.addEventListener('click', () => {
-        if (_pendingActionLock) return;
-        if (window.Sound && typeof Sound.playCardPass === 'function') Sound.playCardPass();
-        else if (window.Sound && typeof Sound.playClick === 'function') Sound.playClick();
-        _dispatchAction({ action: 'pass_drawn' });
-      });
-
-      const unoBtn = document.getElementById('btn-co-shout-uno');
-      if (unoBtn) unoBtn.addEventListener('click', () => {
-        if (window.Sound && typeof Sound.playUnoShout === 'function') Sound.playUnoShout();
-        else if (window.Sound && typeof Sound.playComboAnnouncement === 'function') Sound.playComboAnnouncement(2);
-        _dispatchAction({ action: 'call_uno' });
-      });
-
-      const catchBtn = document.getElementById('btn-co-catch-uno');
-      if (catchBtn) catchBtn.addEventListener('click', () => {
-        if (window.Sound && typeof Sound.playUnoCatch === 'function') Sound.playUnoCatch();
-        else if (window.Sound && typeof Sound.playBomb === 'function') Sound.playBomb();
-        _dispatchAction({ action: 'catch_uno', targetId: catchBtn.dataset.tid });
-      });
-
-      const lateUnoBtn = document.getElementById('btn-co-dev-late-uno');
-      if (lateUnoBtn) lateUnoBtn.addEventListener('click', () => {
-        if (window.Sound && typeof Sound.playUnoShout === 'function') Sound.playUnoShout();
-        else if (window.Sound && typeof Sound.playComboAnnouncement === 'function') Sound.playComboAnnouncement(2);
-        _dispatchAction({ action: 'call_uno' }, lateUnoBtn.dataset.tid);
-      });
-    }
-
-    if (goBar) {
-      if (_state.phase === 'gameover' && _state.finalScores) {
-        goBar.classList.remove('hidden');
-        goBar.innerHTML = _state.finalScores.map(r => `
-          <span class="co-final-pill ${r.isWinner ? 'is-win' : ''}">
-            ${r.isWinner ? '<i class="fa-solid fa-trophy"></i> ' : ''}${_escapeHtml(r.name)} (${r.cardCount}장 · ${r.score}점)
-          </span>
-        `).join('');
-      } else {
-        goBar.classList.add('hidden');
-        goBar.innerHTML = '';
-      }
-    }
-  }
-
-  function _renderHand(activeEv = null) {
-    const handRow = document.getElementById('co-hand-row');
-    const handScroll = document.getElementById('co-hand-scroll');
-    const countEl = document.getElementById('co-my-count');
-    const unoTag = document.getElementById('co-my-uno-tag');
-    if (!handRow) return;
-
-    const me = _getMyPlayer();
-    const ownerLabel = document.getElementById('co-hand-owner-label');
-    if (ownerLabel && me) {
-      ownerLabel.textContent = (String(me.id) === _myId) ? '내 카드' : `${me.name}의 카드`;
-    }
-    const handIds = me ? me.hand : [];
-    if (countEl) countEl.textContent = String(handIds.length);
-    if (unoTag) unoTag.classList.toggle('hidden', !(me && me.unoSafe && handIds.length <= 2));
-
-    if (!me) {
-      handRow.innerHTML = '<div class="co-spectator-note">관전 중</div>';
-      return;
-    }
-
-    const meIdStr = String(me.id);
-    const playerSwitched = (_lastViewedHandPlayerId !== meIdStr);
-    if (playerSwitched) {
-      _lastViewedHandPlayerId = meIdStr;
-      _pendingWildCardId = null;
-    }
-
-    const newlyDrawnSet = new Set();
-    if (activeEv && Array.isArray(activeEv.drawnIds)) {
-      const targetActor = activeEv.caughtId ? String(activeEv.caughtId) : String(activeEv.actorId || '');
-      if (targetActor === meIdStr) {
-        activeEv.drawnIds.forEach(id => newlyDrawnSet.add(id));
-      }
-    }
-
-    const myTurn = _isMyTurn();
-    const canChooseDrawnOnly = _state.phase === 'drawn_playable';
-    const html = handIds.map((cid, idx) => {
-      const card = _state.allCardsMap[cid];
-      if (!card) return '';
-      let playable = false;
-      if (myTurn && !_pendingActionLock) {
-        if (canChooseDrawnOnly) {
-          playable = (cid === _state.drawnCardId);
-        } else if (_state.phase === 'play') {
-          playable = _canPlayCard(cid);
-        }
-      }
-      const isDrawn = canChooseDrawnOnly && cid === _state.drawnCardId;
-      const isNewDraw = newlyDrawnSet.has(cid);
-      const cls = [
-        'is-hand',
-        playable ? 'is-playable' : (myTurn ? 'is-dimmed' : ''),
-        isDrawn ? 'is-drawn-focus' : '',
-        isNewDraw ? 'is-newly-drawn' : ''
-      ].filter(Boolean).join(' ');
-      return _renderCardHtml(card, cls, true, cid);
-    }).join('');
-
-    handRow.innerHTML = html;
-    const layout = _updateDynamicHandLayout();
-
-    if (handScroll && typeof handScroll.scrollLeft === 'number' && layout) {
-      let targetIdx = _centerCardIdx;
-      if (!_hasInitCentered || (activeEv && activeEv.type === 'deal') || (playerSwitched && newlyDrawnSet.size === 0)) {
-        targetIdx = Math.floor(Math.max(0, handIds.length - 1) / 2);
-        _hasInitCentered = true;
-      } else if (newlyDrawnSet.size > 0) {
-        const lastNewId = Array.from(newlyDrawnSet).pop();
-        const foundIdx = handIds.indexOf(lastNewId);
-        if (foundIdx >= 0) targetIdx = foundIdx;
-      } else {
-        targetIdx = Math.max(0, Math.min(handIds.length - 1, _centerCardIdx));
-      }
-      _centerCardIdx = targetIdx;
-      const targetLeft = _getCardCenterScrollLeft(targetIdx, layout);
-      const maxS = Math.max(0, (handScroll.scrollWidth || 0) - (handScroll.clientWidth || 0));
-      handScroll.scrollLeft = Math.max(0, Math.min(maxS, targetLeft));
-    }
-
-    _applyHandCoverFlow(layout);
-    if (typeof requestAnimationFrame === 'function') {
-      requestAnimationFrame(() => {
-        const freshLay = _updateDynamicHandLayout();
-        if (freshLay && layout && Math.abs(freshLay.boxW - layout.boxW) > 2) {
-          _scrollCardToCenter(_centerCardIdx, false);
-        } else {
-          _applyHandCoverFlow(freshLay);
-        }
-      });
-    }
-
-    handRow.querySelectorAll('.co-card[data-cid]').forEach((btn, idx) => {
-      btn.addEventListener('click', () => {
-        if (_handDragged || (Date.now() - _lastHandDragMs < 140)) {
-          _handDragged = false;
-          return;
-        }
-        const cid = btn.dataset.cid;
-        const lay = _updateDynamicHandLayout();
-        const cardDistRatio = lay ? _getCardDistanceCards(idx, lay) : 0;
-
-        // 가운데에서 멀리 양옆에 겹쳐진 카드를 누르면 먼저 부드럽게 가운데로 슬라이드해서 크게 보기!
-        if (Math.abs(cardDistRatio) > 0.92 && typeof requestAnimationFrame === 'function') {
-          _scrollCardToCenter(idx, true);
-          if (window.Sound && typeof Sound.playCardSelect === 'function') Sound.playCardSelect();
-          return;
-        }
-
-        if (!myTurn || _pendingActionLock || (_state.phase !== 'play' && _state.phase !== 'drawn_playable')) {
-          _scrollCardToCenter(idx, true);
-          return;
-        }
-        if (canChooseDrawnOnly && cid !== _state.drawnCardId) return;
-        if (!_canPlayCard(cid)) {
-          _triggerClassAnim(btn, 'is-invalid-shake');
-          if (window.Sound && typeof Sound.playTileInvalid === 'function') Sound.playTileInvalid();
-          return;
-        }
-
-        _centerCardIdx = idx;
-        const card = _state.allCardsMap[cid];
-        if (card && (card.kind === 'wild' || card.kind === 'wild4')) {
-          _pendingWildCardId = cid;
-          if (window.Sound && typeof Sound.playPop === 'function') Sound.playPop();
-          _openColorModal(false);
-          return;
-        }
-
-        _dispatchAction({ action: 'play_card', cardId: cid });
-      });
-    });
-  }
-
-  function _getCardCenterScrollLeft(idx, layout) {
-    if (!layout) return 0;
-    const step = layout.cardW + layout.overlap;
-    const cardLeftInRow = layout.padX + idx * step;
-    const cardCenterInRow = cardLeftInRow + layout.cardW / 2;
-    return Math.max(0, Math.round(cardCenterInRow - layout.boxW / 2));
-  }
-
-  function _getCardDistanceCards(idx, layout) {
-    const handScroll = document.getElementById('co-hand-scroll');
-    if (!handScroll || !layout) return 0;
-    const centerX = (handScroll.scrollLeft || 0) + layout.boxW / 2;
-    const step = layout.cardW + layout.overlap;
-    const cardCenterX = layout.padX + idx * step + layout.cardW / 2;
-    return step > 0 ? (cardCenterX - centerX) / step : 0;
-  }
-
-  function _applyHandCoverFlow(layoutOverride = null) {
-    const handScroll = document.getElementById('co-hand-scroll');
-    const handRow = document.getElementById('co-hand-row');
-    if (!handScroll || !handRow) return;
-    const cards = handRow.querySelectorAll('.co-card.is-hand');
-    if (!cards || cards.length === 0) return;
-
-    const layout = layoutOverride || _getLastHandLayout();
-    const boxW = handScroll.clientWidth || layout.boxW || 320;
-    const scrollLeft = handScroll.scrollLeft || 0;
-    const centerX = scrollLeft + boxW / 2;
-    const step = layout.cardW + layout.overlap;
-    const maxRange = Math.max(layout.cardW * 2.1, 140);
-
-    let closestIdx = 0;
-    let closestAbsDx = Infinity;
-
-    cards.forEach((cardEl, idx) => {
-      const cardCenter = (cardEl.offsetParent === handRow && cardEl.offsetWidth > 0)
-        ? (cardEl.offsetLeft + cardEl.offsetWidth / 2)
-        : (layout.padX + idx * step + layout.cardW / 2);
-
-      const dx = cardCenter - centerX;
-      const absDx = Math.abs(dx);
-      if (absDx < closestAbsDx) {
-        closestAbsDx = absDx;
-        closestIdx = idx;
-      }
-
-      const norm = Math.min(1, absDx / maxRange);
-      const focus = Math.pow(Math.cos((norm * Math.PI) / 2), 1.55);
-      const isPlayable = cardEl.classList && cardEl.classList.contains('is-playable');
-      const scale = 0.86 + 0.30 * focus;
-      const liftY = 1 - 12 * focus + (isPlayable ? -3 : 0);
-      const rot = Math.max(-6.0, Math.min(6.0, (dx / Math.max(36, layout.cardW)) * 2.3));
-      const zIdx = Math.round(12 + 38 * focus);
-
-      cardEl.style.setProperty('--cf-scale', scale.toFixed(3));
-      cardEl.style.setProperty('--cf-y', `${liftY.toFixed(1)}px`);
-      cardEl.style.setProperty('--cf-rot', `${rot.toFixed(2)}deg`);
-      cardEl.style.zIndex = String(zIdx);
-      if (cardEl.classList) {
-        cardEl.classList.toggle('is-center-card', focus > 0.72);
-      }
-    });
-
-    _centerCardIdx = closestIdx;
-  }
-
-  function _scrollCardToCenter(idx, smooth = true) {
-    const handScroll = document.getElementById('co-hand-scroll');
-    const layout = _getLastHandLayout();
-    if (!handScroll || !layout) return;
-    _centerCardIdx = idx;
-    const maxS = Math.max(0, (handScroll.scrollWidth || 0) - (handScroll.clientWidth || 0));
-    const targetLeft = Math.max(0, Math.min(maxS, _getCardCenterScrollLeft(idx, layout)));
-
-    if (!smooth || typeof requestAnimationFrame !== 'function') {
-      handScroll.scrollLeft = targetLeft;
-      _applyHandCoverFlow(layout);
-      return;
-    }
-
-    if (_snapRaf && typeof cancelAnimationFrame === 'function') {
-      cancelAnimationFrame(_snapRaf);
-    }
-    const startLeft = handScroll.scrollLeft || 0;
-    const startTs = Date.now();
-    const duration = 200;
-    const animate = () => {
-      if (!_container) { _snapRaf = 0; return; }
-      const p = Math.min(1, (Date.now() - startTs) / duration);
-      const ease = 1 - Math.pow(1 - p, 3);
-      handScroll.scrollLeft = startLeft + (targetLeft - startLeft) * ease;
-      _applyHandCoverFlow(layout);
-      if (p < 1) {
-        _snapRaf = requestAnimationFrame(animate);
-      } else {
-        _snapRaf = 0;
-      }
-    };
-    _snapRaf = requestAnimationFrame(animate);
-  }
-
-  function _snapToNearestCard() {
-    const handRow = document.getElementById('co-hand-row');
-    if (!handRow) return;
-    const cards = handRow.querySelectorAll('.co-card.is-hand');
-    if (!cards || cards.length === 0) return;
-    _applyHandCoverFlow();
-    _scrollCardToCenter(_centerCardIdx, true);
-  }
-
-  let _cachedHandLayout = null;
-  function _getLastHandLayout() {
-    return _cachedHandLayout || _updateDynamicHandLayout() || {
-      cardW: 76, cardH: 110, overlap: -16, padX: 100, boxW: 320, visibleStep: 60, isScrollable: false, needsTwoTap: false
-    };
-  }
-
-  /**
-   * 트레이 가로 크기는 고정하고, 가운데 기준 슬라이드 + 양옆 자연스러운 겹침 레이아웃 계산
-   */
-  function _updateDynamicHandLayout() {
-    const handRow = document.getElementById('co-hand-row');
-    const handScroll = document.getElementById('co-hand-scroll');
-    if (!handRow || !handScroll) return null;
-
-    const me = _getMyPlayer();
-    const count = me ? me.hand.length : 0;
-    const boxW = handScroll.clientWidth || (typeof handScroll.getBoundingClientRect === 'function' ? handScroll.getBoundingClientRect().width : 0) || 320;
-    const winW = (typeof window !== 'undefined' && window.innerWidth) ? window.innerWidth : 1200;
-    const isMob = winW <= 640;
-
-    const cardW = isMob ? (winW <= 375 ? 60 : 66) : 78;
-    const cardH = isMob ? (winW <= 375 ? 88 : 96) : 114;
-    const overlap = count <= 1 ? 0 : (count <= 4 ? (isMob ? -10 : -8) : (isMob ? -20 : -18));
-    const padX = Math.max(12, Math.floor(boxW / 2 - cardW / 2));
-    const step = cardW + overlap;
-    const totalCardsW = count > 0 ? (cardW + Math.max(0, count - 1) * step) : 0;
-    const isScrollable = count > 1;
-
-    handRow.style.setProperty('--co-card-w', `${cardW}px`);
-    handRow.style.setProperty('--co-card-h', `${cardH}px`);
-    handRow.style.setProperty('--co-card-overlap', `${overlap}px`);
-    handRow.style.setProperty('--co-pad-x', `${padX}px`);
-    handRow.style.setProperty('--co-card-fs', isMob ? '1.46rem' : '1.72rem');
-
-    _cachedHandLayout = {
-      cardW,
-      cardH,
-      overlap,
-      gap: overlap,
-      padX,
-      boxW,
-      visibleStep: step,
-      totalW: totalCardsW,
-      isScrollable,
-      needsTwoTap: false
-    };
-    return _cachedHandLayout;
-  }
-
-  function _updateTurnHud(remMsOverride) {
-    const turnLabel = document.getElementById('co-turn-label');
-    const turnText = document.getElementById('co-turn-text');
-    const deckPill = document.getElementById('co-deck-pill');
-    const dirPill = document.getElementById('co-dir-pill');
-    const timerFill = document.getElementById('co-timer-fill');
-
-    if (deckPill) deckPill.textContent = `덱 ${_state.deck.length}`;
-    if (dirPill) {
-      dirPill.innerHTML = _state.direction === 1
-        ? '<i class="fa-solid fa-rotate-right" aria-hidden="true"></i>'
-        : '<i class="fa-solid fa-rotate-left" aria-hidden="true"></i>';
-    }
-
-    if (!turnText) return;
-    const curPlayer = _state.players[_state.currentTurnIdx];
-    const isMine = curPlayer && (_isDevMode || String(curPlayer.id) === _myId);
-    const isActualMe = curPlayer && String(curPlayer.id) === _myId;
-
-    if (_state.phase === 'gameover') {
-      if (turnLabel) turnLabel.className = 'turn-label';
-      if (timerFill) {
-        timerFill.style.width = '0%';
-        timerFill.className = 'game-top-timer-fill';
-      }
-      const w = _state.players.find(p => String(p.id) === String(_state.winnerId));
-      turnText.textContent = w ? `${w.name} 승리` : '종료';
-      return;
-    }
-
-    if (!curPlayer) return;
-    const isUrgent = _turnTimeLeft > 0 && _turnTimeLeft <= 10;
-    if (turnLabel) {
-      turnLabel.className = `turn-label ${isMine ? 'my-turn' : 'opp-turn'}${isUrgent ? ' is-time-urgent' : ''}`;
-    }
-    turnText.textContent = isActualMe
-      ? `내 턴 ${_turnTimeLeft}초`
-      : (_isDevMode ? `${curPlayer.name} 턴 ${_turnTimeLeft}초` : `${curPlayer.name} ${_turnTimeLeft}초`);
-
-    if (timerFill) {
-      const totalMs = TURN_SECONDS * 1000;
-      const remMs = (typeof remMsOverride === 'number')
-        ? remMsOverride
-        : (_turnDeadlineMs > 0 ? Math.max(0, _turnDeadlineMs - Date.now()) : _turnTimeLeft * 1000);
-      const pct = Math.max(0, Math.min(100, (remMs / totalMs) * 100));
-      timerFill.style.width = `${pct.toFixed(1)}%`;
-      timerFill.className = `game-top-timer-fill${isMine ? '' : ' is-opp'}${isUrgent ? ' is-urgent' : ''}`;
-    }
-  }
-
   /* ═══════════════════════════════════════════════════════════════════
-     6. P2P 메시지 & 스냅샷 & 중도 이탈 처리
+     6. P2P 마스킹 동기화 & 스냅샷 & 중도 이탈 처리
      ═══════════════════════════════════════════════════════════════════ */
+  function _maskStateForPeer(state, viewerPeerId) {
+    const cloned = JSON.parse(JSON.stringify(state));
+    const isGameOver = cloned.phase === 'gameover';
+    const vid = String(viewerPeerId || '');
+
+    cloned.deck = new Array(Array.isArray(state.deck) ? state.deck.length : 0).fill('hidden');
+
+    const visibleCardIds = new Set(Array.isArray(cloned.discardPile) ? cloned.discardPile : []);
+
+    if (Array.isArray(cloned.players)) {
+      cloned.players = cloned.players.map((p) => {
+        if (!p || !Array.isArray(p.hand)) return p;
+        const isRecipient = vid && String(p.id) === vid;
+        if (isGameOver || isRecipient) {
+          p.hand.forEach((cid) => visibleCardIds.add(cid));
+        } else {
+          p.hand = p.hand.map((_, idx) => `hidden_${p.id}_${idx}`);
+        }
+        return p;
+      });
+    }
+
+    if (!isGameOver && cloned.drawnCardId && !visibleCardIds.has(cloned.drawnCardId)) {
+      cloned.drawnCardId = null;
+    }
+
+    if (!isGameOver && cloned.lastEvent && Array.isArray(cloned.lastEvent.drawnIds)) {
+      if (!vid || String(cloned.lastEvent.actorId) !== vid) {
+        cloned.lastEvent.drawnIds = [];
+      }
+    }
+
+    const maskedMap = {};
+    const srcMap = state.allCardsMap || {};
+    visibleCardIds.forEach((cid) => {
+      if (srcMap[cid]) maskedMap[cid] = srcMap[cid];
+    });
+    cloned.allCardsMap = maskedMap;
+
+    return cloned;
+  }
+
+  function _broadcastMaskedState(targetPeerId) {
+    if (!_isHost || _isDevMode || typeof P2P === 'undefined' || typeof P2P.send !== 'function') return;
+    if (targetPeerId) {
+      P2P.send({ type: 'colorone_sync', state: _maskStateForPeer(_state, targetPeerId) }, targetPeerId);
+      return;
+    }
+    const peerIds = typeof P2P.getAuthorizedPeers === 'function'
+      ? P2P.getAuthorizedPeers()
+      : _state.players.filter((p) => !p.isHost && !p.isBot && p.id).map((p) => p.id);
+    peerIds.forEach((peerId) => {
+      if (!peerId) return;
+      P2P.send({ type: 'colorone_sync', state: _maskStateForPeer(_state, peerId) }, peerId);
+    });
+  }
+
   function _dispatchAction(payload, actorIdOverride = null) {
     if (_isHost) {
       const actorId = actorIdOverride || (_isDevMode ? (_state.players[_state.currentTurnIdx]?.id || _myId) : _myId);
@@ -2119,11 +1654,10 @@ const ColorOneGame = (() => {
 
   function removePlayer(playerId) {
     if (_state.phase === 'gameover') return;
-    const idx = _state.players.findIndex(p => String(p.id) === String(playerId));
+    const idx = _state.players.findIndex((p) => String(p.id) === String(playerId));
     if (idx === -1) return;
     const leaver = _state.players[idx];
     leaver.eliminated = true;
-    // 나간 사람의 손패를 버림 더미 아래(덱)로 회수해 카드 부족 방지
     if (leaver.hand && leaver.hand.length > 0) {
       _state.deck.unshift(...leaver.hand);
       leaver.hand = [];
@@ -2146,17 +1680,31 @@ const ColorOneGame = (() => {
     }
   }
 
-  function _escapeHtml(str) {
-    return String(str || '').replace(/[&<>"']/g, m => ({
-      '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
-    })[m]);
-  }
-
   return {
     init,
     destroy,
     sendSnapshotTo,
-    removePlayer
+    removePlayer,
+    _debug: {
+      getState: () => _state,
+      setDemoState: (patch) => {
+        clearInterval(_turnTimer);
+        clearTimeout(_botTimer);
+        clearTimeout(_botUnoCatchTimer);
+        _closeColorModal();
+        if (patch && Object.prototype.hasOwnProperty.call(patch, 'selectedCardId')) {
+          _selectedCardId = patch.selectedCardId;
+          const rest = { ...patch };
+          delete rest.selectedCardId;
+          Object.assign(_state, rest);
+        } else if (patch) {
+          Object.assign(_state, patch);
+        }
+        _turnTimeLeft = 18;
+        _turnDeadlineMs = Date.now() + 18000;
+        _renderStage();
+      }
+    }
   };
 })();
 if (typeof window !== 'undefined') window.ColorOneGame = ColorOneGame;
