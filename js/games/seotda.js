@@ -77,7 +77,11 @@ const SeotdaGame = (() => {
     isNagari: false,    // 구사 재경기 플래그
     nagariReason: '',
     showdownReason: '',
-    players: [],        // { id, name, isBot, chips, currentBet, totalBet, folded, hasActed, inRematch, isWinner, wonAmount, cards: [] }
+    turnTimeLeft: 15,
+    turnSeq: 0,
+    endMode: '',
+    endReason: '',
+    players: [],        // { id, name, isBot, chips, currentBet, totalBet, folded, hasActed, inRematch, isWinner, wonAmount, leftGame, cards: [] }
     deck: []
   };
 
@@ -252,10 +256,18 @@ const SeotdaGame = (() => {
     _state.isNagari = false;
     _state.nagariReason = '';
     _state.showdownReason = '';
+    _state.turnTimeLeft = 15;
+    _state.turnSeq = 0;
+    _state.endMode = '';
+    _state.endReason = '';
     _state.dealerIdx = 0;
     _localRevealedIds = new Set();
     _localRevealedRound = 0;
     _pendingActionLock = false;
+    clearInterval(_turnCountdownTimer);
+    _turnCountdownTimer = null;
+    clearTimeout(_botTimer);
+    _botTimer = null;
 
     // 참가자 목록 초기화 (최대 5인)
     const rawPlayers = (_context.players && _context.players.length > 0)
@@ -282,6 +294,7 @@ const SeotdaGame = (() => {
         inRematch: false,
         isWinner: false,
         wonAmount: 0,
+        leftGame: false,
         cards: [],
         hand: null,
         theme: p.theme,
@@ -298,8 +311,11 @@ const SeotdaGame = (() => {
 
   function destroy() {
     clearTimeout(_botTimer);
+    _botTimer = null;
     clearInterval(_turnCountdownTimer);
+    _turnCountdownTimer = null;
     clearTimeout(_roundTransitionTimer);
+    _roundTransitionTimer = null;
     if (typeof P2P !== 'undefined' && typeof P2P.offMessage === 'function') {
       P2P.offMessage(_onP2PMessage);
     }
@@ -313,10 +329,11 @@ const SeotdaGame = (() => {
     if (_state.isGameOver) return;
 
     const isRematch = !!_state.isNagari;
-    // 재경기 시 이전 라운드 생존자(올인 포함)는 참여 허용
-    const eligiblePlayers = _state.players.filter(p => p.chips > 0 || (isRematch && p.inRematch));
+    // 재경기 시 이전 라운드 생존자(올인 포함)는 참여 허용 (중도 퇴장자 제외)
+    const eligiblePlayers = _state.players.filter(p => !p.leftGame && (p.chips > 0 || (isRematch && p.inRematch)));
     if (eligiblePlayers.length <= 1) {
-      const topByChips = [..._state.players].sort((a, b) => b.chips - a.chips)[0];
+      const topByChips = [..._state.players].filter(p => !p.leftGame).sort((a, b) => b.chips - a.chips)[0]
+        || [..._state.players].sort((a, b) => b.chips - a.chips)[0];
       _handleMatchOver(eligiblePlayers[0] || topByChips);
       return;
     }
@@ -345,7 +362,7 @@ const SeotdaGame = (() => {
 
     let maxAnte = 0;
     _state.players.forEach(p => {
-      const canJoin = p.chips > 0 || (isRematch && p.inRematch);
+      const canJoin = !p.leftGame && (p.chips > 0 || (isRematch && p.inRematch));
       p.currentBet = 0;
       p.totalBet = 0;
       p.folded = !canJoin;
@@ -378,21 +395,21 @@ const SeotdaGame = (() => {
     }
 
     // 전원 올인 등으로 행동 가능한 인원이 1명 이하이면 자동으로 2차전/쇼다운으로 연결
-    const actableCount = _state.players.filter(p => !p.folded && p.chips > 0).length;
+    const actableCount = _state.players.filter(p => !p.leftGame && !p.folded && p.chips > 0).length;
     if (actableCount <= 1) {
       _checkBettingStageComplete();
       return;
     }
 
-    _syncAndRender();
     _startTurnTimer();
+    _syncAndRender();
   }
 
   function _findNextActableIdx(fromIdx) {
     const len = _state.players.length;
     for (let i = 1; i <= len; i++) {
       const idx = (fromIdx + i) % len;
-      if (!_state.players[idx].folded && _state.players[idx].chips > 0) {
+      if (!_state.players[idx].leftGame && !_state.players[idx].folded && _state.players[idx].chips > 0) {
         return idx;
       }
     }
@@ -535,7 +552,7 @@ const SeotdaGame = (() => {
   }
 
   function _checkBettingStageComplete() {
-    const active = _state.players.filter(p => !p.folded);
+    const active = _state.players.filter(p => !p.folded && !p.leftGame);
 
     // 1명만 남으면 즉시 기권승 정산
     if (active.length <= 1) {
@@ -557,7 +574,7 @@ const SeotdaGame = (() => {
         _state.players.forEach(p => {
           p.currentBet = 0;
           p.hasActed = false;
-          if (!p.folded) {
+          if (!p.folded && !p.leftGame) {
             p.cards.push(_state.deck.pop());
           }
         });
@@ -573,15 +590,15 @@ const SeotdaGame = (() => {
         }
 
         _state.currentTurnIdx = _findNextActableIdx(_state.dealerIdx);
-        _syncAndRender();
         _startTurnTimer();
+        _syncAndRender();
       } else {
         _showdownAndPayout();
       }
     } else {
       _state.currentTurnIdx = _findNextActableIdx(_state.currentTurnIdx);
-      _syncAndRender();
       _startTurnTimer();
+      _syncAndRender();
     }
   }
 
@@ -699,23 +716,44 @@ const SeotdaGame = (() => {
     }, 4500);
   }
 
-  function _handleMatchOver(finalWinner) {
+  function _handleMatchOver(finalWinner, endMode, endReason) {
+    clearInterval(_turnCountdownTimer);
+    _turnCountdownTimer = null;
+    clearTimeout(_botTimer);
+    _botTimer = null;
+    clearTimeout(_roundTransitionTimer);
+    _roundTransitionTimer = null;
     _state.isGameOver = true;
     _state.winnerId = finalWinner ? String(finalWinner.id) : null;
+    _state.endMode = endMode || '';
+    _state.endReason = endReason || '';
     _syncAndRender();
-    _scheduleGameOverCallback();
+    _scheduleGameOverCallback(endMode);
   }
 
-  function _scheduleGameOverCallback() {
+  function _scheduleGameOverCallback(endMode) {
     if (_endResultScheduled || !_onResult) return;
     _endResultScheduled = true;
-    const topPlayer = _state.players.filter(p => p.chips > 0)[0] || [..._state.players].sort((a, b) => b.chips - a.chips)[0];
+    const topPlayer = _state.players.filter(p => !p.leftGame && p.chips > 0)[0]
+      || _state.players.filter(p => !p.leftGame)[0]
+      || [..._state.players].sort((a, b) => b.chips - a.chips)[0];
     const winnerId = _state.winnerId || (topPlayer && topPlayer.id);
     const iWon = !!winnerId && String(winnerId) === String(_myId);
+    const mode = endMode || _state.endMode || '';
+    let reason = _state.endReason || undefined;
+    if (!reason) {
+      if (mode === 'quit') {
+        reason = iWon ? '상대방이 그만두어 승리했어요!' : '게임을 그만두어 패배했어요.';
+      } else if (mode === 'leave') {
+        reason = iWon ? '상대방이 나가서 승리했어요!' : `${topPlayer ? topPlayer.name : '상대방'}님 승리!`;
+      }
+    }
+    const delayMs = (mode === 'leave' || mode === 'quit') ? 700 : 1800;
     clearTimeout(_roundTransitionTimer);
     _roundTransitionTimer = setTimeout(() => {
-      if (_onResult) _onResult(iWon);
-    }, 2000);
+      _roundTransitionTimer = null;
+      if (_onResult) _onResult(iWon, reason);
+    }, delayMs);
   }
 
 
@@ -724,11 +762,15 @@ const SeotdaGame = (() => {
      ═══════════════════════════════════════════════════════════════════ */
   function _startTurnTimer() {
     clearInterval(_turnCountdownTimer);
+    _turnCountdownTimer = null;
     clearTimeout(_botTimer);
+    _botTimer = null;
 
     _turnTimeLeft = 15;
+    _state.turnTimeLeft = _turnTimeLeft;
+    _state.turnSeq = (_state.turnSeq || 0) + 1;
     const curPlayer = _state.players[_state.currentTurnIdx];
-    if (!curPlayer || curPlayer.folded) return;
+    if (!curPlayer || curPlayer.folded || curPlayer.leftGame || _state.isGameOver) return;
 
     _updateTurnLabel();
 
@@ -751,12 +793,19 @@ const SeotdaGame = (() => {
       return;
     }
 
-    // 타이머 인터벌 (게스트는 호스트에게 타임아웃 액션 요청)
+    // 타이머 인터벌 (호스트가 시간 경과 및 타임아웃 권한 보유)
     _turnCountdownTimer = setInterval(() => {
-      _turnTimeLeft--;
+      if (_state.isGameOver || _state.bettingStage >= 3) {
+        clearInterval(_turnCountdownTimer);
+        _turnCountdownTimer = null;
+        return;
+      }
+      _turnTimeLeft = Math.max(0, _turnTimeLeft - 1);
+      _state.turnTimeLeft = _turnTimeLeft;
       _updateTurnLabel();
       if (_turnTimeLeft <= 0) {
         clearInterval(_turnCountdownTimer);
+        _turnCountdownTimer = null;
         const needed = _state.highestBet - curPlayer.currentBet;
         const autoAct = (needed === 0) ? 'check' : 'fold';
         if (_isHost) {
@@ -764,6 +813,23 @@ const SeotdaGame = (() => {
         } else if (String(curPlayer.id) === String(_myId)) {
           _sendP2PAction(autoAct);
         }
+      }
+    }, 1000);
+  }
+
+  function _startGuestDisplayTimer() {
+    clearInterval(_turnCountdownTimer);
+    _turnCountdownTimer = null;
+    if (_state.isGameOver || _state.bettingStage >= 3) return;
+    _turnCountdownTimer = setInterval(() => {
+      if (_state.isGameOver || _state.bettingStage >= 3) {
+        clearInterval(_turnCountdownTimer);
+        _turnCountdownTimer = null;
+        return;
+      }
+      if (_turnTimeLeft > 0) {
+        _turnTimeLeft--;
+        _updateTurnLabel();
       }
     }, 1000);
   }
@@ -887,6 +953,9 @@ const SeotdaGame = (() => {
             <button type="button" class="btn-hud-action" id="btn-seotda-rules">
               <i class="fa-solid fa-book-open"></i> <span>족보표</span>
             </button>
+            <button type="button" class="btn-game-resign" id="btn-seotda-quit" title="섯다 그만하기">
+              <i class="fa-regular fa-flag"></i> <span>그만하기</span>
+            </button>
           </div>
         </div>
 
@@ -1001,6 +1070,36 @@ const SeotdaGame = (() => {
     }
     if (closeRulesBtn && rulesModal) {
       closeRulesBtn.addEventListener('click', () => rulesModal.classList.add('hidden'));
+    }
+
+    // 그만하기 버튼 리스너 (관전자 숨김)
+    const quitBtn = document.getElementById('btn-seotda-quit');
+    if (quitBtn) {
+      const isSpectator = !_isDevMode && (!!(_context && _context.isSpectator) || !_state.players.some(p => String(p.id) === String(_myId)));
+      if (isSpectator) {
+        quitBtn.classList.add('hidden');
+      } else {
+        quitBtn.addEventListener('click', async () => {
+          if (_state.isGameOver) return;
+          const ok = window.showConfirmDialog ? await window.showConfirmDialog({
+            title: '섯다 그만하기',
+            message: '지금 섯다를 그만두시겠습니까? 2인 대결에서는 상대방의 승리로 종료됩니다.',
+            confirmText: '그만하기',
+            cancelText: '취소',
+            icon: 'fa-regular fa-flag',
+            isDanger: true
+          }) : confirm('정말로 그만두시겠습니까?');
+          if (!ok || _state.isGameOver) return;
+          if (_isHost) {
+            const actorId = _isDevMode
+              ? (_state.players[_state.currentTurnIdx]?.id || _myId)
+              : _myId;
+            _handlePlayerQuit(actorId);
+          } else if (typeof P2P !== 'undefined' && typeof P2P.send === 'function') {
+            P2P.send({ type: 'seotda_quit', playerId: _myId });
+          }
+        });
+      }
     }
 
     // 베팅 버튼 리스너 (게스트는 호스트로만 전송해 턴/덱 불일치 방지)
@@ -1286,17 +1385,24 @@ const SeotdaGame = (() => {
   function _updateTurnLabel() {
     const turnLabelEl = document.getElementById('seotda-turn-label');
     const turnTextEl  = document.getElementById('seotda-turn-text');
-    if (!turnTextEl) return;
 
-    if (_state.bettingStage === 3) {
+    if (_state.bettingStage === 3 || _state.isGameOver) {
+      if (window.App && typeof window.App.updateInGameTurn === 'function') {
+        window.App.updateInGameTurn(null);
+      }
       if (turnLabelEl) turnLabelEl.className = 'turn-label';
-      turnTextEl.textContent = '쇼다운 결과 확인 중';
+      if (turnTextEl) turnTextEl.textContent = _state.isGameOver ? '경기 종료' : '쇼다운 결과 확인 중';
       return;
     }
 
     const curPlayer = _state.players[_state.currentTurnIdx];
     if (!curPlayer) return;
 
+    if (window.App && typeof window.App.updateInGameTurn === 'function') {
+      window.App.updateInGameTurn(curPlayer.id);
+    }
+
+    if (!turnTextEl) return;
     const isMyTurn = String(curPlayer.id) === String(_myId);
     if (turnLabelEl) {
       turnLabelEl.className = 'turn-label ' + ((_isDevMode || isMyTurn) ? 'my-turn' : 'opp-turn');
@@ -1317,12 +1423,22 @@ const SeotdaGame = (() => {
         const verifiedActor = (senderId && senderId !== 'host') ? senderId : data.playerId;
         handleBetAction(data.action, verifiedActor);
       }
+    } else if (data.type === 'seotda_quit') {
+      if (_isHost && !_state.isGameOver) {
+        const verifiedActor = (senderId && senderId !== 'host') ? senderId : data.playerId;
+        if (_state.players.some(p => String(p.id) === String(verifiedActor))) {
+          _handlePlayerQuit(verifiedActor);
+        }
+      }
     } else if (data.type === 'seotda_sync') {
       if (!_isHost && data.state) {
         const prevRound = _state.round;
         const prevStage = _state.bettingStage;
         _state = data.state;
         _pendingActionLock = false;
+        _turnTimeLeft = (typeof _state.turnTimeLeft === 'number' && Number.isFinite(_state.turnTimeLeft))
+          ? Math.max(0, Math.floor(_state.turnTimeLeft))
+          : 15;
         if (_state.round !== prevRound || _state.bettingStage === 1 || (prevStage === 1 && _state.bettingStage === 2)) {
           _localRevealedIds = new Set();
           _localRevealedRound = _state.round;
@@ -1330,8 +1446,15 @@ const SeotdaGame = (() => {
         _syncAndRender();
         if (_state.isGameOver) {
           clearInterval(_turnCountdownTimer);
+          _turnCountdownTimer = null;
           clearTimeout(_botTimer);
-          _scheduleGameOverCallback();
+          _botTimer = null;
+          _scheduleGameOverCallback(_state.endMode);
+        } else if (_state.bettingStage < 3) {
+          _startGuestDisplayTimer();
+        } else {
+          clearInterval(_turnCountdownTimer);
+          _turnCountdownTimer = null;
         }
       }
     }
@@ -1339,6 +1462,7 @@ const SeotdaGame = (() => {
 
   function sendSnapshotTo(targetPeerId) {
     if (!_isHost) return;
+    _state.turnTimeLeft = _turnTimeLeft;
     if (typeof P2P !== 'undefined' && typeof P2P.send === 'function') {
       P2P.send({
         type: 'seotda_sync',
@@ -1347,17 +1471,72 @@ const SeotdaGame = (() => {
     }
   }
 
-  function removePlayer(playerId) {
+  function _handlePlayerQuit(playerId) {
+    removePlayer(playerId, 'quit');
+  }
+
+  function removePlayer(playerId, mode) {
     if (_state.isGameOver) return;
-    const p = _state.players.find(x => String(x.id) === String(playerId));
-    if (p) {
-      p.folded = true;
-      p.hasActed = true;
-      p.inRematch = false;
-      p.chips = 0;
-      if (_isHost && _state.bettingStage < 3) {
-        _checkBettingStageComplete();
+    const pIdx = _state.players.findIndex(x => String(x.id) === String(playerId));
+    if (pIdx === -1) return;
+    const p = _state.players[pIdx];
+    if (p.leftGame) return;
+
+    const wasCurrentTurn = (pIdx === _state.currentTurnIdx);
+    const leaveMode = mode || 'leave';
+    p.leftGame = true;
+    p.folded = true;
+    p.hasActed = true;
+    p.inRematch = false;
+    p.chips = 0;
+
+    const remaining = _state.players.filter(x => !x.leftGame);
+    const survivors = _state.players.filter(x => !x.leftGame && (x.chips > 0 || !x.folded || x.inRematch));
+
+    if (remaining.length <= 1 || survivors.length <= 1) {
+      const winner = survivors[0] || remaining[0] || null;
+      if (_isHost) {
+        _handleMatchOver(winner, leaveMode);
+      } else {
+        clearInterval(_turnCountdownTimer);
+        _turnCountdownTimer = null;
+        clearTimeout(_botTimer);
+        _botTimer = null;
+        clearTimeout(_roundTransitionTimer);
+        _roundTransitionTimer = null;
+        _state.isGameOver = true;
+        _state.winnerId = winner ? String(winner.id) : null;
+        _state.endMode = leaveMode;
+        _syncAndRender();
+        _scheduleGameOverCallback(leaveMode);
       }
+      return;
+    }
+
+    // 3인 이상: 남은 인원이 2명 이상이면 퇴장자만 제외하고 게임 계속 진행
+    if (_isHost && _state.bettingStage < 3) {
+      const active = _state.players.filter(x => !x.folded && !x.leftGame);
+      if (active.length <= 1) {
+        _showdownAndPayout();
+        return;
+      }
+      if (wasCurrentTurn) {
+        clearInterval(_turnCountdownTimer);
+        _turnCountdownTimer = null;
+        clearTimeout(_botTimer);
+        _botTimer = null;
+        _checkBettingStageComplete();
+      } else {
+        const isStageDone = active.every(x => x.chips === 0 || (x.hasActed && x.currentBet === _state.highestBet));
+        if (isStageDone) {
+          _checkBettingStageComplete();
+        } else {
+          _state.turnTimeLeft = _turnTimeLeft;
+          _syncAndRender();
+        }
+      }
+    } else if (!_isHost) {
+      _syncAndRender();
     }
   }
 

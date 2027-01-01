@@ -130,25 +130,25 @@
 
   /* ── 게임 목록 정의 ── */
   const GAMES = {
-    gomoku:      { getModule: () => (typeof GomokuGame !== 'undefined' ? GomokuGame : window.GomokuGame),           scripts: ['js/games/gomoku.js?v=3.12.0'],                                         title: '오목',          maxPlayers: 2, isTurnBased: true },
-    chess:       { getModule: () => (typeof ChessGame !== 'undefined' ? ChessGame : window.ChessGame),              deps: [CHESS_JS_DEP], scripts: ['js/games/chess.js?v=3.12.0'],                   title: '체스',          maxPlayers: 2, isTurnBased: true },
-    janggi:      { getModule: () => (typeof JanggiGame !== 'undefined' ? JanggiGame : window.JanggiGame),           scripts: ['js/games/janggi.js?v=3.12.0'],                                         title: '장기',          maxPlayers: 2, isTurnBased: true },
-    alkkagi:     { getModule: () => (typeof AlkkagiGame !== 'undefined' ? AlkkagiGame : window.AlkkagiGame),        scripts: ['js/games/alkkagi.js?v=3.12.0'],                                        title: '알까기',        maxPlayers: 2, isTurnBased: true },
-    quoridor:    { getModule: () => (typeof QuoridorGame !== 'undefined' ? QuoridorGame : window.QuoridorGame),     scripts: ['js/games/quoridor.js?v=3.12.0'],                                       title: '쿼리도',        maxPlayers: 2, isTurnBased: true },
+    gomoku:      { getModule: () => (typeof GomokuGame !== 'undefined' ? GomokuGame : window.GomokuGame),           scripts: ['js/games/gomoku.js?v=5.8.0'],                                         title: '오목',          maxPlayers: 2, isTurnBased: true },
+    chess:       { getModule: () => (typeof ChessGame !== 'undefined' ? ChessGame : window.ChessGame),              deps: [CHESS_JS_DEP], scripts: ['js/games/chess.js?v=5.8.0'],                   title: '체스',          maxPlayers: 2, isTurnBased: true },
+    janggi:      { getModule: () => (typeof JanggiGame !== 'undefined' ? JanggiGame : window.JanggiGame),           scripts: ['js/games/janggi.js?v=5.8.0'],                                         title: '장기',          maxPlayers: 2, isTurnBased: true },
+    alkkagi:     { getModule: () => (typeof AlkkagiGame !== 'undefined' ? AlkkagiGame : window.AlkkagiGame),        scripts: ['js/games/alkkagi.js?v=5.8.0'],                                        title: '알까기',        maxPlayers: 2, isTurnBased: true },
+    quoridor:    { getModule: () => (typeof QuoridorGame !== 'undefined' ? QuoridorGame : window.QuoridorGame),     scripts: ['js/games/quoridor.js?v=5.8.0'],                                       title: '쿼리도',        maxPlayers: 2, isTurnBased: true },
     baskin31:    { getModule: () => (typeof Baskin31Game !== 'undefined' ? Baskin31Game : window.Baskin31Game),     scripts: ['js/games/baskin31.js?v=3.12.0'],                                       title: '베스킨라빈스 31', maxPlayers: 8, isTurnBased: true },
-    wordchain:   { getModule: () => (typeof WordchainGame !== 'undefined' ? WordchainGame : window.WordchainGame),  deps: ['js/dict.js?v=3.13.0'], scripts: ['js/games/wordchain.js?v=3.12.0'],      title: '끝말잇기',      maxPlayers: 8, isTurnBased: true },
-    apple:       { getModule: () => (typeof AppleGame !== 'undefined' ? AppleGame : window.AppleGame),              scripts: ['js/games/apple.js?v=3.12.0'],                                          title: '사과게임',        maxPlayers: 8, isTurnBased: false },
-    typing:      { getModule: () => (typeof TypingGame !== 'undefined' ? TypingGame : window.TypingGame),           scripts: ['js/games/typing.js?v=3.12.0'],                                         title: '타자연습 대결',    maxPlayers: 8, isTurnBased: false },
-    catchmind:   { getModule: () => (typeof CatchmindGame !== 'undefined' ? CatchmindGame : window.CatchmindGame),  scripts: ['js/games/catchmind.js?v=3.12.0'],                                      title: '캐치마인드',      maxPlayers: 8, isTurnBased: true },
-    twentyq:     { getModule: () => (typeof TwentyQGame !== 'undefined' ? TwentyQGame : window.TwentyQGame),        scripts: ['js/games/twentyq.js?v=3.13.0'],                                        title: '스무고개',        maxPlayers: 8, isTurnBased: true },
-    yutnori:     { getModule: () => (typeof YutnoriGame !== 'undefined' ? YutnoriGame : window.YutnoriGame),        deps: [THREE_JS_DEP, 'js/games/yutnori-3d.js?v=3.9.4'], scripts: ['js/games/yutnori.js?v=3.12.0'], title: '윷놀이', maxPlayers: 4, isTurnBased: true },
+    wordchain:   { getModule: () => (typeof WordchainGame !== 'undefined' ? WordchainGame : window.WordchainGame),  deps: ['js/dict.js?v=3.13.0'], scripts: ['js/games/wordchain.js?v=5.8.0'],      title: '끝말잇기',      maxPlayers: 8, isTurnBased: true },
+    apple:       { getModule: () => (typeof AppleGame !== 'undefined' ? AppleGame : window.AppleGame),              scripts: ['js/games/apple.js?v=5.8.0'],                                          title: '사과게임',        maxPlayers: 8, isTurnBased: false },
+    typing:      { getModule: () => (typeof TypingGame !== 'undefined' ? TypingGame : window.TypingGame),           scripts: ['js/games/typing.js?v=5.8.0'],                                         title: '타자연습 대결',    maxPlayers: 8, isTurnBased: false },
+    catchmind:   { getModule: () => (typeof CatchmindGame !== 'undefined' ? CatchmindGame : window.CatchmindGame),  scripts: ['js/games/catchmind.js?v=5.8.0'],                                      title: '캐치마인드',      maxPlayers: 8, isTurnBased: true },
+    twentyq:     { getModule: () => (typeof TwentyQGame !== 'undefined' ? TwentyQGame : window.TwentyQGame),        scripts: ['js/games/twentyq.js?v=5.8.0'],                                        title: '스무고개',        maxPlayers: 8, isTurnBased: true },
+    yutnori:     { getModule: () => (typeof YutnoriGame !== 'undefined' ? YutnoriGame : window.YutnoriGame),        deps: [THREE_JS_DEP, 'js/games/yutnori-3d.js?v=3.9.4'], scripts: ['js/games/yutnori.js?v=5.8.0'], title: '윷놀이', maxPlayers: 4, isTurnBased: true },
     yacht:       { getModule: () => (typeof YachtGame !== 'undefined' ? YachtGame : window.YachtGame),              deps: [THREE_JS_DEP, 'js/games/yacht-dice3d.js?v=3.8.2'], moduleDeps: ['js/rapier-init.js?v=3.12.0'], scripts: ['js/games/yacht.js?v=3.12.0'], title: '요트 다이스', maxPlayers: 4, isTurnBased: true },
-    seotda:      { getModule: () => (typeof SeotdaGame !== 'undefined' ? SeotdaGame : window.SeotdaGame),           scripts: ['js/games/seotda.js?v=3.12.0'],                                         title: '섯다',            maxPlayers: 5, isTurnBased: true },
-    minesweeper: { getModule: () => (typeof MinesweeperGame !== 'undefined' ? MinesweeperGame : window.MinesweeperGame), scripts: ['js/games/minesweeper.js?v=3.12.0'],                               title: '지뢰찾기',      maxPlayers: 8, isTurnBased: false },
-    blackjack:   { getModule: () => (typeof BlackjackGame !== 'undefined' ? BlackjackGame : window.BlackjackGame),  scripts: ['js/games/blackjack.js?v=3.12.0'],                                      title: '블랙잭',        maxPlayers: 5, isTurnBased: true },
-    codebreaker: { getModule: () => (typeof CodeBreakerGame !== 'undefined' ? CodeBreakerGame : window.CodeBreakerGame), scripts: ['js/games/codebreaker.js?v=3.12.0'],                               title: '코드 브레이커', maxPlayers: 4, isTurnBased: true },
-    tilerummy:   { getModule: () => (typeof TileRummyGame !== 'undefined' ? TileRummyGame : window.TileRummyGame),  scripts: ['js/games/tilerummy.js?v=3.12.0'],                                      title: '타일 러미',     maxPlayers: 4, isTurnBased: true },
-    colorone:    { getModule: () => (typeof ColorOneGame !== 'undefined' ? ColorOneGame : window.ColorOneGame),     scripts: ['js/games/colorone.js?v=3.12.0'],                                       title: '컬러원',        maxPlayers: 6, isTurnBased: true },
+    seotda:      { getModule: () => (typeof SeotdaGame !== 'undefined' ? SeotdaGame : window.SeotdaGame),           scripts: ['js/games/seotda.js?v=5.8.0'],                                         title: '섯다',            maxPlayers: 5, isTurnBased: true },
+    minesweeper: { getModule: () => (typeof MinesweeperGame !== 'undefined' ? MinesweeperGame : window.MinesweeperGame), scripts: ['js/games/minesweeper.js?v=5.8.0'],                               title: '지뢰찾기',      maxPlayers: 8, isTurnBased: false },
+    blackjack:   { getModule: () => (typeof BlackjackGame !== 'undefined' ? BlackjackGame : window.BlackjackGame),  scripts: ['js/games/blackjack.js?v=5.8.0'],                                      title: '블랙잭',        maxPlayers: 5, isTurnBased: true },
+    codebreaker: { getModule: () => (typeof CodeBreakerGame !== 'undefined' ? CodeBreakerGame : window.CodeBreakerGame), scripts: ['js/games/codebreaker.js?v=5.8.0'],                               title: '코드 브레이커', maxPlayers: 4, isTurnBased: true },
+    tilerummy:   { getModule: () => (typeof TileRummyGame !== 'undefined' ? TileRummyGame : window.TileRummyGame),  scripts: ['js/games/tilerummy.js?v=5.8.0'],                                      title: '타일 러미',     maxPlayers: 4, isTurnBased: true },
+    colorone:    { getModule: () => (typeof ColorOneGame !== 'undefined' ? ColorOneGame : window.ColorOneGame),     scripts: ['js/games/colorone.js?v=5.8.0'],                                       title: '컬러원',        maxPlayers: 6, isTurnBased: true },
     onechess:    { getModule: () => (typeof OneChessGame !== 'undefined' ? OneChessGame : window.OneChessGame),     scripts: ['js/games/onechess.js?v=3.12.0'],                                       title: '원 체스',       maxPlayers: 2, isTurnBased: true },
   };
 
@@ -1031,6 +1031,7 @@
     if (!raw || typeof raw !== 'object') return null;
     return {
       id: raw.id ? String(raw.id).slice(0, 64) : (fallbackId ? String(fallbackId).slice(0, 64) : ''),
+      clientId: raw.clientId ? String(raw.clientId).slice(0, 64) : '',
       name: _sanitizeNickname(raw.name, '익명'),
       nameColor: _sanitizeNameColor(raw.nameColor) || null,
       profileCard: _sanitizeProfileCard(raw.profileCard),
@@ -1045,6 +1046,7 @@
       isBot: !!raw.isBot,
       isReady: !!raw.isReady,
       isSpectator: !!raw.isSpectator,
+      inGame: !!raw.inGame,
       stats: _sanitizeStatsObject(raw.stats)
     };
   }
@@ -1063,17 +1065,147 @@
     };
   }
 
-  // 호스트 보안 상태 (비밀번호 브루트포스 방어 및 채팅/이모지 쿨타임)
+  // 클라이언트 탭 고유 식별자 (강퇴 재입장 차단 및 끊김 재연결 복구용)
+  let myClientId = '';
+  try {
+    myClientId = sessionStorage.getItem('gachi_client_id') || '';
+    if (!myClientId) {
+      myClientId = 'cid_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 10);
+      sessionStorage.setItem('gachi_client_id', myClientId);
+    }
+  } catch (err) {
+    console.warn('[App] clientId 생성 폴백:', err);
+    myClientId = 'cid_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 10);
+  }
+
+  // 호스트 보안 상태 (비밀번호 브루트포스 방어, 강퇴 재입장 차단, 재연결 유예 및 채팅 쿨타임)
   const _pwFailByPeer = new Map();
   let _roomPwFailTimestamps = [];
   let _roomPwLockUntil = 0;
   const _peerChatLastTs = new Map();
+  const _kickedPeerIds = new Set();
+  const _kickedClientIds = new Set();
+  const _intentionalLeavePeers = new Set();
+  const _pendingReconnects = new Map(); // oldPeerId -> { player, clientId, timer, tickInterval, remainingSec }
+  const RECONNECT_GRACE_MS = 10000;
+
+  let _isCurrentGameInitialized = false;
+  const _readyGamePeers = new Set();
+  let _guestReadyRetryTimers = [];
+  let _isGuestReconnecting = false;
+  let _isIntentionalGuestLeave = false;
+  let _isBackConfirmOpen = false;
+  const _remoteReconnectTimers = new Map();
+
+  function _clearGuestReadyTimers() {
+    _guestReadyRetryTimers.forEach(t => clearTimeout(t));
+    _guestReadyRetryTimers = [];
+  }
+
+  const _reconnectBannerEntries = new Map();
+
+  function _syncReconnectBannerDOM() {
+    const bannerEl = $('game-reconnect-banner');
+    if (bannerEl) {
+      if (_reconnectBannerEntries.size === 0) {
+        bannerEl.classList.add('hidden');
+        bannerEl.innerHTML = '';
+      } else {
+        const items = [];
+        _reconnectBannerEntries.forEach((entry) => {
+          const secText = (typeof entry.remainingSec === 'number' && entry.remainingSec > 0) ? ` (${entry.remainingSec}초)` : '';
+          const msg = entry.isSelf
+            ? `연결이 끊어졌어요 · 다시 연결하는 중${secText}`
+            : `${_escapeHtml(entry.displayName)}님 연결 끊김 · 상대를 기다리는 중${secText}`;
+          items.push(`<div class="grb-row"><i class="fa-solid fa-wifi"></i> <span>${msg}</span></div>`);
+        });
+        bannerEl.innerHTML = items.join('');
+        bannerEl.classList.remove('hidden');
+      }
+    }
+  }
+
+  function _clearReconnectBanner(playerId) {
+    const container = $('gsp-alert-container');
+    if (playerId) {
+      const key = String(playerId);
+      _reconnectBannerEntries.delete(key);
+      if (container) {
+        const el = container.querySelector(`[data-reconnect-id="${CSS.escape ? CSS.escape(key) : key}"]`);
+        if (el) el.remove();
+      }
+    } else {
+      _reconnectBannerEntries.clear();
+      if (container) {
+        container.querySelectorAll('.gsp-reconnect-banner').forEach(el => el.remove());
+      }
+    }
+    _syncReconnectBannerDOM();
+    const rt = playerId ? _remoteReconnectTimers.get(String(playerId)) : null;
+    if (rt) {
+      clearInterval(rt);
+      _remoteReconnectTimers.delete(String(playerId));
+    }
+    if (!playerId) {
+      _remoteReconnectTimers.forEach(iv => clearInterval(iv));
+      _remoteReconnectTimers.clear();
+    }
+  }
+
+  function _renderReconnectBanner(playerId, name, remainingSec) {
+    const safeId = String(playerId || 'self');
+    const displayName = _sanitizeNickname(name, '상대');
+    const isSelf = (safeId === 'self');
+    _reconnectBannerEntries.set(safeId, { displayName, remainingSec, isSelf });
+    _syncReconnectBannerDOM();
+
+    const container = $('gsp-alert-container');
+    if (!container) return;
+    let el = container.querySelector(`[data-reconnect-id="${CSS.escape ? CSS.escape(safeId) : safeId}"]`);
+    if (!el) {
+      el = document.createElement('div');
+      el.className = 'gsp-alert-banner gsp-reconnect-banner';
+      el.setAttribute('data-reconnect-id', safeId);
+      container.appendChild(el);
+    }
+    const secText = (typeof remainingSec === 'number' && remainingSec > 0) ? ` (${remainingSec}초)` : '';
+    el.innerHTML = `<i class="fa-solid fa-wifi"></i> <span>${isSelf ? `연결 끊김 · 다시 연결하는 중${secText}` : `${_escapeHtml(displayName)}님 연결 끊김 · 상대를 기다리는 중${secText}`}</span>`;
+  }
+
+  function _clearPendingReconnect(peerId) {
+    const key = String(peerId || '');
+    const rec = _pendingReconnects.get(key);
+    if (rec) {
+      clearTimeout(rec.timer);
+      clearInterval(rec.tickInterval);
+      _pendingReconnects.delete(key);
+    }
+    _clearReconnectBanner(key);
+  }
+
+  function _clearAllPendingReconnects() {
+    _pendingReconnects.forEach((rec) => {
+      clearTimeout(rec.timer);
+      clearInterval(rec.tickInterval);
+    });
+    _pendingReconnects.clear();
+    _clearReconnectBanner();
+  }
 
   function _resetRoomSecurityState() {
     _pwFailByPeer.clear();
     _roomPwFailTimestamps = [];
     _roomPwLockUntil = 0;
     _peerChatLastTs.clear();
+    _kickedPeerIds.clear();
+    _kickedClientIds.clear();
+    _intentionalLeavePeers.clear();
+    _clearAllPendingReconnects();
+    _clearGuestReadyTimers();
+    _readyGamePeers.clear();
+    _isCurrentGameInitialized = false;
+    _isGuestReconnecting = false;
+    _isIntentionalGuestLeave = false;
   }
 
   // 🪙 코인 상태 변수 (로그인 계정 전용, 기본 승리 보상: 50코인)
@@ -5607,20 +5739,20 @@
         isDanger: true
       });
       if (ok) {
-        // 대상 게스트에게 KICK 패킷 전송
+        if (target.id) _kickedPeerIds.add(String(target.id));
+        if (target.clientId) _kickedClientIds.add(String(target.clientId));
+
         P2P.send({
           type: 'KICK',
           targetId: target.id,
           reason: '방장에 의해 강퇴되었습니다.'
         }, target.id);
 
-        // P2P 연결 강제 종료
         if (typeof P2P.kickGuest === 'function') {
           P2P.kickGuest(target.id);
         }
 
-        // 방장 측 로컬 퇴장 처리
-        _onHostGuestLeave(target.id);
+        _handleGuestExit(target.id, { reason: 'kick', explicitName: target.name });
         showToast(`${target.name}님을 강퇴했습니다.`, 'warn');
       }
     });
@@ -5686,14 +5818,13 @@
     // 2. 인게임 중이었다면 게임 모듈 종료 및 대기실 상태로 초기화
     _gameLaunchSeq += 1;
     if (currentGameModule) {
-      try { currentGameModule.destroy(); } catch (_) {}
+      try { currentGameModule.destroy(); } catch (e) { console.warn('[Host] delegate destroy warn:', e); }
       currentGameModule = null;
     }
     if ($('game-content')) $('game-content').innerHTML = '';
     const overlayCount = $('overlay-countdown');
     if (overlayCount) overlayCount.classList.add('hidden');
-    const overlayRes = $('overlay-game-result');
-    if (overlayRes) overlayRes.classList.add('hidden');
+    _hideResultOverlay();
     isRoomGameActive = false;
     activeGamePlayers = [];
 
@@ -5748,14 +5879,13 @@
     try {
       // 1. 인게임 정리
       if (currentGameModule) {
-        try { currentGameModule.destroy(); } catch (_) {}
+        try { currentGameModule.destroy(); } catch (e) { console.warn('[Host] promote destroy warn:', e); }
         currentGameModule = null;
       }
       if ($('game-content')) $('game-content').innerHTML = '';
       const overlayCount = $('overlay-countdown');
       if (overlayCount) overlayCount.classList.add('hidden');
-      const overlayRes = $('overlay-game-result');
-      if (overlayRes) overlayRes.classList.add('hidden');
+      _hideResultOverlay();
       isRoomGameActive = false;
       activeGamePlayers = [];
 
@@ -5861,6 +5991,7 @@
       P2P.send({
         type: 'guest_hello',
         id: P2P.getMyId(),
+        clientId: myClientId,
         name: myNickname || '익명',
         nameColor: myNicknameColor || null,
         profileCard: myProfileCard || 'default',
@@ -6809,8 +6940,19 @@
         if (e.target === modal) cleanup(false);
       }
       function onKey(e) {
-        if (e.key === 'Escape') cleanup(false);
-        if (e.key === 'Enter') cleanup(true);
+        if (e.key === 'Escape') {
+          e.preventDefault();
+          cleanup(false);
+          return;
+        }
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          if (document.activeElement === cancelBtn || e.target === cancelBtn) {
+            cleanup(false);
+          } else {
+            cleanup(true);
+          }
+        }
       }
 
       okBtn.addEventListener('click', onOk);
@@ -7598,6 +7740,7 @@
       isMySpectating = false;
       roomPlayers = [{
         id: P2P.getMyId(),
+        clientId: myClientId,
         name: myNickname || '익명',
         nameColor: myNicknameColor || null,
         profileCard: myProfileCard || 'default',
@@ -7611,9 +7754,14 @@
         isHost: true,
         isReady: true,
         isSpectator: false,
+        inGame: false,
         stats: _getMyStats()
       }];
-      selectedGameKey = 'gomoku';
+      const setupSelVal = $('setup-game-select') ? $('setup-game-select').value : '';
+      const chosenGame = (setupSelVal && GAMES[setupSelVal])
+        ? setupSelVal
+        : ((selectedGameKey && GAMES[selectedGameKey]) ? selectedGameKey : 'gomoku');
+      selectedGameKey = chosenGame;
 
       P2P.onMessage(_onHostReceiveMessage);
       P2P.onDisconnect(_onHostDisconnect);
@@ -7764,6 +7912,7 @@
         type: 'guest_hello',
         attemptId,
         id: P2P.getMyId(),
+        clientId: myClientId,
         name: myNickname || '익명',
         nameColor: myNicknameColor || null,
         profileCard: myProfileCard || 'default',
@@ -7834,50 +7983,159 @@
     console.log('[Host] 새 게스트 접속:', peerId);
   }
 
-  function _onHostGuestLeave(peerId, explicitName) {
-    const leftPlayer = roomPlayers.find(p => p.id === peerId);
-    if (!leftPlayer && !explicitName) {
-      // 이미 나갔거나 존재하지 않는 게스트 (중복 실행 방지)
+  // 🌟 퇴장 경로 3종(나가기 버튼 / 방 나가기·강퇴 / 연결 끊김) 단일 통합 핸들러
+  function _handleGuestExit(peerId, options = {}) {
+    const pid = String(peerId || '');
+    if (!pid) return;
+
+    const reason = options.reason || 'disconnect'; // 'leave_game' | 'leave_room' | 'kick' | 'disconnect'
+    const explicitName = options.explicitName || '';
+
+    if (reason === 'disconnect' && _intentionalLeavePeers.has(pid)) {
+      _intentionalLeavePeers.delete(pid);
+      return;
+    }
+    if (reason === 'leave_room' || reason === 'kick') {
+      _intentionalLeavePeers.add(pid);
+      setTimeout(() => { _intentionalLeavePeers.delete(pid); }, 5000);
+    }
+
+    const roomEntry = roomPlayers.find(p => String(p.id) === pid);
+    const activeEntry = activeGamePlayers.find(p => String(p.id) === pid);
+    const targetPlayer = roomEntry || activeEntry;
+
+    if (!targetPlayer && !explicitName) {
       return;
     }
 
-    const leftName = _sanitizeNickname(explicitName || (leftPlayer ? leftPlayer.name : ''), '플레이어');
-    console.log('[Host] 게스트 퇴장 처리:', leftName, peerId);
-    _pwFailByPeer.delete(peerId);
-    _peerChatLastTs.delete(peerId);
+    const leftName = _sanitizeNickname(explicitName || (targetPlayer ? targetPlayer.name : ''), '플레이어');
+    const isInActiveGame = isRoomGameActive && !!activeEntry;
 
-    // 참가자 배열에서 즉시 제거
-    roomPlayers = roomPlayers.filter(p => p.id !== peerId);
-    activeGamePlayers = activeGamePlayers.filter(p => p.id !== peerId);
+    if (reason === 'disconnect' && isInActiveGame && !isDevMode) {
+      if (_pendingReconnects.has(pid)) return;
+      console.log('[Host] 인게임 연결 끊김 감지 -> 10초 재연결 대기 시작:', leftName, pid);
 
-    // 다른 게스트들에게 퇴장 브로드캐스트
-    P2P.send({
-      type: 'player_left_room_broadcast',
-      playerId: peerId,
-      name: leftName
+      let remainingSec = Math.round(RECONNECT_GRACE_MS / 1000);
+      _renderReconnectBanner(pid, leftName, remainingSec);
+      P2P.send({
+        type: 'player_reconnecting',
+        playerId: pid,
+        name: leftName,
+        remainingSec
+      });
+
+      const tickInterval = setInterval(() => {
+        remainingSec = Math.max(0, remainingSec - 1);
+        const rec = _pendingReconnects.get(pid);
+        if (rec) rec.remainingSec = remainingSec;
+        if (remainingSec > 0) {
+          _renderReconnectBanner(pid, leftName, remainingSec);
+        }
+      }, 1000);
+
+      const timer = setTimeout(() => {
+        _clearPendingReconnect(pid);
+        _finalizeHostGuestRemoval(pid, leftName, { removeFromRoom: true, reason: 'disconnect_timeout' });
+      }, RECONNECT_GRACE_MS);
+
+      _pendingReconnects.set(pid, {
+        player: targetPlayer,
+        clientId: targetPlayer && targetPlayer.clientId ? String(targetPlayer.clientId) : '',
+        timer,
+        tickInterval,
+        remainingSec
+      });
+      return;
+    }
+
+    _clearPendingReconnect(pid);
+    _finalizeHostGuestRemoval(pid, leftName, {
+      removeFromRoom: reason !== 'leave_game',
+      reason
     });
+  }
 
-    _appendChatMessage({ isSystem: true, text: `${leftName}님이 퇴장하셨습니다.` });
-    _showInGameAlert(`${leftName}님이 방을 나갔습니다.`);
-    _renderInGamePlayerSidebar(activeGamePlayers, selectedGameKey);
+  function _finalizeHostGuestRemoval(peerId, leftName, { removeFromRoom, reason }) {
+    const pid = String(peerId || '');
+    const roomEntry = roomPlayers.find(p => String(p.id) === pid);
+    const wasInActiveGame = isRoomGameActive && activeGamePlayers.some(p => String(p.id) === pid);
 
-    _checkGomokuPlayerCount();
+    console.log('[Host] 게스트 최종 퇴장 처리:', leftName, pid, 'reason:', reason, 'removeFromRoom:', removeFromRoom, 'wasInActiveGame:', wasInActiveGame);
+
+    if (removeFromRoom) {
+      _pwFailByPeer.delete(pid);
+      _peerChatLastTs.delete(pid);
+      roomPlayers = roomPlayers.filter(p => String(p.id) !== pid);
+    } else if (roomEntry) {
+      roomEntry.isReady = false;
+      roomEntry.inGame = false;
+      roomEntry.isSpectating = false;
+    }
+
+    activeGamePlayers = activeGamePlayers.filter(p => String(p.id) !== pid);
+    _readyGamePeers.delete(pid);
+
+    if (wasInActiveGame && currentGameModule && typeof currentGameModule.removePlayer === 'function') {
+      try {
+        currentGameModule.removePlayer(pid);
+      } catch (err) {
+        console.warn('[Host] currentGameModule.removePlayer 오류:', err);
+      }
+    }
+
+    if (removeFromRoom) {
+      P2P.send({
+        type: 'player_left_room_broadcast',
+        playerId: pid,
+        name: leftName,
+        wasInGame: wasInActiveGame
+      });
+      _appendChatMessage({ isSystem: true, text: `${leftName}님이 퇴장하셨습니다.` });
+      if (wasInActiveGame) _showInGameAlert(`${leftName}님이 방을 나갔습니다.`);
+    } else {
+      P2P.send({
+        type: 'player_left_game_broadcast',
+        playerId: pid,
+        name: leftName
+      });
+      if (wasInActiveGame) _showInGameAlert(`${leftName}님이 게임을 나갔습니다.`);
+    }
+
+    if (screens.game && screens.game.classList.contains('active')) {
+      _renderInGamePlayerSidebar(activeGamePlayers, selectedGameKey);
+    }
+
     _broadcastRoomState();
     _updateRoomUI();
 
-    // 🌐 Firebase 인원 수 업데이트
-    if (window.FirebaseLobby && typeof window.FirebaseLobby.updatePlayerCount === 'function') {
-      window.FirebaseLobby.updatePlayerCount(currentRoomCode, roomPlayers.length);
+    if (removeFromRoom) {
+      if (window.FirebaseLobby && typeof window.FirebaseLobby.updatePlayerCount === 'function') {
+        window.FirebaseLobby.updatePlayerCount(currentRoomCode, roomPlayers.length);
+      }
+      if (reason !== 'kick') {
+        showToast(`${leftName}님이 방을 나갔습니다.`, 'warn');
+      }
     }
+  }
 
-    showToast(`${leftName}님이 방을 나갔습니다.`, 'warn');
+  function _onHostGuestLeave(peerId, explicitName) {
+    _handleGuestExit(peerId, { reason: 'disconnect', explicitName });
   }
 
   function _onHostReceiveMessage(data, senderPeerId) {
     if (!data || typeof data !== 'object') return;
 
     if (data.type === 'guest_hello') {
-      // 🔒 비밀번호 검증 + 브루트포스(반복 오류) 차단
+      const incomingClientId = data.clientId ? String(data.clientId).slice(0, 64) : '';
+      if (_kickedPeerIds.has(String(senderPeerId)) || (incomingClientId && _kickedClientIds.has(incomingClientId))) {
+        P2P.send({
+          type: 'room_kicked',
+          message: '이 방에서 강퇴되어 다시 입장할 수 없어요.'
+        }, senderPeerId);
+        setTimeout(() => { try { P2P.kickGuest(senderPeerId); } catch (e) { console.warn('[Host] kick close warn:', e); } }, 120);
+        return;
+      }
+
       if (currentRoomPassword) {
         const now = Date.now();
         if (now < _roomPwLockUntil) {
@@ -7886,11 +8144,10 @@
             locked: true,
             message: '비밀번호 입력 오류가 반복되어 잠시 입장이 제한되었습니다. 잠시 후 다시 시도하세요.'
           }, senderPeerId);
-          setTimeout(() => { try { P2P.kickGuest(senderPeerId); } catch (_) {} }, 120);
+          setTimeout(() => { try { P2P.kickGuest(senderPeerId); } catch (e) { console.warn('[Host] lock kick warn:', e); } }, 120);
           return;
         }
         if (!data.password) {
-          // 비밀번호를 입력하지 않고 입장 시도 -> 비밀번호 입력 팝업 띄우도록 요청
           P2P.send({ type: 'password_required', roomCode: currentRoomCode }, senderPeerId);
           return;
         } else if (String(data.password) !== currentRoomPassword) {
@@ -7913,18 +8170,62 @@
               : '비밀번호가 일치하지 않습니다.'
           }, senderPeerId);
           if (isLocked) {
-            setTimeout(() => { try { P2P.kickGuest(senderPeerId); } catch (_) {} }, 120);
+            setTimeout(() => { try { P2P.kickGuest(senderPeerId); } catch (e) { console.warn('[Host] pw kick warn:', e); } }, 120);
           }
           return;
         }
         _pwFailByPeer.delete(senderPeerId);
       }
 
+      let matchedPendingOldId = null;
+      if (isRoomGameActive && incomingClientId) {
+        _pendingReconnects.forEach((rec, oldId) => {
+          if (rec && rec.clientId && rec.clientId === incomingClientId) {
+            matchedPendingOldId = oldId;
+          }
+        });
+      }
+      if (matchedPendingOldId) {
+        _clearPendingReconnect(matchedPendingOldId);
+        if (typeof P2P.authorizeGuest === 'function') {
+          P2P.authorizeGuest(senderPeerId);
+        }
+        const roomP = roomPlayers.find(p => String(p.id) === String(matchedPendingOldId));
+        if (roomP) roomP.id = senderPeerId;
+        const activeP = activeGamePlayers.find(p => String(p.id) === String(matchedPendingOldId));
+        if (activeP) activeP.id = senderPeerId;
+        if (currentGameModule && typeof currentGameModule.replacePlayerId === 'function') {
+          try { currentGameModule.replacePlayerId(matchedPendingOldId, senderPeerId); } catch (e) { console.warn('[Host] replacePlayerId warn:', e); }
+        }
+        const reconnectedName = (roomP && roomP.name) || _sanitizeNickname(data.name, '플레이어');
+        P2P.send({
+          type: 'player_reconnected',
+          oldPlayerId: matchedPendingOldId,
+          newPlayerId: senderPeerId,
+          name: reconnectedName
+        });
+        P2P.send({
+          type: 'reconnect_resume',
+          roomCode: currentRoomCode,
+          game: selectedGameKey,
+          players: activeGamePlayers,
+          targetRounds: selectedGameRounds,
+          sideMode: selectedGameSideMode
+        }, senderPeerId);
+        setTimeout(() => {
+          if (currentGameModule && typeof currentGameModule.sendSnapshotTo === 'function') {
+            currentGameModule.sendSnapshotTo(senderPeerId);
+          }
+        }, 180);
+        _broadcastRoomState();
+        _renderInGamePlayerSidebar(activeGamePlayers, selectedGameKey);
+        showToast(`${reconnectedName}님이 다시 연결되었어요.`, 'success');
+        return;
+      }
+
       const isJoiningMidGame = isRoomGameActive && activeGamePlayers.length > 0;
-      // ⚠️ 닉네임 기반 슬롯 탈취 방지: WebRTC 인증 peerId로만 기존 슬롯 일치 확인
       const existingIdx = roomPlayers.findIndex(p => String(p.id) === String(senderPeerId));
 
-      // 👥 최대 정원 검증 (신규 입장 시에만 검사, 재연결 유저는 기존 자리 유지)
       if (existingIdx === -1 && roomPlayers.length >= currentRoomMaxPlayers) {
         P2P.send({ type: 'room_full', message: `방 인원이 가득 찼습니다 (최대 ${currentRoomMaxPlayers}명).` }, senderPeerId);
         return;
@@ -7934,13 +8235,20 @@
         P2P.authorizeGuest(senderPeerId);
       }
 
+      const selectedGameDef = GAMES[selectedGameKey];
+      const maxActiveForGame = (selectedGameDef && selectedGameDef.maxPlayers) || currentRoomMaxPlayers || 8;
+      const currentActiveCount = roomPlayers.filter((p, idx) => idx !== existingIdx && !p.isSpectator).length;
+      const isOverGameCapacity = currentActiveCount >= maxActiveForGame;
+
       const newPlayerObj = _normalizeIncomingPlayer({
         ...data,
         id: senderPeerId,
+        clientId: incomingClientId,
         isHost: false,
         isBot: false,
         isReady: false,
-        isSpectator: isJoiningMidGame || !!data.isSpectator
+        inGame: false,
+        isSpectator: isJoiningMidGame || isOverGameCapacity || !!data.isSpectator
       }, senderPeerId);
 
       if (existingIdx !== -1) {
@@ -7950,7 +8258,6 @@
       }
       _reorderRoomPlayersWithHostFirst();
 
-      // 🌟 게임 진행 중 중간 입장한 게스트에게 즉시 관전 시작 패킷 전송
       if (isJoiningMidGame) {
         console.log('[Host] 게임 진행 중 새 게스트 관전 모드 진입:', data.name, senderPeerId);
         P2P.send({
@@ -7962,13 +8269,11 @@
           isSpectator: true
         }, senderPeerId);
 
-        // 🌟 방장 자신의 화면에서도 인게임 사이드바 관전자 목록 즉시 갱신!
         if (screens.game.classList.contains('active')) {
           _renderInGamePlayerSidebar(activeGamePlayers, selectedGameKey);
           _showInGameAlert(`${data.name || '새 관전자'}님이 관전을 시작했습니다.`);
         }
 
-        // 현재 게임 모듈이 스냅샷 동기화를 지원하는 경우 새 관전자에게 상태 스냅샷 전송 요청
         setTimeout(() => {
           if (currentGameModule && typeof currentGameModule.sendSnapshotTo === 'function') {
             currentGameModule.sendSnapshotTo(senderPeerId);
@@ -7976,16 +8281,18 @@
         }, 150);
       }
 
-      _checkGomokuPlayerCount();
       _broadcastRoomState();
       _updateRoomUI();
 
-      // 🌐 Firebase 인원 수 업데이트
       if (window.FirebaseLobby && typeof window.FirebaseLobby.updatePlayerCount === 'function') {
         window.FirebaseLobby.updatePlayerCount(currentRoomCode, roomPlayers.length);
       }
 
-      showToast(`${data.name || '새 플레이어'}님이 참가했습니다!`, 'success');
+      if (isOverGameCapacity && !isJoiningMidGame) {
+        showToast(`${newPlayerObj.name}님이 관전자로 입장했어요. (${selectedGameDef ? selectedGameDef.title : '현재 게임'} ${maxActiveForGame}인 제한)`, 'info');
+      } else {
+        showToast(`${data.name || '새 플레이어'}님이 참가했습니다!`, 'success');
+      }
 
     } else if (data.type === 'guest_update_profile') {
       const player = roomPlayers.find(p => String(p.id) === String(senderPeerId));
@@ -8002,7 +8309,6 @@
         if (typeof data.exp === 'number') player.exp = _sanitizeExp(data.exp);
         if (data.stats) player.stats = _sanitizeStatsObject(data.stats);
 
-        // 인게임 진행 중이면 활성 플레이어 정보도 갱신
         const ap = activeGamePlayers.find(p => String(p.id) === String(senderPeerId));
         if (ap) {
           ap.name = player.name;
@@ -8020,20 +8326,23 @@
       }
 
     } else if (data.type === 'guest_leave_room') {
-      _onHostGuestLeave(senderPeerId);
+      _handleGuestExit(senderPeerId, { reason: 'leave_room', explicitName: data.name });
 
     } else if (data.type === 'toggle_ready') {
       const player = roomPlayers.find(p => p.id === senderPeerId);
       if (player) {
-        if (typeof data.isReady === 'boolean') {
-          player.isReady = data.isReady;
-        } else {
-          player.isReady = !player.isReady;
-        }
-        if (player.isReady) {
+        const wantReady = (typeof data.isReady === 'boolean') ? data.isReady : !player.isReady;
+        if (wantReady && player.isSpectator) {
+          const maxP = (GAMES[selectedGameKey] && GAMES[selectedGameKey].maxPlayers) || 8;
+          const activeCount = roomPlayers.filter(p => !p.isSpectator).length;
+          if (activeCount >= maxP) {
+            _broadcastRoomState();
+            _updateRoomUI();
+            return;
+          }
           player.isSpectator = false;
         }
-        _checkGomokuPlayerCount();
+        player.isReady = wantReady;
         _broadcastRoomState();
         _updateRoomUI();
       }
@@ -8041,43 +8350,40 @@
     } else if (data.type === 'toggle_spectate') {
       const player = roomPlayers.find(p => p.id === senderPeerId);
       if (player) {
-        player.isSpectator = (typeof data.isSpectator === 'boolean') ? data.isSpectator : !player.isSpectator;
+        const wantSpec = (typeof data.isSpectator === 'boolean') ? data.isSpectator : !player.isSpectator;
+        if (!wantSpec && player.isSpectator) {
+          const maxP = (GAMES[selectedGameKey] && GAMES[selectedGameKey].maxPlayers) || 8;
+          const activeCount = roomPlayers.filter(p => !p.isSpectator).length;
+          if (activeCount >= maxP) {
+            _broadcastRoomState();
+            _updateRoomUI();
+            return;
+          }
+        }
+        player.isSpectator = wantSpec;
         if (player.isSpectator) {
           player.isReady = false;
         }
-        _checkGomokuPlayerCount();
         _broadcastRoomState();
         _updateRoomUI();
       }
 
     } else if (data.type === 'guest_leave_game') {
-      const player = roomPlayers.find(p => String(p.id) === String(senderPeerId));
-      if (!player) return;
-      // 게스트가 게임 도중 [방으로 돌아가기]를 누름
-      const leaverName = player.name || _sanitizeNickname(data.name, '플레이어');
-      console.log('[Host] 게스트가 게임에서 나감:', leaverName, senderPeerId);
+      _handleGuestExit(senderPeerId, { reason: 'leave_game', explicitName: data.name });
 
-      activeGamePlayers = activeGamePlayers.filter(p => String(p.id) !== String(senderPeerId));
-
-      player.isReady = false;
-      player.isSpectating = false;
-
-      // 🌟 게임 모듈에 탈주자 제거 알림 → 남은 인원끼리 게임 계속
-      if (currentGameModule && typeof currentGameModule.removePlayer === 'function') {
-        currentGameModule.removePlayer(senderPeerId);
+    } else if (data.type === 'game_client_ready') {
+      if (!isRoomGameActive || (data.game && data.game !== selectedGameKey)) return;
+      P2P.send({ type: 'game_ready_ack', game: selectedGameKey, launchSeq: data.launchSeq || 0 }, senderPeerId);
+      if (_isCurrentGameInitialized && currentGameModule && typeof currentGameModule.sendSnapshotTo === 'function') {
+        try { currentGameModule.sendSnapshotTo(senderPeerId); } catch (e) { console.warn('[Host] ready snapshot warn:', e); }
+      } else {
+        _readyGamePeers.add(String(senderPeerId));
       }
 
-      // 남아있는 다른 모든 게스트들에게 브로드캐스트
-      P2P.send({
-        type: 'player_left_game_broadcast',
-        playerId: senderPeerId,
-        name: leaverName
-      });
-
-      _showInGameAlert(`${leaverName}님이 게임을 나갔습니다.`);
-      _renderInGamePlayerSidebar(activeGamePlayers, selectedGameKey);
-
-      _broadcastRoomState();
+    } else if (data.type === 'rematch_request') {
+      const reqPlayer = roomPlayers.find(p => String(p.id) === String(senderPeerId));
+      const reqName = (reqPlayer && reqPlayer.name) || _sanitizeNickname(data.name, '상대방');
+      showToast(`${reqName}님이 한 판 더를 요청했어요.`, 'info');
 
     } else if (data.type === 'chat_msg') {
       const verifiedPlayer = roomPlayers.find(p => String(p.id) === String(senderPeerId));
@@ -8124,12 +8430,22 @@
     }
   }
 
-  function _checkGomokuPlayerCount() {
-    const activeCandidateCount = roomPlayers.filter(p => !p.isSpectator).length;
-    if (activeCandidateCount >= 3 && selectedGameKey === 'gomoku') {
-      selectedGameKey = 'baskin31';
-      showToast('참가자가 3명 이상이 되어 오목 대신 베스킨라빈스 31로 변경되었습니다.', 'warn');
-    }
+  function _enforceGameCapacitySpectators() {
+    const gDef = GAMES[selectedGameKey];
+    const maxP = (gDef && gDef.maxPlayers) || 8;
+    let activeCount = 0;
+    let demoted = 0;
+    roomPlayers.forEach((p) => {
+      if (p.isSpectator) return;
+      if (activeCount < maxP) {
+        activeCount++;
+      } else {
+        p.isSpectator = true;
+        p.isReady = false;
+        demoted++;
+      }
+    });
+    return demoted;
   }
 
   function _broadcastRoomState() {
@@ -8139,6 +8455,8 @@
       players: roomPlayers,
       maxPlayers: currentRoomMaxPlayers,
       selectedGame: selectedGameKey,
+      gameRounds: selectedGameRounds,
+      gameSideMode: selectedGameSideMode,
       isGameActive: isRoomGameActive,
       activePlayerIds: activeGamePlayers.map(p => p.id)
     });
@@ -8257,6 +8575,66 @@
       P2P.destroy();
       showScreen('home');
 
+    } else if (data.type === 'room_kicked') {
+      _resolvePendingJoinAck('handled_exit', 'room_kicked');
+      hideLoading();
+      currentRoomCode = '';
+      showToast(data.message || '이 방에서 강퇴되어 다시 입장할 수 없어요.', 'error');
+      P2P.destroy();
+      showScreen('home');
+
+    } else if (data.type === 'game_ready_ack') {
+      _clearGuestReadyTimers();
+
+    } else if (data.type === 'player_reconnecting') {
+      const pid = String(data.playerId || '');
+      let sec = Number(data.remainingSec) || 10;
+      const pname = _sanitizeNickname(data.name, '상대');
+      _renderReconnectBanner(pid, pname, sec);
+      const prevIv = _remoteReconnectTimers.get(pid);
+      if (prevIv) clearInterval(prevIv);
+      const iv = setInterval(() => {
+        sec = Math.max(0, sec - 1);
+        if (sec > 0) _renderReconnectBanner(pid, pname, sec);
+        else { clearInterval(iv); _remoteReconnectTimers.delete(pid); }
+      }, 1000);
+      _remoteReconnectTimers.set(pid, iv);
+
+    } else if (data.type === 'player_reconnected') {
+      const oldId = String(data.oldPlayerId || '');
+      const newId = String(data.newPlayerId || '');
+      _clearReconnectBanner(oldId);
+      if (oldId && newId && oldId !== newId) {
+        const rp = roomPlayers.find(p => String(p.id) === oldId);
+        if (rp) rp.id = newId;
+        const ap = activeGamePlayers.find(p => String(p.id) === oldId);
+        if (ap) ap.id = newId;
+        if (currentGameModule && typeof currentGameModule.replacePlayerId === 'function') {
+          try { currentGameModule.replacePlayerId(oldId, newId); } catch (e) { console.warn('[Guest] replacePlayerId warn:', e); }
+        }
+      }
+      if (screens.game && screens.game.classList.contains('active')) {
+        _renderInGamePlayerSidebar(activeGamePlayers, selectedGameKey);
+      }
+      showToast(`${_sanitizeNickname(data.name, '상대')}님이 다시 연결되었어요.`, 'success');
+
+    } else if (data.type === 'reconnect_resume') {
+      _isGuestReconnecting = false;
+      _clearReconnectBanner('self');
+      hideLoading();
+      selectedGameKey = data.game || selectedGameKey;
+      if (Array.isArray(data.players) && data.players.length > 0) {
+        activeGamePlayers = data.players;
+      }
+      isRoomGameActive = true;
+      if (typeof data.targetRounds === 'number') selectedGameRounds = data.targetRounds;
+      if (data.sideMode) selectedGameSideMode = data.sideMode;
+      _resolvePendingJoinAck('entered', 'reconnect_resume');
+      if (screens.game && screens.game.classList.contains('active')) {
+        _renderInGamePlayerSidebar(activeGamePlayers, selectedGameKey);
+      }
+      showToast('게임에 다시 연결되었어요.', 'success');
+
     } else if (data.type === 'start_spectate') {
       _resolvePendingJoinAck('entered', 'start_spectate');
       console.log('[Guest] start_spectate 수신 -> 관전 모드로 게임 진입:', data.game);
@@ -8265,7 +8643,7 @@
       isRoomGameActive = true; roomPlayers.forEach(p => p.isSpectating = undefined);
       if (typeof data.targetRounds === 'number') selectedGameRounds = data.targetRounds;
       if (data.sideMode) selectedGameSideMode = data.sideMode;
-      _launchGame(data.game, activeGamePlayers, data.startWord, selectedGameRounds, selectedGameSideMode, true /* isSpectator */);
+      _launchGame(data.game, activeGamePlayers, data.startWord, selectedGameRounds, selectedGameSideMode, true /* isSpectator */, data.launchSeq || 0);
       showToast('[관전 모드] 진행 중인 게임의 실시간 관전을 시작합니다.', 'info');
 
     } else if (data.type === 'start_game') {
@@ -8275,35 +8653,17 @@
       isRoomGameActive = true;
       if (typeof data.targetRounds === 'number') selectedGameRounds = data.targetRounds;
       if (data.sideMode) selectedGameSideMode = data.sideMode;
-      _launchGame(data.game, activeGamePlayers, data.startWord, selectedGameRounds, selectedGameSideMode);
+      _launchGame(data.game, activeGamePlayers, data.startWord, selectedGameRounds, selectedGameSideMode, false, data.launchSeq || 0);
 
     } else if (data.type === 'return_to_room') {
+      _hideResultOverlay();
       _exitGameToRoom();
 
     } else if (data.type === 'player_left_game_broadcast') {
-      // 다른 플레이어가 게임에서 나감
-      console.log('[Guest] player_left_game_broadcast 수신:', data.name);
-      activeGamePlayers = activeGamePlayers.filter(p => p.id !== data.playerId);
-      // 🌟 게임 모듈에 탈주자 제거 알림 → 남은 인원끼리 게임 계속
-      if (currentGameModule && typeof currentGameModule.removePlayer === 'function') {
-        currentGameModule.removePlayer(data.playerId);
-      }
-      _showInGameAlert(`${data.name}님이 게임을 나갔습니다.`);
-      _renderInGamePlayerSidebar(activeGamePlayers, selectedGameKey);
+      _handleGuestRemotePlayerRemoved(data.playerId, data.name, { removeFromRoom: false });
 
     } else if (data.type === 'player_left_room_broadcast') {
-      // 다른 플레이어가 방 자체를 나감
-      const exists = roomPlayers.some(p => p.id === data.playerId) || activeGamePlayers.some(p => p.id === data.playerId);
-      if (!exists) return; // 이미 처리된 퇴장이면 무시
-
-      console.log('[Guest] player_left_room_broadcast 수신:', data.name);
-      roomPlayers = roomPlayers.filter(p => p.id !== data.playerId);
-      activeGamePlayers = activeGamePlayers.filter(p => p.id !== data.playerId);
-      _appendChatMessage({ isSystem: true, text: `${data.name}님이 퇴장하셨습니다.` });
-      _showInGameAlert(`${data.name}님이 방을 나갔습니다.`);
-      showToast(`${data.name}님이 방을 나갔습니다.`, 'warn');
-      _updateRoomUI();
-      _renderInGamePlayerSidebar(activeGamePlayers, selectedGameKey);
+      _handleGuestRemotePlayerRemoved(data.playerId, data.name, { removeFromRoom: true });
 
     } else if (data.type === 'KICK') {
       // 🚫 방장에 의해 강퇴 처리
@@ -8329,14 +8689,13 @@
 
       // 인게임 중인 경우 안전하게 대기실로 복귀
       if (currentGameModule) {
-        try { currentGameModule.destroy(); } catch (_) {}
+        try { currentGameModule.destroy(); } catch (e) { console.warn('[Guest] delegate destroy warn:', e); }
         currentGameModule = null;
       }
       if ($('game-content')) $('game-content').innerHTML = '';
       const overlayCount = $('overlay-countdown');
       if (overlayCount) overlayCount.classList.add('hidden');
-      const overlayRes = $('overlay-game-result');
-      if (overlayRes) overlayRes.classList.add('hidden');
+      _hideResultOverlay();
       isRoomGameActive = false;
       activeGamePlayers = [];
 
@@ -8667,17 +9026,118 @@
     }
   });
 
+  // 게스트 측 원격 플레이어 퇴장 통합 처리 (방 나가기·연결 끊김·게임 나가기 공통)
+  function _handleGuestRemotePlayerRemoved(playerId, rawName, { removeFromRoom }) {
+    const pid = String(playerId || '');
+    const leftName = _sanitizeNickname(rawName, '플레이어');
+    _clearReconnectBanner(pid);
+
+    const existedInRoom = roomPlayers.some(p => String(p.id) === pid);
+    const existedInGame = activeGamePlayers.some(p => String(p.id) === pid);
+    if (removeFromRoom && !existedInRoom && !existedInGame) return;
+
+    if (removeFromRoom) {
+      roomPlayers = roomPlayers.filter(p => String(p.id) !== pid);
+    }
+    activeGamePlayers = activeGamePlayers.filter(p => String(p.id) !== pid);
+
+    if (isRoomGameActive && existedInGame && currentGameModule && typeof currentGameModule.removePlayer === 'function') {
+      try {
+        currentGameModule.removePlayer(pid);
+      } catch (err) {
+        console.warn('[Guest] currentGameModule.removePlayer 오류:', err);
+      }
+    }
+
+    if (removeFromRoom) {
+      _appendChatMessage({ isSystem: true, text: `${leftName}님이 퇴장하셨습니다.` });
+      if (existedInGame) _showInGameAlert(`${leftName}님이 방을 나갔습니다.`);
+      showToast(`${leftName}님이 방을 나갔습니다.`, 'warn');
+      _updateRoomUI();
+    } else {
+      _showInGameAlert(`${leftName}님이 게임을 나갔습니다.`);
+    }
+
+    if (screens.game && screens.game.classList.contains('active')) {
+      _renderInGamePlayerSidebar(activeGamePlayers, selectedGameKey);
+    }
+  }
+
   function _onHostDisconnect() {
     console.log('[Host] 방 연결 종료');
   }
 
-  function _onGuestDisconnect() {
-    console.log('[Guest] 호스트와의 연결 끊김 감지. _isMigratingHost:', _isMigratingHost);
-    // 방장 위임 마이그레이션 진행 중 발생하는 구 호스트와의 일시적 연결 종료는 무시
-    if (_isMigratingHost) return;
+  async function _tryGuestInGameReconnect() {
+    if (_isGuestReconnecting || !currentRoomCode || isHostPlayer || isDevMode || _isMigratingHost) return false;
+    _isGuestReconnecting = true;
+    const targetCode = currentRoomCode;
+    const deadline = Date.now() + 8000;
+    let remainingSec = Math.round(RECONNECT_GRACE_MS / 1000);
+    _renderReconnectBanner('self', myNickname || '내', remainingSec);
+    const tickIv = setInterval(() => {
+      remainingSec = Math.max(1, remainingSec - 1);
+      if (_isGuestReconnecting) {
+        _renderReconnectBanner('self', myNickname || '내', remainingSec);
+      }
+    }, 1000);
 
-    // 방장의 예기치 않은 연결 종료(브라우저 강제 종료, 네트워크 오류 등) 시:
-    // 참가자 목록 중 최상단(첫 번째 게스트)에게 방장 권한 자동 위임!
+    try {
+      let attempt = 0;
+      while (Date.now() < deadline && !_isMigratingHost && !_isIntentionalGuestLeave && currentRoomCode === targetCode) {
+        attempt++;
+        try {
+          P2P.onMessage(_onGuestReceiveMessage);
+          P2P.onDisconnect(_onGuestDisconnect);
+          await P2P.join(targetCode, { maxAttempts: 1, attemptTimeoutMs: 2400 });
+          P2P.send({
+            type: 'guest_hello',
+            id: P2P.getMyId(),
+            clientId: myClientId,
+            isReconnect: true,
+            name: myNickname || '익명',
+            nameColor: myNicknameColor || null,
+            profileCard: myProfileCard || 'default',
+            avatarIcon: myAvatarIcon,
+            avatarColor: myAvatarColor,
+            avatarFrame: myAvatarFrame || 'default',
+            chatBubble: myChatBubble || 'default',
+            victoryEffect: myVictoryEffect || 'default',
+            level: myLevel,
+            exp: myExp,
+            password: currentRoomPassword || '',
+            stats: _getMyStats()
+          });
+          clearInterval(tickIv);
+          return true;
+        } catch (attemptErr) {
+          console.warn(`[Guest] 인게임 재연결 시도 ${attempt} 실패:`, attemptErr && attemptErr.message);
+          if (Date.now() + 700 >= deadline) break;
+          await new Promise(r => setTimeout(r, 700));
+        }
+      }
+      clearInterval(tickIv);
+      _isGuestReconnecting = false;
+      _clearReconnectBanner('self');
+      return false;
+    } catch (err) {
+      clearInterval(tickIv);
+      console.warn('[Guest] 인게임 일시 재연결 실패:', err && err.message);
+      _isGuestReconnecting = false;
+      _clearReconnectBanner('self');
+      return false;
+    }
+  }
+
+  async function _onGuestDisconnect() {
+    console.log('[Guest] 호스트와의 연결 끊김 감지. _isMigratingHost:', _isMigratingHost);
+    if (_isMigratingHost || _isIntentionalGuestLeave) return;
+
+    if (screens.game && screens.game.classList.contains('active') && currentRoomCode && !_isGuestReconnecting) {
+      const reconnected = await _tryGuestInGameReconnect();
+      if (reconnected) return;
+      if (_isMigratingHost || _isIntentionalGuestLeave) return;
+    }
+
     const myId = String(P2P.getMyId() || '');
     const remainingGuests = roomPlayers.filter(p => !p.isHost);
     if (remainingGuests.length > 0) {
@@ -8687,16 +9147,14 @@
         ? (String(nextHost.id) === myId)
         : ((nextHost.name === myNickname) || (myIdxInGuests === 0));
 
-      // 인게임 정리
       if (currentGameModule) {
-        try { currentGameModule.destroy(); } catch (_) {}
+        try { currentGameModule.destroy(); } catch (e) { console.warn('[Guest] destroy warn:', e); }
         currentGameModule = null;
       }
       if ($('game-content')) $('game-content').innerHTML = '';
       const overlayCount = $('overlay-countdown');
       if (overlayCount) overlayCount.classList.add('hidden');
-      const overlayRes = $('overlay-game-result');
-      if (overlayRes) overlayRes.classList.add('hidden');
+      _hideResultOverlay();
       isRoomGameActive = false;
       activeGamePlayers = [];
 
@@ -8723,6 +9181,14 @@
     showToast('방장이 퇴장하여 방이 해체되었습니다.', 'error', { forceToast: true });
     _leaveRoom(true);
   }
+
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible' && screens.game && screens.game.classList.contains('active')) {
+      if (!isHostPlayer && !isDevMode && currentRoomCode && !P2P.isConnected() && !_isMigratingHost && !_isGuestReconnecting) {
+        _tryGuestInGameReconnect();
+      }
+    }
+  });
 
   /* =====================================================================
      6. 방 화면 (`screen-room`) UI 렌더링 및 제어
@@ -9180,6 +9646,10 @@
       if (gKey && GAMES[gKey]) {
         Sound.playClick();
         selectedGameKey = gKey;
+        const demoted = _enforceGameCapacitySpectators();
+        if (demoted > 0) {
+          showToast(`${gDef.title}은(는) ${gDef.maxPlayers}인 게임이라 ${demoted}명이 관전으로 전환됐어요.`, 'info');
+        }
         _prefetchGameAssets(selectedGameKey);
         _clearRoomBannerNotice(false);
         _broadcastRoomState();
@@ -9237,7 +9707,7 @@
       }
 
       if (amIHost) {
-        _checkGomokuPlayerCount();
+        _enforceGameCapacitySpectators();
         _broadcastRoomState();
       } else {
         P2P.send({ type: 'toggle_spectate', isSpectator: isMySpectating });
@@ -9246,8 +9716,7 @@
     });
   }
 
-  // 방장 게임 시작 (개발자 모드 포함)
-  $('btn-start-game').addEventListener('click', () => {
+  function _startMatchFromRoom(isRematch = false) {
     const amIHost = P2P.isHost() || isHostPlayer;
     if (!amIHost && !isDevMode) return;
     Sound.playStart();
@@ -9262,7 +9731,6 @@
       return;
     }
 
-    // 🎯 진영 및 턴 순서 결정
     if (isDevMode && curGameDef && curGameDef.maxPlayers && finalPlayers.length > curGameDef.maxPlayers) {
       showToast(`${curGameDef.title}은(는) ${curGameDef.maxPlayers}인까지라 앞 ${curGameDef.maxPlayers}명으로 시작해요.`, 'info');
       finalPlayers = finalPlayers.slice(0, curGameDef.maxPlayers);
@@ -9272,7 +9740,6 @@
       const guestP = finalPlayers.find(p => !p.isHost) || finalPlayers[1];
 
       if (selectedGameKey === 'gomoku') {
-        // 오목: 0번=흑(선공), 1번=백(후공)
         if (selectedGameSideMode === 'host_black') {
           finalPlayers = [hostP, guestP];
         } else if (selectedGameSideMode === 'host_white') {
@@ -9283,7 +9750,6 @@
           finalPlayers = [hostP, guestP];
         }
       } else if (selectedGameKey === 'chess' || selectedGameKey === 'onechess') {
-        // 체스 / 원 체스: 0번=백(선공), 1번=흑(후공)
         if (selectedGameSideMode === 'host_white') {
           finalPlayers = [hostP, guestP];
         } else if (selectedGameSideMode === 'host_black') {
@@ -9294,10 +9760,9 @@
           finalPlayers = [hostP, guestP];
         }
       } else if (selectedGameKey === 'janggi' || selectedGameKey === 'alkkagi') {
-        // 장기/알까기: 0번=초(선공), 1번=한(후공)
-        if (selectedGameSideMode === 'host_black') { // 방장 초
+        if (selectedGameSideMode === 'host_black') {
           finalPlayers = [hostP, guestP];
-        } else if (selectedGameSideMode === 'host_white') { // 방장 한
+        } else if (selectedGameSideMode === 'host_white') {
           finalPlayers = [guestP, hostP];
         } else if (selectedGameSideMode === 'shuffle') {
           finalPlayers = (Math.random() < 0.5) ? [hostP, guestP] : [guestP, hostP];
@@ -9309,7 +9774,17 @@
       }
     }
 
+    const activeIdSet = new Set(finalPlayers.map(p => String(p.id)));
+    roomPlayers.forEach(p => {
+      const joining = activeIdSet.has(String(p.id));
+      p.inGame = joining;
+      if (joining && !p.isHost && !isDevMode) {
+        p.isReady = false;
+      }
+    });
+
     activeGamePlayers = finalPlayers;
+    _clearAllPendingReconnects();
 
     let startWord = null;
     if (selectedGameKey === 'wordchain') {
@@ -9318,6 +9793,7 @@
 
     const currentRounds = selectedGameRounds || 3;
     const currentSide = selectedGameSideMode || 'shuffle';
+    const nextLaunchSeq = _gameLaunchSeq + 1;
 
     if (P2P.isHost()) {
       isRoomGameActive = true;
@@ -9327,18 +9803,24 @@
         players: finalPlayers,
         targetRounds: currentRounds,
         sideMode: currentSide,
-        startWord: startWord
+        startWord: startWord,
+        launchSeq: nextLaunchSeq,
+        isRematch: !!isRematch
       });
       setTimeout(() => {
         _broadcastRoomState();
       }, 50);
-      // 🌐 Firebase에 게임 진행 상태 기록
       if (window.FirebaseLobby && typeof window.FirebaseLobby.updateRoomStatus === 'function') {
         window.FirebaseLobby.updateRoomStatus(currentRoomCode, 'playing');
       }
     }
 
-    _launchGame(selectedGameKey, finalPlayers, startWord, currentRounds, currentSide, isMySpectating);
+    _launchGame(selectedGameKey, finalPlayers, startWord, currentRounds, currentSide, isMySpectating, nextLaunchSeq);
+  }
+
+  // 방장 게임 시작 (개발자 모드 포함)
+  $('btn-start-game').addEventListener('click', () => {
+    _startMatchFromRoom(false);
   });
 
   function _shuffleArray(arr) {
@@ -9443,16 +9925,17 @@
       }
     }
 
+    _isIntentionalGuestLeave = true;
     _gameLaunchSeq += 1;
     if (currentGameModule) {
-      try { currentGameModule.destroy(); } catch (_) {}
+      try { currentGameModule.destroy(); } catch (e) { console.warn('[App] leave destroy warn:', e); }
       currentGameModule = null;
     }
     if ($('game-content')) $('game-content').innerHTML = '';
     const overlayCount = $('overlay-countdown');
     if (overlayCount) overlayCount.classList.add('hidden');
-    const overlayRes = $('overlay-game-result');
-    if (overlayRes) overlayRes.classList.add('hidden');
+    _hideResultOverlay();
+    lastKnownTurnPlayerIdOrIdx = null;
 
     _resetRoomSecurityState();
     _clearPendingJoinAck();
@@ -9591,14 +10074,19 @@
     }, 900);
   }
 
-  function _launchGame(gameKey, playersList, startWord, targetRounds, sideMode, isSpectator = false) {
+  function _launchGame(gameKey, playersList, startWord, targetRounds, sideMode, isSpectator = false, remoteLaunchSeq = 0) {
     const gameObj = GAMES[gameKey];
     if (!gameObj) return;
 
     const myLaunchSeq = ++_gameLaunchSeq;
+    _isCurrentGameInitialized = false;
+    _readyGamePeers.clear();
+    _clearGuestReadyTimers();
+    _clearAllPendingReconnects();
+    lastKnownTurnPlayerIdOrIdx = null;
 
     if (currentGameModule) {
-      try { currentGameModule.destroy(); } catch (_) {}
+      try { currentGameModule.destroy(); } catch (e) { console.warn('[App] prev game destroy warn:', e); }
       currentGameModule = null;
     }
     if (typeof Sound !== 'undefined' && typeof Sound.preloadGame === 'function') {
@@ -9683,14 +10171,37 @@
       if ($('game-content')) $('game-content').innerHTML = '';
       console.log('[App] 게임 런치 context:', gameKey, 'targetRounds:', rounds, 'sideMode:', side, 'players:', currentActivePlayers.map(p=>p.name));
 
+      const afterModuleInit = () => {
+        if (myLaunchSeq !== _gameLaunchSeq) return;
+        _isCurrentGameInitialized = true;
+        if (P2P.isHost() && !isDevMode) {
+          if (_readyGamePeers.size > 0 && currentGameModule && typeof currentGameModule.sendSnapshotTo === 'function') {
+            _readyGamePeers.forEach((pid) => {
+              try { currentGameModule.sendSnapshotTo(pid); } catch (e) { console.warn('[Host] queued snapshot warn:', e); }
+            });
+            _readyGamePeers.clear();
+          }
+        } else if (!isDevMode) {
+          const sendReadySignal = () => {
+            if (myLaunchSeq !== _gameLaunchSeq || !isRoomGameActive) return;
+            P2P.send({ type: 'game_client_ready', game: gameKey, launchSeq: remoteLaunchSeq || myLaunchSeq });
+          };
+          sendReadySignal();
+          _guestReadyRetryTimers.push(setTimeout(sendReadySignal, 900));
+          _guestReadyRetryTimers.push(setTimeout(sendReadySignal, 2200));
+        }
+      };
+
       const needCountdown = ['apple', 'wordchain', 'typing', 'minesweeper'].includes(gameKey);
       if (needCountdown) {
         _runCountdown(() => {
           if (myLaunchSeq !== _gameLaunchSeq) return;
           currentGameModule.init($('game-content'), _handleGameResult, context);
+          afterModuleInit();
         });
       } else {
         currentGameModule.init($('game-content'), _handleGameResult, context);
+        afterModuleInit();
       }
     };
 
@@ -10019,7 +10530,9 @@
   }
 
   function updateInGameTurn(currentTurnPlayerIdOrIdx) {
-    if (currentTurnPlayerIdOrIdx !== undefined && currentTurnPlayerIdOrIdx !== null) {
+    if (currentTurnPlayerIdOrIdx === null) {
+      lastKnownTurnPlayerIdOrIdx = null;
+    } else if (currentTurnPlayerIdOrIdx !== undefined) {
       lastKnownTurnPlayerIdOrIdx = currentTurnPlayerIdOrIdx;
     }
 
@@ -10028,7 +10541,9 @@
       const el = document.getElementById(`gsp-item-${idx}`);
       if (!el) return;
 
-      const isTurn = _checkIsPlayerTurn(p, idx, currentTurnPlayerIdOrIdx, selectedGameKey);
+      const isTurn = (lastKnownTurnPlayerIdOrIdx === null)
+        ? false
+        : _checkIsPlayerTurn(p, idx, lastKnownTurnPlayerIdOrIdx, selectedGameKey);
 
       el.classList.toggle('is-current-turn', !!isTurn);
       el.classList.toggle('is-turn-active', !!isTurn);
@@ -10039,7 +10554,9 @@
       }
     });
 
-    _triggerTurnScroll();
+    if (lastKnownTurnPlayerIdOrIdx !== null) {
+      _triggerTurnScroll();
+    }
   }
 
   // 🌟 현재 턴 플레이어로 인게임 참가자 목록 자연스럽게 스크롤 (데스크톱 세로 / 모바일 가로 모두 대응)
@@ -10094,7 +10611,10 @@
     let resultType = 'lose';
     let iAmWinner = false;
 
-    if (customLeaderboard && customLeaderboard.length > 0) {
+    if (drawInfo && typeof drawInfo === 'object' && drawInfo.isDraw) {
+      resultType = 'draw';
+      iAmWinner = false;
+    } else if (customLeaderboard && customLeaderboard.length > 0) {
       const winner = customLeaderboard[0];
       iAmWinner = (winner.id && myEffectiveId)
         ? (String(winner.id) === String(myEffectiveId))
@@ -10167,10 +10687,38 @@
 
     scoreRowEl.innerHTML = '';
 
-    const reasonMsg = (typeof drawInfo === 'string') ? drawInfo : null;
+    const reasonMsg = (typeof drawInfo === 'string')
+      ? drawInfo
+      : (drawInfo && typeof drawInfo === 'object' && drawInfo.reason ? drawInfo.reason : null);
     const isDrawObject = (drawInfo && typeof drawInfo === 'object');
 
-    if (customLeaderboard && customLeaderboard.length > 0) {
+    if (isDrawObject && drawInfo.isDraw && customLeaderboard && customLeaderboard.length > 0) {
+      iconEl.innerHTML = '<i class="fa-solid fa-handshake"></i>';
+      iconEl.style.color = 'var(--sky)';
+      iconEl.style.background = 'var(--sky-tint)';
+      iconEl.style.borderColor = 'var(--sky-border)';
+
+      titleEl.textContent = '무승부!';
+      titleEl.style.color = 'var(--sky)';
+      msgEl.textContent = reasonMsg || '동점으로 무승부가 되었어요.';
+
+      let rowsHtml = '';
+      customLeaderboard.forEach((item, idx) => {
+        const valDisplay = item.scoreText ? _escapeHtml(item.scoreText) : `${Number(item.score) || 0}점`;
+        const rankLabel = (item.score === customLeaderboard[0].score) ? '공동 1위' : `${idx + 1}위`;
+        rowsHtml += `
+          <div style="display:flex;justify-content:space-between;align-items:center;padding:8px 0;border-bottom:1px solid var(--border-sub);">
+            <span><b>${rankLabel}</b> ${_escapeHtml(item.name)}</span>
+            <span style="color:var(--sky);font-weight:800;">${valDisplay}</span>
+          </div>
+        `;
+      });
+      scoreRowEl.innerHTML = rowsHtml;
+      scoreRowEl.classList.remove('hidden');
+      Sound.playClick();
+      _stopVictoryEffect();
+
+    } else if (customLeaderboard && customLeaderboard.length > 0) {
       const winner = customLeaderboard[0];
       const myP2PId = ((typeof P2P !== 'undefined' && typeof P2P.getMyId === 'function') ? P2P.getMyId() : '') || (isDevMode ? 'dev-player' : '');
       const iAmWinner = !isSpectatorResult && ((winner.id && myP2PId) ? (String(winner.id) === String(myP2PId)) : (winner.name === myNickname));
@@ -10312,6 +10860,19 @@
       }
     }
 
+    const btnRematch = $('btn-result-rematch');
+    if (btnRematch) {
+      const amIHost = P2P.isHost() || isHostPlayer || isDevMode;
+      const canRematchNow = isDevMode || roomPlayers.filter(p => !p.isSpectator).length >= 2;
+      if (amIHost) {
+        btnRematch.textContent = '한 판 더';
+        btnRematch.classList.toggle('hidden', !canRematchNow);
+      } else {
+        btnRematch.textContent = '한 판 더 요청';
+        btnRematch.classList.toggle('hidden', !canRematchNow || isSpectatorResult);
+      }
+    }
+
     if ($('game-chat-panel')) $('game-chat-panel').classList.remove('mobile-open');
     if ($('mobile-chat-backdrop')) $('mobile-chat-backdrop').classList.add('hidden');
     if ($('overlay-result')) {
@@ -10324,8 +10885,22 @@
 
   function _hideResultOverlay() {
     _stopVictoryEffect();
-    if (_backHistoryIfModal('result')) return;
     if ($('overlay-result')) $('overlay-result').classList.add('hidden');
+    _backHistoryIfModal('result');
+  }
+
+  // 결과 화면: 한 판 더 (호스트 즉시 재시작 / 게스트 요청)
+  if ($('btn-result-rematch')) {
+    $('btn-result-rematch').addEventListener('click', () => {
+      const amIHost = P2P.isHost() || isHostPlayer || isDevMode;
+      if (amIHost) {
+        _hideResultOverlay();
+        _startMatchFromRoom(true);
+      } else {
+        P2P.send({ type: 'rematch_request', name: myNickname });
+        showToast('방장에게 한 판 더를 요청했어요.', 'info');
+      }
+    });
   }
 
   // 결과 화면: 방으로 돌아가기
@@ -10377,8 +10952,15 @@
 
   function _exitGameToRoom(pushState = true) {
     _gameLaunchSeq += 1;
+    _isCurrentGameInitialized = false;
+    _readyGamePeers.clear();
+    _clearGuestReadyTimers();
+    _clearAllPendingReconnects();
+    _hideResultOverlay();
+    lastKnownTurnPlayerIdOrIdx = null;
+
     if (currentGameModule) {
-      try { currentGameModule.destroy(); } catch (_) {}
+      try { currentGameModule.destroy(); } catch (e) { console.warn('[App] exit destroy warn:', e); }
       currentGameModule = null;
     }
     if ($('game-content')) $('game-content').innerHTML = '';
@@ -10390,14 +10972,19 @@
       isMyReady = true;
       isMySpectating = false;
       roomPlayers.forEach(p => {
+        p.inGame = false;
         if (p.isBot) p.isReady = true;
       });
     } else if (P2P.isHost()) {
       isMySpectating = false;
+      // 방장이 늦게 대기실로 돌아와도, 먼저 돌아와 준비를 누른 게스트(inGame === false)의 준비 상태는 보존
       roomPlayers.forEach(p => {
-        if (!p.isHost) p.isReady = false;
-        p.isSpectator = false;
+        if (!p.isHost && p.inGame) {
+          p.isReady = false;
+        }
+        p.inGame = false;
       });
+      _enforceGameCapacitySpectators();
       _broadcastRoomState();
       // 🌐 Firebase에 대기 상태 복귀 기록
       if (window.FirebaseLobby && typeof window.FirebaseLobby.updateRoomStatus === 'function') {
@@ -10915,33 +11502,42 @@
       return;
     }
 
-    // 2. Handle leaving game (Currently in 'game' screen)
+    // 2. Handle leaving game (Currently in 'game' screen -> 확인창 후 퇴장, 취소 시 게임 유지)
     if (screens['game'] && screens['game'].classList.contains('active')) {
       if (targetScreen === 'room' || targetScreen === 'home') {
-        _hideResultOverlay();
-        if (!isDevMode) {
-          if (P2P.isHost()) {
-            try { P2P.send({ type: 'return_to_room' }); } catch (_) {}
+        if (isDevMode) {
+          _hideResultOverlay();
+          if (targetScreen === 'home') _leaveRoom(false);
+          else _exitGameToRoom(false);
+          return;
+        }
+        _pushHistory({ screen: 'game' }, '#game');
+        if (_isBackConfirmOpen) return;
+        _isBackConfirmOpen = true;
+        const amIHostBack = P2P.isHost() || isHostPlayer;
+        showConfirmDialog({
+          title: '게임 나가기',
+          message: amIHostBack
+            ? '게임을 종료하고 대기실로 돌아갈까요? 모든 참가자의 게임이 끝나요.'
+            : '게임에서 나가고 대기실로 돌아갈까요?',
+          confirmText: '나가기',
+          cancelText: '계속하기',
+          icon: 'fa-solid fa-right-from-bracket',
+          isDanger: true
+        }).then((ok) => {
+          _isBackConfirmOpen = false;
+          if (!ok) return;
+          if (!screens['game'] || !screens['game'].classList.contains('active')) return;
+          _hideResultOverlay();
+          if (targetScreen === 'home') {
+            if (!amIHostBack) {
+              try { P2P.send({ type: 'guest_leave_room', name: myNickname }); } catch (e) { console.warn('[App] back leave_room warn:', e); }
+            }
+            _leaveRoom(false);
           } else {
-            try {
-              P2P.send({
-                type: 'guest_leave_game',
-                playerId: P2P.getMyId(),
-                name: myNickname
-              });
-            } catch (_) {}
+            _handleBackToRoomClick();
           }
-        }
-
-        // 제스처 등으로 인게임에서 곧바로 홈(로비)까지 뒤로가기 된 경우 예외 처리
-        if (targetScreen === 'home') {
-          if (!isDevMode && !P2P.isHost()) {
-            try { P2P.send({ type: 'guest_leave_room', name: myNickname }); } catch (_) {}
-          }
-          _leaveRoom(false);
-        } else {
-          _exitGameToRoom(false);
-        }
+        });
         return;
       }
     }

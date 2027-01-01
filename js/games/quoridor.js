@@ -15,6 +15,7 @@ const QuoridorGame = (() => {
   let myPlayerIdx = 0; // 0 (하단 파랑) or 1 (상단 빨강)
   let currentTurn = 0; // 0 or 1
   let gameOver = false;
+  let _finishTimer = null;
 
   // 폰 위치 { row, col }
   let pawns = [
@@ -49,6 +50,7 @@ const QuoridorGame = (() => {
     vWalls.clear();
     currentTurn = 0;
     gameOver = false;
+    if (_finishTimer) { clearTimeout(_finishTimer); _finishTimer = null; }
     currentMode = 'move';
     hoveredWall = null;
 
@@ -629,9 +631,25 @@ const QuoridorGame = (() => {
       else Sound.playLose();
     }
 
-    setTimeout(() => {
+    if (_finishTimer) clearTimeout(_finishTimer);
+    _finishTimer = setTimeout(() => {
+      _finishTimer = null;
       _onResult && _onResult(iWon, reason || null);
-    }, 1000);
+    }, 600);
+  }
+
+  function removePlayer(playerId) {
+    if (gameOver) return;
+    const players = (_context && _context.players) || [];
+    const pIdx = players.findIndex(p => String(p.id) === String(playerId));
+    if (pIdx !== 0 && pIdx !== 1) return;
+    const winnerIdx = 1 - pIdx;
+    const remainingPlayer = players[winnerIdx];
+    const iWon = (winnerIdx === myPlayerIdx);
+    const reason = iWon
+      ? '상대방이 나가서 승리했어요!'
+      : `${remainingPlayer ? remainingPlayer.name : '상대방'} 승리! (상대방 퇴장)`;
+    _endGame(winnerIdx, reason);
   }
 
   function _resign(isLocal) {
@@ -795,6 +813,10 @@ const QuoridorGame = (() => {
   }
 
   function destroy() {
+    if (_finishTimer) {
+      clearTimeout(_finishTimer);
+      _finishTimer = null;
+    }
     P2P.offMessage(_onMessage);
     gameOver = true;
   }
@@ -803,6 +825,7 @@ const QuoridorGame = (() => {
     init,
     destroy,
     rematch,
-    sendSnapshotTo
+    sendSnapshotTo,
+    removePlayer
   };
 })();

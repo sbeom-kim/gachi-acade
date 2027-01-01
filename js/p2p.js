@@ -468,36 +468,61 @@ const P2P = (() => {
     }
   }
 
-  /* ── 💓 20초 간격 하트비트(Ping) 유지 (PeerJS 시그널링 & WebRTC NAT 만료 방지) ── */
+  /* ── 💓 하트비트 & Ping/Pong 활성 감지 (1.5초 주기 / 4.5초 무응답 시 연결 끊김 판정) ── */
+  const LIVENESS_PING_MS = 1500;
+  const LIVENESS_TIMEOUT_MS = 4500;
+  const SIGNAL_HEARTBEAT_TICKS = 13; // ~19.5초마다 시그널링 WS HEARTBEAT
   let _heartbeatInterval = null;
+  let _heartbeatTicks = 0;
 
   function _startHeartbeat() {
     _stopHeartbeat();
+    _heartbeatTicks = 0;
     _heartbeatInterval = setInterval(() => {
       try {
-        // 1. PeerJS 시그널링 서버 웹소켓 연결 유지
-        if (_peer && _peer.socket) {
+        _heartbeatTicks++;
+        // 1. PeerJS 시그널링 서버 웹소켓 연결 유지 (~20초 주기)
+        if (_heartbeatTicks % SIGNAL_HEARTBEAT_TICKS === 0 && _peer && _peer.socket) {
           if (_peer.socket._ws && _peer.socket._ws.readyState === WebSocket.OPEN) {
             try {
               _peer.socket._ws.send(JSON.stringify({ type: 'HEARTBEAT' }));
-            } catch (_) {}
+            } catch (e) { console.warn('[P2P] ws heartbeat warn:', e); }
           }
         }
 
-        // 2. 활성 WebRTC DataChannel NAT keep-alive 유지
+        // 2. 활성 WebRTC DataChannel Ping/Pong 및 무응답(반개방/강제종료) 감지
+        const now = Date.now();
         if (_isHost) {
-          _conns.forEach((conn) => {
-            if (conn && conn.open) {
-              try { conn.send({ type: '__ping__', t: Date.now() }); } catch (_) {}
+          Array.from(_conns.entries()).forEach(([pid, conn]) => {
+            if (!conn) return;
+            const lastSeen = conn.__gachiLastSeen || now;
+            if (!conn.open || (now - lastSeen > LIVENESS_TIMEOUT_MS)) {
+              console.warn('[P2P] 호스트: 게스트 응답 시간 초과(liveness timeout):', pid, 'gapMs:', now - lastSeen);
+              try { conn.close(); } catch (e) { console.warn('[P2P] host stale close warn:', e); }
+              if (typeof conn.__gachiNotifyLeaveOnce === 'function') {
+                conn.__gachiNotifyLeaveOnce();
+              }
+              return;
             }
+            try { conn.send({ type: '__ping__', t: now }); } catch (e) { console.warn('[P2P] host ping warn:', e); }
           });
-        } else if (_hostConn && _hostConn.open) {
-          try { _hostConn.send({ type: '__ping__', t: Date.now() }); } catch (_) {}
+        } else if (_hostConn && _hostConn.__gachiEstablished) {
+          const lastSeen = _hostConn.__gachiLastSeen || now;
+          if (!_hostConn.open || (now - lastSeen > LIVENESS_TIMEOUT_MS)) {
+            console.warn('[P2P] 게스트: 호스트 응답 시간 초과(liveness timeout), gapMs:', now - lastSeen);
+            const deadConn = _hostConn;
+            try { deadConn.close(); } catch (e) { console.warn('[P2P] guest stale close warn:', e); }
+            if (typeof deadConn.__gachiNotifyDiscOnce === 'function') {
+              deadConn.__gachiNotifyDiscOnce();
+            }
+          } else {
+            try { _hostConn.send({ type: '__ping__', t: now }); } catch (e) { console.warn('[P2P] guest ping warn:', e); }
+          }
         }
       } catch (err) {
         console.warn('[P2P] heartbeat warn:', err);
       }
-    }, 20000);
+    }, LIVENESS_PING_MS);
   }
 
   function _stopHeartbeat() {
@@ -549,6 +574,7 @@ const P2P = (() => {
     const handleOpen = () => {
       try {
         console.log('[P2P] 호스트: 게스트 연결 채널 open 성공:', peerId);
+        conn.__gachiLastSeen = Date.now();
         _conns.set(peerId, conn);
 
         if (typeof _onGuestJoinCb === 'function') {
@@ -559,6 +585,7 @@ const P2P = (() => {
       }
     };
 
+    conn.__gachiLastSeen = Date.now();
     if (conn.open) {
       handleOpen();
     } else {
@@ -566,8 +593,15 @@ const P2P = (() => {
     }
 
     conn.on('data', (raw) => {
-      if (raw && typeof raw === 'object' && raw.type === '__ping__') {
-        return; // keep-alive ping 무시
+      conn.__gachiLastSeen = Date.now();
+      if (raw && typeof raw === 'object') {
+        if (raw.type === '__ping__') {
+          try { if (conn.open) conn.send({ type: '__pong__', t: raw.t || Date.now() }); } catch (e) { console.warn('[P2P] host pong warn:', e); }
+          return;
+        }
+        if (raw.type === '__pong__') {
+          return;
+        }
       }
       const clean = _sanitizeIncomingPayload(raw);
       if (!clean || typeof clean !== 'object') return;
@@ -584,15 +618,23 @@ const P2P = (() => {
       }
     });
 
+    let leaveNotified = false;
+    const notifyGuestLeaveOnce = () => {
+      if (leaveNotified) return;
+      leaveNotified = true;
+      _conns.delete(peerId);
+      _peerRateMap.delete(peerId);
+      _authorizedGuests.delete(peerId);
+      if (!conn.__gachiSuppressDisc && typeof _onGuestLeaveCb === 'function') {
+        _onGuestLeaveCb(peerId);
+      }
+    };
+    conn.__gachiNotifyLeaveOnce = notifyGuestLeaveOnce;
+
     conn.on('close', () => {
       try {
         console.log('[P2P] 호스트: 게스트 연결 종료:', peerId);
-        _conns.delete(peerId);
-        _peerRateMap.delete(peerId);
-        _authorizedGuests.delete(peerId);
-        if (!conn.__gachiSuppressDisc && typeof _onGuestLeaveCb === 'function') {
-          _onGuestLeaveCb(peerId);
-        }
+        notifyGuestLeaveOnce();
       } catch (err) {
         console.error('[P2P] host guest close handler err:', err);
       }
@@ -601,12 +643,7 @@ const P2P = (() => {
     conn.on('error', (err) => {
       try {
         console.warn('[P2P] 호스트: 게스트 conn error 발생:', peerId, err);
-        _conns.delete(peerId);
-        _peerRateMap.delete(peerId);
-        _authorizedGuests.delete(peerId);
-        if (!conn.__gachiSuppressDisc && typeof _onGuestLeaveCb === 'function') {
-          _onGuestLeaveCb(peerId);
-        }
+        notifyGuestLeaveOnce();
       } catch (e) {
         console.error('[P2P] host guest error handler fail:', e);
       }
@@ -621,9 +658,17 @@ const P2P = (() => {
       _attachPcTelemetry(conn.peerConnection, attemptId);
     }
 
+    conn.__gachiLastSeen = Date.now();
     conn.on('data', (raw) => {
-      if (raw && typeof raw === 'object' && raw.type === '__ping__') {
-        return; // keep-alive ping 무시
+      conn.__gachiLastSeen = Date.now();
+      if (raw && typeof raw === 'object') {
+        if (raw.type === '__ping__') {
+          try { if (conn.open) conn.send({ type: '__pong__', t: raw.t || Date.now() }); } catch (e) { console.warn('[P2P] guest pong warn:', e); }
+          return;
+        }
+        if (raw.type === '__pong__') {
+          return;
+        }
       }
       const clean = _sanitizeIncomingPayload(raw);
       if (!clean || typeof clean !== 'object') return;
@@ -636,14 +681,20 @@ const P2P = (() => {
       }
     });
 
+    let discNotified = false;
+    const notifyHostDiscOnce = () => {
+      if (_hostConn === conn) _hostConn = null;
+      if (!discNotified && conn.__gachiEstablished && !conn.__gachiSuppressDisc) {
+        discNotified = true;
+        _discHandlers.forEach(fn => { try { fn('host'); } catch (e) { console.warn('[P2P] disc handler err:', e); } });
+      }
+    };
+    conn.__gachiNotifyDiscOnce = notifyHostDiscOnce;
+
     conn.on('close', () => {
       try {
         console.log('[P2P] 게스트: 호스트와의 연결 종료 (established:', !!conn.__gachiEstablished, ')');
-        if (_hostConn === conn) _hostConn = null;
-        // 연결 수립 완료(conn.on('open')) 이후에 닫힌 경우에만 상위 퇴장/위임 핸들러 호출
-        if (conn.__gachiEstablished && !conn.__gachiSuppressDisc) {
-          _discHandlers.forEach(fn => { try { fn('host'); } catch (_) {} });
-        }
+        notifyHostDiscOnce();
       } catch (err) {
         console.error('[P2P] guest close err:', err);
       }
@@ -766,8 +817,8 @@ const P2P = (() => {
     const targetPeerId = _codeToPeerId(cleanCode);
     const attemptId = options.attemptId || (`join-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`);
     const onProgress = (typeof options.onProgress === 'function') ? options.onProgress : null;
-    const MAX_JOIN_ATTEMPTS = 3;
-    const ATTEMPT_TIMEOUT_MS = 8500;
+    const MAX_JOIN_ATTEMPTS = (typeof options.maxAttempts === 'number' && options.maxAttempts >= 1) ? options.maxAttempts : 3;
+    const ATTEMPT_TIMEOUT_MS = (typeof options.attemptTimeoutMs === 'number' && options.attemptTimeoutMs >= 1000) ? options.attemptTimeoutMs : 8500;
 
     return new Promise((resolve, reject) => {
       if (typeof Peer === 'undefined') {
@@ -970,6 +1021,7 @@ const P2P = (() => {
             clearTimeout(connTimeout);
             _clearJoinTimers();
             conn.__gachiEstablished = true;
+            conn.__gachiLastSeen = Date.now();
 
             const pc = conn.peerConnection || null;
             const selectedPair = await _collectSelectedPairSummary(pc);

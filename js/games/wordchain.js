@@ -87,7 +87,7 @@ const WordchainGame = (() => {
     containerEl = container;
     _onResult = onResult;
     _context = context || {};
-    MAX_ROUNDS = (_context && typeof _context.targetRounds === 'number') ? Math.max(1, Math.min(8, _context.targetRounds)) : 3;
+    MAX_ROUNDS = (_context && typeof _context.targetRounds === 'number') ? Math.max(1, Math.min(20, _context.targetRounds)) : 3;
     currentRound = 1;
     roundWins = {};
     playerScores = {};
@@ -717,6 +717,9 @@ const WordchainGame = (() => {
       usedWords = new Set(data.usedWords || []);
       currentTurnIndex = (typeof data.currentTurnIndex === 'number') ? data.currentTurnIndex : currentTurnIndex;
       lastWord = data.lastWord || lastWord;
+      if (typeof data.maxRounds === 'number' && data.maxRounds >= 1) {
+        MAX_ROUNDS = Math.max(1, Math.min(20, data.maxRounds));
+      }
       currentRound = data.currentRound || currentRound;
       if (data.roundWins) Object.assign(roundWins, data.roundWins);
       totalTimeLeft = (typeof data.totalTimeLeft === 'number') ? data.totalTimeLeft : totalTimeLeft;
@@ -727,6 +730,23 @@ const WordchainGame = (() => {
       _updateRoundBadge();
       _updateSidebarWins();
       if (!gameOver) _startTurnTimer();
+    } else if (data.type === 'wc_turn_sync') {
+      if (gameOver) return;
+      if (data.removedPlayerId) {
+        const ridx = playersList.findIndex(p => String(p.id) === String(data.removedPlayerId));
+        if (ridx !== -1) playersList.splice(ridx, 1);
+      }
+      if (playersList.length > 0 && typeof data.currentTurnIndex === 'number') {
+        currentTurnIndex = Math.max(0, Math.min(playersList.length - 1, data.currentTurnIndex));
+      }
+      if (typeof data.totalTimeLeft === 'number' && Number.isFinite(data.totalTimeLeft)) {
+        totalTimeLeft = data.totalTimeLeft;
+      }
+      isValidating = false;
+      isTurnTransitioning = false;
+      _updateTurnUI();
+      _updateSidebarWins();
+      if (data.restartTimer) _startTurnTimer();
     } else if (data.type === 'wc_final') {
       // 게임 최종 결과
       if (data.roundWins) Object.assign(roundWins, data.roundWins);
@@ -918,6 +938,7 @@ const WordchainGame = (() => {
     const idx = playersList.findIndex(p => String(p.id) === String(playerId));
     if (idx === -1) return;
 
+    const wasCurrentTurn = (idx === currentTurnIndex);
     playersList.splice(idx, 1);
     if (playersList.length === 0) return;
 
@@ -934,9 +955,30 @@ const WordchainGame = (() => {
       gameOver = true;
       const winner = playersList[0];
       const myId = _context.myId || '';
-      const iWon = (String(winner.id) === String(myId)) || (winner.isHost && _isHost());
+      const isSpectator = !(_context && _context.isDevMode) && !!(_context && _context.isSpectator);
+      const iWon = !isSpectator && ((String(winner.id) === String(myId)) || (winner.isHost && _isHost()));
+      const reason = iWon ? '상대방이 나가서 승리했어요!' : `${winner.name}님 자동 승리!`;
       _showStageNotice(iWon ? '<i class="fa-solid fa-trophy"></i> 상대방이 나가서 승리!' : `<i class="fa-solid fa-trophy"></i> ${_escapeHtml(winner.name)}님 자동 승리!`, false);
-      _setGameTimeout(() => { _onResult && _onResult(iWon); }, 2000);
+      _setGameTimeout(() => { _onResult && _onResult(iWon, reason); }, 700);
+      return;
+    }
+
+    // 3인 이상: 차례인 사람이 나간 경우 다음 차례로 자연스럽게 넘기고 타이머 재시작
+    if (wasCurrentTurn) {
+      isValidating = false;
+      isTurnTransitioning = false;
+      _updateTurnUI();
+      _updateSidebarWins();
+      _startTurnTimer();
+      if (_isHost() && !_isDevMode()) {
+        P2P.send({
+          type: 'wc_turn_sync',
+          removedPlayerId: playerId,
+          currentTurnIndex,
+          totalTimeLeft,
+          restartTimer: true
+        });
+      }
       return;
     }
 
@@ -953,6 +995,7 @@ const WordchainGame = (() => {
       currentTurnIndex: currentTurnIndex,
       lastWord: lastWord,
       currentRound: currentRound,
+      maxRounds: MAX_ROUNDS,
       roundWins: roundWins,
       totalTimeLeft: totalTimeLeft,
       gameOver: gameOver

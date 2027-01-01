@@ -20,6 +20,7 @@ const JanggiGame = (() => {
   let myId = '';
   let players = [];
   let isGameOver = false;
+  let _finishTimer = null;
 
   // 10행 9열 보드 (board[r][c], r: 0~9, c: 0~8)
   let board = Array(10).fill(null).map(() => Array(9).fill(null));
@@ -64,6 +65,7 @@ const JanggiGame = (() => {
 
     isGameOver = false;
     currentTurn = 'cho';
+    if (_finishTimer) { clearTimeout(_finishTimer); _finishTimer = null; }
 
     selectedPos = null;
     legalMoves = [];
@@ -483,9 +485,25 @@ const JanggiGame = (() => {
       else if (Sound.playLose) Sound.playLose();
     }
 
-    setTimeout(() => {
+    if (_finishTimer) clearTimeout(_finishTimer);
+    _finishTimer = setTimeout(() => {
+      _finishTimer = null;
       if (_onResult) _onResult(iWon, reason);
-    }, 1000);
+    }, 600);
+  }
+
+  function removePlayer(playerId) {
+    if (isGameOver) return;
+    const pIdx = players.findIndex(p => String(p.id) === String(playerId));
+    if (pIdx !== 0 && pIdx !== 1) return;
+    const remainingSide = pIdx === 0 ? 'han' : 'cho';
+    const remainingPlayer = players[pIdx === 0 ? 1 : 0];
+    const isSpectator = !(_context && _context.isDevMode) && !!(_context && _context.isSpectator);
+    const iWon = !isSpectator && (mySide === remainingSide);
+    const reason = iWon
+      ? '상대방이 나가서 승리했어요!'
+      : `${remainingPlayer ? remainingPlayer.name : '상대방'} 승리! (상대방 퇴장)`;
+    _finishGame(iWon, reason);
   }
 
   function _updateTurnUI() {
@@ -876,9 +894,13 @@ const JanggiGame = (() => {
   }
 
   function destroy() {
+    if (_finishTimer) {
+      clearTimeout(_finishTimer);
+      _finishTimer = null;
+    }
     P2P.offMessage(_onMessage);
     isGameOver = true;
   }
 
-  return { init, destroy, sendSnapshotTo };
+  return { init, destroy, sendSnapshotTo, removePlayer };
 })();

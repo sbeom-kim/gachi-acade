@@ -3132,15 +3132,16 @@ const CatchmindGame = (() => {
       drawerIdx = drawerIdx % players.length;
     }
 
-    // 남은 플레이어가 1명이면 게임 종료 처리
+    // 남은 플레이어가 1명이면 게임 종료 처리 (호스트/게스트 모두 대응)
     if (players.length <= 1) {
-      if (!isHost) return;
       _clearAllTimers();
       isGameOver = true;
       const winner = players[0];
       if (winner) {
-        const iWon = (String(winner.id) === String(myId)) || (winner.isHost && isHost);
-        _setGameTimeout(() => { _onResult && _onResult(iWon); }, 1500);
+        const isSpectator = !(_context && _context.isDevMode) && !!(_context && _context.isSpectator);
+        const iWon = !isSpectator && ((String(winner.id) === String(myId)) || (winner.isHost && isHost));
+        const reason = iWon ? '상대방이 나가서 승리했어요!' : `${winner.name}님 승리!`;
+        _setGameTimeout(() => { _onResult && _onResult(iWon, reason); }, 700);
       }
       return;
     }

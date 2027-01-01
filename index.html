@@ -870,6 +870,7 @@
 
   <div class="game-zen-shell" id="game-main-layout">
     <main class="game-play-area">
+      <div id="game-reconnect-banner" class="game-reconnect-banner hidden" role="status" aria-live="polite" style="margin:6px 10px 0;padding:8px 14px;border-radius:10px;background:#111827;color:#ffffff;border:2px solid #f59e0b;font-size:13px;font-weight:700;text-align:center;"></div>
       <div id="game-content"></div>
     </main>
 
@@ -929,7 +930,10 @@
     <div class="result-score-row" id="result-score-row"></div>
     <div class="result-exp-box hidden" id="result-exp-box"></div>
     <div class="result-coin-box hidden" id="result-coin-box"></div>
-    <button type="button" class="btn-primary-xl" id="btn-result-back-room">대기실로 돌아가기</button>
+    <div class="confirm-actions" style="width:100%;margin-top:8px;">
+      <button type="button" class="btn btn-secondary" id="btn-result-back-room">대기실로</button>
+      <button type="button" class="btn btn-primary" id="btn-result-rematch">한 판 더</button>
+    </div>
   </div>
 </div>
 
@@ -1065,7 +1069,7 @@
                 <path class="ga-wordmark-stroke-shape" d="M 205 9.2 H 189.5 A 2.2 2.2 0 0 0 187.3 11.4 V 18.6 A 2.2 2.2 0 0 0 189.5 20.8 H 205"/>
                 <path d="M 185.5 28 H 208"/>
               </svg>
-              <span class="version-pill">v5.7.1</span>
+              <span class="version-pill">v5.8.0</span>
             </div>
             <span class="about-copy">© 2026 GachiArcade</span>
           </div>
@@ -1073,6 +1077,9 @@
         <div class="changelog-heading" data-i18n="settings.about.title">업데이트 내역</div>
         <div class="settings-changelog-box custom-scroll" id="settings-changelog-box" style="height: 210px; overflow-y: auto;">
           <div class="changelog-entry current">
+            <span class="changelog-ver">[v5.8.0]</span> 멀티플레이 안정화 및 게임 종료·재경기 개선: 퇴장 3경로 통합·Ping/Pong 활성 감지·10초 재접속 대기 배너 및 자동 복구, 전 20종 시작 준비 핸드셰이크·스냅샷 동기화, 오목/체스/장기/알까기/쿼리도/타자/블랙잭 중도 퇴장 승리 처리, 결과창 한 판 더 재경기, 섯다 상대 시계 동기화·그만하기, 오목 터치 드래그 방지·착수 미리보기·마지막 돌 표시, 사과 무승부·윷놀이 3인 턴 유지·강퇴 재입장 차단·라운드 20 및 설정 동기화
+          </div>
+          <div class="changelog-entry">
             <span class="changelog-ver">[v5.7.1]</span> 로그인·프로필·상점 저장 버그 수정: 구매 목록 5종 상점 ID 집합 검증(닉네임 색 소실 차단), 프로필 읽기/쓰기 분리·USER_UPDATED/TOKEN_REFRESHED 재로드 차단·user_metadata 중복 저장 제거(무한 요청 루프 해소), saveProfile 직렬화·병합 큐 및 실패 반환/안내, 승리 보상 단일 저장, 이메일 없는 카카오 로그인 상태 표시 수정
           </div>
           <div class="changelog-entry">
@@ -1301,7 +1308,7 @@
 <script defer src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js" integrity="sha384-nlUQ8ZqCbvStErob+biJNzSgltf6urV3VGqhfIfzhmg9RXmpeRm76ELw0pYnKlTR" crossorigin="anonymous"></script>
 <script defer src="js/i18n.js?v=5.0.0"></script>
 <script defer src="js/sound.js?v=5.6.1"></script>
-<script defer src="js/p2p.js?v=3.12.0"></script>
+<script defer src="js/p2p.js?v=5.8.0"></script>
 <script type="module" src="js/firebase.js?v=3.13.0"></script>
 <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.min.js" integrity="sha384-WNkkpSDVun++lc5olg6hk3UJoG6WIndnfdfLtjOTYBJYWqroRMUETn46wGgXAmM5" crossorigin="anonymous"></script>
 <script defer src="js/supabase-config.js?v=3.12.0"></script>
@@ -1309,7 +1316,7 @@
 <script defer src="js/core/viewport-mode.js?v=5.0.0"></script>
 <script defer src="js/core/ui-bridge.js?v=5.0.0"></script>
 <script defer src="js/ui/game-catalog.js?v=5.4.0"></script>
-<script defer src="js/app.js?v=5.7.1"></script>
+<script defer src="js/app.js?v=5.8.0"></script>
 <script defer src="js/ui/hub-controller.js?v=5.6.2"></script>
 <script defer src="js/ui/shell-desktop.js?v=5.5.0"></script>
 <script defer src="js/ui/shell-mobile.js?v=5.2.0"></script>

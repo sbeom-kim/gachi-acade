@@ -554,7 +554,7 @@ const CodeBreakerGame = (() => {
       }
       const alive = _state.players.filter(p => !p.eliminated);
       if (alive.length <= 1) {
-        _finishGame(alive[0]);
+        _finishGame(alive[0], 700);
         return;
       }
       _advanceTurn();
@@ -591,7 +591,7 @@ const CodeBreakerGame = (() => {
     _startTurnTimer(TURN_SECONDS);
   }
 
-  function _finishGame(winner) {
+  function _finishGame(winner, delayMs) {
     _closeGuessModal();
     clearInterval(_turnTimer);
     clearTimeout(_botTimer);
@@ -608,10 +608,10 @@ const CodeBreakerGame = (() => {
 
     const iWon = winner && String(winner.id) === _myId;
     _syncAndRender();
-    _scheduleGameOverCallback(!!iWon);
+    _scheduleGameOverCallback(!!iWon, delayMs);
   }
 
-  function _scheduleGameOverCallback(iWonOverride) {
+  function _scheduleGameOverCallback(iWonOverride, delayMs) {
     if (_endResultScheduled || !_onResult) return;
     _endResultScheduled = true;
     const iWon = (typeof iWonOverride === 'boolean')
@@ -620,7 +620,7 @@ const CodeBreakerGame = (() => {
     clearTimeout(_endTimer);
     _endTimer = setTimeout(() => {
       if (_onResult) _onResult(!!iWon);
-    }, 2400);
+    }, typeof delayMs === 'number' ? delayMs : 2400);
   }
 
   /* ═══════════════════════════════════════════════════════════════════
@@ -1641,7 +1641,7 @@ const CodeBreakerGame = (() => {
     if (_isHost) {
       const alive = _state.players.filter(p => !p.eliminated);
       if (alive.length <= 1) {
-        _finishGame(alive[0]);
+        _finishGame(alive[0], 700);
         return;
       }
       if (idx === _state.currentTurnIdx) {

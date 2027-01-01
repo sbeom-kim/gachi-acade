@@ -375,6 +375,13 @@ const TwentyQGame = (() => {
         : `${setterName} 출제`;
     }
 
+    if (window.App && typeof window.App.updateInGameTurn === 'function') {
+      const activeTurnId = (phase === 'asking')
+        ? (currentAskerId || null)
+        : ((phase === 'setting' || phase === 'answering') ? (setter ? setter.id : null) : null);
+      window.App.updateInGameTurn(activeTurnId);
+    }
+
     if (!mainEl || !subEl) return;
 
     if (phase === 'setting') {
@@ -1617,13 +1624,13 @@ const TwentyQGame = (() => {
     else if (idx === setterIdx) setterIdx = players.length > 0 ? setterIdx % players.length : 0;
 
     if (players.length <= 1) {
-      if (isHost) {
-        _clearAllTimers();
-        isGameOver = true;
-        const winner = players[0];
-        const iWon = Boolean(winner && String(winner.id) === String(myId));
-        setTimeout(() => { _onResult && _onResult(iWon); }, 1000);
-      }
+      _clearAllTimers();
+      isGameOver = true;
+      const winner = players[0];
+      const isSpectator = !_isDevMode() && !!(_context && _context.isSpectator);
+      const iWon = !isSpectator && Boolean(winner && String(winner.id) === String(myId));
+      const reason = iWon ? '상대방이 나가서 승리했어요!' : `${winner ? winner.name : '상대방'}님 승리!`;
+      setTimeout(() => { _onResult && _onResult(iWon, reason); }, 700);
       return;
     }
 

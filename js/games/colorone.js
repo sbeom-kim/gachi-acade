@@ -621,7 +621,7 @@ const ColorOneGame = (() => {
     _startTurnTimer(TURN_SECONDS);
   }
 
-  function _finishGame(winner, finalCardId = null) {
+  function _finishGame(winner, finalCardId = null, delayMs) {
     clearInterval(_turnTimer);
     clearTimeout(_botTimer);
     _state.phase = 'gameover';
@@ -649,10 +649,10 @@ const ColorOneGame = (() => {
 
     const iWon = winner && String(winner.id) === _myId;
     _syncAndRender();
-    _scheduleGameOverCallback(!!iWon);
+    _scheduleGameOverCallback(!!iWon, delayMs);
   }
 
-  function _scheduleGameOverCallback(iWonOverride) {
+  function _scheduleGameOverCallback(iWonOverride, delayMs) {
     if (_endResultScheduled || !_onResult) return;
     _endResultScheduled = true;
     const iWon = (typeof iWonOverride === 'boolean')
@@ -661,7 +661,7 @@ const ColorOneGame = (() => {
     clearTimeout(_endTimer);
     _endTimer = setTimeout(() => {
       if (_onResult) _onResult(!!iWon);
-    }, 2600);
+    }, typeof delayMs === 'number' ? delayMs : 2600);
   }
 
   /* ═══════════════════════════════════════════════════════════════════
@@ -2065,7 +2065,7 @@ const ColorOneGame = (() => {
     if (_isHost) {
       const alive = _alivePlayers();
       if (alive.length <= 1) {
-        _finishGame(alive[0]);
+        _finishGame(alive[0], null, 700);
         return;
       }
       if (idx === _state.currentTurnIdx) {

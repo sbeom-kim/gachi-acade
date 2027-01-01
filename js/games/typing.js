@@ -40,11 +40,21 @@ const TypingGame = (() => {
 
   let _onResult = null;
   let _context  = null;
+  let _reqSyncTimer = null;
+  let _roundTimer = null;
+  let _finishTimer = null;
+
+  function _clearTimers() {
+    if (_reqSyncTimer) { clearInterval(_reqSyncTimer); _reqSyncTimer = null; }
+    if (_roundTimer) { clearTimeout(_roundTimer); _roundTimer = null; }
+    if (_finishTimer) { clearTimeout(_finishTimer); _finishTimer = null; }
+  }
 
   function init(container, onResult, context) {
+    _clearTimers();
     _onResult  = onResult;
     _context   = context || {};
-    MAX_ROUNDS = (_context && typeof _context.targetRounds === 'number') ? Math.max(1, Math.min(8, _context.targetRounds)) : 3;
+    MAX_ROUNDS = (_context && typeof _context.targetRounds === 'number') ? Math.max(1, Math.min(20, _context.targetRounds)) : 3;
     currentRound = 1;
     roundWins  = {};
     sentence   = '';
@@ -52,11 +62,10 @@ const TypingGame = (() => {
     gameOver   = false;
     roundOver  = false;
     myDone     = false;
-    currentRound = 1;
     usedSentences = new Set();
 
     playersList = (_context.players && _context.players.length > 0)
-      ? _context.players
+      ? [..._context.players]
       : [{ id: 'host', name: '호스트', isHost: true }];
 
     playersProgress = {};
@@ -76,8 +85,21 @@ const TypingGame = (() => {
     const isHostUser = P2P.isHost() || !!(_context && _context.isHost);
     if (isHostUser) {
       const picked = _pickSentence();
-      P2P.send({ type: 'typing_sentence', sentence: picked, round: currentRound });
+      P2P.send({ type: 'typing_sentence', sentence: picked, round: currentRound, maxRounds: MAX_ROUNDS });
       _setupSentence(picked);
+    } else {
+      // 늦게 로드된 게스트가 첫 문장을 놓치지 않도록 즉시 요청 + 미수신 시 재요청
+      P2P.send({ type: 'typing_req_sync' });
+      let reqTries = 0;
+      _reqSyncTimer = setInterval(() => {
+        if (sentence || gameOver || reqTries >= 8) {
+          clearInterval(_reqSyncTimer);
+          _reqSyncTimer = null;
+          return;
+        }
+        reqTries++;
+        P2P.send({ type: 'typing_req_sync' });
+      }, 800);
     }
   }
 
@@ -158,6 +180,8 @@ const TypingGame = (() => {
   }
 
   function _setupSentence(sent) {
+    if (!sent) return;
+    if (_reqSyncTimer) { clearInterval(_reqSyncTimer); _reqSyncTimer = null; }
     sentence = sent;
     myTyped  = '';
     myDone   = false;
@@ -165,6 +189,7 @@ const TypingGame = (() => {
 
     // 진행률 초기화
     playersList.forEach(p => {
+      if (!playersProgress[p.id]) playersProgress[p.id] = { name: p.name, percent: 0, typed: '' };
       playersProgress[p.id].percent = 0;
       playersProgress[p.id].typed   = '';
     });
@@ -282,11 +307,14 @@ const TypingGame = (() => {
     // 3초 후 다음 라운드 또는 게임 종료
     const isHostUser = P2P.isHost() || !!(_context && _context.isHost);
     if (isHostUser) {
-      setTimeout(() => {
+      if (_roundTimer) clearTimeout(_roundTimer);
+      _roundTimer = setTimeout(() => {
+        _roundTimer = null;
+        if (gameOver) return;
         if (currentRound < MAX_ROUNDS) {
           currentRound++;
           const nextSent = _pickSentence();
-          P2P.send({ type: 'typing_next_round', round: currentRound, sentence: nextSent });
+          P2P.send({ type: 'typing_next_round', round: currentRound, sentence: nextSent, maxRounds: MAX_ROUNDS });
           _setupSentence(nextSent);
         } else {
           _finalizeGame();
@@ -296,6 +324,7 @@ const TypingGame = (() => {
   }
 
   function _finalizeGame() {
+    if (gameOver) return;
     gameOver = true;
     const myId = _context.myId || 'me';
 
@@ -311,7 +340,11 @@ const TypingGame = (() => {
     const iWon = (String(winnerId) === String(myId));
     P2P.send({ type: 'typing_final', winnerId, winnerName, roundWins });
 
-    setTimeout(() => { _onResult && _onResult(iWon); }, 1200);
+    if (_finishTimer) clearTimeout(_finishTimer);
+    _finishTimer = setTimeout(() => {
+      _finishTimer = null;
+      _onResult && _onResult(iWon);
+    }, 1200);
   }
 
   function _updateSidebarWins() {
@@ -375,11 +408,54 @@ const TypingGame = (() => {
       }
     }
 
-    if (data.type === 'typing_sentence') {
+    if (data.type === 'typing_req_sync') {
+      if (P2P.isHost() || (_context && _context.isHost)) {
+        sendSnapshotTo(senderId || null);
+      }
+
+    } else if (data.type === 'typing_snapshot') {
+      if (typeof data.maxRounds === 'number' && data.maxRounds >= 1) {
+        MAX_ROUNDS = Math.max(1, Math.min(20, data.maxRounds));
+      }
+      if (typeof data.round === 'number' && data.round >= 1) {
+        currentRound = data.round;
+      }
+      if (data.roundWins && typeof data.roundWins === 'object') {
+        Object.assign(roundWins, data.roundWins);
+      }
+      if (data.sentence && data.sentence !== sentence) {
+        _setupSentence(data.sentence);
+      } else if (data.sentence) {
+        if (_reqSyncTimer) { clearInterval(_reqSyncTimer); _reqSyncTimer = null; }
+        _updateRoundBadge();
+      }
+      if (data.playersProgress && typeof data.playersProgress === 'object') {
+        Object.keys(data.playersProgress).forEach(pid => {
+          const st = data.playersProgress[pid];
+          if (st && playersProgress[pid]) {
+            _updatePlayerProgress(pid, st.percent || 0, st.typed || '');
+          }
+        });
+      }
+      if (data.roundOver) {
+        roundOver = true;
+        const inputEl = document.getElementById('typing-input');
+        if (inputEl) inputEl.disabled = true;
+      }
+      if (data.gameOver) gameOver = true;
+      _updateSidebarWins();
+
+    } else if (data.type === 'typing_sentence') {
+      if (typeof data.maxRounds === 'number' && data.maxRounds >= 1) {
+        MAX_ROUNDS = Math.max(1, Math.min(20, data.maxRounds));
+      }
       currentRound = data.round || 1;
       _setupSentence(data.sentence);
 
     } else if (data.type === 'typing_next_round') {
+      if (typeof data.maxRounds === 'number' && data.maxRounds >= 1) {
+        MAX_ROUNDS = Math.max(1, Math.min(20, data.maxRounds));
+      }
       currentRound = data.round;
       _setupSentence(data.sentence);
 
@@ -414,9 +490,58 @@ const TypingGame = (() => {
     }
   }
 
+  function sendSnapshotTo(targetPeerId) {
+    const isHostUser = P2P.isHost() || !!(_context && _context.isHost);
+    if (!isHostUser || !sentence) return;
+    P2P.send({
+      type: 'typing_snapshot',
+      sentence,
+      round: currentRound,
+      maxRounds: MAX_ROUNDS,
+      roundWins,
+      playersProgress,
+      roundOver,
+      gameOver
+    }, targetPeerId || null);
+  }
+
+  function removePlayer(playerId) {
+    if (gameOver) return;
+    const idx = playersList.findIndex(p => String(p.id) === String(playerId));
+    if (idx === -1) return;
+    playersList.splice(idx, 1);
+    if (playersList.length === 0) return;
+
+    if (playersList.length === 1) {
+      _clearTimers();
+      gameOver = true;
+      roundOver = true;
+      const inputEl = document.getElementById('typing-input');
+      if (inputEl) inputEl.disabled = true;
+      const winner = playersList[0];
+      const myId = (_context && _context.myId) || 'me';
+      const isHostUser = P2P.isHost() || !!(_context && _context.isHost);
+      const isSpectator = !(_context && _context.isDevMode) && !!(_context && _context.isSpectator);
+      const iWon = !isSpectator && ((String(winner.id) === String(myId)) || (winner.isHost && isHostUser));
+      const reason = iWon ? '상대방이 나가서 승리했어요!' : `${winner.name}님 승리! (상대방 퇴장)`;
+      const prompt = document.getElementById('typing-prompt');
+      if (prompt) {
+        prompt.innerHTML = `<div class="tp-end-summary"><div class="tp-end-title ${iWon ? 'is-win' : 'is-lose'}"><i class="fa-solid fa-trophy"></i> ${_escapeHtml(reason)}</div></div>`;
+      }
+      _finishTimer = setTimeout(() => {
+        _finishTimer = null;
+        _onResult && _onResult(iWon, reason);
+      }, 600);
+      return;
+    }
+
+    _renderProgressSection();
+    _updateSidebarWins();
+  }
+
   function rematch()    { P2P.send({ type: 'typing_rematch' }); _doRematch(); }
   function _doRematch() { const c = document.getElementById('game-content'); if (c) init(c, _onResult, _context); }
-  function destroy()    { P2P.offMessage(_onMessage); }
+  function destroy()    { _clearTimers(); P2P.offMessage(_onMessage); }
 
   function _escapeHtml(str) {
     if (!str) return '';
@@ -428,5 +553,5 @@ const TypingGame = (() => {
       .replace(/'/g, '&#039;');
   }
 
-  return { init, rematch, destroy };
+  return { init, rematch, destroy, sendSnapshotTo, removePlayer };
 })();

@@ -1097,6 +1097,15 @@ const MinesweeperGame = (() => {
     }
   }
 
+  function sendSnapshotTo(targetPeerId) {
+    const isHost = (typeof P2P !== 'undefined' && typeof P2P.isHost === 'function' && P2P.isHost()) || (_context && _context.isHost);
+    if (!isHost || !rawMinesData) return;
+    P2P.send({
+      type: 'ms_init_board',
+      mines: rawMinesData
+    }, targetPeerId || null);
+  }
+
   function rematch() {
     P2P.send({ type: 'ms_rematch' });
     _doRematch();
@@ -1121,5 +1130,5 @@ const MinesweeperGame = (() => {
     return String(str).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
   }
 
-  return { init, rematch, destroy, openOpponentViewer };
+  return { init, rematch, destroy, openOpponentViewer, sendSnapshotTo };
 })();

@@ -1383,7 +1383,7 @@ const TileRummyGame = (() => {
     _startTurnTimer(TURN_SECONDS);
   }
 
-  function _finishGame(directWinner, finalActionType = 'gameover', finalCount = 0) {
+  function _finishGame(directWinner, finalActionType = 'gameover', finalCount = 0, delayMs) {
     clearInterval(_turnTimer);
     clearTimeout(_botTimer);
     _state.phase = 'gameover';
@@ -1429,10 +1429,10 @@ const TileRummyGame = (() => {
 
     const iWon = winner && String(winner.id) === _myId;
     _syncAndRender(false);
-    _scheduleGameOverCallback(!!iWon);
+    _scheduleGameOverCallback(!!iWon, delayMs);
   }
 
-  function _scheduleGameOverCallback(iWonOverride) {
+  function _scheduleGameOverCallback(iWonOverride, delayMs) {
     if (_endResultScheduled || !_onResult) return;
     _endResultScheduled = true;
     const iWon = (typeof iWonOverride === 'boolean')
@@ -1441,7 +1441,7 @@ const TileRummyGame = (() => {
     clearTimeout(_endTimer);
     _endTimer = setTimeout(() => {
       if (_onResult) _onResult(!!iWon);
-    }, 2800);
+    }, typeof delayMs === 'number' ? delayMs : 2800);
   }
 
   function _broadcastLiveTable(sfxKind = 'drop', movedTileIds = []) {
@@ -3501,7 +3501,7 @@ const TileRummyGame = (() => {
     if (_isHost) {
       const alive = _state.players.filter(p => !p.eliminated);
       if (alive.length <= 1) {
-        _finishGame(alive[0]);
+        _finishGame(alive[0], 'gameover', 0, 700);
         return;
       }
       if (idx === _state.currentTurnIdx) {

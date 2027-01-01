@@ -125,6 +125,8 @@ const BlackjackGame = (() => {
   let _turnTimeLeft = 20;
   let _dealerRevealTimer = null;
   let _nextRoundTimer = null;
+  let _finishTimer = null;
+  let _endResultScheduled = false;
   let _pendingActionLock = false;
   let _lastSettledRound = 0;
   let _isDevMode = false;
@@ -151,6 +153,10 @@ const BlackjackGame = (() => {
     _state.isGameOver = false;
     _state.phase = 'betting';
     _state.pot = 0;
+    _state.winnerId = null;
+    _state.endReason = '';
+    _endResultScheduled = false;
+    if (_finishTimer) { clearTimeout(_finishTimer); _finishTimer = null; }
     _pendingActionLock = false;
     _lastSettledRound = 0;
 
@@ -194,6 +200,7 @@ const BlackjackGame = (() => {
         doubled: false,
         result: null, // 'win' | 'lose' | 'push' | 'blackjack_win'
         payout: 0,
+        leftGame: false,
         avatarIcon: p.avatarIcon || 'fa-solid fa-user',
         avatarColor: p.avatarColor || '#38a169'
       };
@@ -222,6 +229,10 @@ const BlackjackGame = (() => {
     clearInterval(_turnCountdownTimer);
     clearTimeout(_dealerRevealTimer);
     clearTimeout(_nextRoundTimer);
+    if (_finishTimer) { clearTimeout(_finishTimer); _finishTimer = null; }
+    _endResultScheduled = false;
+    _state.winnerId = null;
+    _state.endReason = '';
     if (typeof P2P !== 'undefined' && typeof P2P.offMessage === 'function') {
       P2P.offMessage(_onP2PMessage);
     }
@@ -1151,29 +1162,36 @@ const BlackjackGame = (() => {
   function _updateTurnLabel() {
     const turnLabelEl = document.getElementById('bj-turn-label');
     const turnTextEl = document.getElementById('bj-turn-text');
-    if (!turnTextEl) return;
 
     if (_state.phase === 'betting') {
+      if (window.App && typeof window.App.updateInGameTurn === 'function') window.App.updateInGameTurn(null);
       if (turnLabelEl) turnLabelEl.className = 'turn-label';
-      turnTextEl.textContent = '판돈 설정 중';
+      if (turnTextEl) turnTextEl.textContent = '판돈 설정 중';
       return;
     }
 
     if (_state.phase === 'dealer') {
+      if (window.App && typeof window.App.updateInGameTurn === 'function') window.App.updateInGameTurn(null);
       if (turnLabelEl) turnLabelEl.className = 'turn-label opp-turn';
-      turnTextEl.textContent = '딜러 차례';
+      if (turnTextEl) turnTextEl.textContent = '딜러 차례';
       return;
     }
 
-    if (_state.phase === 'result') {
+    if (_state.phase === 'result' || _state.phase === 'gameover') {
+      if (window.App && typeof window.App.updateInGameTurn === 'function') window.App.updateInGameTurn(null);
       if (turnLabelEl) turnLabelEl.className = 'turn-label';
-      turnTextEl.textContent = '결과';
+      if (turnTextEl) turnTextEl.textContent = '결과';
       return;
     }
 
     const curPlayer = _state.players[_state.currentTurnIdx];
     if (!curPlayer) return;
 
+    if (window.App && typeof window.App.updateInGameTurn === 'function') {
+      window.App.updateInGameTurn(curPlayer.id);
+    }
+
+    if (!turnTextEl) return;
     const isMyTurn = String(curPlayer.id) === _myId;
     if (turnLabelEl) {
       turnLabelEl.className = 'turn-label ' + ((_isDevMode || isMyTurn) ? 'my-turn' : 'opp-turn');
@@ -1225,8 +1243,30 @@ const BlackjackGame = (() => {
           _applyLocalSettlementEffects();
         }
         _syncAndRender();
+        if (_state.isGameOver || _state.phase === 'gameover') {
+          _scheduleMatchEndCallback();
+        }
       }
     }
+  }
+
+  function _scheduleMatchEndCallback() {
+    if (_endResultScheduled || !_onResult) return;
+    _endResultScheduled = true;
+    clearTimeout(_botTimer);
+    clearInterval(_turnCountdownTimer);
+    clearTimeout(_dealerRevealTimer);
+    clearTimeout(_nextRoundTimer);
+    const survivor = _state.players.find(p => !p.leftGame) || _state.players[0];
+    const winnerId = _state.winnerId || (survivor ? String(survivor.id) : null);
+    const isSpectator = !_isDevMode && !!(_context && _context.isSpectator);
+    const iWon = !isSpectator && !!winnerId && String(winnerId) === String(_myId);
+    const reason = _state.endReason || (iWon ? '상대방이 나가서 승리했어요!' : `${survivor ? survivor.name : '상대방'} 승리! (상대방 퇴장)`);
+    if (_finishTimer) clearTimeout(_finishTimer);
+    _finishTimer = setTimeout(() => {
+      _finishTimer = null;
+      if (_onResult) _onResult(iWon, reason);
+    }, 600);
   }
 
   function sendSnapshotTo(targetPeerId) {
@@ -1242,20 +1282,34 @@ const BlackjackGame = (() => {
   function removePlayer(playerId) {
     if (_state.isGameOver) return;
     const p = _state.players.find(x => String(x.id) === String(playerId));
-    if (p) {
-      p.status = 'bust';
-      p.coins = 0;
-      if (_isHost) {
-        if (_state.phase === 'playing') {
-          if (String(_state.players[_state.currentTurnIdx]?.id) === String(playerId)) {
-            _advanceTurn();
-          } else {
-            _syncAndRender();
-          }
-        } else if (_state.phase === 'betting') {
-          _updateBettingUI();
+    if (!p || p.leftGame) return;
+
+    p.leftGame = true;
+    p.status = 'bust';
+    p.coins = 0;
+
+    const remaining = _state.players.filter(x => !x.leftGame);
+    if (remaining.length <= 1) {
+      const survivor = remaining[0] || null;
+      _state.isGameOver = true;
+      _state.phase = 'gameover';
+      _state.winnerId = survivor ? String(survivor.id) : null;
+      _state.endReason = survivor ? '상대방이 나가서 승리했어요!' : '경기가 종료되었습니다.';
+      if (_isHost) _syncAndRender();
+      _scheduleMatchEndCallback();
+      return;
+    }
+
+    if (_isHost) {
+      if (_state.phase === 'playing') {
+        if (String(_state.players[_state.currentTurnIdx]?.id) === String(playerId)) {
+          _advanceTurn();
+        } else {
           _syncAndRender();
         }
+      } else if (_state.phase === 'betting') {
+        _updateBettingUI();
+        _syncAndRender();
       }
     }
   }

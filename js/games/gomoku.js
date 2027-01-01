@@ -14,6 +14,12 @@ const GomokuGame = (() => {
   let myColor = 1;         // 1=흑, 2=백
   let currentTurn = 1;     // 현재 턴 (1 또는 2)
   let gameOver = false;
+  let lastMove = null;     // { row, col } 마지막에 둔 돌
+  let pendingMove = null;  // { row, col } 착수 확인 대기 위치
+  let touchStartPos = null;
+  let touchMoved = false;
+  let _lastTouchPlaceAt = 0;
+  let _finishTimer = null;
   let resizeObserver = null;
   let _onResult = null;
   let _context = null;
@@ -37,6 +43,12 @@ const GomokuGame = (() => {
     myColor = amISpectator ? 0 : (isPlayer1Me ? 2 : 1);
     currentTurn = 1; // 1 = 흑 선공
     gameOver = false;
+    lastMove = null;
+    pendingMove = null;
+    touchStartPos = null;
+    touchMoved = false;
+    _lastTouchPlaceAt = 0;
+    if (_finishTimer) { clearTimeout(_finishTimer); _finishTimer = null; }
     board = Array.from({ length: BOARD_SIZE }, () => new Array(BOARD_SIZE).fill(0));
 
     const p0Name = _escHtml(players[0] ? players[0].name : '플레이어1');
@@ -53,6 +65,10 @@ const GomokuGame = (() => {
             </span>
           </div>
           <div class="gomoku-header-actions game-hud-group">
+            <button type="button" class="btn btn-primary btn-sm hidden" id="btn-gm-confirm" title="선택한 자리에 돌 놓기">
+              <i class="fa-solid fa-check"></i>
+              <span>여기에 두기</span>
+            </button>
             <button type="button" class="btn-game-resign" id="btn-gm-resign" title="대국 기권">
               <i class="fa-regular fa-flag"></i>
               <span>기권</span>
@@ -85,9 +101,17 @@ const GomokuGame = (() => {
     }
 
     canvas.addEventListener('click', _handleClick);
+    canvas.addEventListener('touchstart', _handleTouchStart, { passive: true });
+    canvas.addEventListener('touchmove', _handleTouchMove, { passive: true });
     canvas.addEventListener('touchend', _handleTouch, { passive: false });
 
+    const confirmBtn = document.getElementById('btn-gm-confirm');
+    if (confirmBtn) {
+      confirmBtn.addEventListener('click', () => _confirmPendingMove());
+    }
+
     _updateTurnIndicator();
+    _updatePendingActionUI();
     _draw();
 
     const resignBtn = document.getElementById('btn-gm-resign');
@@ -176,6 +200,52 @@ const GomokuGame = (() => {
         }
       }
     }
+
+    if (lastMove && board[lastMove.row] && board[lastMove.row][lastMove.col] !== 0) {
+      _drawLastMoveMarker(lastMove.row, lastMove.col, board[lastMove.row][lastMove.col]);
+    }
+
+    if (pendingMove && !gameOver && board[pendingMove.row] && board[pendingMove.row][pendingMove.col] === 0) {
+      const isDev = !!(_context && _context.isDevMode);
+      const previewColor = isDev ? currentTurn : myColor;
+      if (previewColor === 1 || previewColor === 2) {
+        _drawPreviewStone(pendingMove.row, pendingMove.col, previewColor);
+      }
+    }
+  }
+
+  function _drawLastMoveMarker(row, col, color) {
+    const cx = PADDING + col * CELL;
+    const cy = PADDING + row * CELL;
+    ctx.save();
+    ctx.strokeStyle = color === 1 ? '#fbbf24' : '#ef4444';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.arc(cx, cy, STONE_R * 0.42, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.fillStyle = color === 1 ? '#fbbf24' : '#ef4444';
+    ctx.beginPath();
+    ctx.arc(cx, cy, 4, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  function _drawPreviewStone(row, col, color) {
+    const cx = PADDING + col * CELL;
+    const cy = PADDING + row * CELL;
+    const isBlack = color === 1;
+    ctx.save();
+    ctx.globalAlpha = 0.55;
+    ctx.fillStyle = isBlack ? '#18181b' : '#ffffff';
+    ctx.beginPath();
+    ctx.arc(cx, cy, STONE_R, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.globalAlpha = 0.95;
+    ctx.strokeStyle = '#2563eb';
+    ctx.lineWidth = 3;
+    ctx.setLineDash([6, 4]);
+    ctx.stroke();
+    ctx.restore();
   }
 
   function _drawStone(row, col, color) {
@@ -217,21 +287,83 @@ const GomokuGame = (() => {
     return { row, col };
   }
 
-  function _handleClick(e) {
-    if (gameOver) return;
+  function _updatePendingActionUI() {
+    const confirmBtn = document.getElementById('btn-gm-confirm');
+    if (!confirmBtn) return;
     const isDev = !!(_context && _context.isDevMode);
-    if (!isDev && currentTurn !== myColor) return;
-    const { row, col } = _getBoardPos(e.clientX, e.clientY);
-    _tryPlace(row, col);
+    const canPlace = !gameOver && (isDev || currentTurn === myColor) && !!pendingMove;
+    confirmBtn.classList.toggle('hidden', !canPlace);
+  }
+
+  function _handleClick(e) {
+    if (Date.now() - _lastTouchPlaceAt < 400) return;
+    _handleBoardTap(e.clientX, e.clientY);
+  }
+
+  function _handleTouchStart(e) {
+    if (!e.touches || e.touches.length !== 1) {
+      touchStartPos = null;
+      touchMoved = true;
+      return;
+    }
+    const t = e.touches[0];
+    touchStartPos = { x: t.clientX, y: t.clientY };
+    touchMoved = false;
+  }
+
+  function _handleTouchMove(e) {
+    if (!touchStartPos || !e.touches || e.touches.length !== 1) {
+      touchMoved = true;
+      return;
+    }
+    const t = e.touches[0];
+    if (Math.hypot(t.clientX - touchStartPos.x, t.clientY - touchStartPos.y) > 10) {
+      touchMoved = true;
+    }
   }
 
   function _handleTouch(e) {
+    const wasMoved = touchMoved || !touchStartPos || (e.changedTouches && e.changedTouches.length !== 1);
+    const start = touchStartPos;
+    touchStartPos = null;
+    touchMoved = false;
+
+    if (wasMoved) return;
+    const touch = e.changedTouches[0];
+    if (start && Math.hypot(touch.clientX - start.x, touch.clientY - start.y) > 10) {
+      return;
+    }
+
     e.preventDefault();
+    _lastTouchPlaceAt = Date.now();
+    _handleBoardTap(touch.clientX, touch.clientY);
+  }
+
+  function _handleBoardTap(clientX, clientY) {
     if (gameOver) return;
     const isDev = !!(_context && _context.isDevMode);
     if (!isDev && currentTurn !== myColor) return;
-    const touch = e.changedTouches[0];
-    const { row, col } = _getBoardPos(touch.clientX, touch.clientY);
+    const { row, col } = _getBoardPos(clientX, clientY);
+    if (row < 0 || row >= BOARD_SIZE || col < 0 || col >= BOARD_SIZE) return;
+    if (board[row][col] !== 0) return;
+
+    if (pendingMove && pendingMove.row === row && pendingMove.col === col) {
+      _confirmPendingMove();
+      return;
+    }
+
+    pendingMove = { row, col };
+    _updatePendingActionUI();
+    _draw();
+  }
+
+  function _confirmPendingMove() {
+    if (gameOver || !pendingMove) return;
+    const isDev = !!(_context && _context.isDevMode);
+    if (!isDev && currentTurn !== myColor) return;
+    const { row, col } = pendingMove;
+    pendingMove = null;
+    _updatePendingActionUI();
     _tryPlace(row, col);
   }
 
@@ -247,6 +379,9 @@ const GomokuGame = (() => {
 
   function _placeStone(row, col, color) {
     board[row][col] = color;
+    lastMove = { row, col };
+    pendingMove = null;
+    _updatePendingActionUI();
     _draw();
 
     const won = _checkWin(row, col, color);
@@ -266,18 +401,37 @@ const GomokuGame = (() => {
     if (typeof Sound !== 'undefined') Sound.playStone();
     currentTurn = currentTurn === 1 ? 2 : 1;
     _updateTurnIndicator();
+    _updatePendingActionUI();
   }
 
   function _finishGame(iWon, reason) {
     if (gameOver) return;
     gameOver = true;
+    pendingMove = null;
+    _updatePendingActionUI();
     if (typeof Sound !== 'undefined') {
       if (iWon && Sound.playWin) Sound.playWin();
       else if (Sound.playLose) Sound.playLose();
     }
-    setTimeout(() => {
+    if (_finishTimer) clearTimeout(_finishTimer);
+    _finishTimer = setTimeout(() => {
+      _finishTimer = null;
       _onResult && _onResult(iWon, reason);
     }, 600);
+  }
+
+  function removePlayer(playerId) {
+    if (gameOver) return;
+    const players = (_context && _context.players) || [];
+    const pIdx = players.findIndex(p => String(p.id) === String(playerId));
+    if (pIdx !== 0 && pIdx !== 1) return;
+    const remainingColor = pIdx === 0 ? 2 : 1;
+    const remainingPlayer = players[pIdx === 0 ? 1 : 0];
+    const iWon = (myColor === remainingColor);
+    const reason = iWon
+      ? '상대방이 나가서 승리했어요!'
+      : `${remainingPlayer ? remainingPlayer.name : '상대방'} 승리! (상대방 퇴장)`;
+    _finishGame(iWon, reason);
   }
 
   function _resign(isLocal) {
@@ -342,8 +496,11 @@ const GomokuGame = (() => {
     } else if (data.type === 'gomoku_snapshot') {
       board = data.board || board;
       currentTurn = (typeof data.currentTurn === 'number') ? data.currentTurn : currentTurn;
+      lastMove = data.lastMove || null;
+      pendingMove = null;
       gameOver = !!data.gameOver;
       _updateTurnIndicator();
+      _updatePendingActionUI();
       _draw();
     } else if (data.type === 'gomoku_move') {
       if (gameOver) return;
@@ -373,6 +530,7 @@ const GomokuGame = (() => {
         type: 'gomoku_snapshot',
         board: board,
         currentTurn: currentTurn,
+        lastMove: lastMove,
         gameOver: gameOver
       }, targetPeerId);
     }
@@ -390,18 +548,26 @@ const GomokuGame = (() => {
 
   function destroy() {
     window.removeEventListener('resize', _setupCanvasSize);
+    if (_finishTimer) {
+      clearTimeout(_finishTimer);
+      _finishTimer = null;
+    }
     if (resizeObserver) {
-      try { resizeObserver.disconnect(); } catch (_) {}
+      try { resizeObserver.disconnect(); } catch (err) { console.warn('[Gomoku] resizeObserver disconnect failed', err); }
       resizeObserver = null;
     }
     if (canvas) {
       canvas.removeEventListener('click', _handleClick);
+      canvas.removeEventListener('touchstart', _handleTouchStart);
+      canvas.removeEventListener('touchmove', _handleTouchMove);
       canvas.removeEventListener('touchend', _handleTouch);
     }
     P2P.offMessage(_onMessage);
+    pendingMove = null;
+    lastMove = null;
     canvas = null;
     ctx = null;
   }
 
-  return { init, rematch, destroy, sendSnapshotTo };
+  return { init, rematch, destroy, sendSnapshotTo, removePlayer };
 })();

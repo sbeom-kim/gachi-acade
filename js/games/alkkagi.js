@@ -88,6 +88,7 @@ const AlkkagiGame = (() => {
   let activeReconcile = null;
   let simSafetyTimer = null;
   let remoteTurnWaitTimer = null;
+  let _finishTimer = null;
   let isDirty = true;
 
   // 기물 목록: [{ id, side, type, x, y, vx, vy, radius, mass, isDead, isFalling, fallProgress, rotation }]
@@ -184,6 +185,10 @@ const AlkkagiGame = (() => {
     if (remoteTurnWaitTimer) {
       clearTimeout(remoteTurnWaitTimer);
       remoteTurnWaitTimer = null;
+    }
+    if (_finishTimer) {
+      clearTimeout(_finishTimer);
+      _finishTimer = null;
     }
   }
 
@@ -1141,9 +1146,30 @@ const AlkkagiGame = (() => {
       else if (Sound.playLose) Sound.playLose();
     }
 
-    setTimeout(() => {
+    if (_finishTimer) clearTimeout(_finishTimer);
+    _finishTimer = setTimeout(() => {
+      _finishTimer = null;
       if (_onResult) _onResult(iWon, reason);
-    }, 1000);
+    }, 600);
+  }
+
+  function removePlayer(playerId) {
+    if (isGameOver) return;
+    const pIdx = players.findIndex(p => String(p.id) === String(playerId));
+    if (pIdx !== 0 && pIdx !== 1) return;
+    if (animId !== null) {
+      cancelAnimationFrame(animId);
+      animId = null;
+    }
+    isSimulating = false;
+    const remainingSide = pIdx === 0 ? 'han' : 'cho';
+    const remainingPlayer = players[pIdx === 0 ? 1 : 0];
+    const isSpectator = !(_context && _context.isDevMode) && !!(_context && _context.isSpectator);
+    const iWon = !isSpectator && (mySide === remainingSide);
+    const reason = iWon
+      ? '상대방이 나가서 승리했어요!'
+      : `${remainingPlayer ? remainingPlayer.name : '상대방'} 승리! (상대방 퇴장)`;
+    _finishGame(iWon, reason);
   }
 
   function _updateTurnUI() {
@@ -1657,6 +1683,7 @@ const AlkkagiGame = (() => {
     init,
     destroy,
     sendSnapshotTo,
+    removePlayer,
     // 테스트 전용 결정론/좌표 검증 훅
     _debug: {
       CONSTANTS: {

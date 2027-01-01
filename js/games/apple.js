@@ -702,6 +702,7 @@ const AppleGame = (() => {
   }
 
   function _endGame() {
+    if (gameOver) return;
     gameOver = true;
     _stopTimer();
     _closeOpponentViewer();
@@ -713,8 +714,30 @@ const AppleGame = (() => {
     });
     leaderboard.sort((a, b) => b.score - a.score);
 
+    const myId = _context.myId || 'me';
     const myName = _context.myNickname || '나';
-    const isWinner = leaderboard.length > 0 && leaderboard[0].name === myName;
+    const isTie = leaderboard.length >= 2 && leaderboard[0].score === leaderboard[1].score;
+    const myEntry = leaderboard.find(e => String(e.id) === String(myId)) || leaderboard.find(e => e.name === myName);
+    const myScore = myEntry ? myEntry.score : score;
+
+    if (isTie) {
+      const topScore = leaderboard[0].score;
+      const drawInfo = {
+        isDraw: true,
+        myScore,
+        oppScore: topScore,
+        reason: topScore === 0
+          ? '0 : 0 동점으로 무승부예요!'
+          : `${topScore}점 동점으로 무승부예요!`
+      };
+      setTimeout(() => {
+        _onResult && _onResult(false, drawInfo, leaderboard);
+      }, 600);
+      return;
+    }
+
+    const isWinner = leaderboard.length > 0
+      && (String(leaderboard[0].id) === String(myId) || leaderboard[0].name === myName);
 
     setTimeout(() => {
       _onResult && _onResult(isWinner, null, leaderboard);
@@ -759,6 +782,15 @@ const AppleGame = (() => {
     }
   }
 
+  function sendSnapshotTo(targetPeerId) {
+    const isHost = (typeof P2P !== 'undefined' && typeof P2P.isHost === 'function' && P2P.isHost()) || (_context && _context.isHost);
+    if (!isHost || !rawGridData) return;
+    P2P.send({
+      type: 'apple_init_grid',
+      rawGrid: rawGridData
+    }, targetPeerId || null);
+  }
+
   function rematch() {
     P2P.send({ type: 'apple_rematch' });
     _doRematch();
@@ -792,5 +824,5 @@ const AppleGame = (() => {
       .replace(/'/g, '&#039;');
   }
 
-  return { init, rematch, destroy, openOpponentViewer };
+  return { init, rematch, destroy, openOpponentViewer, sendSnapshotTo };
 })();

@@ -798,7 +798,7 @@ const YutnoriGame = (() => {
         else Sound.playLose();
       }
       if (typeof _onResult === 'function') {
-        _onResult(iAmWinner, null, state.leaderboard || null);
+        _onResult(iAmWinner, state.endReason || null, state.leaderboard || null);
       }
     }
   }
@@ -1529,29 +1529,84 @@ const YutnoriGame = (() => {
 
   /* ── 인게임 탈주 처리 ── */
   function removePlayer(playerId) {
-    // 호스트: 상태 머신에서 제거
-    if ((_isHost || (typeof P2P !== 'undefined' && P2P.isHost())) && _hostState) {
+    const isHostUser = _isHost || (typeof P2P !== 'undefined' && P2P.isHost());
+
+    // 호스트: 상태 머신에서 제거 (앞 순번 퇴장 시 currentTurnIdx 보정, 차례 퇴장 시 턴 초기화)
+    if (isHostUser && _hostState && Array.isArray(_hostState.players)) {
       const idx = _hostState.players.findIndex(p => String(p.id) === String(playerId));
       if (idx !== -1) {
+        const wasCurrentTurn = (idx === _hostState.currentTurnIdx);
         _hostState.players.splice(idx, 1);
-        if (_hostState.currentTurnIdx >= _hostState.players.length) {
+        if (_hostState.players.length === 0) return;
+
+        if (idx < _hostState.currentTurnIdx) {
+          _hostState.currentTurnIdx = Math.max(0, _hostState.currentTurnIdx - 1);
+        } else if (_hostState.currentTurnIdx >= _hostState.players.length) {
           _hostState.currentTurnIdx = 0;
         }
+
         if (_hostState.players.length === 1) {
+          _isRollingAnim = false;
           _hostState.status = 'GAME_OVER';
           _hostState.winner = _hostState.players[0];
+          _hostState.endReason = '상대방이 나가서 승리했어요!';
+        } else if (wasCurrentTurn) {
+          _isRollingAnim = false;
+          _selectedPieceId = null;
+          _validDestinations = [];
+          _hostState.rollCountLeft = 1;
+          _hostState.yutQueue = [];
+          _hostState.lastRoll = null;
+          const nextP = _hostState.players[_hostState.currentTurnIdx];
+          _hostState.bannerMessage = `${nextP ? nextP.name : '다음 플레이어'}님의 턴입니다!`;
         }
         _hostBroadcastState();
       }
+      return;
     }
-    // 클라이언트: 로컬 표시용 목록에서도 제거
-    if (_clientState && _clientState.players) {
+
+    // 클라이언트: 로컬 표시용 목록에서도 동일 규칙으로 제거 (호스트 퇴장 포함)
+    if (_clientState && Array.isArray(_clientState.players)) {
       const cidx = _clientState.players.findIndex(p => String(p.id) === String(playerId));
       if (cidx !== -1) {
+        const wasCurrentTurn = (cidx === _clientState.currentTurnIdx);
         _clientState.players.splice(cidx, 1);
-        if (_clientState.currentTurnIdx >= _clientState.players.length) {
+        if (_clientState.players.length === 0) return;
+
+        if (cidx < _clientState.currentTurnIdx) {
+          _clientState.currentTurnIdx = Math.max(0, _clientState.currentTurnIdx - 1);
+        } else if (_clientState.currentTurnIdx >= _clientState.players.length) {
           _clientState.currentTurnIdx = 0;
         }
+
+        if (wasCurrentTurn && _clientState.players.length > 1) {
+          _isRollingAnim = false;
+          _selectedPieceId = null;
+          _validDestinations = [];
+          _clientState.rollCountLeft = 1;
+          _clientState.yutQueue = [];
+          _clientState.lastRoll = null;
+        }
+
+        if (_clientState.players.length === 1 && !_gameOverReported) {
+          _isRollingAnim = false;
+          _clientState.status = 'GAME_OVER';
+          _clientState.winner = _clientState.players[0];
+          _clientState.endReason = '상대방이 나가서 승리했어요!';
+          _gameOverReported = true;
+          const me = _getRealMe();
+          const iAmWinner = !!(me && String(me.id) === String(_clientState.winner.id));
+          _renderGameUI();
+          if (typeof _onResult === 'function') {
+            _onResult(iAmWinner, _clientState.endReason, _clientState.leaderboard || null);
+          }
+          return;
+        }
+
+        if (window.App && typeof window.App.updateInGameTurn === 'function') {
+          window.App.updateInGameTurn(_clientState.currentTurnIdx);
+        }
+        _renderGameUI();
       }
     }
   }

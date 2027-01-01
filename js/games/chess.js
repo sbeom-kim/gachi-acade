@@ -24,6 +24,7 @@ const ChessGame = (() => {
   let blackTime = TOTAL_PLAYER_TIME;
   let timerInterval = null;
   let lastTickTime = 0;
+  let _finishTimer = null;
 
   // 🌟 고화질 정밀 벡터 체스 기물 SVG 세트
   const PIECE_SVGS = {
@@ -65,6 +66,7 @@ const ChessGame = (() => {
     lastMove = null;
     gameOver = false;
     pendingPromotion = null;
+    if (_finishTimer) { clearTimeout(_finishTimer); _finishTimer = null; }
 
     whiteTime = TOTAL_PLAYER_TIME;
     blackTime = TOTAL_PLAYER_TIME;
@@ -465,9 +467,26 @@ const ChessGame = (() => {
       else Sound.playLose();
     }
 
-    setTimeout(() => {
+    if (_finishTimer) clearTimeout(_finishTimer);
+    _finishTimer = setTimeout(() => {
+      _finishTimer = null;
       _onResult && _onResult(iWon, reason || null);
-    }, 1000);
+    }, 600);
+  }
+
+  function removePlayer(playerId) {
+    if (gameOver) return;
+    const players = (_context && _context.players) || [];
+    const pIdx = players.findIndex(p => String(p.id) === String(playerId));
+    if (pIdx !== 0 && pIdx !== 1) return;
+    const remainingColor = pIdx === 0 ? 'b' : 'w';
+    const remainingPlayer = players[pIdx === 0 ? 1 : 0];
+    const isSpectator = !(_context && _context.isDevMode) && !!(_context && _context.isSpectator);
+    const iWon = !isSpectator && (myColor === remainingColor);
+    const reason = iWon
+      ? '상대방이 나가서 승리했어요!'
+      : `${remainingPlayer ? remainingPlayer.name : '상대방'} 승리! (상대방 퇴장)`;
+    _finishGame(iWon, reason);
   }
 
   function _handleTimeout(loserColor) {
@@ -659,6 +678,10 @@ const ChessGame = (() => {
 
   function destroy() {
     _stopTimer();
+    if (_finishTimer) {
+      clearTimeout(_finishTimer);
+      _finishTimer = null;
+    }
     P2P.offMessage(_onMessage);
     gameOver = true;
   }
@@ -672,6 +695,7 @@ const ChessGame = (() => {
     init,
     destroy,
     rematch,
-    sendSnapshotTo
+    sendSnapshotTo,
+    removePlayer
   };
 })();
