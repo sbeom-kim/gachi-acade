@@ -2188,29 +2188,60 @@
   _initSettingsReset();
   _applyGlobalSettings();
 
-  // 전역 버튼 클릭 효과음 자동 연동 (V2: 전용음 우선, 탭/닫기/취소 무음)
-  document.addEventListener('click', (e) => {
-    const btn = e.target.closest('button, .btn, .sidebar-game-item, .room-game-btn, .baskin-pick-btn');
-    if (
-      btn && !btn.disabled
-      && !btn.id?.includes('toggle')
-      && !btn.id?.includes('ready')
-      && !btn.id?.includes('settings')
-      && !btn.id?.includes('close')
-      && !btn.id?.includes('cancel')
-      && !btn.classList?.contains('settings-tab-btn')
-      && !btn.classList?.contains('genre-tab')
-      && !btn.classList?.contains('pc-nav-btn')
-      && !btn.classList?.contains('mob-tab')
-    ) {
+  // 전역 버튼 클릭 효과음 자동 연동 (V2: 전용음 우선, 탭/닫기/취소/이모지 제외, 0ms 즉시 반응)
+  (() => {
+    const _clickSel = 'button, .btn, .sidebar-game-item, .room-game-btn, .baskin-pick-btn';
+    const _isEligibleClickBtn = (target) => {
+      const btn = target && target.closest ? target.closest(_clickSel) : null;
+      return Boolean(
+        btn && !btn.disabled
+        && !btn.id?.includes('toggle')
+        && !btn.id?.includes('ready')
+        && !btn.id?.includes('settings')
+        && !btn.id?.includes('close')
+        && !btn.id?.includes('cancel')
+        && !btn.classList?.contains('settings-tab-btn')
+        && !btn.classList?.contains('genre-tab')
+        && !btn.classList?.contains('pc-nav-btn')
+        && !btn.classList?.contains('mob-tab')
+        && !btn.classList?.contains('btn-emoji')
+      );
+    };
+
+    let _pendingClick = null;
+    const _flushPendingClick = () => {
+      const p = _pendingClick;
+      _pendingClick = null;
+      if (!p || p.handled) return;
+      if (typeof Sound !== 'undefined' && (!Sound.hadDedicatedSince || !Sound.hadDedicatedSince(p.ts))) {
+        Sound.playClick();
+      }
+    };
+
+    const _mc = (typeof MessageChannel === 'function') ? new MessageChannel() : null;
+    if (_mc) _mc.port1.onmessage = _flushPendingClick;
+
+    document.addEventListener('click', (e) => {
+      if (!_isEligibleClickBtn(e.target)) {
+        _pendingClick = null;
+        return;
+      }
       const ts = (typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now();
-      setTimeout(() => {
-        if (typeof Sound !== 'undefined' && (!Sound.hadDedicatedSince || !Sound.hadDedicatedSince(ts))) {
-          Sound.playClick();
-        }
-      }, 0);
-    }
-  }, true);
+      _pendingClick = { ts, handled: false };
+      if (_mc) _mc.port2.postMessage(0);
+      else setTimeout(_flushPendingClick, 0);
+    }, true);
+
+    document.addEventListener('click', () => {
+      const p = _pendingClick;
+      if (!p || p.handled) return;
+      p.handled = true;
+      _pendingClick = null;
+      if (typeof Sound !== 'undefined' && (!Sound.hadDedicatedSince || !Sound.hadDedicatedSince(p.ts))) {
+        Sound.playClick();
+      }
+    }, false);
+  })();
 
   /* =====================================================================
      1. 홈 화면: 유저 프로필, 사이드바 & 미리보기 연동

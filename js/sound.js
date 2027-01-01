@@ -274,10 +274,15 @@ const Sound = (() => {
 
   // 버퍼 캐시 & 중복 재생 방지
   const _buffers = Object.create(null);
+  const _rawBuffers = Object.create(null);
+  const _rawLoading = Object.create(null);
   const _loading = Object.create(null);
   const _lastVariantIdx = Object.create(null);
+  const _bufTrim = (typeof WeakMap === 'function') ? new WeakMap() : null;
   let _corePreloaded = false;
+  let _allPreloadScheduled = false;
   let _lastDedicatedMs = 0;
+  let _lastEmojiSfxAt = 0;
 
   function _nowMs() {
     return (typeof performance !== 'undefined' && typeof performance.now === 'function')
@@ -288,7 +293,13 @@ const Sound = (() => {
   function _getCtx() {
     if (!_ctx) {
       const AudioCtx = window.AudioContext || window.webkitAudioContext;
-      if (AudioCtx) _ctx = new AudioCtx();
+      if (AudioCtx) {
+        try {
+          _ctx = new AudioCtx({ latencyHint: 'interactive' });
+        } catch (_) {
+          _ctx = new AudioCtx();
+        }
+      }
     }
     if (_ctx && _ctx.state === 'suspended') {
       _ctx.resume().catch(() => {});
@@ -306,20 +317,68 @@ const Sound = (() => {
     return _sfxGain;
   }
 
+  function _computeTrimOffset(buf) {
+    if (!buf || !buf.sampleRate || !buf.length) return 0;
+    const maxSamples = Math.min(buf.length, Math.floor(buf.sampleRate * 0.06));
+    const channels = Math.min(buf.numberOfChannels || 1, 2);
+    const threshold = 0.002;
+    let first = -1;
+    for (let ch = 0; ch < channels; ch++) {
+      let data;
+      try { data = buf.getChannelData(ch); } catch (_) { continue; }
+      const limit = first >= 0 ? Math.min(maxSamples, first) : maxSamples;
+      for (let i = 0; i < limit; i++) {
+        if (Math.abs(data[i]) > threshold) {
+          first = i;
+          break;
+        }
+      }
+    }
+    if (first <= 0) return 0;
+    const offset = Math.max(0, (first / buf.sampleRate) - 0.0002);
+    return Math.min(offset, Math.max(0, buf.duration - 0.02));
+  }
+
+  function _decodeRaw(ctx, ab) {
+    const copy = (ab && typeof ab.slice === 'function') ? ab.slice(0) : ab;
+    return new Promise((resolve, reject) => {
+      try {
+        const p = ctx.decodeAudioData(copy, resolve, reject);
+        if (p && typeof p.then === 'function') p.then(resolve, reject);
+      } catch (err) {
+        reject(err);
+      }
+    });
+  }
+
+  function _fetchRaw(id, url) {
+    if (_rawBuffers[id]) return Promise.resolve(_rawBuffers[id]);
+    if (_rawLoading[id]) return _rawLoading[id];
+    if (typeof fetch !== 'function') return Promise.resolve(null);
+    _rawLoading[id] = fetch(url, { cache: 'force-cache' })
+      .then((res) => {
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        return res.arrayBuffer();
+      })
+      .then((ab) => {
+        _rawBuffers[id] = ab;
+        return ab;
+      })
+      .catch(() => null)
+      .then((ab) => {
+        if (!ab) delete _rawLoading[id];
+        return ab;
+      });
+    return _rawLoading[id];
+  }
+
   function _decode(ctx, url) {
     return fetch(url, { cache: 'force-cache' })
       .then((res) => {
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         return res.arrayBuffer();
       })
-      .then((ab) => new Promise((resolve, reject) => {
-        try {
-          const p = ctx.decodeAudioData(ab, resolve, reject);
-          if (p && typeof p.then === 'function') p.then(resolve, reject);
-        } catch (err) {
-          reject(err);
-        }
-      }));
+      .then((ab) => _decodeRaw(ctx, ab));
   }
 
   function _loadId(id) {
@@ -330,9 +389,17 @@ const Sound = (() => {
     if (!ctx || typeof fetch !== 'function') return Promise.resolve(null);
 
     const url = `${SFX_BASE}${encodeURIComponent(id)}.mp3?v=${SFX_VER}`;
-    _loading[id] = _decode(ctx, url)
+    const rawPromise = _rawBuffers[id]
+      ? Promise.resolve(_rawBuffers[id])
+      : _fetchRaw(id, url);
+    _loading[id] = rawPromise
+      .then((ab) => (ab ? _decodeRaw(ctx, ab) : null))
       .then((buf) => {
-        _buffers[id] = buf;
+        if (buf) {
+          _buffers[id] = buf;
+          if (_bufTrim) _bufTrim.set(buf, _computeTrimOffset(buf));
+          delete _rawBuffers[id];
+        }
         return buf;
       })
       .catch(() => null)
@@ -343,11 +410,69 @@ const Sound = (() => {
     return _loading[id];
   }
 
+  function _collectAllSfxIds() {
+    const seen = Object.create(null);
+    const out = [];
+    const add = (id) => {
+      if (!id || seen[id]) return;
+      seen[id] = true;
+      out.push(id);
+    };
+    COMMON_IDS.forEach(add);
+    Object.keys(VARIANTS).forEach((k) => {
+      const pool = VARIANTS[k];
+      if (Array.isArray(pool)) pool.forEach(add);
+    });
+    Object.keys(GAME_PRELOAD).forEach((k) => {
+      const list = GAME_PRELOAD[k];
+      if (Array.isArray(list)) list.forEach(add);
+    });
+    Object.keys(EVENTS).forEach((k) => {
+      const mapped = EVENTS[k];
+      if (typeof mapped === 'string') {
+        if (VARIANTS[mapped]) VARIANTS[mapped].forEach(add);
+        else add(mapped);
+      }
+    });
+    return out;
+  }
+
+  function _preloadAllBackground() {
+    if (_allPreloadScheduled) return;
+    _allPreloadScheduled = true;
+    const queue = _collectAllSfxIds().filter((id) => !_buffers[id] && !_loading[id]);
+    if (!queue.length) return;
+    let idx = 0;
+    const concurrency = 4;
+    const pump = () => {
+      if (idx >= queue.length) return;
+      const id = queue[idx++];
+      _loadId(id).then(() => { pump(); });
+    };
+    const start = () => {
+      for (let i = 0; i < concurrency; i++) pump();
+    };
+    if (typeof window.requestIdleCallback === 'function') {
+      window.requestIdleCallback(start, { timeout: 1000 });
+    } else {
+      setTimeout(start, 120);
+    }
+  }
+
+  function _prefetchCommonRaw() {
+    if (typeof fetch !== 'function') return;
+    COMMON_IDS.forEach((id) => {
+      const url = `${SFX_BASE}${encodeURIComponent(id)}.mp3?v=${SFX_VER}`;
+      _fetchRaw(id, url);
+    });
+  }
+
   function preloadCore() {
     if (_corePreloaded) return;
     _corePreloaded = true;
-    COMMON_IDS.forEach((id) => { _loadId(id); });
+    const corePromises = COMMON_IDS.map((id) => _loadId(id));
     _loadLobbyBgm();
+    Promise.all(corePromises).then(_preloadAllBackground, _preloadAllBackground);
   }
 
   function preloadGame(gameKey) {
@@ -376,24 +501,30 @@ const Sound = (() => {
       const o = opts || {};
       const src = ctx.createBufferSource();
       src.buffer = buf;
-      if (o.rate) src.playbackRate.setValueAtTime(Math.max(0.5, Math.min(2.2, o.rate)), ctx.currentTime);
+      const rate = o.rate ? Math.max(0.5, Math.min(2.2, o.rate)) : 1;
+      if (o.rate) src.playbackRate.setValueAtTime(rate, ctx.currentTime);
 
-      const now = ctx.currentTime + (o.delay || 0);
+      const hasDelay = Boolean(o.delay && o.delay > 0);
+      const startAt = hasDelay ? (ctx.currentTime + o.delay) : 0;
+      const gainTime = hasDelay ? startAt : ctx.currentTime;
       if (o.gain !== undefined && o.gain !== 1) {
         const g = ctx.createGain();
-        g.gain.setValueAtTime(Math.max(0, Math.min(1.2, o.gain)), now);
+        g.gain.setValueAtTime(Math.max(0, Math.min(1.2, o.gain)), gainTime);
         src.connect(g);
         g.connect(out);
       } else {
         src.connect(out);
       }
 
+      const trim = _bufTrim ? (_bufTrim.get(buf) || 0) : 0;
+      const rawOffset = o.offset !== undefined ? o.offset : trim;
+      const offset = Math.min(Math.max(0, rawOffset), Math.max(0, buf.duration - 0.02));
       if (o.duration) {
-        const dur = Math.max(0.02, Math.min(o.duration, buf.duration));
-        src.start(now, 0, dur);
-        src.stop(now + dur + 0.02);
+        const remaining = Math.max(0.02, buf.duration - offset);
+        const dur = Math.max(0.02, Math.min(o.duration, remaining));
+        src.start(startAt, offset, dur);
       } else {
-        src.start(now);
+        src.start(startAt, offset);
       }
     } catch (_) {}
   }
@@ -455,10 +586,23 @@ const Sound = (() => {
       startBgm(_currentTrack);
     }
   }
+  function _keepAwake() {
+    if (_ctx && _ctx.state === 'suspended') {
+      _ctx.resume().catch(() => {});
+    }
+  }
+  _prefetchCommonRaw();
   window.addEventListener('click', _unlock, { once: true, passive: true });
   window.addEventListener('keydown', _unlock, { once: true, passive: true });
   window.addEventListener('touchstart', _unlock, { once: true, passive: true });
   window.addEventListener('pointerdown', _unlock, { once: true, passive: true });
+  window.addEventListener('pointerdown', _keepAwake, { passive: true });
+  window.addEventListener('keydown', _keepAwake, { passive: true });
+  if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible') _keepAwake();
+    });
+  }
 
   /* ═══════════════════════════════════════════════════════════════════
      BGM 엔진
@@ -795,7 +939,68 @@ const Sound = (() => {
     if (sec >= 6) return playEvent('clock.warn');
     return playEvent('clock.tick');                 // null -> 무음
   };
-  const playEmoji = () => true;                     // V2: 일반 이모지 무음
+  function _playTone(ctx, out, type, fStart, fEnd, delay, dur, peak, cutoff) {
+    const t0 = ctx.currentTime + delay;
+    const osc = ctx.createOscillator();
+    const g = ctx.createGain();
+    osc.type = type;
+    osc.frequency.setValueAtTime(Math.max(40, fStart), t0);
+    if (fEnd && fEnd !== fStart) {
+      osc.frequency.exponentialRampToValueAtTime(Math.max(40, fEnd), t0 + dur);
+    }
+    g.gain.setValueAtTime(0.0001, t0);
+    g.gain.linearRampToValueAtTime(peak, t0 + Math.min(0.008, dur * 0.25));
+    g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+    if (cutoff) {
+      const lp = ctx.createBiquadFilter();
+      lp.type = 'lowpass';
+      lp.frequency.setValueAtTime(cutoff, t0);
+      lp.Q.setValueAtTime(0.7, t0);
+      osc.connect(lp);
+      lp.connect(g);
+    } else {
+      osc.connect(g);
+    }
+    g.connect(out);
+    osc.start(t0);
+    osc.stop(t0 + dur + 0.02);
+  }
+
+  const playEmoji = (kind = '') => {
+    _markDedicated('emoji');
+    if (_sfxMuted || _sfxVolume <= 0) return true;
+    const nowMs = _nowMs();
+    if (nowMs - _lastEmojiSfxAt < 120) return true;
+    _lastEmojiSfxAt = nowMs;
+    const ctx = _getCtx();
+    const out = _getSfxGain(ctx);
+    if (!ctx || !out) return false;
+    try {
+      const k = String(kind || '');
+      if (k === 'laugh' || k === '😂') {
+        _playTone(ctx, out, 'sine', 660, 760, 0.00, 0.055, 0.16, 2600);
+        _playTone(ctx, out, 'sine', 820, 920, 0.06, 0.055, 0.15, 2600);
+        _playTone(ctx, out, 'sine', 740, 880, 0.12, 0.065, 0.14, 2600);
+        _playTone(ctx, out, 'sine', 960, 1080, 0.185, 0.07, 0.11, 2800);
+      } else if (k === 'angry' || k === '😡') {
+        _playTone(ctx, out, 'triangle', 220, 150, 0.00, 0.095, 0.24, 680);
+        _playTone(ctx, out, 'triangle', 190, 128, 0.105, 0.115, 0.22, 620);
+      } else if (k === 'surprise' || k === '😮') {
+        _playTone(ctx, out, 'sine', 370, 880, 0.00, 0.15, 0.20, 2800);
+        _playTone(ctx, out, 'sine', 980, 1180, 0.11, 0.09, 0.09, 3000);
+      } else if (k === 'celebrate' || k === '🎉') {
+        _playTone(ctx, out, 'triangle', 587, 587, 0.00, 0.08, 0.16, 2800);
+        _playTone(ctx, out, 'triangle', 784, 784, 0.065, 0.085, 0.16, 3000);
+        _playTone(ctx, out, 'triangle', 1046, 1046, 0.13, 0.13, 0.17, 3200);
+        _playTone(ctx, out, 'sine', 1318, 1340, 0.17, 0.18, 0.11, 3600);
+      } else {
+        _playTone(ctx, out, 'sine', 520, 740, 0.00, 0.09, 0.14, 2400);
+      }
+      return true;
+    } catch (_) {
+      return false;
+    }
+  };
 
   // 윷놀이
   const playYutThrow = () => play('yut.throw');

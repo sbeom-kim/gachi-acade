@@ -1,6 +1,6 @@
 # 가치아케이드 (GachiArcade)
 
-[![Version](https://img.shields.io/badge/version-5.6.0-00875a.svg)](https://github.com/sbeom-kim/gachi-acade)
+[![Version](https://img.shields.io/badge/version-5.6.1-00875a.svg)](https://github.com/sbeom-kim/gachi-acade)
 [![License](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
 
 웹 브라우저에서 별도 설치 없이 링크를 통해 즐길 수 있는 실시간 멀티플레이 웹 아케이드 플랫폼입니다.
