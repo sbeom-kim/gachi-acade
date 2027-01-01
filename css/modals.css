@@ -302,6 +302,99 @@
     font-variant-numeric: tabular-nums;
   }
 
+  /* Settings Inquiry Form & Footer Actions */
+  .settings-footer-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .inquiry-form {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+  .inquiry-row-two {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+  .inquiry-field {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .inquiry-label-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .inquiry-label {
+    font-size: var(--type-caption-1);
+    font-weight: 700;
+    color: var(--text-secondary);
+  }
+  .inquiry-char-count {
+    font-size: var(--type-caption-2);
+    color: var(--text-tertiary);
+    font-variant-numeric: tabular-nums;
+  }
+  .inquiry-select,
+  .inquiry-input,
+  .inquiry-textarea {
+    width: 100%;
+    padding: 9px 12px;
+    border-radius: var(--radius-control);
+    border: 1px solid var(--border-default);
+    background-color: var(--surface-card);
+    color: var(--text-primary);
+    font-family: inherit;
+    font-size: var(--type-body-2);
+    line-height: 1.45;
+  }
+  .inquiry-textarea {
+    resize: vertical;
+    min-height: 92px;
+  }
+  .inquiry-select:focus-visible,
+  .inquiry-input:focus-visible,
+  .inquiry-textarea:focus-visible {
+    outline: none;
+    border-color: var(--brand-solid);
+    box-shadow: 0 0 0 3px var(--brand-ring);
+  }
+  .inquiry-error-box {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 12px;
+    border-radius: var(--radius-card);
+    background-color: var(--status-live-soft);
+    border: 1px solid var(--status-live-text);
+  }
+  .inquiry-error-copy {
+    flex: 1 1 0%;
+    min-width: 0;
+  }
+  .inquiry-error-title {
+    display: block;
+    font-size: var(--type-body-2);
+    font-weight: 700;
+    color: var(--status-live-text);
+    margin-bottom: 2px;
+  }
+  .inquiry-error-text {
+    margin: 0;
+    font-size: var(--type-caption-1);
+    line-height: 1.4;
+    color: var(--text-primary);
+  }
+  .inquiry-actions {
+    display: flex;
+    justify-content: flex-end;
+  }
+
   /* Profile Modal Clean Layout */
   .profile-preview-area {
     background-color: var(--surface-subtle);

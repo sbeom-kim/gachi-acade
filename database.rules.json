@@ -47,6 +47,8 @@
         "victoryEffect": { ".validate": "newData.isString() && newData.val().length <= 40" },
         "level":       { ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 999" },
         "exp":         { ".validate": "newData.isNumber() && newData.val() >= 0" },
+        "activity":    { ".validate": "newData.isString() && newData.val().length <= 24" },
+        "activityGame": { ".validate": "newData.isString() && newData.val().length <= 40" },
         "lastSeen":    { ".validate": "newData.isNumber()" }
       }
     },

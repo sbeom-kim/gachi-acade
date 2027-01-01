@@ -71,20 +71,23 @@
       if (friends.length === 0) {
         friendsListEl.innerHTML = `<div class="ga-empty-inline"><span>아직 추가한 친구가 없어요.</span></div>`;
       } else {
-        friendsListEl.innerHTML = friends.map((f) => `
+        friendsListEl.innerHTML = friends.map((f) => {
+          const statusLabel = f.statusText || (f.isOnline ? '접속 중 (로비)' : '오프라인');
+          return `
           <div class="ga-row">
             <div class="ga-row-leading">
               <div class="ga-avatar sm" style="background-color:${_escapeHtml(f.avatarColor || '#00875a')};"><i class="${_escapeHtml(f.avatarIcon || 'ga-avatar ga-av-dog')}"></i></div>
             </div>
             <div class="ga-row-content">
               <span class="ga-row-title">${_escapeHtml(f.name || '플레이어')}</span>
-              <span class="ga-row-meta">Lv.${Number(f.level) || 1}</span>
+              <span class="ga-row-meta">Lv.${Number(f.level) || 1} · ${_escapeHtml(statusLabel)}</span>
             </div>
             <div class="ga-row-trailing">
               <button type="button" class="ga-btn ga-btn-secondary ga-btn-sm" data-mob-open-friends="list">관리</button>
             </div>
           </div>
-        `).join('');
+        `;
+        }).join('');
       }
     }
 
@@ -92,20 +95,26 @@
       if (requests.length === 0) {
         reqListEl.innerHTML = `<div class="ga-empty-inline"><span>받은 친구 신청이 없어요.</span></div>`;
       } else {
-        reqListEl.innerHTML = requests.map((r) => `
+        reqListEl.innerHTML = requests.map((r) => {
+          const reqColor = r.fromAvatarColor || r.avatarColor || '#00875a';
+          const reqIcon = r.fromAvatarIcon || r.avatarIcon || 'ga-avatar ga-av-dog';
+          const reqLevel = Number(r.fromLevel || r.level);
+          const reqMeta = Number.isFinite(reqLevel) && reqLevel >= 1 ? `Lv.${reqLevel} · 친구 신청` : '친구 신청';
+          return `
           <div class="ga-row">
             <div class="ga-row-leading">
-              <div class="ga-avatar sm" style="background-color:${_escapeHtml(r.avatarColor || '#00875a')};"><i class="${_escapeHtml(r.avatarIcon || 'ga-avatar ga-av-dog')}"></i></div>
+              <div class="ga-avatar sm" style="background-color:${_escapeHtml(reqColor)};"><i class="${_escapeHtml(reqIcon)}"></i></div>
             </div>
             <div class="ga-row-content">
               <span class="ga-row-title">${_escapeHtml(r.fromName || r.name || '플레이어')}</span>
-              <span class="ga-row-meta">친구 신청</span>
+              <span class="ga-row-meta">${_escapeHtml(reqMeta)}</span>
             </div>
             <div class="ga-row-trailing">
               <button type="button" class="ga-btn ga-btn-primary ga-btn-sm" data-mob-open-friends="requests">확인</button>
             </div>
           </div>
-        `).join('');
+        `;
+        }).join('');
       }
     }
   }

@@ -86,7 +86,7 @@
   <link rel="stylesheet" href="css/legacy-wrapper.css?v=5.7.0" />
   <link rel="stylesheet" href="css/base.css?v=5.0.0" />
   <link rel="stylesheet" href="css/components.css?v=5.7.0" />
-  <link rel="stylesheet" href="css/modals.css?v=5.2.0" />
+  <link rel="stylesheet" href="css/modals.css?v=5.9.0" />
   <link rel="stylesheet" href="css/shell-desktop.css?v=5.5.0" />
   <link rel="stylesheet" href="css/shell-mobile.css?v=5.7.0" />
   <link rel="stylesheet" href="css/game-boards.css?v=5.0.0" />
@@ -949,6 +949,7 @@
       <button type="button" class="settings-tab-btn active" data-tab="env" id="tab-settings-env"><span data-i18n="settings.tabs.display">화면</span></button>
       <button type="button" class="settings-tab-btn" data-tab="sound" id="tab-settings-sound"><span data-i18n="settings.tabs.sound">음향</span></button>
       <button type="button" class="settings-tab-btn" data-tab="game" id="tab-settings-game"><span data-i18n="settings.tabs.game">게임</span></button>
+      <button type="button" class="settings-tab-btn" data-tab="inquiry" id="tab-settings-inquiry"><span>문의</span></button>
       <button type="button" class="settings-tab-btn" data-tab="about" id="tab-settings-about"><span data-i18n="settings.tabs.about">정보</span></button>
     </div>
 
@@ -1043,6 +1044,47 @@
         </div>
       </div>
 
+      <div class="settings-tab-pane" id="pane-settings-inquiry">
+        <form class="inquiry-form" id="form-bug-report" novalidate>
+          <div class="inquiry-row-two">
+            <label class="inquiry-field">
+              <span class="inquiry-label">문의 유형</span>
+              <select class="filter-select inquiry-select" id="bug-type">
+                <option value="bug" selected>버그 제보</option>
+                <option value="suggest">기능 건의</option>
+              </select>
+            </label>
+            <label class="inquiry-field">
+              <span class="inquiry-label">관련 게임</span>
+              <select class="filter-select inquiry-select" id="bug-game">
+                <option value="all" selected>전체 / 공통</option>
+              </select>
+            </label>
+          </div>
+          <label class="inquiry-field">
+            <span class="inquiry-label">제목</span>
+            <input type="text" class="inquiry-input" id="bug-title" maxlength="80" placeholder="어떤 문제가 있었나요? (2자 이상)" autocomplete="off" />
+          </label>
+          <label class="inquiry-field">
+            <span class="inquiry-label-row">
+              <span class="inquiry-label">상세 내용</span>
+              <span class="inquiry-char-count" id="bug-char-count">0 / 500자</span>
+            </span>
+            <textarea class="inquiry-textarea" id="bug-content" rows="4" maxlength="500" placeholder="발생 상황이나 개선 의견을 적어 주세요. (5자 이상)"></textarea>
+          </label>
+          <div class="inquiry-error-box hidden" id="bug-submit-error-box" role="alert">
+            <div class="inquiry-error-copy">
+              <strong class="inquiry-error-title">전송에 실패했어요</strong>
+              <p class="inquiry-error-text" id="bug-submit-error-text">문의를 전송하지 못했어요. 네트워크를 확인한 뒤 다시 보내 주세요.</p>
+            </div>
+            <button type="button" class="btn btn-primary btn-sm" id="btn-retry-bug">다시 보내기</button>
+          </div>
+          <div class="inquiry-actions">
+            <button type="submit" class="btn btn-primary" id="btn-submit-bug"><i class="fa-solid fa-paper-plane"></i> <span>문의 보내기</span></button>
+          </div>
+        </form>
+      </div>
+
       <div class="settings-tab-pane" id="pane-settings-about">
         <div class="about-card">
           <img src="favicon.svg?v=5.0.0" alt="" class="about-logo" aria-hidden="true" />
@@ -1069,7 +1111,7 @@
                 <path class="ga-wordmark-stroke-shape" d="M 205 9.2 H 189.5 A 2.2 2.2 0 0 0 187.3 11.4 V 18.6 A 2.2 2.2 0 0 0 189.5 20.8 H 205"/>
                 <path d="M 185.5 28 H 208"/>
               </svg>
-              <span class="version-pill">v5.8.1</span>
+              <span class="version-pill">v5.9.0</span>
             </div>
             <span class="about-copy">© 2026 GachiArcade</span>
           </div>
@@ -1077,6 +1119,9 @@
         <div class="changelog-heading" data-i18n="settings.about.title">업데이트 내역</div>
         <div class="settings-changelog-box custom-scroll" id="settings-changelog-box" style="height: 210px; overflow-y: auto;">
           <div class="changelog-entry current">
+            <span class="changelog-ver">[v5.9.0]</span> 접속·로비·알림 안정화: Firebase .info/connected 재연결 시 방·접속자 전체 정보 및 onDisconnect 자동 재등록, .info/serverTimeOffset·serverTimestamp 기반 서버 시각 판정, 모든 구독 해제 함수 반환 및 닉네임·로그인 변경 시 초대·친구 리스너 자동 재구독, 접속자 Firebase 단일화(Supabase 6초 중복 하트비트 제거), 설정 내 문의하기 탭(전송 실패 안내 및 다시 보내기)·설정 초기화 UI 추가, 대기실 알림과 선택 게임 카드 분리, 친구 실제 활동 상태(게임 중/대기실/로비) 표시, 모바일 받은 신청 아바타(fromAvatarColor/Icon) 수정, 미사용 DOM ID 49개 정리 및 OAuth 실패 안내 개선
+          </div>
+          <div class="changelog-entry">
             <span class="changelog-ver">[v5.8.1]</span> 보안·부정행위·개인정보 강화: 블랙잭·컬러원·타일러미·코드브레이커 수신자별 비공개 패·덱·홀카드 마스킹(미공개 값 노출 0건), 블랙잭 게임 전용 칩 분리(실제 상점 코인 변조 차단), 개발자 모드(0000) localhost 한정, 친구 수락·삭제 발신자 검증, 비밀번호 시도자 단위 잠금(방 전체 잠금 DoS 제거), Firebase 익명 인증(auth.uid) 기반 database.rules.json 및 보안 문서·RLS 점검 SQL 현행화
           </div>
           <div class="changelog-entry">
@@ -1179,8 +1224,11 @@
     </div>
 
     <div class="settings-footer">
-      <span class="version-pill">v5.7.1</span>
-      <button type="button" class="btn btn-primary btn-sm" id="btn-confirm-settings">닫기</button>
+      <span class="version-pill">v5.9.0</span>
+      <div class="settings-footer-actions">
+        <button type="button" class="btn btn-secondary btn-sm" id="btn-reset-settings">설정 초기화</button>
+        <button type="button" class="btn btn-primary btn-sm" id="btn-confirm-settings">닫기</button>
+      </div>
     </div>
   </div>
 </div>
@@ -1312,16 +1360,16 @@
 <script defer src="js/i18n.js?v=5.0.0"></script>
 <script defer src="js/sound.js?v=5.6.1"></script>
 <script defer src="js/p2p.js?v=5.8.0"></script>
-<script type="module" src="js/firebase.js?v=5.8.1"></script>
+<script type="module" src="js/firebase.js?v=5.9.0"></script>
 <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.min.js" integrity="sha384-WNkkpSDVun++lc5olg6hk3UJoG6WIndnfdfLtjOTYBJYWqroRMUETn46wGgXAmM5" crossorigin="anonymous"></script>
 <script defer src="js/supabase-config.js?v=3.12.0"></script>
-<script defer src="js/supabase.js?v=5.7.1"></script>
+<script defer src="js/supabase.js?v=5.9.0"></script>
 <script defer src="js/core/viewport-mode.js?v=5.0.0"></script>
 <script defer src="js/core/ui-bridge.js?v=5.0.0"></script>
 <script defer src="js/ui/game-catalog.js?v=5.4.0"></script>
-<script defer src="js/app.js?v=5.8.1"></script>
+<script defer src="js/app.js?v=5.9.0"></script>
 <script defer src="js/ui/hub-controller.js?v=5.6.2"></script>
 <script defer src="js/ui/shell-desktop.js?v=5.5.0"></script>
-<script defer src="js/ui/shell-mobile.js?v=5.2.0"></script>
+<script defer src="js/ui/shell-mobile.js?v=5.9.0"></script>
 </body>
 </html>

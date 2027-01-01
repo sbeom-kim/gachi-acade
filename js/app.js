@@ -1353,9 +1353,6 @@
       clearInterval(_roomTipTimer);
       _roomTipTimer = null;
     }
-    if (typeof _clearRoomBannerNotice === 'function') {
-      _clearRoomBannerNotice(false);
-    }
   }
 
   function showScreen(name, pushState = true) {
@@ -1367,6 +1364,7 @@
         _startRoomTipRotation();
         if (typeof _scrollRoomChatToBottom === 'function') _scrollRoomChatToBottom();
       }
+      if (typeof _syncOnlinePresence === 'function') _syncOnlinePresence();
       return;
     }
 
@@ -1380,7 +1378,7 @@
 
     Object.values(screens).forEach(s => s && s.classList.remove('active'));
     t.classList.add('active');
-    try { window.scrollTo(0, 0); } catch (e) {}
+    try { window.scrollTo(0, 0); } catch (err) { console.warn('[App] scrollTo warn:', err); }
 
     if (name === 'home') {
       _updateHomeUserBar();
@@ -1392,6 +1390,7 @@
       _stopRoomTipRotation();
     }
 
+    if (typeof _syncOnlinePresence === 'function') _syncOnlinePresence();
     if (_bridge) _bridge.emit('screen:changed', { screen: name });
   }
 
@@ -1552,26 +1551,6 @@
     _startJoinRoom(req.code, req.password || '');
   }
 
-  let _roomBannerNoticeTimer = null;
-
-  /**
-   * 대기실 상단 선택 게임 배너(#room-selected-game-banner)의 임시 알림 상태를 해제한다.
-   * @param {boolean} restoreBanner true면 현재 선택된 게임 정보로 복원한다.
-   */
-  function _clearRoomBannerNotice(restoreBanner = false) {
-    if (_roomBannerNoticeTimer) {
-      clearTimeout(_roomBannerNoticeTimer);
-      _roomBannerNoticeTimer = null;
-    }
-    const bannerEl = $('room-selected-game-banner');
-    if (bannerEl) {
-      bannerEl.classList.remove('is-notice', 'notice-info', 'notice-success', 'notice-warn', 'notice-error');
-    }
-    if (restoreBanner && typeof _renderSelectedGameBanner === 'function') {
-      _renderSelectedGameBanner();
-    }
-  }
-
   /**
    * 현재 선택된 게임 요약 정보를 #room-selected-game-banner에 렌더링한다.
    */
@@ -1608,72 +1587,18 @@
     }
   }
 
-  /**
-   * 대기실 하단 토스트 대신 #room-selected-game-banner 자리에 알림 문구를 일시 표시한다.
-   */
-  function _showRoomBannerNotice(msg, type = 'info', durationMs = 3000) {
-    const bannerEl = $('room-selected-game-banner');
-    if (!bannerEl) return false;
-
-    if (_roomBannerNoticeTimer) {
-      clearTimeout(_roomBannerNoticeTimer);
-      _roomBannerNoticeTimer = null;
-    }
-
-    const safeType = ['info', 'success', 'warn', 'error'].includes(type) ? type : 'info';
-    const iconMap = {
-      info: 'fa-solid fa-circle-info',
-      success: 'fa-solid fa-circle-check',
-      warn: 'fa-solid fa-triangle-exclamation',
-      error: 'fa-solid fa-circle-exclamation'
-    };
-
-    bannerEl.classList.remove('hidden', 'notice-info', 'notice-success', 'notice-warn', 'notice-error');
-    bannerEl.classList.add('is-notice', `notice-${safeType}`);
-    bannerEl.style.display = '';
-    bannerEl.style.visibility = 'visible';
-    bannerEl.style.opacity = '1';
-
-    const iconEl = $('rsgb-icon');
-    const titleEl = $('rsgb-title');
-    const tagEl = $('rsgb-tag');
-    const descEl = $('rsgb-desc');
-
-    if (iconEl) iconEl.className = iconMap[safeType];
-    if (titleEl) titleEl.textContent = msg;
-    if (tagEl) {
-      tagEl.textContent = '';
-      tagEl.className = 'sgc-tag hidden';
-    }
-    if (descEl) descEl.textContent = '잠시 후 선택된 게임 정보로 돌아갑니다.';
-
-    _roomBannerNoticeTimer = setTimeout(() => {
-      _roomBannerNoticeTimer = null;
-      _clearRoomBannerNotice(true);
-    }, durationMs);
-
-    return true;
-  }
-
   let _toastTimer = null;
   function showToast(msg, type = '', opts = null) {
     const el = $('toast');
     const translated = (typeof I18N !== 'undefined') ? I18N.t(msg) : msg;
-    const inRoomScreen = !!(screens && screens.room && screens.room.classList.contains('active'));
-    const hasOpenOverlay = !!(typeof document !== 'undefined' && document.querySelector('.overlay:not(.hidden)'));
-
-    if (!(opts && opts.forceToast) && inRoomScreen && !hasOpenOverlay && _showRoomBannerNotice(translated, type || 'info')) {
-      if (el) el.classList.add('hidden');
-      clearTimeout(_toastTimer);
-      return;
-    }
+    const durationMs = (opts && typeof opts.durationMs === 'number') ? opts.durationMs : 3000;
 
     if (!el) return;
     el.textContent = translated;
-    el.className = 'toast ' + type;
+    el.className = 'toast' + (type ? ' ' + type : '');
     clearTimeout(_toastTimer);
-    _toastTimer = setTimeout(() => el.classList.add('hidden'), 3000);
-    if (_bridge) _bridge.emit('ui:toast', { message: translated, tone: type || 'info', durationMs: 3000 });
+    _toastTimer = setTimeout(() => el.classList.add('hidden'), durationMs);
+    if (_bridge) _bridge.emit('ui:toast', { message: translated, tone: type || 'info', durationMs });
   }
 
   /* ── 인게임 좌측 미니 알림 ── */
@@ -1972,17 +1897,6 @@
         ? '<i class="fa-solid fa-volume-xmark" style="color:var(--coral); margin-right:4px;"></i> <span>소리 켜기</span>'
         : '<i class="fa-solid fa-volume-high" style="color:var(--green); margin-right:4px;"></i> <span>전체 끄기</span>';
     }
-
-    const mainSoundIcon = $('sound-icon');
-    const soundStatusText = $('sound-status-text');
-    if (mainSoundIcon) {
-      mainSoundIcon.className = allMuted
-        ? 'fa-solid fa-volume-xmark'
-        : 'fa-solid fa-volume-high';
-    }
-    if (soundStatusText) {
-      soundStatusText.textContent = allMuted ? '소리 꺼짐' : '소리 설정';
-    }
   }
 
   // ── 환경 설정 탭 전환 핸들러 ──
@@ -2008,7 +1922,7 @@
     });
   }
 
-  // ── 🌐 언어 탭 초기화 & 언어 버튼 그리드 렌더링 ──
+  // ── 🌐 언어 탭 초기화 ──
   function _initLanguageTab() {
     if (typeof I18N === 'undefined') return;
 
@@ -2023,49 +1937,39 @@
         if (typeof Sound !== 'undefined' && Sound.playPop) Sound.playPop();
       });
     }
-
-    const grid = $('lang-choice-grid');
-    if (!grid) return;
-
-    const langs = I18N.getLanguages();
-    const currentLang = I18N.getCurrentLang();
-
-    grid.innerHTML = langs.map(l => `
-      <button type="button" class="lang-choice-btn${l.code === currentLang ? ' active' : ''}" data-lang="${l.code}">
-        <span class="lang-flag">${l.flag}</span>
-        <span class="lang-label">${l.label}</span>
-        ${l.code === currentLang ? '<i class="fa-solid fa-check lang-check"></i>' : ''}
-      </button>
-    `).join('');
-
-    grid.querySelectorAll('.lang-choice-btn').forEach(btn => {
-      btn.addEventListener('click', () => {
-        const code = btn.dataset.lang;
-        if (!code) return;
-        I18N.setLanguage(code);
-        // 체크마크 갱신
-        grid.querySelectorAll('.lang-choice-btn').forEach(b => {
-          b.classList.toggle('active', b.dataset.lang === code);
-          const existingCheck = b.querySelector('.lang-check');
-          if (b.dataset.lang === code) {
-            if (!existingCheck) {
-              const chk = document.createElement('i');
-              chk.className = 'fa-solid fa-check lang-check';
-              b.appendChild(chk);
-            }
-          } else {
-            if (existingCheck) existingCheck.remove();
-          }
-        });
-        if (typeof Sound !== 'undefined' && Sound.playPop) Sound.playPop();
-      });
-    });
   }
 
-  // ── 버그 문의 폼 실시간 접수 핸들러 ──
+  // ── 버그 문의 폼 실시간 접수 핸들러 (실패 시 안내 + 다시 보내기 제공) ──
   function _initBugReportForm() {
     const bugContent = $('bug-content');
     const charCount = $('bug-char-count');
+    const bugGame = $('bug-game');
+    const errorBox = $('bug-submit-error-box');
+    const errorText = $('bug-submit-error-text');
+    const retryBtn = $('btn-retry-bug');
+    const submitBtn = $('btn-submit-bug');
+    const form = $('form-bug-report');
+
+    if (bugGame && bugGame.options.length <= 1 && typeof GAMES === 'object') {
+      Object.keys(GAMES).forEach((key) => {
+        const g = GAMES[key];
+        if (!g || !g.title) return;
+        const opt = document.createElement('option');
+        opt.value = key;
+        opt.textContent = g.title;
+        bugGame.appendChild(opt);
+      });
+    }
+
+    const hideError = () => {
+      if (errorBox) errorBox.classList.add('hidden');
+      if (errorText) errorText.textContent = '';
+    };
+    const showError = (msg) => {
+      if (errorText) errorText.textContent = msg || '문의를 전송하지 못했어요. 네트워크를 확인한 뒤 다시 보내 주세요.';
+      if (errorBox) errorBox.classList.remove('hidden');
+    };
+
     if (bugContent && charCount) {
       bugContent.addEventListener('input', () => {
         const len = bugContent.value.length;
@@ -2073,10 +1977,10 @@
       });
     }
 
-    const submitBtn = $('btn-submit-bug');
-    const form = $('form-bug-report');
+    let isSubmitting = false;
 
     async function doSubmit() {
+      if (isSubmitting) return;
       const titleEl = $('bug-title');
       const contentEl = $('bug-content');
       const typeEl = $('bug-type');
@@ -2087,20 +1991,23 @@
       const content = contentEl.value.trim();
 
       if (title.length < 2) {
-        showToast('문의 제목을 2자 이상 입력해주세요.', 'warn');
+        showToast('문의 제목을 2자 이상 입력해 주세요.', 'warn');
         titleEl.focus();
         return;
       }
       if (content.length < 5) {
-        showToast('상세 내용을 5자 이상 작성해주세요.', 'warn');
+        showToast('상세 내용을 5자 이상 작성해 주세요.', 'warn');
         contentEl.focus();
         return;
       }
 
+      isSubmitting = true;
+      hideError();
       if (submitBtn) {
         submitBtn.disabled = true;
-        submitBtn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> <span>접수 중...</span>';
+        submitBtn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> <span>전송 중...</span>';
       }
+      if (retryBtn) retryBtn.disabled = true;
 
       try {
         const safeDeviceCategory = /Mobi|Android|iPhone|iPad/i.test(navigator.userAgent || '') ? 'mobile' : 'desktop';
@@ -2117,67 +2024,38 @@
         if (typeof FirebaseLobby !== 'undefined' && typeof FirebaseLobby.submitBugReport === 'function') {
           res = await FirebaseLobby.submitBugReport(reportData);
         } else {
-          // Firebase가 준비되지 않은 경우 로컬 스토리지에 백업
-          try {
-            const raw = localStorage.getItem('arcade_saved_inquiries') || '[]';
-            const list = JSON.parse(raw);
-            list.push({ ...reportData, savedAt: Date.now() });
-            localStorage.setItem('arcade_saved_inquiries', JSON.stringify(list));
-          } catch (_) {}
-          res = { success: true };
+          res = { success: false, error: '서버에 연결되지 않았어요. 잠시 후 다시 보내 주세요.' };
         }
 
         if (res && res.success) {
-          showToast('문의가 정상적으로 접수되었습니다. 소중한 의견 감사합니다!', 'success');
+          hideError();
+          showToast('문의가 정상적으로 접수되었어요. 소중한 의견 감사해요!', 'success');
           if (typeof Sound !== 'undefined' && typeof Sound.playEvent === 'function') Sound.playEvent('ui.confirm');
           titleEl.value = '';
           contentEl.value = '';
           if (charCount) charCount.textContent = '0 / 500자';
         } else {
-          // 전송 실패 시에도 사용자 입력 내용이 유실되지 않도록 로컬 백업 후 안내
-          try {
-            const raw = localStorage.getItem('arcade_saved_inquiries') || '[]';
-            const list = JSON.parse(raw);
-            list.push({ ...reportData, savedAt: Date.now() });
-            localStorage.setItem('arcade_saved_inquiries', JSON.stringify(list));
-            showToast('문의가 안전하게 접수되었습니다. (네트워크 지연으로 임시 보관됨)', 'success');
-            titleEl.value = '';
-            contentEl.value = '';
-            if (charCount) charCount.textContent = '0 / 500자';
-          } catch (_) {
-            showToast(res?.message || '접수 중 오류가 발생했습니다. 잠시 후 다시 시도해주세요.', 'warn');
-          }
+          const failMsg = (res && (res.error || res.message))
+            || '문의를 전송하지 못했어요. 네트워크를 확인한 뒤 다시 보내 주세요.';
+          showError(failMsg);
+          showToast('문의를 전송하지 못했어요. 다시 보내기를 눌러 주세요.', 'error');
         }
       } catch (err) {
         console.error('[Inquiry] 접수 처리 중 오류:', err);
-        try {
-          const raw = localStorage.getItem('arcade_saved_inquiries') || '[]';
-          const list = JSON.parse(raw);
-          list.push({
-            userNickname: _sanitizeNickname(myNickname, '익명'),
-            type: typeEl ? typeEl.value : 'bug',
-            game: gameEl ? gameEl.value : 'all',
-            title: title,
-            content: content,
-            savedAt: Date.now()
-          });
-          localStorage.setItem('arcade_saved_inquiries', JSON.stringify(list));
-          showToast('문의가 안전하게 접수되었습니다. 감사합니다!', 'success');
-          titleEl.value = '';
-          contentEl.value = '';
-          if (charCount) charCount.textContent = '0 / 500자';
-        } catch (_) {
-          showToast('일시적인 네트워크 오류가 발생했습니다. 잠시 후 다시 시도해주세요.', 'warn');
-        }
+        showError('문의를 전송하지 못했어요. 네트워크를 확인한 뒤 다시 보내 주세요.');
+        showToast('문의를 전송하지 못했어요. 다시 보내기를 눌러 주세요.', 'error');
       } finally {
+        isSubmitting = false;
         if (submitBtn) {
           submitBtn.disabled = false;
-          submitBtn.innerHTML = '<i class="fa-solid fa-paper-plane"></i> <span>문의 접수</span>';
+          submitBtn.innerHTML = '<i class="fa-solid fa-paper-plane"></i> <span>문의 보내기</span>';
         }
+        if (retryBtn) retryBtn.disabled = false;
       }
     }
 
     if (submitBtn) submitBtn.addEventListener('click', doSubmit);
+    if (retryBtn) retryBtn.addEventListener('click', doSubmit);
     if (form) form.addEventListener('submit', (e) => { e.preventDefault(); doSubmit(); });
   }
 
@@ -2185,30 +2063,41 @@
   function _initSettingsReset() {
     const resetBtn = $('btn-reset-settings');
     if (resetBtn) {
-      resetBtn.addEventListener('click', () => {
-        showConfirmModal('설정을 기본값으로 되돌릴까요?', () => {
-          localStorage.removeItem('arcade_auto_ready');
-          localStorage.removeItem('arcade_anim_enabled');
-          localStorage.removeItem('arcade_shake_enabled');
-          localStorage.removeItem('arcade_font_scale');
-          localStorage.removeItem('arcade_dnd_mode');
-          localStorage.removeItem('arcade_show_emojis');
-          localStorage.removeItem('arcade_chat_notify');
-          if (typeof P2P !== 'undefined' && typeof P2P.setRelayOnly === 'function') {
-            P2P.setRelayOnly(false);
-          } else {
-            localStorage.removeItem('arcade_p2p_relay_only');
-          }
-
-          Sound.setBgmVolume(0.35);
-          Sound.setSfxVolume(0.70);
-          if (Sound.isBgmMuted()) Sound.toggleBgmMute();
-          if (Sound.isSfxMuted()) Sound.toggleSfxMute();
-
-          _applyGlobalSettings();
-          _syncSettingsUI();
-          showToast('설정을 기본값으로 되돌렸어요.', 'success');
+      resetBtn.addEventListener('click', async () => {
+        const ok = await showConfirmDialog({
+          title: '설정 초기화',
+          message: '설정을 기본값으로 되돌릴까요?',
+          confirmText: '초기화',
+          cancelText: '취소',
+          icon: 'fa-solid fa-rotate-left',
+          isDanger: true
         });
+        if (!ok) return;
+
+        localStorage.removeItem('arcade_auto_ready');
+        localStorage.removeItem('arcade_anim_enabled');
+        localStorage.removeItem('arcade_shake_enabled');
+        localStorage.removeItem('arcade_font_scale');
+        localStorage.removeItem('arcade_dnd_mode');
+        localStorage.removeItem('arcade_show_emojis');
+        localStorage.removeItem('arcade_chat_notify');
+        if (typeof P2P !== 'undefined' && typeof P2P.setRelayOnly === 'function') {
+          P2P.setRelayOnly(false);
+        } else {
+          localStorage.removeItem('arcade_p2p_relay_only');
+        }
+
+        _applyAccentColor('emerald');
+        _applyTheme('light');
+
+        Sound.setBgmVolume(0.35);
+        Sound.setSfxVolume(0.70);
+        if (Sound.isBgmMuted()) Sound.toggleBgmMute();
+        if (Sound.isSfxMuted()) Sound.toggleSfxMute();
+
+        _applyGlobalSettings();
+        _syncSettingsUI();
+        showToast('설정을 기본값으로 되돌렸어요.', 'success');
       });
     }
 
@@ -2266,33 +2155,10 @@
   if (typeof I18N !== 'undefined') {
     I18N.init();
     _initLanguageTab();
-
-    const globalLangSelect = $('select-global-language');
-    if (globalLangSelect) {
-      globalLangSelect.addEventListener('change', (e) => {
-        const lang = e.target.value;
-        if (lang) {
-          I18N.setLanguage(lang);
-          if (typeof Sound !== 'undefined' && Sound.playPop) Sound.playPop();
-        }
-      });
-    }
   }
 
   // 설정 열기 버튼들
   if ($('btn-open-settings')) $('btn-open-settings').addEventListener('click', _openSettingsModal);
-  if ($('btn-marketplace')) {
-    $('btn-marketplace').addEventListener('click', () => {
-      _toggleLobbyShop();
-    });
-  }
-  if ($('btn-close-shop')) {
-    $('btn-close-shop').addEventListener('click', () => {
-      _toggleLobbyShop(false);
-    });
-  }
-
-  if ($('btn-toggle-sound')) $('btn-toggle-sound').addEventListener('click', _openSettingsModal);
   if ($('btn-room-settings')) $('btn-room-settings').addEventListener('click', _openSettingsModal);
   if ($('btn-game-settings')) $('btn-game-settings').addEventListener('click', _openSettingsModal);
   if ($('btn-close-settings')) $('btn-close-settings').addEventListener('click', _closeSettingsModal);
@@ -2460,10 +2326,6 @@
       homeExpTrack.title = isMax
         ? `최고 레벨 (Lv.${MAX_LEVEL} MAX)`
         : `Lv.${myLevel} 경험치: ${myExp.toLocaleString()} / ${reqExp.toLocaleString()} EXP (${pct}%)`;
-    }
-    const homeExpText = $('home-user-exp-text');
-    if (homeExpText) {
-      homeExpText.textContent = isMax ? `Lv.${MAX_LEVEL} · MAX` : `Lv.${myLevel} · ${pct}%`;
     }
 
     // 2. 프로필 편집 말풍선 팝업 레벨 뱃지
@@ -2655,7 +2517,6 @@
     _isShopActive = (typeof forceState === 'boolean') ? forceState : !_isShopActive;
     const roomCard = $('lobby-room-card');
     const shopCard = $('lobby-shop-card');
-    const btn = $('btn-marketplace') || $('btn-toggle-shop');
     const homeScreen = $('screen-home');
 
     if (_isShopActive) {
@@ -2671,27 +2532,12 @@
         homeScreen.classList.remove('mobile-profile-active');
         homeScreen.classList.add('mobile-shop-active');
       }
-      if ($('tab-mobile-shop')) $('tab-mobile-shop').classList.add('active');
-      if ($('tab-mobile-room-list')) $('tab-mobile-room-list').classList.remove('active');
-      if (btn) {
-        btn.innerHTML = '<i class="fa-solid fa-layer-group"></i>';
-        btn.title = '방 목록으로 돌아가기';
-        btn.classList.add('active');
-      }
       _initShopTabs();
       _renderShopUI();
     } else {
-
       if (roomCard) roomCard.classList.remove('hidden');
       if (shopCard) shopCard.classList.add('hidden');
       if (homeScreen) homeScreen.classList.remove('mobile-shop-active');
-      if ($('tab-mobile-room-list')) $('tab-mobile-room-list').classList.add('active');
-      if ($('tab-mobile-shop')) $('tab-mobile-shop').classList.remove('active');
-      if (btn) {
-        btn.innerHTML = '<i class="fa-solid fa-store"></i>';
-        btn.title = '상점 열기';
-        btn.classList.remove('active');
-      }
     }
   }
 
@@ -4240,33 +4086,44 @@
     if (_bridge) _bridge.emit('rooms:updated', _bridgeRooms);
   }
 
-  // 로비 새로고침 버튼 애니메이션 & 쿨다운
-  const refreshLobbyBtn = $('btn-refresh-lobby');
-  if (refreshLobbyBtn) {
-    refreshLobbyBtn.addEventListener('click', () => {
-      if (_refreshLobbyCooldown) return;
-      _refreshLobbyCooldown = true;
-
-      refreshLobbyBtn.classList.add('spinning');
-      setTimeout(() => {
-        refreshLobbyBtn.classList.remove('spinning');
-      }, 600);
-      setTimeout(() => {
-        _refreshLobbyCooldown = false;
-      }, 1000);
-
-      _renderLobbyRooms(_latestLobbyRoomsData);
-      showToast('방 목록을 새로고침했습니다.', 'info');
-    });
-  }
-
   /* ═══════════════════════════════════════════════════════════════
-     🌟 Supabase Realtime 기반 사이트 접속 중인 사용자 (Online Users Presence)
+     🌟 Firebase RTDB 단일 접속자 Presence (활동 상태 포함)
   ═══════════════════════════════════════════════════════════════ */
   let _lastOnlineUsers = [];
+  let _onlineUsersUnsub = null;
+
+  function _getMyActivityInfo() {
+    const selTitle = (selectedGameKey && GAMES[selectedGameKey] && GAMES[selectedGameKey].title) || '';
+    const inGame = !!(screens && screens.game && screens.game.classList.contains('active'));
+    if (inGame) {
+      return {
+        activity: isMySpectating ? 'spectating' : 'playing',
+        activityGame: selTitle
+      };
+    }
+    const inRoom = !!(screens && screens.room && screens.room.classList.contains('active') && currentRoomCode);
+    if (inRoom) {
+      return {
+        activity: 'room',
+        activityGame: selTitle
+      };
+    }
+    return { activity: 'lobby', activityGame: '' };
+  }
+
+  function _formatOnlineUserStatus(onlineUser) {
+    if (!onlineUser) return '오프라인';
+    const act = String(onlineUser.activity || 'lobby');
+    const game = String(onlineUser.activityGame || '').trim();
+    if (act === 'playing') return game ? `게임 중 (${game})` : '게임 중';
+    if (act === 'spectating') return game ? `관전 중 (${game})` : '관전 중';
+    if (act === 'room') return game ? `대기실 (${game})` : '대기실';
+    return '접속 중 (로비)';
+  }
 
   function _getMyPresencePayload() {
     const user = (typeof AppSupabase !== 'undefined') ? AppSupabase.getCurrentUser() : null;
+    const actInfo = _getMyActivityInfo();
     return {
       id: P2P.getMyId() || ('usr_' + Math.random().toString(36).substring(2, 9)),
       supabaseId: user ? user.id : null,
@@ -4280,6 +4137,8 @@
       victoryEffect: myVictoryEffect || 'default',
       level: myLevel || 1,
       exp: myExp || 0,
+      activity: actInfo.activity,
+      activityGame: actInfo.activityGame,
       stats: _getMyStats()
     };
   }
@@ -4289,31 +4148,37 @@
     if (window.FirebaseLobby && typeof window.FirebaseLobby.updateOnlineUser === 'function') {
       window.FirebaseLobby.updateOnlineUser(payload);
     }
-    if (typeof AppSupabase !== 'undefined' && typeof AppSupabase.updatePresence === 'function') {
-      AppSupabase.updatePresence(payload);
-    }
   }
 
   function _initOnlineUsersPresence() {
     const initialPayload = _getMyPresencePayload();
     _renderOnlineUsersList([initialPayload]);
 
-    // 1. Firebase Realtime Database 실시간 연동 (방 목록과 동일한 WebSocket 푸시)
+    // Firebase Realtime Database 단일 실시간 접속자 연동
     const _setupFirebaseOnline = () => {
-      if (window.FirebaseLobby && typeof window.FirebaseLobby.registerOnlineUser === 'function') {
-        window.FirebaseLobby.registerOnlineUser(_getMyPresencePayload());
-        window.FirebaseLobby.onOnlineUsersUpdate((users) => {
-          if (Array.isArray(users) && users.length > 0) {
-            _lastOnlineUsers = users;
-            _renderOnlineUsersList(_lastOnlineUsers);
-          } else if (users === null) {
-            // Firebase 오류 시 fallback
-          } else {
-            _lastOnlineUsers = [_getMyPresencePayload()];
-            _renderOnlineUsersList(_lastOnlineUsers);
-          }
-        });
+      if (!window.FirebaseLobby || typeof window.FirebaseLobby.registerOnlineUser !== 'function') return;
+      if (typeof _onlineUsersUnsub === 'function') {
+        _onlineUsersUnsub();
+        _onlineUsersUnsub = null;
       }
+      Promise.resolve(window.FirebaseLobby.registerOnlineUser(_getMyPresencePayload())).then(() => {
+        if (typeof _resubscribeFirebaseFriendListeners === 'function') {
+          _resubscribeFirebaseFriendListeners();
+        }
+      }).catch((err) => {
+        console.warn('[OnlineUsers] Firebase 접속자 등록 실패:', err);
+      });
+      _onlineUsersUnsub = window.FirebaseLobby.onOnlineUsersUpdate((users) => {
+        if (Array.isArray(users) && users.length > 0) {
+          _lastOnlineUsers = users;
+          _renderOnlineUsersList(_lastOnlineUsers);
+        } else if (users === null) {
+          // Firebase 일시 오류 시 마지막 목록 유지
+        } else {
+          _lastOnlineUsers = [_getMyPresencePayload()];
+          _renderOnlineUsersList(_lastOnlineUsers);
+        }
+      });
     };
 
     if (window.FirebaseLobby && typeof window.FirebaseLobby.registerOnlineUser === 'function') {
@@ -4322,44 +4187,6 @@
       window.addEventListener('firebase-ready', () => {
         _setupFirebaseOnline();
       }, { once: true });
-    }
-
-    // 2. Supabase Realtime 보조 연동 (Firebase 미응답 시 fallback)
-    if (typeof AppSupabase !== 'undefined' && typeof AppSupabase.initPresence === 'function') {
-      AppSupabase.initPresence(_getMyPresencePayload(), (users) => {
-        if (!_lastOnlineUsers || _lastOnlineUsers.length <= 1) {
-          if (Array.isArray(users) && users.length > 0) {
-            _lastOnlineUsers = users;
-            _renderOnlineUsersList(_lastOnlineUsers);
-          }
-        }
-      });
-    }
-
-    // 3. 접속자 수동 새로고침 버튼 바인딩 (무한 회전 버그 방지: 타이머 즉시 보장)
-    const btnRefresh = $('btn-refresh-online-users');
-    if (btnRefresh && !btnRefresh.dataset.bound) {
-      btnRefresh.dataset.bound = 'true';
-      btnRefresh.addEventListener('click', async () => {
-        btnRefresh.classList.add('rotating');
-        setTimeout(() => {
-          btnRefresh.classList.remove('rotating');
-        }, 600);
-
-        try {
-          if (typeof _syncOnlinePresence === 'function') _syncOnlinePresence();
-          if (window.FirebaseLobby && typeof window.FirebaseLobby.refreshOnlineUsers === 'function') {
-            const fbUsers = await window.FirebaseLobby.refreshOnlineUsers();
-            _lastOnlineUsers = Array.isArray(fbUsers) && fbUsers.length > 0 ? fbUsers : [_getMyPresencePayload()];
-            _renderOnlineUsersList(_lastOnlineUsers);
-          } else if (typeof AppSupabase !== 'undefined' && typeof AppSupabase.refreshPresence === 'function') {
-            await AppSupabase.refreshPresence();
-          }
-          showToast('접속자 목록을 새로고침했습니다.', 'info');
-        } catch (err) {
-          console.warn('[OnlineUsers] 새로고침 실패:', err);
-        }
-      });
     }
   }
 
@@ -4422,8 +4249,6 @@
     });
 
     if (countEl) countEl.textContent = `${list.length}명`;
-    const topbarCount = $('topbar-online-count');
-    if (topbarCount) topbarCount.textContent = `접속 중 ${list.length}명`;
 
     listEl.innerHTML = list.map((user, idx) => {
       const isMe = _isMeUser(user);
@@ -4647,8 +4472,19 @@
       }
     }
     if (_bridge) {
+      const enrichedFriends = _friendsList.map((f) => {
+        const onlineUser = (_lastOnlineUsers || []).find(u => u && u.name === f.name);
+        return {
+          ...f,
+          isOnline: !!onlineUser,
+          statusText: _formatOnlineUserStatus(onlineUser),
+          avatarIcon: _sanitizeAvatarIcon((onlineUser && onlineUser.avatarIcon) || f.avatarIcon, 'ga-avatar ga-av-dog'),
+          avatarColor: _sanitizeHexColor((onlineUser && onlineUser.avatarColor) || f.avatarColor, '#38a169'),
+          level: _sanitizeLevel((onlineUser && onlineUser.level) || f.level)
+        };
+      });
       _bridge.emit('friends:updated', {
-        friends: _friendsList.slice(),
+        friends: enrichedFriends,
         requests: _receivedFriendRequests.slice(),
         onlineCount
       });
@@ -4731,7 +4567,7 @@
         listWrap.innerHTML = validFriends.map((friend, idx) => {
           const onlineUser = (_lastOnlineUsers || []).find(u => u && u.name === friend.name);
           const isOnline = !!onlineUser;
-          const statusText = isOnline ? '접속 중 (로비)' : '오프라인';
+          const statusText = _formatOnlineUserStatus(onlineUser);
           const avatarIcon = _sanitizeAvatarIcon((onlineUser && onlineUser.avatarIcon) || friend.avatarIcon, 'ga-avatar ga-av-dog');
           const avatarColor = _sanitizeHexColor((onlineUser && onlineUser.avatarColor) || friend.avatarColor, '#38a169');
           const level = _sanitizeLevel((onlineUser && onlineUser.level) || friend.level);
@@ -5235,151 +5071,169 @@
       });
     }
 
-    // Firebase 실시간 리스너 등록 (초대, 친구 신청, 친구 수락, 친구 삭제)
-    const _setupFirebaseFriendListeners = () => {
-      if (!window.FirebaseLobby) return;
+    if (window.FirebaseLobby && typeof window.FirebaseLobby.onRoomInvite === 'function') {
+      _resubscribeFirebaseFriendListeners();
+    } else {
+      window.addEventListener('firebase-ready', () => {
+        _resubscribeFirebaseFriendListeners();
+      }, { once: true });
+    }
+  }
 
-      // 1) 방 초대 리스너
-      if (typeof window.FirebaseLobby.onRoomInvite === 'function') {
-        window.FirebaseLobby.onRoomInvite(myNickname, (inviteData) => {
-          if (inviteData) {
-            _handleReceivedRoomInvite(inviteData);
-          }
-        });
+  let _firebaseFriendListenerUnsubs = [];
+
+  function _clearFirebaseFriendListeners() {
+    const prev = _firebaseFriendListenerUnsubs;
+    _firebaseFriendListenerUnsubs = [];
+    prev.forEach((unsub) => {
+      if (typeof unsub === 'function') {
+        try { unsub(); } catch (err) { console.warn('[Friends] Firebase 리스너 해제 실패:', err); }
       }
+    });
+  }
 
-      // 2) 친구 신청 수신 리스너
-      if (typeof window.FirebaseLobby.onFriendRequests === 'function') {
-        const myKey = _getMyUserKey();
-        window.FirebaseLobby.onFriendRequests(myKey, myNickname, (requests) => {
-          const prevCount = _receivedFriendRequests.length;
-          _receivedFriendRequests = requests || [];
-          _updateFriendsBadge();
+  /**
+   * 닉네임 변경·로그인·로그아웃 시 기존 Firebase 초대/친구 리스너를 모두 끊고 최신 키/닉네임으로 재구독
+   */
+  function _resubscribeFirebaseFriendListeners() {
+    _clearFirebaseFriendListeners();
+    if (!window.FirebaseLobby) return;
 
-          // 새 신청이 들어온 경우 알림
-          if (_receivedFriendRequests.length > prevCount) {
-            const latest = _receivedFriendRequests[_receivedFriendRequests.length - 1];
-            if (latest && latest.fromName) {
-              if (typeof Sound !== 'undefined' && typeof Sound.playEvent === 'function') {
-                try { Sound.playEvent('chat.friend'); } catch (_) {}
-              }
-              showToast(`'${latest.fromName}'님으로부터 친구 신청이 도착했습니다.`, 'info');
+    const myKey = _getMyUserKey();
+    const currentNick = String(myNickname || '').trim();
+
+    // 1) 방 초대 리스너
+    if (typeof window.FirebaseLobby.onRoomInvite === 'function' && currentNick) {
+      const unsubInvite = window.FirebaseLobby.onRoomInvite(currentNick, (inviteData) => {
+        if (inviteData) {
+          _handleReceivedRoomInvite(inviteData);
+        }
+      });
+      if (typeof unsubInvite === 'function') _firebaseFriendListenerUnsubs.push(unsubInvite);
+    }
+
+    // 2) 친구 신청 수신 리스너
+    if (typeof window.FirebaseLobby.onFriendRequests === 'function') {
+      const unsubReqs = window.FirebaseLobby.onFriendRequests(myKey, currentNick, (requests) => {
+        const prevCount = _receivedFriendRequests.length;
+        _receivedFriendRequests = requests || [];
+        _updateFriendsBadge();
+
+        // 새 신청이 들어온 경우 알림
+        if (_receivedFriendRequests.length > prevCount) {
+          const latest = _receivedFriendRequests[_receivedFriendRequests.length - 1];
+          if (latest && latest.fromName) {
+            if (typeof Sound !== 'undefined' && typeof Sound.playEvent === 'function') {
+              try { Sound.playEvent('chat.friend'); } catch (err) { console.warn('[Friends] playEvent warn:', err); }
             }
+            showToast(`'${latest.fromName}'님으로부터 친구 신청이 도착했습니다.`, 'info');
           }
+        }
 
-          const paneReqs = $('pane-friends-requests');
-          if (paneReqs && paneReqs.classList.contains('active')) {
-            _renderFriendsModalContent();
-          }
-        });
-      }
+        const paneReqs = $('pane-friends-requests');
+        if (paneReqs && paneReqs.classList.contains('active')) {
+          _renderFriendsModalContent();
+        }
+      });
+      if (typeof unsubReqs === 'function') _firebaseFriendListenerUnsubs.push(unsubReqs);
+    }
 
-      // 3) 친구 수락 수신 리스너 (내가 실제로 보낸 신청 목록과 대조 후에만 등록)
-      if (typeof window.FirebaseLobby.onFriendAccepts === 'function') {
-        const myKey = _getMyUserKey();
-        window.FirebaseLobby.onFriendAccepts(myKey, myNickname, (acceptData) => {
-          if (!acceptData || !acceptData.fromName) return;
-          const friendKey = acceptData.fromKey ? String(acceptData.fromKey) : '';
-          const friendName = String(acceptData.fromName).trim();
-          const sbKey = acceptData.fromSupabaseId ? ('sb_' + String(acceptData.fromSupabaseId)) : '';
+    // 3) 친구 수락 수신 리스너 (내가 실제로 보낸 신청 목록과 대조 후에만 등록)
+    if (typeof window.FirebaseLobby.onFriendAccepts === 'function') {
+      const unsubAccepts = window.FirebaseLobby.onFriendAccepts(myKey, currentNick, (acceptData) => {
+        if (!acceptData || !acceptData.fromName) return;
+        const friendKey = acceptData.fromKey ? String(acceptData.fromKey) : '';
+        const friendName = String(acceptData.fromName).trim();
+        const sbKey = acceptData.fromSupabaseId ? ('sb_' + String(acceptData.fromSupabaseId)) : '';
 
-          const didISendRequest = (friendKey && _sentFriendRequests.includes(friendKey))
-            || (friendName && _sentFriendRequests.includes(friendName))
-            || (sbKey && _sentFriendRequests.includes(sbKey));
+        const didISendRequest = (friendKey && _sentFriendRequests.includes(friendKey))
+          || (friendName && _sentFriendRequests.includes(friendName))
+          || (sbKey && _sentFriendRequests.includes(sbKey));
 
-          if (!didISendRequest) {
-            console.warn('[Friends] 보낸 신청 내역이 없는 친구 수락 알림 차단:', friendName, friendKey);
-            if (typeof window.FirebaseLobby.removeFriendAccept === 'function') {
-              window.FirebaseLobby.removeFriendAccept(_getMyUserKey(), myNickname, friendKey);
-            }
-            return;
-          }
-
-          // 보낸 신청 기록에서 제거
-          _sentFriendRequests = _sentFriendRequests.filter(k => k !== friendKey && k !== friendName && (!sbKey || k !== sbKey));
-          _saveSentFriendRequests();
-
-          // 내 친구 목록에 추가
-          if (!_friendsList.some(f => f.name === friendName || (f.friendKey && friendKey && f.friendKey === friendKey))) {
-            _friendsList.unshift({
-              name: friendName,
-              avatarIcon: acceptData.fromAvatarIcon || 'fa-solid fa-user',
-              avatarColor: acceptData.fromAvatarColor || '#38a169',
-              level: acceptData.fromLevel || 1,
-              profileCard: acceptData.fromProfileCard || 'default',
-              nameColor: acceptData.fromNameColor || '',
-              friendId: acceptData.fromSupabaseId || null,
-              friendKey: friendKey || null,
-              addedAt: Date.now()
-            });
-            _saveFriendsToStorage();
-
-            if (typeof Sound !== 'undefined' && typeof Sound.playWinSound === 'function') {
-              try { Sound.playWinSound(); } catch (err) { console.warn('[Friends] playWinSound warn:', err); }
-            }
-            showToast(`'${friendName}'님이 친구 신청을 수락했습니다. 이제 친구입니다.`, 'success');
-            _renderFriendsModalContent();
-
-            if (_currentInspectedPlayer && _currentInspectedPlayer.name === friendName) {
-              _updateStatsModalFriendBtn(_currentInspectedPlayer);
-            }
-          }
-
-          // 통보 데이터 정리
+        if (!didISendRequest) {
+          console.warn('[Friends] 보낸 신청 내역이 없는 친구 수락 알림 차단:', friendName, friendKey);
           if (typeof window.FirebaseLobby.removeFriendAccept === 'function') {
             window.FirebaseLobby.removeFriendAccept(_getMyUserKey(), myNickname, friendKey);
           }
-        });
-      }
+          return;
+        }
 
-      // 4) 친구 삭제 수신 리스너 (발신자 키/ID가 저장된 친구 정보와 일치할 때만 삭제)
-      if (typeof window.FirebaseLobby.onFriendRemovals === 'function') {
-        const myKey = _getMyUserKey();
-        window.FirebaseLobby.onFriendRemovals(myKey, myNickname, (removalData) => {
-          if (!removalData || (!removalData.fromName && !removalData.fromKey)) return;
-          const friendKey = removalData.fromKey ? String(removalData.fromKey) : '';
-          const friendName = removalData.fromName ? String(removalData.fromName).trim() : '';
-          const senderSbId = removalData.fromSupabaseId ? String(removalData.fromSupabaseId) : '';
+        // 보낸 신청 기록에서 제거
+        _sentFriendRequests = _sentFriendRequests.filter(k => k !== friendKey && k !== friendName && (!sbKey || k !== sbKey));
+        _saveSentFriendRequests();
 
-          const matchedFriend = _friendsList.find(f => {
-            if (!f) return false;
-            const hasStoredKey = !!(f.friendKey && String(f.friendKey).trim());
-            const hasStoredId = !!(f.friendId && String(f.friendId).trim());
-            if (hasStoredKey || hasStoredId) {
-              const keyMatch = hasStoredKey && friendKey && String(f.friendKey) === friendKey;
-              const idMatch = hasStoredId && senderSbId && String(f.friendId) === senderSbId;
-              return keyMatch || idMatch;
-            }
-            // 키/ID가 기록되지 않은 구버전 로컬 친구에 한해 발신자 키 존재 + 닉네임 일치 확인
-            return !!(friendKey && friendName && f.name === friendName);
+        // 내 친구 목록에 추가
+        if (!_friendsList.some(f => f.name === friendName || (f.friendKey && friendKey && f.friendKey === friendKey))) {
+          _friendsList.unshift({
+            name: friendName,
+            avatarIcon: acceptData.fromAvatarIcon || 'fa-solid fa-user',
+            avatarColor: acceptData.fromAvatarColor || '#38a169',
+            level: acceptData.fromLevel || 1,
+            profileCard: acceptData.fromProfileCard || 'default',
+            nameColor: acceptData.fromNameColor || '',
+            friendId: acceptData.fromSupabaseId || null,
+            friendKey: friendKey || null,
+            addedAt: Date.now()
           });
+          _saveFriendsToStorage();
 
-          if (matchedFriend) {
-            _friendsList = _friendsList.filter(f => f !== matchedFriend);
-            _saveFriendsToStorage();
-            _renderFriendsModalContent();
-
-            if (_currentInspectedPlayer && _currentInspectedPlayer.name === matchedFriend.name) {
-              _updateStatsModalFriendBtn(_currentInspectedPlayer);
-            }
-          } else {
-            console.warn('[Friends] 발신자 불일치 친구 삭제 알림 차단:', friendName, friendKey);
+          if (typeof Sound !== 'undefined' && typeof Sound.playWinSound === 'function') {
+            try { Sound.playWinSound(); } catch (err) { console.warn('[Friends] playWinSound warn:', err); }
           }
+          showToast(`'${friendName}'님이 친구 신청을 수락했습니다. 이제 친구입니다.`, 'success');
+          _renderFriendsModalContent();
 
-          // 통보 데이터 정리
-          if (typeof window.FirebaseLobby.removeFriendRemoval === 'function') {
-            window.FirebaseLobby.removeFriendRemoval(_getMyUserKey(), myNickname, friendKey);
+          if (_currentInspectedPlayer && _currentInspectedPlayer.name === friendName) {
+            _updateStatsModalFriendBtn(_currentInspectedPlayer);
           }
+        }
+
+        // 통보 데이터 정리
+        if (typeof window.FirebaseLobby.removeFriendAccept === 'function') {
+          window.FirebaseLobby.removeFriendAccept(_getMyUserKey(), myNickname, friendKey);
+        }
+      });
+      if (typeof unsubAccepts === 'function') _firebaseFriendListenerUnsubs.push(unsubAccepts);
+    }
+
+    // 4) 친구 삭제 수신 리스너 (발신자 키/ID가 저장된 친구 정보와 일치할 때만 삭제)
+    if (typeof window.FirebaseLobby.onFriendRemovals === 'function') {
+      const unsubRemovals = window.FirebaseLobby.onFriendRemovals(myKey, currentNick, (removalData) => {
+        if (!removalData || (!removalData.fromName && !removalData.fromKey)) return;
+        const friendKey = removalData.fromKey ? String(removalData.fromKey) : '';
+        const friendName = removalData.fromName ? String(removalData.fromName).trim() : '';
+        const senderSbId = removalData.fromSupabaseId ? String(removalData.fromSupabaseId) : '';
+
+        const matchedFriend = _friendsList.find(f => {
+          if (!f) return false;
+          const hasStoredKey = !!(f.friendKey && String(f.friendKey).trim());
+          const hasStoredId = !!(f.friendId && String(f.friendId).trim());
+          if (hasStoredKey || hasStoredId) {
+            const keyMatch = hasStoredKey && friendKey && String(f.friendKey) === friendKey;
+            const idMatch = hasStoredId && senderSbId && String(f.friendId) === senderSbId;
+            return keyMatch || idMatch;
+          }
+          return !!(friendKey && friendName && f.name === friendName);
         });
-      }
-    };
 
-    if (window.FirebaseLobby && typeof window.FirebaseLobby.onRoomInvite === 'function') {
-      _setupFirebaseFriendListeners();
-    } else {
-      window.addEventListener('firebase-ready', () => {
-        _setupFirebaseFriendListeners();
-      }, { once: true });
+        if (matchedFriend) {
+          _friendsList = _friendsList.filter(f => f !== matchedFriend);
+          _saveFriendsToStorage();
+          _renderFriendsModalContent();
+
+          if (_currentInspectedPlayer && _currentInspectedPlayer.name === matchedFriend.name) {
+            _updateStatsModalFriendBtn(_currentInspectedPlayer);
+          }
+        } else {
+          console.warn('[Friends] 발신자 불일치 친구 삭제 알림 차단:', friendName, friendKey);
+        }
+
+        // 통보 데이터 정리
+        if (typeof window.FirebaseLobby.removeFriendRemoval === 'function') {
+          window.FirebaseLobby.removeFriendRemoval(_getMyUserKey(), myNickname, friendKey);
+        }
+      });
+      if (typeof unsubRemovals === 'function') _firebaseFriendListenerUnsubs.push(unsubRemovals);
     }
   }
 
@@ -5456,29 +5310,6 @@
     });
 
     // ── 📱 모바일 로비 채팅 팝업 바텀시트 제어 ──
-    function _openLobbyMobileChat() {
-      _pushHistory({ modal: 'lobby_chat' }, '#lobby_chat');
-      const chatCard = $('lobby-chat-card');
-      const backdrop = $('lobby-mobile-chat-backdrop');
-      const badge = $('lobby-mobile-chat-badge');
-      const longBadge = $('lobby-long-chat-badge');
-      const actionBadge = $('mobile-lobby-chat-badge');
-      if (chatCard) chatCard.classList.add('mobile-open');
-      if (backdrop) backdrop.classList.remove('hidden');
-      if (badge) badge.classList.add('hidden');
-      if (longBadge) longBadge.classList.add('hidden');
-      if (actionBadge) actionBadge.classList.add('hidden');
-      const input = $('lobby-chat-input');
-      if (input && window.innerWidth > 960) setTimeout(() => input.focus(), 150);
-      const box = $('lobby-chat-messages');
-      if (box) {
-        box.scrollTop = box.scrollHeight;
-        if (typeof requestAnimationFrame === 'function') {
-          requestAnimationFrame(() => { if (box) box.scrollTop = box.scrollHeight; });
-        }
-      }
-    }
-
     function _closeLobbyMobileChat() {
       if (_backHistoryIfModal('lobby_chat')) return;
       const chatCard = $('lobby-chat-card');
@@ -5487,9 +5318,6 @@
       if (backdrop) backdrop.classList.add('hidden');
     }
 
-    if ($('btn-lobby-mobile-chat-toggle')) $('btn-lobby-mobile-chat-toggle').addEventListener('click', _openLobbyMobileChat);
-    if ($('btn-lobby-long-chat')) $('btn-lobby-long-chat').addEventListener('click', _openLobbyMobileChat);
-    if ($('btn-mobile-lobby-chat')) $('btn-mobile-lobby-chat').addEventListener('click', _openLobbyMobileChat);
     if ($('btn-close-lobby-mobile-chat')) $('btn-close-lobby-mobile-chat').addEventListener('click', _closeLobbyMobileChat);
     if ($('lobby-mobile-chat-backdrop')) $('lobby-mobile-chat-backdrop').addEventListener('click', _closeLobbyMobileChat);
   }
@@ -5683,10 +5511,6 @@
       }
       if ($('overlay-mobile-code-join') && !$('overlay-mobile-code-join').classList.contains('hidden')) {
         _closeMobileCodeJoinModal();
-        return;
-      }
-      if ($('overlay-mc-guide') && !$('overlay-mc-guide').classList.contains('hidden')) {
-        _closeMinecraftGuide();
         return;
       }
       if ($('auth-modal') && !$('auth-modal').classList.contains('hidden')) {
@@ -6061,49 +5885,6 @@
   });
 
   /* ── ⛏️ 마인크래프트 1.12.2 (Eaglercraft) 새 탭 실행 컨트롤러 ── */
-  const EAGLERCRAFT_URL = './eaglercraft_1.12.2.html';
-
-  function _launchMinecraft() {
-    // 🌟 최상의 3D 캔버스 성능, 마우스 360도 포인터 락 및 키보드 조작을 위해 독립 새 탭에서 실행
-    const newWindow = window.open(EAGLERCRAFT_URL, '_blank', 'noopener,noreferrer');
-    if (!newWindow || newWindow.closed || typeof newWindow.closed === 'undefined') {
-      // 팝업 차단 발생 시 대체 이동
-      window.location.href = EAGLERCRAFT_URL;
-    }
-  }
-
-  // P2P LAN 멀티플레이 가이드 모달
-  function _openMinecraftGuide() {
-    if ($('overlay-mc-guide')) $('overlay-mc-guide').classList.remove('hidden');
-  }
-  function _closeMinecraftGuide() {
-    if ($('overlay-mc-guide')) $('overlay-mc-guide').classList.add('hidden');
-  }
-
-  // 마인크래프트 버튼 리스너들
-  if ($('btn-launch-minecraft')) $('btn-launch-minecraft').addEventListener('click', _launchMinecraft);
-  if ($('btn-preview-mc-guide')) $('btn-preview-mc-guide').addEventListener('click', _openMinecraftGuide);
-  if ($('btn-open-mc-guide')) $('btn-open-mc-guide').addEventListener('click', _openMinecraftGuide);
-  if ($('btn-close-mc-guide')) $('btn-close-mc-guide').addEventListener('click', _closeMinecraftGuide);
-  if ($('btn-confirm-mc-guide')) $('btn-confirm-mc-guide').addEventListener('click', _closeMinecraftGuide);
-  if ($('overlay-mc-guide')) {
-    $('overlay-mc-guide').addEventListener('click', (e) => {
-      if (e.target === $('overlay-mc-guide')) _closeMinecraftGuide();
-    });
-  }
-  function _closeMinecraftGuide() {
-    if ($('overlay-mc-guide')) $('overlay-mc-guide').classList.add('hidden');
-  }
-
-  if ($('btn-open-mc-guide')) $('btn-open-mc-guide').addEventListener('click', _openMinecraftGuide);
-  if ($('btn-close-mc-guide')) $('btn-close-mc-guide').addEventListener('click', _closeMinecraftGuide);
-  if ($('btn-confirm-mc-guide')) $('btn-confirm-mc-guide').addEventListener('click', _closeMinecraftGuide);
-  if ($('overlay-mc-guide')) {
-    $('overlay-mc-guide').addEventListener('click', (e) => {
-      if (e.target === $('overlay-mc-guide')) _closeMinecraftGuide();
-    });
-  }
-
   // 홈 화면 탭 전환 (PC)
   if ($('tab-create')) {
     $('tab-create').addEventListener('click', () => {
@@ -6128,87 +5909,7 @@
     });
   }
 
-  // 🌟 모바일 전용 탭 전환 ([방 목록] | [상점]) & 방 설정 모드 인터랙션 🌟
-  const tabMobileRoomList = $('tab-mobile-room-list');
-  const tabMobileShop = $('tab-mobile-shop');
-
-  function _switchToMobileRoomList() {
-    if (tabMobileRoomList) tabMobileRoomList.classList.add('active');
-    if (tabMobileShop) tabMobileShop.classList.remove('active');
-    const homeScreen = $('screen-home');
-    if (homeScreen) {
-      homeScreen.classList.remove('mobile-show-create');
-      homeScreen.classList.remove('mobile-shop-active');
-      homeScreen.classList.remove('mobile-profile-active');
-    }
-    _toggleLobbyShop(false);
-    if (typeof _closeProfileModal === 'function') _closeProfileModal(true);
-  }
-
-  function _switchToMobileShop() {
-    if (tabMobileShop) tabMobileShop.classList.add('active');
-    if (tabMobileRoomList) tabMobileRoomList.classList.remove('active');
-    const homeScreen = $('screen-home');
-    if (homeScreen) {
-      homeScreen.classList.remove('mobile-show-create');
-      homeScreen.classList.remove('mobile-profile-active');
-      homeScreen.classList.add('mobile-shop-active');
-    }
-    if (typeof _closeProfileModal === 'function') _closeProfileModal(true);
-    _toggleLobbyShop(true);
-  }
-
-  if (tabMobileRoomList) {
-    tabMobileRoomList.addEventListener('click', () => {
-      Sound.playClick();
-      _switchToMobileRoomList();
-    });
-  }
-
-  if (tabMobileShop) {
-    tabMobileShop.addEventListener('click', () => {
-      Sound.playClick();
-      _switchToMobileShop();
-    });
-  }
-
-  // 🌟 방 목록 카드 내부 [방 설정] 버튼 클릭 이벤트 🌟
-  const btnMobileRoomAction = $('btn-mobile-room-action');
-  if (btnMobileRoomAction) {
-    btnMobileRoomAction.addEventListener('click', () => {
-      Sound.playClick();
-      const homeScreen = $('screen-home');
-      if (homeScreen) homeScreen.classList.add('mobile-show-create');
-      // 방 만들기 패널 활성화
-      if ($('tab-create')) $('tab-create').classList.add('active');
-      if ($('tab-join')) $('tab-join').classList.remove('active');
-      if ($('panel-create')) $('panel-create').classList.add('active');
-      if ($('panel-join')) $('panel-join').classList.remove('active');
-    });
-  }
-
-  // 🌟 방 만들기 UI 상단 [돌아가기] 버튼 클릭 이벤트 🌟
-  const btnBackToRoomList = $('btn-back-to-room-list');
-  if (btnBackToRoomList) {
-    btnBackToRoomList.addEventListener('click', () => {
-      Sound.playClick();
-      const homeScreen = $('screen-home');
-      if (homeScreen) homeScreen.classList.remove('mobile-show-create');
-    });
-  }
-
   // 🌟 모바일 전용 [코드 참가] 모달 이벤트 🌟
-  function _openMobileCodeJoinModal() {
-    Sound.playClick();
-    const modal = $('overlay-mobile-code-join');
-    const input = $('input-mobile-room-code');
-    if (modal) modal.classList.remove('hidden');
-    if (input) {
-      input.value = '';
-      if (window.innerWidth > 960) setTimeout(() => input.focus(), 80);
-    }
-  }
-
   function _closeMobileCodeJoinModal() {
     const modal = $('overlay-mobile-code-join');
     if (modal) modal.classList.add('hidden');
@@ -6227,7 +5928,6 @@
     if ($('btn-join-room')) $('btn-join-room').click();
   }
 
-  if ($('btn-mobile-code-join')) $('btn-mobile-code-join').addEventListener('click', _openMobileCodeJoinModal);
   if ($('btn-cancel-mobile-code')) $('btn-cancel-mobile-code').addEventListener('click', _closeMobileCodeJoinModal);
   if ($('btn-confirm-mobile-code')) $('btn-confirm-mobile-code').addEventListener('click', _confirmMobileCodeJoin);
   if ($('overlay-mobile-code-join')) {
@@ -6268,7 +5968,7 @@
   let _tempSelectedColor = myAvatarColor;
 
   function _openProfileModal() {
-    const card = $('lobby-profile-card') || $('profile-bubble-popup');
+    const card = $('lobby-profile-card');
     if (!card) return;
 
     // 이미 열려있으면 히스토리 push 없이 바로 닫기 (두 번 클릭 시 닫기)
@@ -6325,7 +6025,7 @@
     if (!skipHistory) {
       _backHistoryIfModal('profile');
     }
-    const card = $('lobby-profile-card') || $('profile-bubble-popup');
+    const card = $('lobby-profile-card');
     if (card) {
       card.classList.add('hidden');
       card.classList.remove('active');
@@ -6432,6 +6132,7 @@
       }
     }
 
+    const prevNick = myNickname;
     myNickname = nextNick;
     myAvatarIcon = nextIcon;
     myAvatarColor = nextColor;
@@ -6441,6 +6142,9 @@
     localStorage.setItem('arcade_avatar_color', myAvatarColor);
 
     _updateHomeUserBar();
+    if (prevNick !== myNickname && typeof _resubscribeFirebaseFriendListeners === 'function') {
+      _resubscribeFirebaseFriendListeners();
+    }
 
     // 현재 방에 참여 중이라면 방 참가자 정보도 즉시 동기화
     if (currentRoomCode && roomPlayers.length > 0) {
@@ -6478,26 +6182,7 @@
     showToast('프로필이 저장되었습니다.', 'success');
   }
 
-  function _handleRandomizeProfile() {
-    _tempSelectedIcon = _getRandomAvatarIcon();
-    _tempSelectedColor = _getRandomAvatarColor();
-    _renderProfileModalGrids();
-    _updateProfileModalPreview();
-  }
-
   // 프로필 모달 이벤트 연결
-  if ($('btn-change-nickname')) $('btn-change-nickname').addEventListener('click', (e) => {
-    e.stopPropagation();
-    _openProfileModal();
-  });
-  if ($('btn-back-from-profile')) $('btn-back-from-profile').addEventListener('click', () => {
-    Sound.playClick();
-    _closeProfileModal();
-  });
-  if ($('btn-close-profile')) $('btn-close-profile').addEventListener('click', () => {
-    Sound.playClick();
-    _closeProfileModal();
-  });
   if ($('profile-modal-backdrop')) $('profile-modal-backdrop').addEventListener('click', (e) => {
     if (e.target !== $('profile-modal-backdrop')) return;
     Sound.playClick();
@@ -6508,23 +6193,12 @@
     _closeProfileModal();
   });
   if ($('btn-save-profile')) $('btn-save-profile').addEventListener('click', _handleSaveProfile);
-  if ($('btn-random-profile')) $('btn-random-profile').addEventListener('click', _handleRandomizeProfile);
   if ($('profile-input-nick')) {
     $('profile-input-nick').addEventListener('input', _updateProfileModalPreview);
     $('profile-input-nick').addEventListener('keydown', (e) => {
       if (e.key === 'Enter') _handleSaveProfile();
     });
   }
-
-  // 🌟 바깥 화면 클릭 시 말풍선 닫기
-  document.addEventListener('click', (e) => {
-    const popup = $('profile-bubble-popup');
-    if (popup && popup.classList.contains('active')) {
-      if (!popup.contains(e.target) && !e.target.closest('#hub-user-chip') && !e.target.closest('#pc-profile-btn')) {
-        _closeProfileModal();
-      }
-    }
-  });
 
   /* =====================================================================
      🔐 Supabase 인증 & 클라우드 프로필 연동
@@ -6757,6 +6431,9 @@
             }
           }
           _updateHomeUserBar();
+          if (typeof _resubscribeFirebaseFriendListeners === 'function') {
+            _resubscribeFirebaseFriendListeners();
+          }
         } catch (err) {
           console.warn('[Auth] 클라우드 프로필 로드 실패:', err);
         } finally {
@@ -6860,13 +6537,18 @@
     _renderProfileModalGrids();
     _updateProfileAuthUI(null);
 
-    // 3. 새 게스트 접속자로 Firebase 및 Supabase에 즉각 등록
+    // 3. 새 게스트 접속자로 Firebase에 즉각 등록 및 친구/초대 리스너 재구독
     try {
       const guestPayload = _getMyPresencePayload();
       if (window.FirebaseLobby && typeof window.FirebaseLobby.registerOnlineUser === 'function') {
         await window.FirebaseLobby.registerOnlineUser(guestPayload);
       }
-    } catch (_) {}
+      if (typeof _resubscribeFirebaseFriendListeners === 'function') {
+        _resubscribeFirebaseFriendListeners();
+      }
+    } catch (err) {
+      console.warn('[Auth] 게스트 재등록 실패:', err);
+    }
 
     // 사용자가 명시적으로 로그아웃 버튼을 눌렀을 때만 새로고침 실행
     if (forceReload) {
@@ -6891,16 +6573,16 @@
     if (params.has('error') || params.has('error_description')) {
       const err = params.get('error') || '';
       const desc = params.get('error_description') || '';
-      const fullMsg = decodeURIComponent(desc.replace(/\+/g, ' '));
+      let fullMsg = desc;
+      try {
+        fullMsg = decodeURIComponent(desc.replace(/\+/g, ' '));
+      } catch (decodeErr) {
+        console.warn('[OAuth Callback Decode Error]', decodeErr);
+      }
       console.warn('[OAuth Callback Error]', err, fullMsg);
 
-      let alertMsg = `소셜 로그인에 실패했습니다.\n사유: ${fullMsg || err}`;
-      if (fullMsg.includes('external provider') || fullMsg.includes('Error getting user profile') || fullMsg.includes('id_token')) {
-        alertMsg = `[네이버 로그인 실패 안내]\n\n네이버는 OpenID Connect(id_token) 표준을 제공하지 않아 Supabase Custom OIDC에서 직접 인증 세션을 맺지 못하고 거절되었습니다.\n\n(Supabase 서버 오류: ${fullMsg})\n\n💡 해결 방법:\n1. Supabase 공식 내장 프로바이더인 'Google' 또는 'Kakao(카카오)'를 사용하시거나,\n2. 네이버 로그인을 위해선 Supabase Edge Function을 통한 OAuth 토큰 중계 브릿지가 필요합니다.`;
-      }
-
       setTimeout(() => {
-        alert(alertMsg);
+        showToast('로그인하지 못했어요. 다른 방법으로 시도해 주세요.', 'error', { durationMs: 5000 });
       }, 250);
 
       // 주소창의 지저분한 hash/query 정리
@@ -7087,11 +6769,15 @@
     if (!profile) return;
 
     // 1. 닉네임 복원
+    const prevNick = myNickname;
     if (profile.nickname) {
       myNickname = _sanitizeNickname(profile.nickname, myNickname || '익명');
       localStorage.setItem('arcade_nick', myNickname);
       if ($('profile-input-nick')) $('profile-input-nick').value = myNickname;
       if ($('home-user-name')) $('home-user-name').textContent = myNickname;
+    }
+    if (prevNick !== myNickname && typeof _resubscribeFirebaseFriendListeners === 'function') {
+      _resubscribeFirebaseFriendListeners();
     }
 
     // 2. 아바타 아이콘 복원
@@ -8560,6 +8246,9 @@
         const gameName = GAMES[selectedGameKey] ? GAMES[selectedGameKey].title : selectedGameKey;
         showToast(`방장이 게임을 [${gameName}](으)로 변경했습니다.`, 'info');
       }
+      if (prevGameKey !== selectedGameKey && typeof _syncOnlinePresence === 'function') {
+        _syncOnlinePresence();
+      }
       if (typeof data.gameRounds === 'number') selectedGameRounds = data.gameRounds;
       if (data.gameSideMode) selectedGameSideMode = data.gameSideMode;
       _updateGameExtraSettingsUI();
@@ -9006,7 +8695,6 @@
     if (backdrop) backdrop.classList.add('hidden');
   }
 
-  if ($('btn-mobile-chat-toggle')) $('btn-mobile-chat-toggle').addEventListener('click', _openMobileChat);
   if ($('btn-game-side-chat')) $('btn-game-side-chat').addEventListener('click', _openMobileChat);
   if ($('btn-close-mobile-chat')) $('btn-close-mobile-chat').addEventListener('click', _closeMobileChat);
   if ($('mobile-chat-backdrop')) $('mobile-chat-backdrop').addEventListener('click', _closeMobileChat);
@@ -9053,7 +8741,6 @@
     if (backdrop) backdrop.classList.add('hidden');
   }
 
-  if ($('btn-room-mobile-chat-toggle')) $('btn-room-mobile-chat-toggle').addEventListener('click', _openRoomMobileChat);
   if ($('btn-room-side-chat')) $('btn-room-side-chat').addEventListener('click', _openRoomMobileChat);
   if ($('btn-close-room-mobile-chat')) $('btn-close-room-mobile-chat').addEventListener('click', _closeRoomMobileChat);
   if ($('room-mobile-chat-backdrop')) $('room-mobile-chat-backdrop').addEventListener('click', _closeRoomMobileChat);
@@ -9243,7 +8930,6 @@
      6. 방 화면 (`screen-room`) UI 렌더링 및 제어
      ===================================================================== */
   function _enterRoomScreen(pushState = true) {
-    _clearRoomBannerNotice(false);
     showScreen('room', pushState);
     $('room-code-display').textContent = currentRoomCode;
     _updateRoomUI();
@@ -9374,9 +9060,6 @@
     const activeCandidatePlayers = roomPlayers.filter(p => !p.isSpectator);
     const activeCandidateCount = activeCandidatePlayers.length;
 
-    if ($('room-capacity-text')) {
-      $('room-capacity-text').textContent = `${playerCount} / ${currentRoomMaxPlayers}`;
-    }
     if ($('player-count-badge')) {
       $('player-count-badge').textContent = `${playerCount} / ${currentRoomMaxPlayers}명`;
     }
@@ -9549,14 +9232,9 @@
     });
 
     const selGameObj = GAMES[selectedGameKey];
-    if ($('selected-game-name')) {
-      $('selected-game-name').textContent = selGameObj ? `${selGameObj.title} 선택됨` : '게임을 선택해 주세요';
-    }
 
-    // 🌟 현재 선택된 게임 프리뷰 요약 바 갱신 (임시 알림 표시 중이 아닐 때만 선택 게임 정보 유지)
-    if (!_roomBannerNoticeTimer) {
-      _renderSelectedGameBanner();
-    }
+    // 🌟 현재 선택된 게임 프리뷰 요약 바 갱신
+    _renderSelectedGameBanner();
 
     // 🌟 모바일 방 화면: 준비 상태 토글 시 패널 스크롤 밀림 방지하여 배너 항상 고정보장
     const centerPanelEl = document.querySelector('.room-center-panel');
@@ -9700,9 +9378,9 @@
           showToast(`${gDef.title}은(는) ${gDef.maxPlayers}인 게임이라 ${demoted}명이 관전으로 전환됐어요.`, 'info');
         }
         _prefetchGameAssets(selectedGameKey);
-        _clearRoomBannerNotice(false);
         _broadcastRoomState();
         _updateRoomUI();
+        if (typeof _syncOnlinePresence === 'function') _syncOnlinePresence();
         if (amIHost && currentRoomCode && window.FirebaseLobby && typeof window.FirebaseLobby.updateRoomGame === 'function') {
           window.FirebaseLobby.updateRoomGame(currentRoomCode, selectedGameKey);
         }
@@ -10014,12 +9692,6 @@
   }
 
   // 🌟 방 코드/초대 링크 복사 (방 화면 상단 방 코드 클릭 시 초대 링크 복사)
-  const btnCopyRoom = $('btn-copy-room-code');
-  if (btnCopyRoom) {
-    btnCopyRoom.addEventListener('click', () => {
-      _copyToClipboard(currentRoomCode, btnCopyRoom);
-    });
-  }
   const roomCodeDisplay = $('room-code-display');
   if (roomCodeDisplay) {
     roomCodeDisplay.addEventListener('click', () => {
@@ -10036,15 +9708,6 @@
   if (btnCopyCode2) {
     btnCopyCode2.addEventListener('click', () => {
       _copyToClipboard(currentRoomCode, btnCopyCode2);
-    });
-  }
-
-  // 🌟 대기실 친구 초대 버튼 리스너
-  const btnRoomInvite = $('btn-room-invite');
-  if (btnRoomInvite) {
-    btnRoomInvite.addEventListener('click', () => {
-      if (typeof Sound !== 'undefined' && Sound.playClick) Sound.playClick();
-      _openFriendsModal('list');
     });
   }
 
@@ -10161,8 +9824,6 @@
 
     const titleEl = $('current-game-title');
     if (titleEl) titleEl.textContent = gameObj.title;
-    const roomCodeEl = $('game-room-code');
-    if (roomCodeEl) roomCodeEl.textContent = currentRoomCode;
 
     // 인게임 사이드바 알림 영역 초기화
     if ($('gsp-alert-container')) $('gsp-alert-container').innerHTML = '';
@@ -10197,14 +9858,6 @@
         _updateCoinsUI();
       }
     };
-
-    // 상단 인게임 헤더 관전 모드 뱃지 표시
-    const gameRoomCodeEl = $('game-room-code');
-    if (gameRoomCodeEl) {
-      gameRoomCodeEl.innerHTML = amISpectator
-        ? `${currentRoomCode} <span class="spectator-mode-badge"><i class="fa-solid fa-eye"></i> 관전 중</span>`
-        : currentRoomCode;
-    }
 
     const startLoadedModule = (mod) => {
       if (myLaunchSeq !== _gameLaunchSeq) return;

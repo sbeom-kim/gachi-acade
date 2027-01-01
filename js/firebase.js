@@ -25,10 +25,29 @@ const firebaseConfig = {
 let _app, _db, _auth;
 let _authUid = null;
 let _authReadyPromise = null;
+let _isConnected = false;
+let _serverTimeOffsetMs = 0;
+
 let _myRoomCode = null;
-let _myRoomRef  = null;
+let _myRoomRef = null;
+let _myRoomPayload = null;
 let _roomHeartbeatInterval = null;
+
+let _myUserPresenceRef = null;
+let _myUserPresenceKey = null;
+let _myUserPresencePayload = null;
+let _presenceHeartbeatInterval = null;
+
 let _lobbyListenerRef = null;
+let _lobbyListenerUnsub = null;
+
+function _serverNow() {
+  return Date.now() + _serverTimeOffsetMs;
+}
+
+function _encodeFirebaseKey(str) {
+  return encodeURIComponent(String(str || '').trim()).replace(/\./g, '%2E');
+}
 
 function _ensureAnonAuth() {
   if (_authUid) return Promise.resolve(_authUid);
@@ -69,12 +88,102 @@ function _ensureAnonAuth() {
   return _authReadyPromise;
 }
 
+async function _syncRoomRegistration() {
+  if (!_db || !_myRoomRef || !_myRoomCode || !_myRoomPayload) return;
+  const hostUid = await _ensureAnonAuth();
+  if (!_myRoomRef || !_myRoomPayload) return;
+  _myRoomPayload.hostUid = hostUid || _myRoomPayload.hostUid || null;
+  const writeData = {
+    ..._myRoomPayload,
+    createdAt: typeof _myRoomPayload.createdAt === 'number' ? _myRoomPayload.createdAt : serverTimestamp(),
+    lastSeen: serverTimestamp()
+  };
+  await dbOnDisconnect(_myRoomRef).remove();
+  await set(_myRoomRef, writeData);
+  if (typeof _myRoomPayload.createdAt !== 'number') {
+    _myRoomPayload.createdAt = _serverNow();
+  }
+}
+
+async function _syncUserPresenceRegistration() {
+  if (!_db || !_myUserPresenceRef || !_myUserPresencePayload) return;
+  const ownerUid = await _ensureAnonAuth();
+  if (!_myUserPresenceRef || !_myUserPresencePayload) return;
+  _myUserPresencePayload.ownerUid = ownerUid || _myUserPresencePayload.ownerUid || null;
+  const writeData = {
+    ..._myUserPresencePayload,
+    lastSeen: serverTimestamp()
+  };
+  await dbOnDisconnect(_myUserPresenceRef).remove();
+  await set(_myUserPresenceRef, writeData);
+}
+
+function _startRoomHeartbeat() {
+  if (_roomHeartbeatInterval) clearInterval(_roomHeartbeatInterval);
+  _roomHeartbeatInterval = setInterval(async () => {
+    if (!_isConnected || !_db || !_myRoomRef || !_myRoomCode || !_myRoomPayload) return;
+    try {
+      const snap = await get(_myRoomRef);
+      if (!snap.exists()) {
+        await _syncRoomRegistration();
+      } else {
+        await update(_myRoomRef, { lastSeen: serverTimestamp() });
+      }
+    } catch (err) {
+      console.warn('[Firebase] 방 하트비트 갱신 실패:', err);
+    }
+  }, 15000);
+}
+
+function _startPresenceHeartbeat() {
+  if (_presenceHeartbeatInterval) clearInterval(_presenceHeartbeatInterval);
+  _presenceHeartbeatInterval = setInterval(async () => {
+    if (!_isConnected || !_db || !_myUserPresenceRef || !_myUserPresencePayload) return;
+    try {
+      const snap = await get(_myUserPresenceRef);
+      if (!snap.exists()) {
+        await _syncUserPresenceRegistration();
+      } else {
+        await update(_myUserPresenceRef, { lastSeen: serverTimestamp() });
+      }
+    } catch (err) {
+      console.warn('[Firebase] 접속자 하트비트 갱신 실패:', err);
+    }
+  }, 15000);
+}
+
 try {
   _app  = initializeApp(firebaseConfig);
   _auth = getAuth(_app);
   _db   = getDatabase(_app);
   _ensureAnonAuth();
-  console.log('[Firebase] 초기화 완료 (익명 인증 연동)');
+
+  // 서버 시간 오프셋 구독 (클라이언트 시계 오차 보정)
+  onValue(ref(_db, '.info/serverTimeOffset'), (snap) => {
+    const offset = snap.val();
+    if (typeof offset === 'number' && Number.isFinite(offset)) {
+      _serverTimeOffsetMs = offset;
+    }
+  });
+
+  // 연결 상태 구독: 네트워크 재연결 시 방/접속자 전체 정보 및 onDisconnect 훅 재등록
+  onValue(ref(_db, '.info/connected'), (snap) => {
+    const connected = snap.val() === true;
+    _isConnected = connected;
+    if (!connected) return;
+    if (_myRoomRef && _myRoomCode && _myRoomPayload) {
+      _syncRoomRegistration().catch((err) => {
+        console.warn('[Firebase] 재연결 방 복구 실패:', err);
+      });
+    }
+    if (_myUserPresenceRef && _myUserPresencePayload) {
+      _syncUserPresenceRegistration().catch((err) => {
+        console.warn('[Firebase] 재연결 접속자 복구 실패:', err);
+      });
+    }
+  });
+
+  console.log('[Firebase] 초기화 완료 (익명 인증·재연결 복구·서버 시각 연동)');
 } catch (e) {
   console.error('[Firebase] 초기화 실패:', e);
 }
@@ -82,6 +191,14 @@ try {
 const FirebaseLobby = {
   getAuthUid() {
     return _authUid || (_auth && _auth.currentUser ? _auth.currentUser.uid : null);
+  },
+
+  getServerNow() {
+    return _serverNow();
+  },
+
+  isConnected() {
+    return _isConnected;
   },
 
   /**
@@ -93,7 +210,7 @@ const FirebaseLobby = {
     _myRoomCode = roomCode;
     _myRoomRef  = ref(_db, `rooms/${roomCode}`);
 
-    const roomData = {
+    _myRoomPayload = {
       hostUid:         hostUid || null,
       hostPeerId:      peerId,
       hostName:        hostName,
@@ -108,23 +225,12 @@ const FirebaseLobby = {
       isPrivate:       !!isPrivate,
       hasPassword:     !!hasPassword,
       status:          'waiting',
-      createdAt:       Date.now(),
-      lastSeen:        Date.now()
+      createdAt:       null
     };
 
     try {
-      await set(_myRoomRef, roomData);
-      // 방장 브라우저가 꺼지거나 연결이 끊기면 자동으로 방 데이터 삭제
-      dbOnDisconnect(_myRoomRef).remove();
-
-      // 방장 생존 하트비트 (15초마다 방 lastSeen 최신화)
-      if (_roomHeartbeatInterval) clearInterval(_roomHeartbeatInterval);
-      _roomHeartbeatInterval = setInterval(() => {
-        if (_myRoomRef && _myRoomCode) {
-          update(_myRoomRef, { lastSeen: Date.now() }).catch(() => {});
-        }
-      }, 15000);
-
+      await _syncRoomRegistration();
+      _startRoomHeartbeat();
       console.log('[Firebase] 방 등록 완료:', roomCode);
     } catch (err) {
       console.error('[Firebase] 방 등록 실패:', err);
@@ -138,10 +244,19 @@ const FirebaseLobby = {
     if (!_db) return;
     const code = roomCode || _myRoomCode;
     if (!code || !game) return;
+    if (_myRoomPayload && code === _myRoomCode) {
+      _myRoomPayload.game = game;
+    }
     try {
-      const roomSnap = await get(ref(_db, `rooms/${code}`));
-      if (!roomSnap.exists()) return;
-      await update(ref(_db, `rooms/${code}`), { game: game, lastSeen: Date.now() });
+      const roomRef = ref(_db, `rooms/${code}`);
+      const roomSnap = await get(roomRef);
+      if (!roomSnap.exists()) {
+        if (code === _myRoomCode && _myRoomPayload) {
+          await _syncRoomRegistration();
+        }
+        return;
+      }
+      await update(roomRef, { game: game, lastSeen: serverTimestamp() });
     } catch (err) {
       console.error('[Firebase] 게임 종류 업데이트 실패:', err);
     }
@@ -154,10 +269,14 @@ const FirebaseLobby = {
     if (!_db) return;
     const code = roomCode || _myRoomCode;
     if (!code) return;
+    if (_myRoomPayload && code === _myRoomCode) {
+      _myRoomPayload.playerCount = count;
+    }
     try {
-      const roomSnap = await get(ref(_db, `rooms/${code}`));
-      if (!roomSnap.exists()) return; // 이미 삭제/종료된 방에 부분 업데이트로 인한 유령 방 재생성 방지
-      await update(ref(_db, `rooms/${code}`), { playerCount: count, lastSeen: Date.now() });
+      const roomRef = ref(_db, `rooms/${code}`);
+      const roomSnap = await get(roomRef);
+      if (!roomSnap.exists()) return;
+      await update(roomRef, { playerCount: count, lastSeen: serverTimestamp() });
     } catch (err) {
       console.error('[Firebase] 인원 수 업데이트 실패:', err);
     }
@@ -173,11 +292,16 @@ const FirebaseLobby = {
       clearInterval(_roomHeartbeatInterval);
       _roomHeartbeatInterval = null;
     }
+    const prevRef = _myRoomRef;
+    _myRoomCode = null;
+    _myRoomRef  = null;
+    _myRoomPayload = null;
     if (!code) return;
     try {
+      if (prevRef) {
+        try { await dbOnDisconnect(prevRef).cancel(); } catch (err) { console.warn('[Firebase] removeRoom cancel warn:', err); }
+      }
       await remove(ref(_db, `rooms/${code}`));
-      _myRoomCode = null;
-      _myRoomRef  = null;
       console.log('[Firebase] 방 삭제 완료:', code);
     } catch (err) {
       console.error('[Firebase] 방 삭제 실패:', err);
@@ -194,13 +318,15 @@ const FirebaseLobby = {
       clearInterval(_roomHeartbeatInterval);
       _roomHeartbeatInterval = null;
     }
+    const prevRef = _myRoomRef;
+    _myRoomCode = null;
+    _myRoomRef = null;
+    _myRoomPayload = null;
     if (!code) return;
     try {
-      if (_myRoomRef) {
-        await dbOnDisconnect(_myRoomRef).cancel();
+      if (prevRef) {
+        await dbOnDisconnect(prevRef).cancel();
       }
-      _myRoomCode = null;
-      _myRoomRef = null;
       console.log('[Firebase] 구 방장 onDisconnect 훅 해제 완료:', code);
     } catch (err) {
       console.warn('[Firebase] cancelRoomOnDisconnect warn:', err);
@@ -218,7 +344,8 @@ const FirebaseLobby = {
 
     try {
       const roomSnap = await get(_myRoomRef);
-      const basePayload = {
+      const existing = roomSnap.exists() ? (roomSnap.val() || {}) : {};
+      _myRoomPayload = {
         hostUid:         hostUid || null,
         hostName:        newHostData.name || '방장',
         hostPeerId:      newHostData.peerId || null,
@@ -227,36 +354,21 @@ const FirebaseLobby = {
         hostAvatarColor: newHostData.avatarColor || '#38a169',
         hostLevel:       typeof newHostData.level === 'number' ? newHostData.level : 1,
         hostProfileCard: newHostData.profileCard || 'default',
-        lastSeen:        Date.now()
+        game:            existing.game || newHostData.game || 'gomoku',
+        playerCount:     typeof existing.playerCount === 'number'
+          ? existing.playerCount
+          : (typeof newHostData.playerCount === 'number' ? newHostData.playerCount : 1),
+        maxPlayers:      typeof existing.maxPlayers === 'number'
+          ? existing.maxPlayers
+          : (typeof newHostData.maxPlayers === 'number' ? newHostData.maxPlayers : 5),
+        isPrivate:       typeof existing.isPrivate === 'boolean' ? existing.isPrivate : !!newHostData.isPrivate,
+        hasPassword:     typeof existing.hasPassword === 'boolean' ? existing.hasPassword : !!newHostData.hasPassword,
+        status:          existing.status || 'waiting',
+        createdAt:       typeof existing.createdAt === 'number' ? existing.createdAt : null
       };
 
-      if (roomSnap.exists()) {
-        await update(_myRoomRef, basePayload);
-      } else {
-        await set(_myRoomRef, {
-          ...basePayload,
-          game:        newHostData.game || 'gomoku',
-          playerCount: typeof newHostData.playerCount === 'number' ? newHostData.playerCount : 1,
-          maxPlayers:  typeof newHostData.maxPlayers === 'number' ? newHostData.maxPlayers : 5,
-          isPrivate:   !!newHostData.isPrivate,
-          hasPassword: !!newHostData.hasPassword,
-          status:      'waiting',
-          createdAt:   Date.now()
-        });
-      }
-
-      // 새 방장의 onDisconnect 삭제 훅 등록
-      try {
-        dbOnDisconnect(_myRoomRef).remove();
-      } catch (_) {}
-
-      // 새 방장의 15초 하트비트 가동
-      if (_roomHeartbeatInterval) clearInterval(_roomHeartbeatInterval);
-      _roomHeartbeatInterval = setInterval(() => {
-        if (_myRoomRef && _myRoomCode) {
-          update(_myRoomRef, { lastSeen: Date.now() }).catch(() => {});
-        }
-      }, 15000);
+      await _syncRoomRegistration();
+      _startRoomHeartbeat();
 
       console.log('[Firebase] 신규 방장 소유권 인수 완료:', roomCode, newHostData.name);
     } catch (err) {
@@ -271,13 +383,17 @@ const FirebaseLobby = {
     if (!_db) return;
     const code = roomCode || _myRoomCode;
     if (!code) return;
+    if (_myRoomPayload && code === _myRoomCode) {
+      _myRoomPayload.hostName = newHostName;
+      _myRoomPayload.hostPeerId = newHostPeerId;
+    }
     try {
       const roomSnap = await get(ref(_db, `rooms/${code}`));
       if (!roomSnap.exists()) return;
       await update(ref(_db, `rooms/${code}`), {
         hostName:   newHostName,
         hostPeerId: newHostPeerId,
-        lastSeen:   Date.now()
+        lastSeen:   serverTimestamp()
       });
       console.log('[Firebase] 방장 정보 업데이트 완료');
     } catch (err) {
@@ -293,18 +409,23 @@ const FirebaseLobby = {
     const code = String(roomCode || _myRoomCode || '').trim();
     if (!/^\d{4}$/.test(code) || !hostData || typeof hostData !== 'object') return;
     try {
-      const roomSnap = await get(ref(_db, `rooms/${code}`));
-      if (!roomSnap.exists()) return;
-      const safeUpdate = { lastSeen: Date.now() };
-      if (typeof hostData.hostName === 'string') safeUpdate.hostName = hostData.hostName.trim().slice(0, 12);
-      if (typeof hostData.hostNameColor === 'string' || hostData.hostNameColor === null) safeUpdate.hostNameColor = hostData.hostNameColor;
-      if (typeof hostData.hostAvatarIcon === 'string') safeUpdate.hostAvatarIcon = hostData.hostAvatarIcon.slice(0, 64);
-      if (typeof hostData.hostAvatarColor === 'string') safeUpdate.hostAvatarColor = hostData.hostAvatarColor.slice(0, 24);
+      const safeUpdate = { lastSeen: serverTimestamp() };
+      const cachePatch = {};
+      if (typeof hostData.hostName === 'string') { safeUpdate.hostName = hostData.hostName.trim().slice(0, 12); cachePatch.hostName = safeUpdate.hostName; }
+      if (typeof hostData.hostNameColor === 'string' || hostData.hostNameColor === null) { safeUpdate.hostNameColor = hostData.hostNameColor; cachePatch.hostNameColor = safeUpdate.hostNameColor; }
+      if (typeof hostData.hostAvatarIcon === 'string') { safeUpdate.hostAvatarIcon = hostData.hostAvatarIcon.slice(0, 64); cachePatch.hostAvatarIcon = safeUpdate.hostAvatarIcon; }
+      if (typeof hostData.hostAvatarColor === 'string') { safeUpdate.hostAvatarColor = hostData.hostAvatarColor.slice(0, 24); cachePatch.hostAvatarColor = safeUpdate.hostAvatarColor; }
       if (typeof hostData.hostLevel === 'number' && Number.isFinite(hostData.hostLevel)) {
         safeUpdate.hostLevel = Math.max(1, Math.min(9999, Math.floor(hostData.hostLevel)));
+        cachePatch.hostLevel = safeUpdate.hostLevel;
       }
-      if (typeof hostData.hostProfileCard === 'string') safeUpdate.hostProfileCard = hostData.hostProfileCard.slice(0, 48);
-      if (typeof hostData.hostPeerId === 'string') safeUpdate.hostPeerId = hostData.hostPeerId.slice(0, 64);
+      if (typeof hostData.hostProfileCard === 'string') { safeUpdate.hostProfileCard = hostData.hostProfileCard.slice(0, 48); cachePatch.hostProfileCard = safeUpdate.hostProfileCard; }
+      if (typeof hostData.hostPeerId === 'string') { safeUpdate.hostPeerId = hostData.hostPeerId.slice(0, 64); cachePatch.hostPeerId = safeUpdate.hostPeerId; }
+      if (_myRoomPayload && code === _myRoomCode) {
+        Object.assign(_myRoomPayload, cachePatch);
+      }
+      const roomSnap = await get(ref(_db, `rooms/${code}`));
+      if (!roomSnap.exists()) return;
       await update(ref(_db, `rooms/${code}`), safeUpdate);
       console.log('[Firebase] 방장 프로필 업데이트 완료');
     } catch (err) {
@@ -319,37 +440,40 @@ const FirebaseLobby = {
     if (!_db) return;
     const code = roomCode || _myRoomCode;
     if (!code) return;
+    if (_myRoomPayload && code === _myRoomCode) {
+      _myRoomPayload.status = status;
+    }
     try {
       const roomSnap = await get(ref(_db, `rooms/${code}`));
       if (!roomSnap.exists()) return;
-      await update(ref(_db, `rooms/${code}`), { status, lastSeen: Date.now() });
+      await update(ref(_db, `rooms/${code}`), { status, lastSeen: serverTimestamp() });
     } catch (err) {
       console.error('[Firebase] status 업데이트 실패:', err);
     }
   },
 
   /**
-   * 로비 실시간 수신 시작 (onValue)
+   * 로비 실시간 수신 시작 (onValue) — 해제 함수 반환
    */
   onLobbyUpdate(callback) {
-    if (!_db) return;
+    if (!_db || typeof callback !== 'function') return () => {};
     _lobbyListenerRef = ref(_db, 'rooms');
-    onValue(_lobbyListenerRef, (snapshot) => {
+    const unsub = onValue(_lobbyListenerRef, (snapshot) => {
       const val = snapshot.val();
       if (!val || typeof val !== 'object') {
         callback(null);
         return;
       }
-      const now = Date.now();
+      const now = _serverNow();
       const validRooms = {};
       Object.keys(val).forEach(code => {
         const r = val[code];
         if (!r || typeof r !== 'object') return;
-        // 1. 호스트 정보(Peer ID 또는 호스트 이름)가 누락된 방은 목록에서만 제외 (타 클라이언트 방 임의 삭제 금지)
+        // 1. 호스트 정보(Peer ID 또는 호스트 이름)가 누락된 빈/유령 방 제외
         if (!r.hostPeerId && !r.hostName) {
           return;
         }
-        // 2. 하트비트가 끊겼거나 오래된 방은 로컬 표시에서만 필터링 (클라이언트 시계 오차로 활성 방 삭제 방지)
+        // 2. 서버 시각 기준으로 하트비트 만료 여부 판단 (클라이언트 시계 오차 무관)
         if (r.lastSeen && (now - r.lastSeen > 45000)) {
           return;
         }
@@ -363,19 +487,33 @@ const FirebaseLobby = {
       console.error('[Firebase] 로비 수신 오류:', err);
       callback(null);
     });
+    _lobbyListenerUnsub = unsub;
+    return () => {
+      try { unsub(); } catch (err) { console.warn('[Firebase] onLobbyUpdate unsub warn:', err); }
+      if (_lobbyListenerUnsub === unsub) {
+        _lobbyListenerUnsub = null;
+        _lobbyListenerRef = null;
+      }
+    };
   },
 
   /**
    * 로비 수신 해제
    */
   offLobbyUpdate() {
+    if (typeof _lobbyListenerUnsub === 'function') {
+      try { _lobbyListenerUnsub(); } catch (err) { console.warn('[Firebase] offLobbyUpdate warn:', err); }
+      _lobbyListenerUnsub = null;
+      _lobbyListenerRef = null;
+      return;
+    }
     if (!_db || !_lobbyListenerRef) return;
     off(_lobbyListenerRef);
     _lobbyListenerRef = null;
   },
 
   /**
-   * 🌟 실시간 사이트 접속자 등록 (방 목록과 100% 동일한 onDisconnect 자동 삭제)
+   * 🌟 실시간 사이트 접속자 등록 (재연결 시 전체 정보·onDisconnect 자동 복구)
    */
   async registerOnlineUser(userPayload) {
     if (!_db) return;
@@ -394,46 +532,38 @@ const FirebaseLobby = {
 
     _myUserPresenceKey = sessionKey;
     _myUserPresenceRef = ref(_db, `online_users/${sessionKey}`);
-
-    const payload = {
+    _myUserPresencePayload = {
       ...userPayload,
       ownerUid: ownerUid || null,
-      presenceKey: sessionKey,
-      lastSeen: Date.now()
+      presenceKey: sessionKey
     };
 
     try {
-      await set(_myUserPresenceRef, payload);
-      // 브라우저 닫힘 / 강제 종료 시 Firebase 서버에서 즉시 자동 삭제
-      dbOnDisconnect(_myUserPresenceRef).remove();
-
-      // 15초 주기 하트비트로 생존 신호 최신화
-      if (!_presenceHeartbeatInterval) {
-        _presenceHeartbeatInterval = setInterval(() => {
-          if (_myUserPresenceRef) {
-            update(_myUserPresenceRef, { lastSeen: Date.now() }).catch(() => {});
-          }
-        }, 15000);
-      }
+      await _syncUserPresenceRegistration();
+      _startPresenceHeartbeat();
     } catch (err) {
       console.warn('[Firebase] 접속자 등록 실패:', err);
     }
   },
 
   /**
-   * 실시간 사이트 접속자 정보 업데이트 (닉네임/아바타/레벨 변경 시)
+   * 실시간 사이트 접속자 정보 업데이트 (닉네임/아바타/레벨/활동 상태 변경 시)
    */
   async updateOnlineUser(newPayload) {
     if (!_db || !_myUserPresenceRef) return;
     try {
       const ownerUid = await _ensureAnonAuth();
-      const payload = {
+      _myUserPresencePayload = {
+        ...(_myUserPresencePayload || {}),
         ...newPayload,
         ownerUid: ownerUid || null,
-        presenceKey: _myUserPresenceKey,
-        lastSeen: Date.now()
+        presenceKey: _myUserPresenceKey
       };
-      await set(_myUserPresenceRef, payload);
+      if (!_isConnected) return;
+      await set(_myUserPresenceRef, {
+        ..._myUserPresencePayload,
+        lastSeen: serverTimestamp()
+      });
     } catch (err) {
       console.warn('[Firebase] 접속자 정보 갱신 실패:', err);
     }
@@ -444,36 +574,48 @@ const FirebaseLobby = {
    */
   async removeOnlineUser() {
     if (!_db) return;
-    try {
-      if (_myUserPresenceRef) {
-        await remove(_myUserPresenceRef);
-      }
-    } catch (_) {}
+    if (_presenceHeartbeatInterval) {
+      clearInterval(_presenceHeartbeatInterval);
+      _presenceHeartbeatInterval = null;
+    }
+    const prevRef = _myUserPresenceRef;
     _myUserPresenceRef = null;
     _myUserPresenceKey = null;
+    _myUserPresencePayload = null;
+    try {
+      if (prevRef) {
+        try { await dbOnDisconnect(prevRef).cancel(); } catch (err) { console.warn('[Firebase] removeOnlineUser cancel warn:', err); }
+        await remove(prevRef);
+      }
+    } catch (err) {
+      console.warn('[Firebase] removeOnlineUser warn:', err);
+    }
     try {
       sessionStorage.removeItem('gachi_presence_key');
-    } catch (_) {}
+    } catch (err) {
+      console.warn('[Firebase] sessionStorage remove warn:', err);
+    }
   },
 
   /**
-   * 실시간 사이트 접속자 목록 수신 (방 목록과 동일한 onValue 실시간 푸시)
+   * 실시간 사이트 접속자 목록 수신 (onValue) — 해제 함수 반환
    */
   onOnlineUsersUpdate(callback) {
-    if (!_db) return;
-    _onlineUsersListenerRef = ref(_db, 'online_users');
-    onValue(_onlineUsersListenerRef, (snapshot) => {
+    if (!_db || typeof callback !== 'function') return () => {};
+    const usersRef = ref(_db, 'online_users');
+    const unsub = onValue(usersRef, (snapshot) => {
       const val = snapshot.val();
       const users = [];
       if (val && typeof val === 'object') {
-        const now = Date.now();
+        const now = _serverNow();
         Object.keys(val).forEach(key => {
           const u = val[key];
-          if (u && typeof u === 'object') {
-            // 35초 주기(하트비트 15초 대비 2회 이상) 무응답 유령 세션 즉각 필터링
-            if (!u.lastSeen || (now - u.lastSeen < 35000)) {
-              users.push({ ...u, presenceKey: u.presenceKey || key });
-            }
+          if (!u || typeof u !== 'object') return;
+          // 이름 없는 빈 유령 접속자(lastSeen만 있는 노드 등) 제외
+          if (!u.name) return;
+          // 서버 시각 기준으로 35초 이상 무응답 세션 제외
+          if (!u.lastSeen || (now - u.lastSeen < 35000)) {
+            users.push({ ...u, presenceKey: u.presenceKey || key });
           }
         });
       }
@@ -482,6 +624,9 @@ const FirebaseLobby = {
       console.warn('[Firebase] 접속자 목록 수신 오류:', err);
       callback(null);
     });
+    return () => {
+      try { unsub(); } catch (err) { console.warn('[Firebase] onOnlineUsersUpdate unsub warn:', err); }
+    };
   },
 
   /**
@@ -490,20 +635,19 @@ const FirebaseLobby = {
   async refreshOnlineUsers() {
     if (!_db) return null;
     try {
-      if (_myUserPresenceRef) {
-        await update(_myUserPresenceRef, { lastSeen: Date.now() });
+      if (_isConnected && _myUserPresenceRef && _myUserPresencePayload) {
+        await _syncUserPresenceRegistration();
       }
       const snapshot = await get(ref(_db, 'online_users'));
       const val = snapshot.val();
       const users = [];
       if (val && typeof val === 'object') {
-        const now = Date.now();
+        const now = _serverNow();
         Object.keys(val).forEach(key => {
           const u = val[key];
-          if (u && typeof u === 'object') {
-            if (!u.lastSeen || (now - u.lastSeen < 35000)) {
-              users.push({ ...u, presenceKey: u.presenceKey || key });
-            }
+          if (!u || typeof u !== 'object' || !u.name) return;
+          if (!u.lastSeen || (now - u.lastSeen < 35000)) {
+            users.push({ ...u, presenceKey: u.presenceKey || key });
           }
         });
       }
@@ -522,7 +666,8 @@ const FirebaseLobby = {
     const roomCode = String(inviteData.roomCode || '').trim();
     if (!/^\d{4}$/.test(roomCode)) return false;
     try {
-      const cleanKey = encodeURIComponent(String(targetNickname).trim().slice(0, 12)).replace(/\./g, '%2E');
+      await _ensureAnonAuth();
+      const cleanKey = _encodeFirebaseKey(String(targetNickname).trim().slice(0, 12));
       const targetRef = ref(_db, `room_invites/${cleanKey}`);
       const safeInvite = {
         roomCode,
@@ -534,11 +679,11 @@ const FirebaseLobby = {
           ? Math.max(1, Math.min(9999, Math.floor(inviteData.fromLevel)))
           : 1,
         fromProfileCard: typeof inviteData.fromProfileCard === 'string' ? inviteData.fromProfileCard.slice(0, 48) : 'default',
-        timestamp: Date.now()
+        timestamp: serverTimestamp()
       };
       await set(targetRef, safeInvite);
       setTimeout(() => {
-        try { remove(targetRef).catch(() => {}); } catch (_) {}
+        remove(targetRef).catch((err) => { console.warn('[Firebase] 초대 자동정리 warn:', err); });
       }, 45000);
       return true;
     } catch (err) {
@@ -548,17 +693,17 @@ const FirebaseLobby = {
   },
 
   /**
-   * 내 닉네임으로 오는 방 초대 수신 리스너
+   * 내 닉네임으로 오는 방 초대 수신 리스너 — 해제 함수 반환
    */
   onRoomInvite(myNickname, callback) {
-    if (!_db || !myNickname) return null;
+    if (!_db || !myNickname || typeof callback !== 'function') return () => {};
     try {
-      const cleanKey = encodeURIComponent(String(myNickname).trim()).replace(/\./g, '%2E');
+      const cleanKey = _encodeFirebaseKey(myNickname);
       const myInviteRef = ref(_db, `room_invites/${cleanKey}`);
-      onValue(myInviteRef, (snapshot) => {
+      const unsub = onValue(myInviteRef, (snapshot) => {
         const val = snapshot.val();
         if (val && typeof val === 'object' && val.roomCode) {
-          const age = Date.now() - (val.timestamp || 0);
+          const age = _serverNow() - (val.timestamp || 0);
           if (age < 45000) {
             callback(val);
             return;
@@ -566,10 +711,12 @@ const FirebaseLobby = {
         }
         callback(null);
       });
-      return myInviteRef;
+      return () => {
+        try { unsub(); } catch (err) { console.warn('[Firebase] onRoomInvite unsub warn:', err); }
+      };
     } catch (err) {
       console.warn('[Firebase] 방 초대 리스너 등록 실패:', err);
-      return null;
+      return () => {};
     }
   },
 
@@ -579,9 +726,11 @@ const FirebaseLobby = {
   async removeRoomInvite(myNickname) {
     if (!_db || !myNickname) return;
     try {
-      const cleanKey = encodeURIComponent(String(myNickname).trim()).replace(/\./g, '%2E');
+      const cleanKey = _encodeFirebaseKey(myNickname);
       await remove(ref(_db, `room_invites/${cleanKey}`));
-    } catch (_) {}
+    } catch (err) {
+      console.warn('[Firebase] removeRoomInvite warn:', err);
+    }
   },
 
   /**
@@ -590,13 +739,15 @@ const FirebaseLobby = {
   async sendFriendRequest(targetKey, targetName, requestData) {
     if (!_db || !targetKey || !requestData) return false;
     try {
-      const cleanTargetKey = encodeURIComponent(String(targetKey).trim()).replace(/\./g, '%2E');
-      const cleanFromKey = encodeURIComponent(String(requestData.fromKey).trim()).replace(/\./g, '%2E');
-      await set(ref(_db, `friend_requests/${cleanTargetKey}/${cleanFromKey}`), requestData);
+      await _ensureAnonAuth();
+      const payload = { ...requestData, timestamp: serverTimestamp() };
+      const cleanTargetKey = _encodeFirebaseKey(targetKey);
+      const cleanFromKey = _encodeFirebaseKey(requestData.fromKey);
+      await set(ref(_db, `friend_requests/${cleanTargetKey}/${cleanFromKey}`), payload);
 
       if (targetName) {
-        const cleanName = encodeURIComponent(String(targetName).trim()).replace(/\./g, '%2E');
-        await set(ref(_db, `friend_requests_by_name/${cleanName}/${cleanFromKey}`), requestData);
+        const cleanName = _encodeFirebaseKey(targetName);
+        await set(ref(_db, `friend_requests_by_name/${cleanName}/${cleanFromKey}`), payload);
       }
       return true;
     } catch (err) {
@@ -605,8 +756,12 @@ const FirebaseLobby = {
     }
   },
 
+  /**
+   * 친구 신청 수신 리스너 — 해제 함수 반환
+   */
   onFriendRequests(myKey, myNickname, callback) {
-    if (!_db || (!myKey && !myNickname)) return null;
+    if (!_db || (!myKey && !myNickname) || typeof callback !== 'function') return () => {};
+    const unsubs = [];
     try {
       const keyRequests = {};
       const nameRequests = {};
@@ -619,54 +774,65 @@ const FirebaseLobby = {
       };
 
       if (myKey) {
-        const cleanKey = encodeURIComponent(String(myKey).trim()).replace(/\./g, '%2E');
-        onValue(ref(_db, `friend_requests/${cleanKey}`), (snapshot) => {
+        const cleanKey = _encodeFirebaseKey(myKey);
+        const unsubKey = onValue(ref(_db, `friend_requests/${cleanKey}`), (snapshot) => {
           const val = snapshot.val() || {};
           Object.keys(keyRequests).forEach(k => delete keyRequests[k]);
           Object.assign(keyRequests, val);
           notifyMerged();
         });
+        unsubs.push(unsubKey);
       }
 
       if (myNickname) {
-        const cleanName = encodeURIComponent(String(myNickname).trim()).replace(/\./g, '%2E');
-        onValue(ref(_db, `friend_requests_by_name/${cleanName}`), (snapshot) => {
+        const cleanName = _encodeFirebaseKey(myNickname);
+        const unsubName = onValue(ref(_db, `friend_requests_by_name/${cleanName}`), (snapshot) => {
           const val = snapshot.val() || {};
           Object.keys(nameRequests).forEach(k => delete nameRequests[k]);
           Object.assign(nameRequests, val);
           notifyMerged();
         });
+        unsubs.push(unsubName);
       }
     } catch (err) {
       console.warn('[Firebase] 친구 신청 리스너 등록 실패:', err);
     }
+    return () => {
+      unsubs.forEach(fn => {
+        try { fn(); } catch (err) { console.warn('[Firebase] onFriendRequests unsub warn:', err); }
+      });
+    };
   },
 
   async removeFriendRequest(myKey, myNickname, fromKey) {
     if (!_db || !fromKey) return;
     try {
-      const cleanFromKey = encodeURIComponent(String(fromKey).trim()).replace(/\./g, '%2E');
+      const cleanFromKey = _encodeFirebaseKey(fromKey);
       if (myKey) {
-        const cleanKey = encodeURIComponent(String(myKey).trim()).replace(/\./g, '%2E');
+        const cleanKey = _encodeFirebaseKey(myKey);
         await remove(ref(_db, `friend_requests/${cleanKey}/${cleanFromKey}`));
       }
       if (myNickname) {
-        const cleanName = encodeURIComponent(String(myNickname).trim()).replace(/\./g, '%2E');
+        const cleanName = _encodeFirebaseKey(myNickname);
         await remove(ref(_db, `friend_requests_by_name/${cleanName}/${cleanFromKey}`));
       }
-    } catch (_) {}
+    } catch (err) {
+      console.warn('[Firebase] removeFriendRequest warn:', err);
+    }
   },
 
   async sendFriendAccept(targetKey, targetName, acceptData) {
     if (!_db || !targetKey || !acceptData) return false;
     try {
-      const cleanTargetKey = encodeURIComponent(String(targetKey).trim()).replace(/\./g, '%2E');
-      const cleanFromKey = encodeURIComponent(String(acceptData.fromKey).trim()).replace(/\./g, '%2E');
-      await set(ref(_db, `friend_accepts/${cleanTargetKey}/${cleanFromKey}`), acceptData);
+      await _ensureAnonAuth();
+      const payload = { ...acceptData, timestamp: serverTimestamp() };
+      const cleanTargetKey = _encodeFirebaseKey(targetKey);
+      const cleanFromKey = _encodeFirebaseKey(acceptData.fromKey);
+      await set(ref(_db, `friend_accepts/${cleanTargetKey}/${cleanFromKey}`), payload);
 
       if (targetName) {
-        const cleanName = encodeURIComponent(String(targetName).trim()).replace(/\./g, '%2E');
-        await set(ref(_db, `friend_accepts_by_name/${cleanName}/${cleanFromKey}`), acceptData);
+        const cleanName = _encodeFirebaseKey(targetName);
+        await set(ref(_db, `friend_accepts_by_name/${cleanName}/${cleanFromKey}`), payload);
       }
       return true;
     } catch (err) {
@@ -675,12 +841,16 @@ const FirebaseLobby = {
     }
   },
 
+  /**
+   * 친구 수락 수신 리스너 — 해제 함수 반환
+   */
   onFriendAccepts(myKey, myNickname, callback) {
-    if (!_db || (!myKey && !myNickname)) return null;
+    if (!_db || (!myKey && !myNickname) || typeof callback !== 'function') return () => {};
+    const unsubs = [];
     try {
       if (myKey) {
-        const cleanKey = encodeURIComponent(String(myKey).trim()).replace(/\./g, '%2E');
-        onValue(ref(_db, `friend_accepts/${cleanKey}`), (snapshot) => {
+        const cleanKey = _encodeFirebaseKey(myKey);
+        const unsubKey = onValue(ref(_db, `friend_accepts/${cleanKey}`), (snapshot) => {
           const val = snapshot.val();
           if (val && typeof val === 'object') {
             Object.values(val).forEach(acc => {
@@ -688,10 +858,11 @@ const FirebaseLobby = {
             });
           }
         });
+        unsubs.push(unsubKey);
       }
       if (myNickname) {
-        const cleanName = encodeURIComponent(String(myNickname).trim()).replace(/\./g, '%2E');
-        onValue(ref(_db, `friend_accepts_by_name/${cleanName}`), (snapshot) => {
+        const cleanName = _encodeFirebaseKey(myNickname);
+        const unsubName = onValue(ref(_db, `friend_accepts_by_name/${cleanName}`), (snapshot) => {
           const val = snapshot.val();
           if (val && typeof val === 'object') {
             Object.values(val).forEach(acc => {
@@ -699,53 +870,65 @@ const FirebaseLobby = {
             });
           }
         });
+        unsubs.push(unsubName);
       }
     } catch (err) {
       console.warn('[Firebase] 친구 수락 리스너 등록 실패:', err);
     }
+    return () => {
+      unsubs.forEach(fn => {
+        try { fn(); } catch (err) { console.warn('[Firebase] onFriendAccepts unsub warn:', err); }
+      });
+    };
   },
 
   async removeFriendAccept(myKey, myNickname, fromKey) {
     if (!_db || !fromKey) return;
     try {
-      const cleanFromKey = encodeURIComponent(String(fromKey).trim()).replace(/\./g, '%2E');
+      const cleanFromKey = _encodeFirebaseKey(fromKey);
       if (myKey) {
-        const cleanKey = encodeURIComponent(String(myKey).trim()).replace(/\./g, '%2E');
+        const cleanKey = _encodeFirebaseKey(myKey);
         await remove(ref(_db, `friend_accepts/${cleanKey}/${cleanFromKey}`));
       }
       if (myNickname) {
-        const cleanName = encodeURIComponent(String(myNickname).trim()).replace(/\./g, '%2E');
+        const cleanName = _encodeFirebaseKey(myNickname);
         await remove(ref(_db, `friend_accepts_by_name/${cleanName}/${cleanFromKey}`));
       }
-    } catch (_) {}
+    } catch (err) {
+      console.warn('[Firebase] removeFriendAccept warn:', err);
+    }
   },
 
   async cancelFriendRequest(targetKey, targetName, myKey) {
     if (!_db || !myKey) return;
     try {
-      const cleanMyKey = encodeURIComponent(String(myKey).trim()).replace(/\./g, '%2E');
+      const cleanMyKey = _encodeFirebaseKey(myKey);
       if (targetKey) {
-        const cleanTargetKey = encodeURIComponent(String(targetKey).trim()).replace(/\./g, '%2E');
+        const cleanTargetKey = _encodeFirebaseKey(targetKey);
         await remove(ref(_db, `friend_requests/${cleanTargetKey}/${cleanMyKey}`));
       }
       if (targetName) {
-        const cleanName = encodeURIComponent(String(targetName).trim()).replace(/\./g, '%2E');
+        const cleanName = _encodeFirebaseKey(targetName);
         await remove(ref(_db, `friend_requests_by_name/${cleanName}/${cleanMyKey}`));
       }
-    } catch (_) {}
+    } catch (err) {
+      console.warn('[Firebase] cancelFriendRequest warn:', err);
+    }
   },
 
   async sendFriendRemoval(targetKey, targetName, removalData) {
     if (!_db || (!targetKey && !targetName) || !removalData) return false;
     try {
-      const cleanFromKey = encodeURIComponent(String(removalData.fromKey).trim()).replace(/\./g, '%2E');
+      await _ensureAnonAuth();
+      const payload = { ...removalData, timestamp: serverTimestamp() };
+      const cleanFromKey = _encodeFirebaseKey(removalData.fromKey);
       if (targetKey) {
-        const cleanTargetKey = encodeURIComponent(String(targetKey).trim()).replace(/\./g, '%2E');
-        await set(ref(_db, `friend_removals/${cleanTargetKey}/${cleanFromKey}`), removalData);
+        const cleanTargetKey = _encodeFirebaseKey(targetKey);
+        await set(ref(_db, `friend_removals/${cleanTargetKey}/${cleanFromKey}`), payload);
       }
       if (targetName) {
-        const cleanName = encodeURIComponent(String(targetName).trim()).replace(/\./g, '%2E');
-        await set(ref(_db, `friend_removals_by_name/${cleanName}/${cleanFromKey}`), removalData);
+        const cleanName = _encodeFirebaseKey(targetName);
+        await set(ref(_db, `friend_removals_by_name/${cleanName}/${cleanFromKey}`), payload);
       }
       return true;
     } catch (err) {
@@ -754,12 +937,16 @@ const FirebaseLobby = {
     }
   },
 
+  /**
+   * 친구 삭제 수신 리스너 — 해제 함수 반환
+   */
   onFriendRemovals(myKey, myNickname, callback) {
-    if (!_db || (!myKey && !myNickname)) return null;
+    if (!_db || (!myKey && !myNickname) || typeof callback !== 'function') return () => {};
+    const unsubs = [];
     try {
       if (myKey) {
-        const cleanKey = encodeURIComponent(String(myKey).trim()).replace(/\./g, '%2E');
-        onValue(ref(_db, `friend_removals/${cleanKey}`), (snapshot) => {
+        const cleanKey = _encodeFirebaseKey(myKey);
+        const unsubKey = onValue(ref(_db, `friend_removals/${cleanKey}`), (snapshot) => {
           const val = snapshot.val();
           if (val && typeof val === 'object') {
             Object.values(val).forEach(rem => {
@@ -767,10 +954,11 @@ const FirebaseLobby = {
             });
           }
         });
+        unsubs.push(unsubKey);
       }
       if (myNickname) {
-        const cleanName = encodeURIComponent(String(myNickname).trim()).replace(/\./g, '%2E');
-        onValue(ref(_db, `friend_removals_by_name/${cleanName}`), (snapshot) => {
+        const cleanName = _encodeFirebaseKey(myNickname);
+        const unsubName = onValue(ref(_db, `friend_removals_by_name/${cleanName}`), (snapshot) => {
           const val = snapshot.val();
           if (val && typeof val === 'object') {
             Object.values(val).forEach(rem => {
@@ -778,34 +966,46 @@ const FirebaseLobby = {
             });
           }
         });
+        unsubs.push(unsubName);
       }
     } catch (err) {
       console.warn('[Firebase] 친구 삭제 리스너 등록 실패:', err);
     }
+    return () => {
+      unsubs.forEach(fn => {
+        try { fn(); } catch (err) { console.warn('[Firebase] onFriendRemovals unsub warn:', err); }
+      });
+    };
   },
 
   async removeFriendRemoval(myKey, myNickname, fromKey) {
     if (!_db || !fromKey) return;
     try {
-      const cleanFromKey = encodeURIComponent(String(fromKey).trim()).replace(/\./g, '%2E');
+      const cleanFromKey = _encodeFirebaseKey(fromKey);
       if (myKey) {
-        const cleanKey = encodeURIComponent(String(myKey).trim()).replace(/\./g, '%2E');
+        const cleanKey = _encodeFirebaseKey(myKey);
         await remove(ref(_db, `friend_removals/${cleanKey}/${cleanFromKey}`));
       }
       if (myNickname) {
-        const cleanName = encodeURIComponent(String(myNickname).trim()).replace(/\./g, '%2E');
+        const cleanName = _encodeFirebaseKey(myNickname);
         await remove(ref(_db, `friend_removals_by_name/${cleanName}/${cleanFromKey}`));
       }
-    } catch (_) {}
+    } catch (err) {
+      console.warn('[Firebase] removeFriendRemoval warn:', err);
+    }
   },
 
   /**
-   * 버그 문의 및 피드백 접수 — Firebase /bug_reports/{id} 실시간 저장 + 타임아웃 방어 & 로컬 백업
+   * 버그 문의 및 피드백 접수 — Firebase /bug_reports/{id} 실시간 저장
+   * 실패 시 성공으로 위장하지 않고 { success: false, error } 를 반환합니다.
    */
   async submitBugReport(reportData) {
     const safeMobile = typeof navigator !== 'undefined' && /Mobi|Android|iPhone|iPad/i.test(navigator.userAgent || '')
       ? 'mobile'
       : 'desktop';
+    const currentVer = (typeof document !== 'undefined' && document.querySelector('.version-pill'))
+      ? document.querySelector('.version-pill').textContent.trim().replace(/^v/i, '')
+      : '5.9.0';
     const payload = {
       userNickname: String((reportData && reportData.userNickname) || '익명').slice(0, 12),
       type: (reportData && reportData.type === 'suggest') ? 'suggest' : 'bug',
@@ -813,47 +1013,37 @@ const FirebaseLobby = {
       title: String((reportData && reportData.title) || '').slice(0, 80),
       content: String((reportData && reportData.content) || '').slice(0, 500),
       deviceInfo: safeMobile,
-      createdAt: Date.now(),
-      version: '3.13.0',
+      createdAt: serverTimestamp(),
+      version: currentVer || '5.9.0',
       status: 'open'
     };
 
     if (!_db) {
-      this._saveBugReportLocal(payload);
-      return { success: true, localOnly: true };
+      return { success: false, error: '서버에 연결되지 않았어요. 잠시 후 다시 보내 주세요.' };
     }
 
     try {
+      await _ensureAnonAuth();
       const reportsRef = ref(_db, 'bug_reports');
       const newRef = push(reportsRef);
       payload.id = newRef.key;
 
-      // ⏱️ Firebase 네트워크 멈춤/무한 대기 방어: 4초 타임아웃
+      // ⏱️ Firebase 네트워크 멈춤/무한 대기 방어: 5초 타임아웃
       const savePromise = set(newRef, payload);
       const timeoutPromise = new Promise((_, reject) =>
-        setTimeout(() => reject(new Error('TIMEOUT')), 4000)
+        setTimeout(() => reject(new Error('TIMEOUT')), 5000)
       );
 
       await Promise.race([savePromise, timeoutPromise]);
       console.log('[Firebase] 버그 문의 등록 완료:', newRef.key);
-      this._saveBugReportLocal(payload);
       return { success: true, id: newRef.key };
     } catch (e) {
-      console.warn('[Firebase] submitBugReport 서버 응답 지연/오류 -> 로컬 안전 백업:', e);
-      this._saveBugReportLocal(payload);
-      // 사용자에게 실패 대신 로컬 백업 성공으로 처리하여 무한 대기 및 실망 방지
-      return { success: true, id: 'local_' + Date.now(), localOnly: true };
+      console.warn('[Firebase] submitBugReport 전송 실패:', e);
+      const errMsg = (e && e.message === 'TIMEOUT')
+        ? '서버 응답이 지연되고 있어요. 네트워크를 확인한 뒤 다시 보내 주세요.'
+        : '문의를 전송하지 못했어요. 네트워크를 확인한 뒤 다시 보내 주세요.';
+      return { success: false, error: errMsg };
     }
-  },
-
-  _saveBugReportLocal(data) {
-    try {
-      const raw = localStorage.getItem('arcade_saved_inquiries') || '[]';
-      const list = JSON.parse(raw);
-      list.push({ ...data, savedAt: Date.now() });
-      if (list.length > 50) list.shift();
-      localStorage.setItem('arcade_saved_inquiries', JSON.stringify(list));
-    } catch (_) {}
   },
 
   isReady() {
@@ -861,22 +1051,21 @@ const FirebaseLobby = {
   }
 };
 
-let _myUserPresenceRef = null;
-let _myUserPresenceKey = null;
-let _onlineUsersListenerRef = null;
-let _presenceHeartbeatInterval = null;
-
 if (typeof window !== 'undefined') {
   window.addEventListener('beforeunload', () => {
     if (_roomHeartbeatInterval) {
       clearInterval(_roomHeartbeatInterval);
       _roomHeartbeatInterval = null;
     }
+    if (_presenceHeartbeatInterval) {
+      clearInterval(_presenceHeartbeatInterval);
+      _presenceHeartbeatInterval = null;
+    }
     if (_db && _myRoomRef) {
-      remove(_myRoomRef).catch(() => {});
+      remove(_myRoomRef).catch((err) => { console.warn('[Firebase] beforeunload room remove warn:', err); });
     }
     if (_db && _myUserPresenceRef) {
-      remove(_myUserPresenceRef).catch(() => {});
+      remove(_myUserPresenceRef).catch((err) => { console.warn('[Firebase] beforeunload presence remove warn:', err); });
     }
   });
 }

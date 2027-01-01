@@ -740,191 +740,24 @@ const AppSupabase = (() => {
     }
   }
 
-  let _presenceChannel = null;
-  let _currentPresencePayload = null;
-  let _presenceHeartbeatTimer = null;
-  const _presenceListeners = [];
-
+  // 접속자 Presence는 Firebase RTDB(js/firebase.js) 단일 경로로 통합됨
   let _lobbyChatChannel = null;
   const _lobbyChatListeners = [];
 
-  function _extractPresenceUsers(channel) {
-    if (!channel) return [];
-    try {
-      const state = channel.presenceState();
-      const users = [];
-      const seen = new Set();
-      for (const key in state) {
-        const arr = state[key];
-        if (Array.isArray(arr)) {
-          arr.forEach(p => {
-            const uid = p.presenceKey || key;
-            if (!seen.has(uid)) {
-              seen.add(uid);
-              users.push(p);
-            }
-          });
-        }
-      }
-      return users;
-    } catch (_) {
-      return [];
-    }
+  function initPresence() {
+    return null;
   }
 
-  function _dispatchPresence(users) {
-    _presenceListeners.forEach(fn => {
-      try { fn(users); } catch (e) { console.error(e); }
-    });
-  }
-
-  /**
-   * 실시간 접속자 Presence 채널 초기화 및 내 정보 브로드캐스트
-   */
-  function initPresence(userPayload, onSync) {
-    const client = getClient();
-    if (!client) {
-      if (typeof onSync === 'function') onSync([userPayload]);
-      return null;
-    }
-
-    if (typeof onSync === 'function' && !_presenceListeners.includes(onSync)) {
-      _presenceListeners.push(onSync);
-    }
-
-    let sessionKey = null;
-    try {
-      sessionKey = sessionStorage.getItem('gachi_presence_key');
-      if (!sessionKey) {
-        sessionKey = 'usr_' + Math.random().toString(36).substring(2, 10);
-        sessionStorage.setItem('gachi_presence_key', sessionKey);
-      }
-    } catch (_) {
-      sessionKey = 'usr_' + Math.random().toString(36).substring(2, 10);
-    }
-
-    _currentPresencePayload = {
-      ...userPayload,
-      presenceKey: sessionKey,
-      updatedAt: Date.now()
-    };
-
-    if (_presenceChannel) {
-      try {
-        _presenceChannel.track(_currentPresencePayload);
-      } catch (_) {}
-      return _presenceChannel;
-    }
-
-    try {
-      const channel = client.channel('lobby-online-users', {
-        config: {
-          presence: { key: sessionKey }
-        }
-      });
-
-      const handleStateChange = () => {
-        const users = _extractPresenceUsers(channel);
-        _dispatchPresence(users);
-      };
-
-      channel
-        .on('presence', { event: 'sync' }, handleStateChange)
-        .on('presence', { event: 'join' }, handleStateChange)
-        .on('presence', { event: 'leave' }, handleStateChange)
-        .subscribe(async (status) => {
-          if (status === 'SUBSCRIBED') {
-            try {
-              await channel.track(_currentPresencePayload);
-            } catch (err) {
-              console.warn('[Supabase] Presence track failed:', err);
-            }
-          }
-        });
-
-      _presenceChannel = channel;
-
-      // 6초 주기 하트비트 트래킹으로 접속자 상태 최신 유지
-      if (!_presenceHeartbeatTimer) {
-        _presenceHeartbeatTimer = setInterval(() => {
-          if (_presenceChannel && _currentPresencePayload) {
-            try {
-              _presenceChannel.track({
-                ..._currentPresencePayload,
-                updatedAt: Date.now()
-              });
-            } catch (_) {}
-          }
-        }, 6000);
-      }
-
-      // 탭 포커스 / 화면 복귀 시 즉각 갱신
-      if (typeof window !== 'undefined' && !window._presenceEventBound) {
-        window._presenceEventBound = true;
-        window.addEventListener('focus', () => {
-          if (_presenceChannel && _currentPresencePayload) {
-            try {
-              _presenceChannel.track({
-                ..._currentPresencePayload,
-                updatedAt: Date.now()
-              });
-            } catch (_) {}
-          }
-        });
-        document.addEventListener('visibilitychange', () => {
-          if (document.visibilityState === 'visible' && _presenceChannel && _currentPresencePayload) {
-            try {
-              _presenceChannel.track({
-                ..._currentPresencePayload,
-                updatedAt: Date.now()
-              });
-            } catch (_) {}
-          }
-        });
-      }
-
-      return channel;
-    } catch (err) {
-      console.warn('[Supabase] Presence init error:', err);
-      if (typeof onSync === 'function') onSync([userPayload]);
-      return null;
-    }
-  }
-
-  /**
-   * 실시간 접속자 수동 즉시 새로고침
-   */
   async function refreshPresence() {
-    if (!_presenceChannel || !_currentPresencePayload) return;
-    try {
-      await _presenceChannel.track({
-        ..._currentPresencePayload,
-        updatedAt: Date.now()
-      });
-      const users = _extractPresenceUsers(_presenceChannel);
-      _dispatchPresence(users);
-    } catch (err) {
-      console.warn('[Supabase] Presence refresh error:', err);
-    }
+    return null;
   }
 
-  /**
-   * 실시간 접속자 내 상태 업데이트 (닉네임/아바타/레벨 변경 시)
-   */
-  async function updatePresence(newPayload) {
-    if (!_presenceChannel || !_currentPresencePayload) return;
-    _currentPresencePayload = { ..._currentPresencePayload, ...newPayload, updatedAt: Date.now() };
-    try {
-      await _presenceChannel.track(_currentPresencePayload);
-    } catch (err) {
-      console.warn('[Supabase] Presence update error:', err);
-    }
+  async function updatePresence() {
+    return null;
   }
 
-  function onPresenceSync(callback) {
-    if (typeof callback === 'function' && !_presenceListeners.includes(callback)) {
-      _presenceListeners.push(callback);
-    }
+  function onPresenceSync() {
+    return null;
   }
 
   /**
