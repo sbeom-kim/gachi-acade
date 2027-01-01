@@ -57,7 +57,7 @@ const GomokuGame = (() => {
     }
     return `
       <svg id="gomoku-svg" viewBox="0 0 ${VIEW_SIZE} ${VIEW_SIZE}" role="img" aria-label="오목판">
-        <rect width="${VIEW_SIZE}" height="${VIEW_SIZE}" fill="#d9a951"/>
+        <rect x="1" y="1" width="${VIEW_SIZE - 2}" height="${VIEW_SIZE - 2}" rx="18" ry="18" fill="#d9a951" stroke="rgba(47, 33, 8, 0.22)" stroke-width="2"/>
         <defs>
           <radialGradient id="gm-sb" cx=".36" cy=".3" r=".75">
             <stop offset="0" stop-color="#54585d"/>

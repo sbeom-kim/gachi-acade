@@ -1,0 +1,1353 @@
+/* =====================================================================
+   가치아케이드 Phase 6 — 로비 · 대기실 · 결과 · 프로필 카드 12곳 통일 스타일
+   기준: 디자인시안/lobby.html, room.html, result.html (무채색 먹색·종이 톤)
+   ===================================================================== */
+
+/* ── 테마 토큰 (라이트: #f4f3ef 종이 / 다크: #15171a) ── */
+#screen-home,
+#screen-room,
+#setup-modal,
+#overlay-result,
+#empty-seat-invite-modal,
+#overlay-invite-nickname {
+  --lb-bg: #f4f3ef;
+  --lb-surface: #fbfaf6;
+  --lb-fg: #16181b;
+  --lb-mute: #585b60;
+  --lb-soft: #e5e3dc;
+  --lb-line: #d5d3cb;
+  --lb-inv-bg: #16181b;
+  --lb-inv-fg: #ffffff;
+}
+html[data-theme="dark"] #screen-home,
+html[data-theme="dark"] #screen-room,
+html[data-theme="dark"] #setup-modal,
+html[data-theme="dark"] #overlay-result,
+html[data-theme="dark"] #empty-seat-invite-modal,
+html[data-theme="dark"] #overlay-invite-nickname {
+  --lb-bg: #15171a;
+  --lb-surface: #1d2025;
+  --lb-fg: #f4f4f2;
+  --lb-mute: #a8adb5;
+  --lb-soft: #262a31;
+  --lb-line: #323740;
+  --lb-inv-bg: #f4f4f2;
+  --lb-inv-fg: #15171a;
+}
+
+/* ── 로비 전체 쉘 (좌측 사이드바 폐기, 상단 메뉴 + 중앙 본문) ── */
+#screen-home {
+  display: none;
+  flex-direction: column;
+  width: 100%;
+  height: 100dvh;
+  background: var(--lb-bg);
+  color: var(--lb-fg);
+  font-family: "Pretendard Variable", Pretendard, "Noto Sans KR", sans-serif;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.015em;
+  overflow: hidden;
+  padding: 0;
+}
+#screen-home.active {
+  display: flex;
+}
+#screen-home .pc-sidebar,
+#screen-home .mob-bottom-nav,
+#screen-home .mob-lobby-cta {
+  display: none;
+}
+
+/* 상단 메뉴바 */
+#screen-home .hub-topbar {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: auto;
+  min-height: 60px;
+  padding: 0;
+  background: var(--lb-bg);
+  border-bottom: 1px solid var(--lb-line);
+  flex: none;
+  z-index: 20;
+}
+#screen-home .hub-topbar-inner {
+  width: min(1216px, calc(100% - 48px));
+  max-width: none;
+  height: 60px;
+  margin: 0 auto;
+  padding: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+#screen-home .hub-brand {
+  margin-right: auto;
+  height: 44px;
+  padding: 0 4px 0 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  background: none;
+  border: 0;
+  color: var(--lb-fg);
+  font-size: 20px;
+  font-weight: 800;
+  letter-spacing: -0.05em;
+  cursor: pointer;
+}
+#screen-home .hub-nav {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+#screen-home .hub-nav-btn,
+#screen-home .lb-top-btn {
+  position: relative;
+  height: 44px;
+  min-width: 44px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--lb-mute);
+  font-size: 15px;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+#screen-home .hub-nav-btn:hover,
+#screen-home .lb-top-btn:hover,
+#screen-home .hub-nav-btn.active,
+#screen-home .lb-top-btn.active {
+  color: var(--lb-fg);
+}
+#screen-home .hub-nav-btn.active {
+  font-weight: 700;
+  box-shadow: inset 0 -2px 0 var(--lb-fg);
+  border-radius: 0;
+}
+#screen-home .lb-count-badge {
+  min-width: 20px;
+  height: 20px;
+  padding: 0 6px;
+  border-radius: 4px;
+  background: var(--lb-inv-bg);
+  color: var(--lb-inv-fg);
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 20px;
+  text-align: center;
+}
+#screen-home .lb-count-badge.hidden {
+  display: none;
+}
+
+/* 로비 바디 & 뷰 */
+#screen-home .hub-body {
+  position: relative;
+  flex: 1 1 0%;
+  min-height: 0;
+  display: block;
+  overflow: hidden;
+  padding: 0;
+}
+#screen-home .hub-stage {
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  overflow: hidden;
+  padding: 0;
+}
+#screen-home .page-view {
+  width: 100%;
+  height: 100%;
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding: 0 0 48px;
+}
+#screen-home .hub-container {
+  width: min(1216px, calc(100% - 48px));
+  max-width: none;
+  margin: 0 auto;
+  padding: 0;
+}
+
+/* ── 로비 첫 화면: "몇 명이서 해요?" + 숫자 2~8 + 코드 입장 ── */
+.lb-ask {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+  gap: 20px 32px;
+  padding: 36px 0 32px;
+}
+.lb-ask h1 {
+  margin: 0;
+  font-size: 68px;
+  font-weight: 800;
+  line-height: 1.02;
+  letter-spacing: -0.06em;
+  color: var(--lb-fg);
+}
+.lb-code {
+  display: flex;
+  align-items: center;
+  gap: 0;
+}
+.lb-code input {
+  width: 176px;
+  height: 48px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 4px 0 0 4px;
+  background: var(--lb-soft);
+  color: var(--lb-fg);
+  font-size: 15px;
+  font-weight: 500;
+}
+.lb-code input::placeholder {
+  color: var(--lb-mute);
+  opacity: 1;
+}
+.lb-code button {
+  height: 48px;
+  min-width: 84px;
+  padding: 0 18px;
+  border: 0;
+  border-radius: 0 4px 4px 0;
+  background: var(--lb-inv-bg);
+  color: var(--lb-inv-fg);
+  font-size: 15px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.lb-nums {
+  grid-column: 1 / -1;
+  display: flex;
+  gap: 0;
+  border-top: 3px solid var(--lb-fg);
+}
+.lb-nums button {
+  flex: 1 1 0%;
+  height: 72px;
+  min-width: 44px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--lb-mute);
+  font-size: 34px;
+  font-weight: 700;
+  letter-spacing: -0.04em;
+  text-align: left;
+  cursor: pointer;
+}
+.lb-nums button:hover {
+  color: var(--lb-fg);
+}
+.lb-nums button[aria-pressed="true"] {
+  background: var(--lb-inv-bg);
+  color: var(--lb-inv-fg);
+}
+
+/* ── 로비 2열 본문 (좌 게임 타일 / 우 내 카드·접속자·열린 방) ── */
+.lb-two {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 292px;
+  gap: 44px;
+  align-items: start;
+}
+.lb-sec-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+.lb-sec-head h2,
+.lb-aside h2 {
+  margin: 0;
+  font-size: 19px;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  color: var(--lb-fg);
+}
+.lb-create-btn {
+  height: 44px;
+  padding: 0 14px;
+  border: 1px solid var(--lb-line);
+  border-radius: 4px;
+  background: var(--lb-surface);
+  color: var(--lb-fg);
+  font-size: 14px;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+}
+.lb-create-btn:hover {
+  background: var(--lb-inv-bg);
+  color: var(--lb-inv-fg);
+  border-color: var(--lb-inv-bg);
+}
+
+/* 게임 타일 그리드 */
+#screen-home .lb-tiles {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 24px 16px;
+}
+#screen-home .lb-tiles .game-cover-tile {
+  display: block;
+  width: 100%;
+  padding: 0;
+  margin: 0;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  box-shadow: none;
+  text-align: left;
+  cursor: pointer;
+}
+#screen-home .lb-tiles .game-cover-tile .gc-art {
+  width: 100%;
+  height: 156px;
+  aspect-ratio: auto;
+  border-radius: 4px;
+  overflow: hidden;
+  border: 0;
+}
+#screen-home .lb-tiles .game-cover-tile .gc-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+#screen-home .lb-tiles .game-cover-tile .gct-info {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 6px;
+  padding: 9px 0 0;
+}
+#screen-home .lb-tiles .game-cover-tile .gct-info strong {
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--lb-fg);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#screen-home .lb-tiles .game-cover-tile .gct-info span {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--lb-mute);
+  white-space: nowrap;
+}
+
+/* 우측 사이드: 내 프로필 카드 + 지금 접속 중 + 열린 방 */
+.lb-aside {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  min-width: 0;
+}
+#screen-home .lb-my-card {
+  width: 100%;
+  padding: 14px;
+  border-radius: 6px;
+  border: 1px solid var(--lb-line);
+  color: var(--lb-fg);
+  text-align: left;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+#screen-home .lb-my-card:not([class*="pcard-theme-"]) {
+  background: var(--lb-surface);
+}
+#screen-home .lb-my-card[class*="pcard-theme-"] {
+  border-color: transparent;
+}
+#screen-home .lb-my-card .home-profile-top {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+}
+#screen-home .lb-my-card .user-avatar-wrap.lg {
+  position: relative;
+  flex: none;
+}
+#screen-home .lb-my-card .user-avatar.lg {
+  width: 48px;
+  height: 48px;
+  border-radius: 6px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #ffffff;
+}
+#screen-home .lb-my-card .user-level-badge {
+  position: absolute;
+  right: -4px;
+  bottom: -4px;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 5px;
+  border-radius: 4px;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 20px;
+  text-align: center;
+}
+#screen-home .lb-my-card .home-profile-meta {
+  min-width: 0;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  text-align: left;
+}
+#screen-home .lb-my-card .home-profile-name {
+  display: block;
+  font-size: 16px;
+  font-weight: 700;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#screen-home .lb-my-card .lb-my-card-sub {
+  display: block;
+  font-size: 13px;
+  color: var(--lb-mute);
+}
+#screen-home .lb-my-card[data-card-tone="dark"] .lb-my-card-sub,
+#screen-home .lb-my-card[data-card-tone="dark"] .home-profile-edit-cue {
+  color: rgba(255, 255, 255, 0.84);
+}
+#screen-home .lb-my-card[data-card-tone="light"] .lb-my-card-sub,
+#screen-home .lb-my-card[data-card-tone="light"] .home-profile-edit-cue {
+  color: rgba(22, 24, 27, 0.72);
+}
+#screen-home .lb-my-card .user-exp-track {
+  width: 100%;
+  height: 5px;
+  border-radius: 2px;
+  background: rgba(128, 128, 128, 0.25);
+  overflow: hidden;
+}
+#screen-home .lb-my-card .user-exp-fill {
+  height: 100%;
+  background: currentColor;
+  opacity: 0.85;
+}
+
+.lb-aside-block {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+.lb-aside-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+.lb-aside-count {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--lb-mute);
+}
+
+/* 지금 접속 중 리스트 (프로필 카드 + 테두리 + 레벨 + 활동 상태) */
+#screen-home .online-users-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+#screen-home .online-user-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px;
+  border-radius: 6px;
+  border: 1px solid var(--lb-line);
+  color: var(--lb-fg);
+  cursor: pointer;
+}
+#screen-home .online-user-item:not([class*="pcard-theme-"]) {
+  background: var(--lb-surface);
+}
+#screen-home .online-user-item[class*="pcard-theme-"] {
+  border-color: transparent;
+}
+#screen-home .online-user-item .user-avatar.sm {
+  width: 40px;
+  height: 40px;
+  border-radius: 6px;
+}
+#screen-home .online-user-item .user-level-badge {
+  min-width: 18px;
+  height: 18px;
+  font-size: 12px;
+  line-height: 18px;
+}
+#screen-home .online-user-item .online-user-name {
+  font-size: 14px;
+  font-weight: 700;
+}
+#screen-home .online-user-item .online-user-sub {
+  font-size: 13px;
+  color: var(--lb-mute);
+}
+#screen-home .online-user-item[data-card-tone="dark"] .online-user-sub {
+  color: rgba(255, 255, 255, 0.85);
+}
+#screen-home .online-user-item[data-card-tone="light"] .online-user-sub {
+  color: rgba(22, 24, 27, 0.76);
+}
+#screen-home .online-user-item .btn-view-stats {
+  width: 44px;
+  height: 44px;
+  min-width: 44px;
+  flex: none;
+  color: inherit;
+}
+
+/* 열린 방 필터 (방 0개일 때 hidden) & 리스트 */
+#screen-home .lb-room-filters {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+#screen-home .lb-room-filters.hidden {
+  display: none;
+}
+#screen-home .lb-room-filters .genre-tabs {
+  display: flex;
+  gap: 2px;
+}
+#screen-home .lb-room-filters .genre-tab {
+  height: 40px;
+  min-width: 44px;
+  padding: 0 10px;
+  border-radius: 4px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--lb-mute);
+  background: transparent;
+}
+#screen-home .lb-room-filters .genre-tab.active {
+  background: var(--lb-inv-bg);
+  color: var(--lb-inv-fg);
+}
+#screen-home .lb-room-filters .filter-select {
+  height: 40px;
+  min-width: 96px;
+  padding: 0 26px 0 10px;
+  border-radius: 4px;
+  border: 1px solid var(--lb-line);
+  background-color: var(--lb-surface);
+  color: var(--lb-fg);
+  font-size: 13px;
+}
+
+#screen-home .lobby-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+#screen-home .lobby-list.is-empty {
+  padding: 12px 0;
+  border-top: 1px solid var(--lb-line);
+}
+#screen-home .lobby-empty {
+  color: var(--lb-mute);
+  font-size: 14px;
+  padding: 4px 0;
+  text-align: left;
+}
+#screen-home .lobby-room-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px;
+  border-radius: 6px;
+  border: 1px solid var(--lb-line);
+  background: var(--lb-surface);
+  color: var(--lb-fg);
+  cursor: pointer;
+}
+#screen-home .lobby-room-card .lrc-cover-strip {
+  display: none;
+}
+#screen-home .lobby-room-card .lrc-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+#screen-home .lobby-room-card .lrc-game-badge {
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--lb-fg);
+  background: none;
+  padding: 0;
+}
+#screen-home .lobby-room-card .lrc-code-badge,
+#screen-home .lobby-room-card .lrc-lock-badge {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--lb-mute);
+  background: var(--lb-soft);
+  padding: 2px 6px;
+  border-radius: 4px;
+}
+#screen-home .lobby-room-card .lrc-row-bottom {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  gap: 8px;
+}
+#screen-home .lobby-room-card .lrc-host-info {
+  flex: 1 1 0%;
+  min-width: 0;
+  width: auto;
+  max-width: none;
+  grid-column: auto;
+  grid-row: auto;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px;
+  border-radius: 6px;
+}
+#screen-home .lobby-room-card .lrc-host-info .user-avatar-wrap {
+  width: 34px;
+  height: 34px;
+  flex: none;
+}
+#screen-home .lobby-room-card .lrc-host-info .user-level-badge {
+  min-width: 18px;
+  height: 18px;
+  padding: 0 4px;
+  font-size: 12px;
+  line-height: 16px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+#screen-home .lobby-room-card .lrc-host-avatar {
+  width: 34px;
+  height: 34px;
+  border-radius: 6px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #ffffff;
+}
+#screen-home .lobby-room-card .lrc-host-name {
+  font-size: 13px;
+  font-weight: 700;
+}
+#screen-home .lobby-room-card .lrc-join-btn {
+  height: 44px;
+  min-width: 68px;
+  padding: 0 12px;
+  border-radius: 4px;
+  background: var(--lb-inv-bg);
+  color: var(--lb-inv-fg);
+  border: 0;
+  font-size: 13px;
+  font-weight: 700;
+  flex: none;
+}
+
+/* 로비 채팅 서랍 (기본 닫힘, 열 때만 우측 오버레이 / 모바일 하단 시트) */
+#screen-home .lobby-chat-card {
+  display: none;
+  position: fixed;
+  top: 60px;
+  right: 0;
+  bottom: 0;
+  width: min(340px, 100vw);
+  z-index: 60;
+  background: var(--lb-surface);
+  color: var(--lb-fg);
+  border-left: 1px solid var(--lb-line);
+  padding: 14px 16px;
+  flex-direction: column;
+}
+#screen-home .lobby-chat-card.is-open,
+#screen-home .lobby-chat-card.mobile-open {
+  display: flex;
+}
+#screen-home .lobby-chat-card .lobby-chat-text {
+  display: inline-block;
+  padding: 6px 10px;
+  border-radius: 6px;
+  font-size: 14px;
+  line-height: 1.4;
+}
+#screen-home .lobby-chat-card .lobby-chat-text:not(.chat-bubble) {
+  color: var(--lb-fg);
+  background: var(--lb-soft);
+}
+#screen-home .lobby-chat-card .lobby-chat-text.chat-bubble {
+  border-radius: 8px;
+}
+#screen-home .lobby-chat-card .btn-chat-circle {
+  width: 44px;
+  height: 44px;
+  position: static;
+  transform: none;
+  border-radius: 4px;
+  background: var(--lb-inv-bg);
+  color: var(--lb-inv-fg);
+}
+#screen-home .lobby-chat-card .lobby-chat-form {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+#screen-home .lobby-chat-card .chat-pill-input {
+  flex: 1;
+  height: 44px;
+  padding: 0 12px;
+  border-radius: 4px;
+  border: 1px solid var(--lb-line);
+  background: var(--lb-bg);
+  color: var(--lb-fg);
+  font-size: 14px;
+}
+#screen-home .lobby-chat-card #btn-close-lobby-mobile-chat {
+  width: 44px;
+  height: 44px;
+  color: var(--lb-fg);
+}
+
+/* ── 방 만들기 모달 (#setup-modal): 게임 · 공개 여부 · 인원만 깔끔하게 ── */
+#setup-modal .setup-dialog {
+  background: var(--lb-surface);
+  color: var(--lb-fg);
+  border: 1px solid var(--lb-line);
+  border-radius: 8px;
+  max-width: 420px;
+  width: calc(100vw - 32px);
+}
+#setup-modal .segmented,
+#setup-modal .setup-game-preview {
+  display: none;
+}
+#setup-modal .setup-game-preview .sgp-thumb {
+  width: 48px;
+  height: 36px;
+  border-radius: 4px;
+  overflow: hidden;
+  flex: none;
+}
+#setup-modal .setup-game-preview .sgp-meta {
+  flex: 1;
+  min-width: 0;
+}
+#setup-modal .setup-game-preview .sgp-meta strong {
+  display: block;
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--lb-fg);
+}
+#setup-modal .setup-game-preview .sgp-meta span {
+  display: block;
+  font-size: 13px;
+  color: var(--lb-mute);
+}
+#setup-modal .btn-primary-xl,
+#setup-modal #btn-create-room,
+#setup-modal #btn-join-room {
+  height: 48px;
+  border-radius: 4px;
+  background: var(--lb-inv-bg);
+  color: var(--lb-inv-fg);
+  font-weight: 700;
+  border: 0;
+}
+#setup-modal .btn-step {
+  width: 44px;
+  height: 44px;
+}
+
+/* ── 대기실 (#screen-room): 참가자가 주인공, 단일 게임 선택(다른 게임) ── */
+#screen-room {
+  display: none;
+  flex-direction: column;
+  width: 100%;
+  height: 100dvh;
+  background: var(--lb-bg);
+  color: var(--lb-fg);
+  font-family: "Pretendard Variable", Pretendard, "Noto Sans KR", sans-serif;
+  overflow: hidden;
+}
+#screen-room.active {
+  display: flex;
+}
+#screen-room .sub-header {
+  height: 56px;
+  padding: 0 24px;
+  background: var(--lb-bg);
+  border-bottom: 1px solid var(--lb-line);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex: none;
+}
+#screen-room .btn-header-back,
+#screen-room .room-code-pill,
+#screen-room .sub-header .icon-btn {
+  min-height: 44px;
+  min-width: 44px;
+  color: var(--lb-fg);
+}
+#screen-room .room-code-pill {
+  padding: 0 14px;
+  border-radius: 4px;
+  background: var(--lb-soft);
+  color: var(--lb-fg);
+  border: 0;
+  font-size: 15px;
+  font-weight: 700;
+}
+#screen-room .room-table-shell {
+  flex: 1 1 0%;
+  min-height: 0;
+  width: min(1216px, calc(100% - 48px));
+  margin: 0 auto;
+  padding: 20px 0 24px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 300px;
+  gap: 28px;
+  overflow: hidden;
+}
+#screen-room .table-stage {
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  overflow-y: auto;
+  padding: 0;
+}
+/* 참가자 섹션이 최상단 주인공 */
+#screen-room .table-seats-section {
+  order: 1;
+  background: var(--lb-surface);
+  border: 1px solid var(--lb-line);
+  border-radius: 6px;
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+#screen-room .table-game-hero {
+  order: 2;
+  background: var(--lb-surface);
+  border: 1px solid var(--lb-line);
+  border-radius: 6px;
+  padding: 14px 16px;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+#screen-room .tgh-cover {
+  width: 84px;
+  height: 58px;
+  border-radius: 4px;
+  overflow: hidden;
+  flex: none;
+}
+#screen-room .tgh-cover img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+#screen-room .tgh-body {
+  flex: 1 1 160px;
+  min-width: 0;
+}
+#screen-room .tgh-title {
+  margin: 2px 0 0;
+  font-size: 18px;
+  font-weight: 700;
+  color: var(--lb-fg);
+}
+#screen-room .tgh-desc,
+#screen-room .sgc-tag,
+#screen-room .sgc-role-hint {
+  font-size: 13px;
+  color: var(--lb-mute);
+}
+#screen-room .table-game-hero .tgh-actions,
+#screen-room .table-game-hero .tgh-actions:has(#game-extra-settings-bar.hidden) {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  grid-column: auto;
+  grid-row: auto;
+  margin-top: 0;
+  padding-top: 0;
+}
+#screen-room .table-game-hero #btn-open-game-picker {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 44px;
+  padding: 0 14px;
+  border-radius: 4px;
+  background: var(--lb-soft);
+  color: var(--lb-fg);
+  border: 0;
+  font-weight: 700;
+  font-size: 14px;
+  cursor: pointer;
+}
+#screen-room .player-level-badge,
+#screen-room .ready-badge,
+#screen-game .gsp-tag {
+  font-size: 12px;
+}
+#screen-room .room-controls {
+  order: 3;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+#screen-room .room-cta-row {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+}
+#screen-room #btn-ready,
+#screen-room #btn-start-game {
+  flex: 1;
+  height: 52px;
+  border-radius: 4px;
+  background: var(--lb-inv-bg);
+  color: var(--lb-inv-fg);
+  border: 0;
+  font-size: 16px;
+  font-weight: 700;
+}
+#screen-room #btn-spectate {
+  height: 52px;
+  min-width: 84px;
+  padding: 0 16px;
+  border-radius: 4px;
+  background: var(--lb-soft);
+  color: var(--lb-fg);
+  border: 0;
+  font-size: 15px;
+  font-weight: 600;
+}
+#screen-room .room-tip-bar {
+  order: 4;
+  font-size: 13px;
+  color: var(--lb-mute);
+}
+
+/* 빈자리 버튼 (점선, 56px 이상) */
+#screen-room .player-slot-empty {
+  min-height: 56px;
+  border: 1.5px dashed var(--lb-line);
+  border-radius: 6px;
+  background: transparent;
+  color: var(--lb-mute);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 10px 14px;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+#screen-room .player-slot-empty:hover {
+  border-color: var(--lb-fg);
+  color: var(--lb-fg);
+}
+
+/* 대기실 우측 채팅 */
+#screen-room .room-chat-panel {
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--lb-surface);
+  border: 1px solid var(--lb-line);
+  border-radius: 6px;
+  padding: 14px;
+}
+#screen-room .room-chat-panel .chat-input-form {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  position: static;
+}
+#screen-room .room-chat-panel .chat-pill-input {
+  flex: 1;
+  height: 44px;
+  padding: 0 12px;
+  border-radius: 4px;
+  border: 1px solid var(--lb-line);
+  background: var(--lb-bg);
+  color: var(--lb-fg);
+  font-size: 14px;
+}
+#screen-room .room-chat-panel .btn-chat-circle {
+  position: static;
+  transform: none;
+  width: 44px;
+  height: 44px;
+  border-radius: 4px;
+  background: var(--lb-inv-bg);
+  color: var(--lb-inv-fg);
+}
+
+/* ── 결과 모달 (#overlay-result): 순위표에 프로필 카드·테두리 표시 ── */
+#overlay-result .result-modal {
+  background: var(--lb-surface);
+  color: var(--lb-fg);
+  border: 1px solid var(--lb-line);
+  border-radius: 8px;
+  max-width: 460px;
+  width: calc(100vw - 32px);
+  padding: 24px;
+  text-align: left;
+  gap: 14px;
+}
+#overlay-result .result-icon-wrap {
+  display: none;
+}
+#overlay-result .result-title {
+  font-size: 40px;
+  font-weight: 800;
+  letter-spacing: -0.05em;
+  line-height: 1.05;
+  margin: 0;
+  color: var(--lb-fg);
+}
+#overlay-result .result-msg {
+  font-size: 15px;
+  color: var(--lb-mute);
+  margin: 0;
+}
+#overlay-result .result-score-row {
+  width: 100%;
+  border-top: 3px solid var(--lb-fg);
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  padding: 0;
+  margin: 4px 0;
+}
+.result-rank-row {
+  display: grid;
+  grid-template-columns: 36px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  padding: 10px;
+  border-bottom: 1px solid var(--lb-line);
+  border-radius: 4px;
+  margin-top: 4px;
+}
+.result-rank-num {
+  font-size: 22px;
+  font-weight: 800;
+  text-align: center;
+}
+.result-rank-player {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+.result-rank-avatar {
+  width: 38px;
+  height: 38px;
+  border-radius: 6px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #ffffff;
+  flex: none;
+}
+.result-rank-name {
+  display: block;
+  font-size: 15px;
+  font-weight: 700;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.result-rank-sub {
+  display: block;
+  font-size: 13px;
+  opacity: 0.8;
+}
+.result-rank-score {
+  font-size: 15px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+#overlay-result #btn-result-rematch {
+  height: 48px;
+  border-radius: 4px;
+  background: var(--lb-inv-bg);
+  color: var(--lb-inv-fg);
+  border: 0;
+  font-weight: 700;
+}
+#overlay-result #btn-result-back-room {
+  height: 48px;
+  border-radius: 4px;
+  background: var(--lb-soft);
+  color: var(--lb-fg);
+  border: 0;
+  font-weight: 600;
+}
+
+/* ── 빈자리 초대 모달 & 초대 첫 방문 닉네임 모달 ── */
+.empty-invite-dialog,
+.invite-nick-dialog {
+  background: var(--lb-surface);
+  color: var(--lb-fg);
+  border: 1px solid var(--lb-line);
+  border-radius: 8px;
+  max-width: 360px;
+  width: calc(100vw - 32px);
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.empty-invite-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.empty-invite-actions button {
+  height: 48px;
+  border-radius: 4px;
+  font-size: 15px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.empty-invite-actions .btn-inv-primary {
+  background: var(--lb-inv-bg);
+  color: var(--lb-inv-fg);
+  border: 0;
+}
+.empty-invite-actions .btn-inv-secondary {
+  background: var(--lb-soft);
+  color: var(--lb-fg);
+  border: 0;
+}
+
+/* ── 프로필 카드 12곳 공통 보정 (친구 목록, 받은 신청, 초대 알림, 4종 게임 상대 자리) ── */
+.friends-item[class*="pcard-theme-"],
+.friends-request-item[class*="pcard-theme-"],
+.ga-row[class*="pcard-theme-"],
+.room-invite-popup[class*="pcard-theme-"] {
+  border-color: transparent;
+}
+.friends-item[data-card-tone="dark"],
+.friends-request-item[data-card-tone="dark"],
+.ga-row[data-card-tone="dark"],
+.ga-row[data-card-tone="dark"] .ga-row-title,
+.room-invite-popup[data-card-tone="dark"],
+.result-rank-row[data-card-tone="dark"] {
+  color: #ffffff;
+}
+.friends-item[data-card-tone="dark"] .friends-status-text,
+.friends-request-item[data-card-tone="dark"] .friends-status-text,
+.ga-row[data-card-tone="dark"] .ga-row-meta,
+.room-invite-popup[data-card-tone="dark"] .rip-msg {
+  color: rgba(255, 255, 255, 0.85);
+}
+.friends-item[data-card-tone="light"],
+.friends-request-item[data-card-tone="light"],
+.ga-row[data-card-tone="light"],
+.ga-row[data-card-tone="light"] .ga-row-title,
+.room-invite-popup[data-card-tone="light"],
+.result-rank-row[data-card-tone="light"] {
+  color: #16181b;
+}
+.friends-item[data-card-tone="light"] .friends-status-text,
+.friends-request-item[data-card-tone="light"] .friends-status-text,
+.ga-row[data-card-tone="light"] .ga-row-meta,
+.room-invite-popup[data-card-tone="light"] .rip-msg {
+  color: rgba(22, 24, 27, 0.78);
+}
+
+/* 4종 게임 상대 자리 미니 아바타 + 프로필 카드 보강 */
+.co-opp-seat[class*="pcard-theme-"] .co-opp-name,
+.co-opp-seat[class*="pcard-theme-"] .co-opp-count,
+.cb-opp-card[class*="pcard-theme-"] .cb-opp-name,
+.tr-player-chip[class*="pcard-theme-"] .tr-p-name,
+.tr-player-chip[class*="pcard-theme-"] .tr-p-count,
+.bj-bet-player-pill[class*="pcard-theme-"] .bj-bpp-name,
+.bj-player-seat[class*="pcard-theme-"] .bj-ps-name {
+  color: #ffffff;
+}
+.g-mini-opp-av {
+  width: 24px;
+  height: 24px;
+  border-radius: 4px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: #ffffff;
+  font-size: 12px;
+  flex: none;
+  overflow: hidden;
+}
+.g-mini-opp-av i.ga-avatar {
+  width: 16px;
+  height: 16px;
+}
+
+/* 친구 탭 세그먼트 전환 (PC · 모바일 공통) */
+#screen-home .mob-people-pane {
+  display: none;
+}
+#screen-home .mob-people-pane.active {
+  display: block;
+}
+
+/* 전적 모달: 다크 프로필 카드 위 친구 버튼 대비 확보 */
+#stats-modal [data-card-tone="dark"] #btn-stats-add-friend {
+  background: rgba(255, 255, 255, 0.22);
+  color: #ffffff;
+  border: 1px solid rgba(255, 255, 255, 0.42);
+}
+
+/* 모바일 친구 탭: 접속 중 + 열린 방 통합 */
+.mob-people-rooms-wrap {
+  margin-top: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.mob-people-rooms-wrap h2 {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--lb-fg);
+}
+
+/* ── 모바일 반응형 (≤760px) ── */
+@media (max-width: 760px) {
+  #screen-home .hub-topbar-inner {
+    width: calc(100% - 24px);
+    height: 52px;
+    gap: 2px;
+  }
+  #screen-home .hub-brand {
+    font-size: 17px;
+  }
+  #screen-home .hub-nav-btn,
+  #screen-home .lb-top-btn {
+    padding: 0 8px;
+    font-size: 14px;
+  }
+  #screen-home .hub-container {
+    width: calc(100% - 32px);
+  }
+  .lb-ask {
+    grid-template-columns: minmax(0, 1fr);
+    padding: 20px 0 22px;
+    gap: 14px;
+  }
+  .lb-ask h1 {
+    font-size: 44px;
+  }
+  .lb-nums button {
+    height: 56px;
+    font-size: 25px;
+    padding: 0;
+    text-align: center;
+  }
+  .lb-code {
+    order: 3;
+  }
+  .lb-code input {
+    flex: 1;
+    width: 0;
+  }
+  .lb-two {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 26px;
+  }
+  #screen-home .lb-tiles {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 18px 12px;
+  }
+  #screen-home .lb-tiles .game-cover-tile .gc-art {
+    height: 126px;
+  }
+  /* 모바일 로비에서는 내 프로필 카드를 위쪽으로, 접속 중/열린 방은 친구 탭에도 동일 노출 */
+  .lb-aside {
+    gap: 20px;
+  }
+  #screen-home .lobby-chat-card.is-open,
+  #screen-home .lobby-chat-card.mobile-open {
+    top: auto;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    width: 100%;
+    height: min(72dvh, calc(var(--vv-height, 100dvh) - 24px));
+    border-left: 0;
+    border-top: 1px solid var(--lb-line);
+    border-radius: 8px 8px 0 0;
+  }
+  #screen-room .sub-header {
+    padding: 0 12px;
+  }
+  #screen-home .lb-room-filters .genre-tab {
+    height: 44px;
+  }
+  #screen-room .emoji-strip .btn-emoji,
+  #screen-game .emoji-strip .btn-emoji {
+    min-height: 44px;
+    height: 44px;
+  }
+  #screen-room .room-table-shell {
+    width: calc(100% - 24px);
+    padding: 12px 0 16px;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+  }
+  #screen-room .room-chat-panel {
+    display: none;
+  }
+  #screen-room .room-chat-panel.mobile-open {
+    display: flex;
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: min(72dvh, calc(var(--vv-height, 100dvh) - 24px));
+    z-index: 1200;
+    border-radius: 8px 8px 0 0;
+  }
+}

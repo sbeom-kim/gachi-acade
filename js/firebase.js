@@ -204,7 +204,7 @@ const FirebaseLobby = {
   /**
    * 방 생성 — Firebase /rooms/{code} 에 방 정보 등록 + onDisconnect 자동 삭제 훅
    */
-  async registerRoom(roomCode, hostName, peerId, maxPlayers, hostAvatarIcon, hostAvatarColor, isPrivate, hasPassword, hostNameColor, hostLevel, hostProfileCard, game) {
+  async registerRoom(roomCode, hostName, peerId, maxPlayers, hostAvatarIcon, hostAvatarColor, isPrivate, hasPassword, hostNameColor, hostLevel, hostProfileCard, game, hostAvatarFrame) {
     if (!_db) return;
     const hostUid = await _ensureAnonAuth();
     _myRoomCode = roomCode;
@@ -217,6 +217,7 @@ const FirebaseLobby = {
       hostNameColor:   hostNameColor || null,
       hostAvatarIcon:  hostAvatarIcon || 'fa-solid fa-paw',
       hostAvatarColor: hostAvatarColor || '#38a169',
+      hostAvatarFrame: hostAvatarFrame || 'default',
       hostLevel:       typeof hostLevel === 'number' ? hostLevel : 1,
       hostProfileCard: hostProfileCard || 'default',
       game:            game || 'gomoku',
@@ -420,6 +421,7 @@ const FirebaseLobby = {
         cachePatch.hostLevel = safeUpdate.hostLevel;
       }
       if (typeof hostData.hostProfileCard === 'string') { safeUpdate.hostProfileCard = hostData.hostProfileCard.slice(0, 48); cachePatch.hostProfileCard = safeUpdate.hostProfileCard; }
+      if (typeof hostData.hostAvatarFrame === 'string') { safeUpdate.hostAvatarFrame = hostData.hostAvatarFrame.slice(0, 48); cachePatch.hostAvatarFrame = safeUpdate.hostAvatarFrame; }
       if (typeof hostData.hostPeerId === 'string') { safeUpdate.hostPeerId = hostData.hostPeerId.slice(0, 64); cachePatch.hostPeerId = safeUpdate.hostPeerId; }
       if (_myRoomPayload && code === _myRoomCode) {
         Object.assign(_myRoomPayload, cachePatch);
@@ -679,6 +681,8 @@ const FirebaseLobby = {
           ? Math.max(1, Math.min(9999, Math.floor(inviteData.fromLevel)))
           : 1,
         fromProfileCard: typeof inviteData.fromProfileCard === 'string' ? inviteData.fromProfileCard.slice(0, 48) : 'default',
+        fromAvatarFrame: typeof inviteData.fromAvatarFrame === 'string' ? inviteData.fromAvatarFrame.slice(0, 48) : 'default',
+        fromNameColor: typeof inviteData.fromNameColor === 'string' ? inviteData.fromNameColor.slice(0, 32) : null,
         timestamp: serverTimestamp()
       };
       await set(targetRef, safeInvite);

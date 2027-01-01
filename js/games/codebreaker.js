@@ -206,6 +206,8 @@ const CodeBreakerGame = (() => {
         isBot: _isDevMode ? false : !!p.isBot,
         avatarIcon: p.avatarIcon || 'fa-solid fa-user',
         avatarColor: p.avatarColor || '#38a169',
+        profileCard: p.profileCard || 'default',
+        avatarFrame: p.avatarFrame || 'default',
         tiles: [],
         eliminated: false
       };
@@ -1277,9 +1279,19 @@ const CodeBreakerGame = (() => {
           `;
         }).join('');
 
+        const cardId = (opp.profileCard && opp.profileCard !== 'default' && /^[a-z0-9-]{1,32}$/.test(String(opp.profileCard))) ? String(opp.profileCard) : '';
+        const cardCls = cardId ? `pcard-theme-${cardId}` : '';
+        const frameRaw = String(opp.avatarFrame || '').trim().replace(/_/g, '-');
+        const frameCls = (frameRaw && frameRaw !== 'default' && frameRaw !== 'frame-default' && /^[a-z0-9-]{1,32}$/.test(frameRaw))
+          ? (frameRaw.startsWith('frame-') ? frameRaw : `frame-${frameRaw}`) : '';
+        const safeBg = /^#[0-9a-fA-F]{3,8}$/.test(String(opp.avatarColor || '').trim()) ? String(opp.avatarColor).trim() : '#38a169';
+        const safeAvIcon = /^(?:ga-avatar ga-av-[a-z0-9-]{1,24}|fa-(?:solid|regular) fa-[a-z0-9-]{1,24})$/.test(String(opp.avatarIcon || '').trim())
+          ? String(opp.avatarIcon).trim() : 'ga-avatar ga-av-dog';
+
         return `
-          <div class="cb-opp-card ${isTurn ? 'is-turn' : ''} ${opp.eliminated ? 'is-out' : ''} ${isWin ? 'is-win' : ''}">
+          <div class="cb-opp-card ${cardCls} ${isTurn ? 'is-turn' : ''} ${opp.eliminated ? 'is-out' : ''} ${isWin ? 'is-win' : ''}">
             <div class="cb-opp-head">
+              <span class="g-mini-opp-av ${cardCls} ${frameCls}" style="${cardCls ? '' : `background:${safeBg};`}"><i class="${safeAvIcon}" aria-hidden="true"></i></span>
               <span class="cb-opp-name">${_escapeHtml(opp.name)}</span>
               ${opp.eliminated
                 ? '<span class="cb-state-chip is-out">탈락</span>'

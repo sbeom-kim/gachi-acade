@@ -11,7 +11,7 @@
   }
 
   /* ── 동적 지연 로더 (초기 진입 로딩 속도 최적화) ── */
-  const GAMES_CSS_URL = 'css/games.css?v=5.4.0';
+  const GAMES_CSS_URL = 'css/games.css?v=6.1.0';
   const CHESS_JS_DEP = {
     src: 'https://cdnjs.cloudflare.com/ajax/libs/chess.js/0.10.3/chess.min.js',
     integrity: 'sha384-aH7F59TKSh8OEAivbclch9UUnWn/Uy8AQlYYKzpVaQkAp8W6IF2VocW/knEeRwT0',
@@ -130,25 +130,25 @@
 
   /* ── 게임 목록 정의 ── */
   const GAMES = {
-    gomoku:      { getModule: () => (typeof GomokuGame !== 'undefined' ? GomokuGame : window.GomokuGame),           scripts: ['js/games/gomoku.js?v=6.0.1'],                                         title: '오목',          maxPlayers: 2, isTurnBased: true },
+    gomoku:      { getModule: () => (typeof GomokuGame !== 'undefined' ? GomokuGame : window.GomokuGame),           scripts: ['js/games/gomoku.js?v=6.1.0'],                                         title: '오목',          maxPlayers: 2, isTurnBased: true },
     chess:       { getModule: () => (typeof ChessGame !== 'undefined' ? ChessGame : window.ChessGame),              deps: [CHESS_JS_DEP], scripts: ['js/games/chess.js?v=5.8.0'],                   title: '체스',          maxPlayers: 2, isTurnBased: true },
     janggi:      { getModule: () => (typeof JanggiGame !== 'undefined' ? JanggiGame : window.JanggiGame),           scripts: ['js/games/janggi.js?v=5.8.0'],                                         title: '장기',          maxPlayers: 2, isTurnBased: true },
     alkkagi:     { getModule: () => (typeof AlkkagiGame !== 'undefined' ? AlkkagiGame : window.AlkkagiGame),        scripts: ['js/games/alkkagi.js?v=5.8.0'],                                        title: '알까기',        maxPlayers: 2, isTurnBased: true },
     quoridor:    { getModule: () => (typeof QuoridorGame !== 'undefined' ? QuoridorGame : window.QuoridorGame),     scripts: ['js/games/quoridor.js?v=5.8.0'],                                       title: '쿼리도',        maxPlayers: 2, isTurnBased: true },
     baskin31:    { getModule: () => (typeof Baskin31Game !== 'undefined' ? Baskin31Game : window.Baskin31Game),     scripts: ['js/games/baskin31.js?v=3.12.0'],                                       title: '베스킨라빈스 31', maxPlayers: 8, isTurnBased: true },
-    wordchain:   { getModule: () => (typeof WordchainGame !== 'undefined' ? WordchainGame : window.WordchainGame),  deps: ['js/dict.js?v=6.0.0'], scripts: ['js/games/wordchain.js?v=6.0.1'],      title: '끝말잇기',      maxPlayers: 8, isTurnBased: true },
+    wordchain:   { getModule: () => (typeof WordchainGame !== 'undefined' ? WordchainGame : window.WordchainGame),  deps: ['js/dict.js?v=6.0.0'], scripts: ['js/games/wordchain.js?v=6.1.0'],      title: '끝말잇기',      maxPlayers: 8, isTurnBased: true },
     apple:       { getModule: () => (typeof AppleGame !== 'undefined' ? AppleGame : window.AppleGame),              scripts: ['js/games/apple.js?v=5.8.0'],                                          title: '사과게임',        maxPlayers: 8, isTurnBased: false },
     typing:      { getModule: () => (typeof TypingGame !== 'undefined' ? TypingGame : window.TypingGame),           scripts: ['js/games/typing.js?v=5.8.0'],                                         title: '타자연습 대결',    maxPlayers: 8, isTurnBased: false },
     catchmind:   { getModule: () => (typeof CatchmindGame !== 'undefined' ? CatchmindGame : window.CatchmindGame),  scripts: ['js/games/catchmind.js?v=5.8.0'],                                      title: '캐치마인드',      maxPlayers: 8, isTurnBased: true },
     twentyq:     { getModule: () => (typeof TwentyQGame !== 'undefined' ? TwentyQGame : window.TwentyQGame),        scripts: ['js/games/twentyq.js?v=5.8.0'],                                        title: '스무고개',        maxPlayers: 8, isTurnBased: true },
     yutnori:     { getModule: () => (typeof YutnoriGame !== 'undefined' ? YutnoriGame : window.YutnoriGame),        deps: [THREE_JS_DEP, 'js/games/yutnori-3d.js?v=3.9.4'], scripts: ['js/games/yutnori.js?v=5.8.0'], title: '윷놀이', maxPlayers: 4, isTurnBased: true },
     yacht:       { getModule: () => (typeof YachtGame !== 'undefined' ? YachtGame : window.YachtGame),              deps: [THREE_JS_DEP, 'js/games/yacht-dice3d.js?v=3.8.2'], moduleDeps: ['js/rapier-init.js?v=3.12.0'], scripts: ['js/games/yacht.js?v=3.12.0'], title: '요트 다이스', maxPlayers: 4, isTurnBased: true },
-    seotda:      { getModule: () => (typeof SeotdaGame !== 'undefined' ? SeotdaGame : window.SeotdaGame),           scripts: ['js/games/seotda.js?v=6.0.1'],                                         title: '섯다',            maxPlayers: 5, isTurnBased: true },
+    seotda:      { getModule: () => (typeof SeotdaGame !== 'undefined' ? SeotdaGame : window.SeotdaGame),           scripts: ['js/games/seotda.js?v=6.1.0'],                                         title: '섯다',            maxPlayers: 5, isTurnBased: true },
     minesweeper: { getModule: () => (typeof MinesweeperGame !== 'undefined' ? MinesweeperGame : window.MinesweeperGame), scripts: ['js/games/minesweeper.js?v=5.8.0'],                               title: '지뢰찾기',      maxPlayers: 8, isTurnBased: false },
-    blackjack:   { getModule: () => (typeof BlackjackGame !== 'undefined' ? BlackjackGame : window.BlackjackGame),  scripts: ['js/games/blackjack.js?v=5.8.1'],                                      title: '블랙잭',        maxPlayers: 5, isTurnBased: true },
-    codebreaker: { getModule: () => (typeof CodeBreakerGame !== 'undefined' ? CodeBreakerGame : window.CodeBreakerGame), scripts: ['js/games/codebreaker.js?v=5.8.1'],                               title: '코드 브레이커', maxPlayers: 4, isTurnBased: true },
-    tilerummy:   { getModule: () => (typeof TileRummyGame !== 'undefined' ? TileRummyGame : window.TileRummyGame),  scripts: ['js/games/tilerummy.js?v=5.8.1'],                                      title: '타일 러미',     maxPlayers: 4, isTurnBased: true },
-    colorone:    { getModule: () => (typeof ColorOneGame !== 'undefined' ? ColorOneGame : window.ColorOneGame),     scripts: ['js/games/colorone.js?v=5.8.1'],                                       title: '컬러원',        maxPlayers: 6, isTurnBased: true },
+    blackjack:   { getModule: () => (typeof BlackjackGame !== 'undefined' ? BlackjackGame : window.BlackjackGame),  scripts: ['js/games/blackjack.js?v=6.1.0'],                                      title: '블랙잭',        maxPlayers: 5, isTurnBased: true },
+    codebreaker: { getModule: () => (typeof CodeBreakerGame !== 'undefined' ? CodeBreakerGame : window.CodeBreakerGame), scripts: ['js/games/codebreaker.js?v=6.1.0'],                               title: '코드 브레이커', maxPlayers: 4, isTurnBased: true },
+    tilerummy:   { getModule: () => (typeof TileRummyGame !== 'undefined' ? TileRummyGame : window.TileRummyGame),  scripts: ['js/games/tilerummy.js?v=6.1.0'],                                      title: '타일 러미',     maxPlayers: 4, isTurnBased: true },
+    colorone:    { getModule: () => (typeof ColorOneGame !== 'undefined' ? ColorOneGame : window.ColorOneGame),     scripts: ['js/games/colorone.js?v=6.1.0'],                                       title: '컬러원',        maxPlayers: 6, isTurnBased: true },
     onechess:    { getModule: () => (typeof OneChessGame !== 'undefined' ? OneChessGame : window.OneChessGame),     scripts: ['js/games/onechess.js?v=3.12.0'],                                       title: '원 체스',       maxPlayers: 2, isTurnBased: true },
   };
 
@@ -1227,6 +1227,12 @@
     if (g && GAMES && GAMES[g]) {
       selectedGameKey = g;
     }
+  };
+  window.__GA_setSetupCapacity = (n) => {
+    const num = Math.max(2, Math.min(8, parseInt(n, 10) || 4));
+    createRoomCapacity = num;
+    const capVal = $('capacity-val');
+    if (capVal) capVal.textContent = `${num}인`;
   };
   let currentGameModule = null;
 
@@ -2525,7 +2531,6 @@
         profileCard.classList.add('hidden');
         profileCard.classList.remove('active');
       }
-      if (roomCard) roomCard.classList.add('hidden');
       if (shopCard) shopCard.classList.remove('hidden');
       if (homeScreen) {
         homeScreen.classList.remove('mobile-show-create');
@@ -2535,7 +2540,6 @@
       _initShopTabs();
       _renderShopUI();
     } else {
-      if (roomCard) roomCard.classList.remove('hidden');
       if (shopCard) shopCard.classList.add('hidden');
       if (homeScreen) homeScreen.classList.remove('mobile-shop-active');
     }
@@ -3100,6 +3104,7 @@
     if (isHostPlayer && currentRoomCode && window.FirebaseLobby && typeof window.FirebaseLobby.updateRoomHostProfile === 'function') {
       window.FirebaseLobby.updateRoomHostProfile(currentRoomCode, {
         hostProfileCard: myProfileCard,
+        hostAvatarFrame: myAvatarFrame || 'default',
         hostLevel: myLevel,
         hostNameColor: myNicknameColor || null
       });
@@ -3705,6 +3710,7 @@
     if (isHostPlayer && currentRoomCode && window.FirebaseLobby && typeof window.FirebaseLobby.updateRoomHostProfile === 'function') {
       window.FirebaseLobby.updateRoomHostProfile(currentRoomCode, {
         hostProfileCard: myProfileCard,
+        hostAvatarFrame: myAvatarFrame || 'default',
         hostLevel: myLevel,
         hostNameColor: myNicknameColor || null
       });
@@ -3933,14 +3939,17 @@
       return '열린 방이 없어요.';
     };
 
+    const filterRowEl = $('lobby-room-card');
+    const mobRoomsEl = $('mob-open-rooms-list');
+
     if (!roomsData || typeof roomsData !== 'object' || Object.keys(roomsData).length === 0) {
+      if (filterRowEl) filterRowEl.classList.add('hidden');
       listEl.classList.add('is-empty');
-      listEl.innerHTML = `
-        <div class="lobby-empty">
-          <i class="fa-regular fa-compass"></i>
-          <p>${getEmptyText()}</p>
-        </div>
-      `;
+      listEl.innerHTML = `<div class="lobby-empty"><span>${getEmptyText()}</span></div>`;
+      if (mobRoomsEl) {
+        mobRoomsEl.classList.add('is-empty');
+        mobRoomsEl.innerHTML = `<div class="lobby-empty"><span>열린 방이 없어요.</span></div>`;
+      }
       if (_bridge) _bridge.emit('rooms:updated', []);
       return;
     }
@@ -3958,6 +3967,9 @@
       })
       .sort((a, b) => (b[1].createdAt || 0) - (a[1].createdAt || 0));
 
+    // 열린 방이 없으면 탭과 필터를 숨긴다
+    if (filterRowEl) filterRowEl.classList.toggle('hidden', allEntries.length === 0);
+
     // 🌟 탭에 따라 전체 / 공개방 / 비밀방 필터링 및 게임별 필터링
     const roomEntries = allEntries.filter(([code, room]) => {
       const lock = isLockRoom(room);
@@ -3973,6 +3985,10 @@
     if (roomEntries.length === 0) {
       listEl.classList.add('is-empty');
       listEl.innerHTML = `<div class="lobby-empty"><span>${getEmptyText()}</span></div>`;
+      if (mobRoomsEl && allEntries.length === 0) {
+        mobRoomsEl.classList.add('is-empty');
+        mobRoomsEl.innerHTML = `<div class="lobby-empty"><span>열린 방이 없어요.</span></div>`;
+      }
       if (_bridge) _bridge.emit('rooms:updated', []);
       return;
     }
@@ -3980,7 +3996,11 @@
     const _bridgeRooms = [];
     listEl.classList.remove('is-empty');
     listEl.innerHTML = '';
-    roomEntries.forEach(([code, room]) => {
+    if (mobRoomsEl) {
+      mobRoomsEl.classList.remove('is-empty');
+      mobRoomsEl.innerHTML = '';
+    }
+    const buildRoomCardEl = (code, room) => {
       const pCount = room.playerCount || 1;
       const maxP = room.maxPlayers || 5;
       const isFull = pCount >= maxP;
@@ -3992,6 +4012,8 @@
       const hostTierClass = _getLevelTierClass(hostLevel);
       const hostCardTheme = _sanitizeProfileCard(isMyHostedRoom ? myProfileCard : room.hostProfileCard);
       const hostCardThemeClass = _getProfileCardThemeClass(hostCardTheme);
+      const hostFrame = _sanitizeAvatarFrame(isMyHostedRoom ? myAvatarFrame : room.hostAvatarFrame);
+      const hostFrameClass = _getAvatarFrameClass(hostFrame);
       const hostNameColor = _sanitizeNameColor(isMyHostedRoom ? myNicknameColor : room.hostNameColor);
       const safeHostColor = _sanitizeHexColor(room.hostAvatarColor, '#38a169');
       const safeHostIcon = _sanitizeAvatarIcon(room.hostAvatarIcon, 'ga-avatar ga-av-bear');
@@ -4003,16 +4025,6 @@
       const gameTitle = gameDef ? gameDef.title : '오목';
       const catalog = (typeof window !== 'undefined' && (window.GameCatalog || window.GameCovers)) || null;
       const gMeta = catalog ? catalog.get(roomGameKey) : null;
-      const coverHtml = (catalog && gMeta)
-        ? `<div class="lrc-cover-strip" style="background:${_escapeHtml(gMeta.bg)};">${catalog.renderImg(gMeta.key)}</div>`
-        : '';
-      const cappedMaxDots = Math.min(8, Math.max(2, safeMaxP));
-      const cappedOnDots = Math.min(cappedMaxDots, Math.max(0, safePCount));
-      let seatDotsHtml = '<span class="seat-dots" aria-hidden="true">';
-      for (let di = 0; di < cappedMaxDots; di++) {
-        seatDotsHtml += `<span class="sdot ${di < cappedOnDots ? 'on' : ''}"></span>`;
-      }
-      seatDotsHtml += '</span>';
 
       const card = document.createElement('div');
       card.className = `lobby-room-card ${isPlaying ? 'is-playing' : (isFull ? 'is-full' : '')}`;
@@ -4024,39 +4036,36 @@
         card.style.setProperty('--room-bg', gMeta.bg);
       }
       card.innerHTML = `
-        ${coverHtml}
         <div class="lrc-top">
           <div class="lrc-badge-group">
-            <span class="lrc-code-badge"><i class="fa-solid fa-hashtag"></i> ${_escapeHtml(code)}</span>
             <span class="lrc-game-badge">${_escapeHtml(gameTitle)}</span>
-            ${isLock ? '<span class="lrc-lock-badge"><i class="fa-solid fa-lock"></i> 비밀</span>' : ''}
+            <span class="lrc-code-badge">${safePCount}/${safeMaxP}명</span>
+            ${isLock ? '<span class="lrc-lock-badge">비밀</span>' : ''}
           </div>
         </div>
         <div class="lrc-row-bottom">
-          <div class="lrc-host-info ${hostCardThemeClass}" data-card-tone="${_getProfileCardTone(room.hostProfileCard)}">
+          <div class="lrc-host-info ${hostCardThemeClass}" data-card-tone="${_getProfileCardTone(hostCardTheme)}">
             <div class="user-avatar-wrap">
-              <div class="lrc-host-avatar" style="background:${safeHostColor};"><i class="${safeHostIcon}"></i></div>
+              <div class="lrc-host-avatar ${hostFrameClass}" style="background:${safeHostColor};"><i class="${safeHostIcon}"></i></div>
               <span class="user-level-badge sm ${hostTierClass}">${hostLevel}</span>
             </div>
             <div class="lrc-host-meta">
-              <strong class="lrc-host-name ${hostNameColor === 'rainbow' ? 'nickname-rainbow' : ''}" style="${hostNameColor && hostNameColor !== 'rainbow' ? `color:${hostNameColor}; font-weight:800;` : ''}">${_escapeHtml(_sanitizeNickname(room.hostName, '익명'))} <i class="fa-solid fa-crown" style="color:var(--yellow);font-size:0.75rem;"></i></strong>
+              <strong class="lrc-host-name ${hostNameColor === 'rainbow' ? 'nickname-rainbow' : ''}" style="${hostNameColor && hostNameColor !== 'rainbow' ? `color:${hostNameColor}; font-weight:800;` : ''}">${_escapeHtml(_sanitizeNickname(room.hostName, '익명'))}</strong>
             </div>
           </div>
-          <span class="lrc-count-badge" aria-label="${safePCount}/${safeMaxP}명">${seatDotsHtml}</span>
-          <button type="button" class="btn ${isPlaying ? 'btn-danger is-playing-btn' : 'btn-primary'} btn-sm lrc-join-btn ${isFull ? 'disabled' : ''}">
-            <span>${isPlaying ? '진행 중 | 관전' : (isFull ? '마감' : (isLock ? '비밀번호' : '입장'))}</span>
-            <i class="fa-solid ${isLock ? 'fa-lock' : 'fa-arrow-right-to-bracket'}"></i>
+          <button type="button" class="btn btn-sm lrc-join-btn ${isFull ? 'disabled' : ''}">
+            <span>${isPlaying ? '관전' : (isFull ? '마감' : (isLock ? '비밀번호' : '들어가기'))}</span>
           </button>
         </div>
       `;
 
       card.addEventListener('click', () => {
         if (currentRoomCode === code && (screens.room.classList.contains('active') || screens.game.classList.contains('active'))) {
-          showToast('이미 참가 중인 방입니다.', 'info');
+          showToast('이미 참가 중인 방이에요.', 'info');
           return;
         }
         if (isFull) {
-          showToast('해당 방은 정원이 가득 찼습니다.', 'warn');
+          showToast('해당 방은 정원이 가득 찼어요.', 'warn');
           return;
         }
         if (isLock) {
@@ -4066,8 +4075,7 @@
         }
       });
 
-      listEl.appendChild(card);
-      _bridgeRooms.push({
+      return { card, meta: {
         code,
         gameKey: roomGameKey,
         status: isPlaying ? 'playing' : (isFull ? 'full' : 'waiting'),
@@ -4077,11 +4085,21 @@
         hostName: _sanitizeNickname(room.hostName, '익명'),
         hostAvatarIcon: safeHostIcon,
         hostAvatarColor: safeHostColor,
+        hostAvatarFrame: hostFrame,
         hostLevel,
         hostNameColor,
         hostProfileCard: hostCardTheme,
         hostCardTone: _getProfileCardTone(hostCardTheme)
-      });
+      } };
+    };
+
+    roomEntries.forEach(([code, room]) => {
+      const built = buildRoomCardEl(code, room);
+      listEl.appendChild(built.card);
+      _bridgeRooms.push(built.meta);
+      if (mobRoomsEl) {
+        mobRoomsEl.appendChild(buildRoomCardEl(code, room).card);
+      }
     });
     if (_bridge) _bridge.emit('rooms:updated', _bridgeRooms);
   }
@@ -4115,10 +4133,10 @@
     if (!onlineUser) return '오프라인';
     const act = String(onlineUser.activity || 'lobby');
     const game = String(onlineUser.activityGame || '').trim();
-    if (act === 'playing') return game ? `게임 중 (${game})` : '게임 중';
-    if (act === 'spectating') return game ? `관전 중 (${game})` : '관전 중';
-    if (act === 'room') return game ? `대기실 (${game})` : '대기실';
-    return '접속 중 (로비)';
+    if (act === 'playing') return game ? `${game} 하는 중` : '게임 하는 중';
+    if (act === 'spectating') return game ? `${game} 관전 중` : '관전 중';
+    if (act === 'room') return game ? `${game} 대기실` : '대기실에 있어요';
+    return '로비에 있어요';
   }
 
   function _getMyPresencePayload() {
@@ -4249,8 +4267,10 @@
     });
 
     if (countEl) countEl.textContent = `${list.length}명`;
+    const mobCountEl = $('mob-online-users-count');
+    if (mobCountEl) mobCountEl.textContent = `${list.length}명`;
 
-    listEl.innerHTML = list.map((user, idx) => {
+    const buildOnlineUsersHtml = () => list.map((user, idx) => {
       const isMe = _isMeUser(user);
 
       // 내 자신은 항상 실시간 로컬 최신 프로필로 렌더링 (새로고침 시 과거 잔여 데이터 노출 방지)
@@ -4260,19 +4280,11 @@
       const ucolor = _sanitizeHexColor(isMe ? myAvatarColor : user.avatarColor, '#38a169');
       const ulevel = _sanitizeLevel(isMe ? myLevel : user.level);
       const tierClass = _getLevelTierClass(ulevel);
-      const statsObj = isMe ? _getMyStats() : _sanitizeStatsObject(user.stats);
       const ucard = _sanitizeProfileCard(isMe ? myProfileCard : user.profileCard);
       const cardThemeClass = _getProfileCardThemeClass(ucard);
       const uframe = _sanitizeAvatarFrame(isMe ? myAvatarFrame : user.avatarFrame);
       const frameClass = _getAvatarFrameClass(uframe);
-
-      let winRateStr = '전적 없음';
-      if (statsObj && statsObj.total && typeof statsObj.total.plays === 'number' && statsObj.total.plays > 0) {
-        const plays = statsObj.total.plays;
-        const wins = statsObj.total.wins || 0;
-        const rate = Math.round((wins / plays) * 100);
-        winRateStr = `${plays}전 ${wins}승 (${rate}%)`;
-      }
+      const activityText = _formatOnlineUserStatus(isMe ? myPayload : user);
 
       const cardTone = _getProfileCardTone(ucard);
       return `
@@ -4287,33 +4299,40 @@
             <span class="online-user-name ${unameColor === 'rainbow' ? 'nickname-rainbow' : ''}" style="${unameColor && unameColor !== 'rainbow' ? `color:${unameColor}; font-weight:800;` : ''}">
               ${_escapeHtml(uname)}
             </span>
-            <span class="online-user-sub">${_escapeHtml(winRateStr)}</span>
+            <span class="online-user-sub">${_escapeHtml(activityText)}</span>
           </div>
-          <button type="button" class="btn-icon sm btn-view-stats" title="전적 보기">
-            <i class="fa-solid fa-chart-simple"></i>
+          <button type="button" class="btn-icon sm btn-view-stats" aria-label="${_escapeHtml(uname)} 전적 보기" title="전적 보기">
+            <i class="fa-solid fa-chart-simple" aria-hidden="true"></i>
           </button>
         </div>
       `;
     }).join('');
 
-    listEl.querySelectorAll('.online-user-item').forEach(item => {
-      item.addEventListener('click', (e) => {
-        e.stopPropagation();
-        const idx = parseInt(item.dataset.idx, 10);
-        const targetUser = list[idx];
-        if (!targetUser) return;
+    const htmlStr = buildOnlineUsersHtml();
+    const bindOnlineClicks = (container) => {
+      if (!container) return;
+      container.innerHTML = htmlStr;
+      container.querySelectorAll('.online-user-item').forEach(item => {
+        item.addEventListener('click', (e) => {
+          e.stopPropagation();
+          const idx = parseInt(item.dataset.idx, 10);
+          const targetUser = list[idx];
+          if (!targetUser) return;
 
-        const isMe = (myPresenceKey && targetUser.presenceKey === myPresenceKey) ||
-                     (mySupabaseId && targetUser.supabaseId === mySupabaseId) ||
-                     (targetUser.name === myNickname && idx === 0);
+          const isMe = (myPresenceKey && targetUser.presenceKey === myPresenceKey) ||
+                       (mySupabaseId && targetUser.supabaseId === mySupabaseId) ||
+                       (targetUser.name === myNickname && idx === 0);
 
-        if (isMe) {
-          _openPlayerStatsModal();
-        } else {
-          _openPlayerStatsModal(targetUser);
-        }
+          if (isMe) {
+            _openPlayerStatsModal();
+          } else {
+            _openPlayerStatsModal(targetUser);
+          }
+        });
       });
-    });
+    };
+    bindOnlineClicks(listEl);
+    bindOnlineClicks($('mob-online-users-list'));
 
     if (typeof _updateFriendsBadge === 'function') {
       _updateFriendsBadge();
@@ -4451,11 +4470,13 @@
     if (badge) {
       if (reqCount > 0) {
         badge.textContent = reqCount > 99 ? '99+' : reqCount;
-        badge.style.background = 'var(--red, #ef4444)';
+        badge.style.background = '#b91c1c';
+        badge.style.color = '#ffffff';
         badge.classList.remove('hidden');
       } else if (onlineCount > 0) {
         badge.textContent = onlineCount > 99 ? '99+' : onlineCount;
-        badge.style.background = 'var(--green, #10b981)';
+        badge.style.background = '#047857';
+        badge.style.color = '#ffffff';
         badge.classList.remove('hidden');
       } else {
         badge.classList.add('hidden');
@@ -4474,18 +4495,35 @@
     if (_bridge) {
       const enrichedFriends = _friendsList.map((f) => {
         const onlineUser = (_lastOnlineUsers || []).find(u => u && u.name === f.name);
+        const fCard = _sanitizeProfileCard((onlineUser && onlineUser.profileCard) || f.profileCard);
+        const fFrame = _sanitizeAvatarFrame((onlineUser && onlineUser.avatarFrame) || f.avatarFrame);
         return {
           ...f,
           isOnline: !!onlineUser,
           statusText: _formatOnlineUserStatus(onlineUser),
           avatarIcon: _sanitizeAvatarIcon((onlineUser && onlineUser.avatarIcon) || f.avatarIcon, 'ga-avatar ga-av-dog'),
           avatarColor: _sanitizeHexColor((onlineUser && onlineUser.avatarColor) || f.avatarColor, '#38a169'),
+          profileCard: fCard,
+          profileCardClass: _getProfileCardThemeClass(fCard),
+          profileCardTone: _getProfileCardTone(fCard),
+          avatarFrame: fFrame,
+          avatarFrameClass: _getAvatarFrameClass(fFrame),
           level: _sanitizeLevel((onlineUser && onlineUser.level) || f.level)
+        };
+      });
+      const enrichedReqs = _receivedFriendRequests.map((r) => {
+        const rCard = _sanitizeProfileCard(r.fromProfileCard || r.profileCard);
+        const rFrame = _sanitizeAvatarFrame(r.fromAvatarFrame || r.avatarFrame);
+        return {
+          ...r,
+          fromProfileCardClass: _getProfileCardThemeClass(rCard),
+          fromProfileCardTone: _getProfileCardTone(rCard),
+          fromAvatarFrameClass: _getAvatarFrameClass(rFrame)
         };
       });
       _bridge.emit('friends:updated', {
         friends: enrichedFriends,
-        requests: _receivedFriendRequests.slice(),
+        requests: enrichedReqs,
         onlineCount
       });
     }
@@ -4572,11 +4610,16 @@
           const avatarColor = _sanitizeHexColor((onlineUser && onlineUser.avatarColor) || friend.avatarColor, '#38a169');
           const level = _sanitizeLevel((onlineUser && onlineUser.level) || friend.level);
           const nameColor = _sanitizeNameColor((onlineUser && onlineUser.nameColor) || friend.nameColor);
+          const fCard = _sanitizeProfileCard((onlineUser && onlineUser.profileCard) || friend.profileCard);
+          const fCardCls = _getProfileCardThemeClass(fCard);
+          const fCardTone = _getProfileCardTone(fCard);
+          const fFrame = _sanitizeAvatarFrame((onlineUser && onlineUser.avatarFrame) || friend.avatarFrame);
+          const fFrameCls = _getAvatarFrameClass(fFrame);
 
           return `
-            <div class="friends-item" data-idx="${idx}">
+            <div class="friends-item ${fCardCls}" data-card-tone="${fCardTone}" data-idx="${idx}">
               <div class="friends-avatar-box">
-                <div class="friends-avatar" style="background:${avatarColor};">
+                <div class="friends-avatar ${fFrameCls}" style="background:${avatarColor};">
                   <i class="${avatarIcon}"></i>
                 </div>
                 <span class="friends-status-dot ${isOnline ? 'online' : ''}"></span>
@@ -4652,10 +4695,15 @@
           const safeAvatarIcon = _sanitizeAvatarIcon(req.fromAvatarIcon, 'fa-solid fa-user');
           const safeNameColor = _sanitizeNameColor(req.fromNameColor);
           const safeLevel = _sanitizeLevel(req.fromLevel);
+          const rCard = _sanitizeProfileCard(req.fromProfileCard || req.profileCard);
+          const rCardCls = _getProfileCardThemeClass(rCard);
+          const rCardTone = _getProfileCardTone(rCard);
+          const rFrame = _sanitizeAvatarFrame(req.fromAvatarFrame || req.avatarFrame);
+          const rFrameCls = _getAvatarFrameClass(rFrame);
           return `
-          <div class="friends-request-item" data-from-key="${safeFromKey}">
+          <div class="friends-request-item ${rCardCls}" data-card-tone="${rCardTone}" data-from-key="${safeFromKey}">
             <div class="friends-avatar-box">
-              <div class="friends-avatar" style="background:${safeAvatarBg};">
+              <div class="friends-avatar ${rFrameCls}" style="background:${safeAvatarBg};">
                 <i class="${safeAvatarIcon}"></i>
               </div>
             </div>
@@ -4738,6 +4786,7 @@
       fromAvatarColor: myAvatarColor || '#38a169',
       fromLevel: myLevel || 1,
       fromProfileCard: myProfileCard || 'default',
+      fromAvatarFrame: myAvatarFrame || 'default',
       fromNameColor: myNicknameColor || null,
       fromSupabaseId: mySupabaseId,
       targetKey: targetKey,
@@ -4779,6 +4828,7 @@
         avatarColor: req.fromAvatarColor || '#38a169',
         level: req.fromLevel || 1,
         profileCard: req.fromProfileCard || 'default',
+        avatarFrame: req.fromAvatarFrame || 'default',
         nameColor: req.fromNameColor || '',
         friendId: req.fromSupabaseId || null,
         friendKey: req.fromKey || null,
@@ -4890,6 +4940,8 @@
       fromAvatarColor: myAvatarColor || '#38a169',
       fromLevel: myLevel || 1,
       fromProfileCard: myProfileCard || 'default',
+      fromAvatarFrame: myAvatarFrame || 'default',
+      fromNameColor: myNicknameColor || null,
       roomCode: currentRoomCode,
       gameName: (GAMES[selectedGameKey] ? GAMES[selectedGameKey].title : '게임')
     };
@@ -4920,9 +4972,13 @@
     const popup = $('room-invite-popup');
     if (!popup) return;
 
-    // 팝업 내용 채우기
+    // 팝업 내용 채우기 (프로필 카드 + 테두리 적용)
+    const invCard = _sanitizeProfileCard(invite.fromProfileCard);
+    _applyProfileCardTheme(popup, invCard);
+    const invFrameCls = _getAvatarFrameClass(_sanitizeAvatarFrame(invite.fromAvatarFrame));
     const avEl = $('rip-avatar');
     if (avEl) {
+      avEl.className = `user-avatar ${invFrameCls}`.trim();
       avEl.style.background = _sanitizeHexColor(invite.fromAvatarColor, '#38a169');
       avEl.innerHTML = `<i class="${_sanitizeAvatarIcon(invite.fromAvatarIcon, 'fa-solid fa-user')}"></i>`;
     }
@@ -4933,8 +4989,13 @@
       lvlEl.className = `rip-level ${_getLevelTierClass(fLvl)}`;
     }
     const safeFromName = _sanitizeNickname(invite.fromName, '친구');
+    const invNameColor = _sanitizeNameColor(invite.fromNameColor);
     const nameEl = $('rip-sender-name');
-    if (nameEl) nameEl.textContent = safeFromName;
+    if (nameEl) {
+      nameEl.textContent = safeFromName;
+      nameEl.classList.toggle('nickname-rainbow', invNameColor === 'rainbow');
+      nameEl.style.color = invNameColor && invNameColor !== 'rainbow' ? invNameColor : '';
+    }
     const gameEl = $('rip-game-name');
     if (gameEl) gameEl.textContent = _sanitizeNickname(invite.gameName, '게임') || '게임';
     const codeEl = $('rip-room-code');
@@ -5345,7 +5406,7 @@
       }
     }
 
-    const uname = _sanitizeNickname(msg.name, '플레이어');
+    const uname = _sanitizeNickname(msg.name || msg.sender, '플레이어');
     const unameColor = _sanitizeNameColor(isMe ? myNicknameColor : msg.nameColor);
     const uicon = _sanitizeAvatarIcon(isMe ? myAvatarIcon : msg.avatarIcon, 'ga-avatar ga-av-dog');
     const ucolor = _sanitizeHexColor(isMe ? myAvatarColor : msg.avatarColor, '#38a169');
@@ -5355,6 +5416,13 @@
 
     const uframe = _sanitizeAvatarFrame(isMe ? myAvatarFrame : msg.avatarFrame);
     const frameClass = _getAvatarFrameClass(uframe);
+    const myBubbleItem = SHOP_CHAT_BUBBLES.find(b => b.id === myChatBubble);
+    const myBubbleCls = (myBubbleItem && myBubbleItem.bubbleClass && myBubbleItem.bubbleClass !== 'bubble-default') ? myBubbleItem.bubbleClass : '';
+    const msgBubbleItem = msg.chatBubble ? SHOP_CHAT_BUBBLES.find(b => b.id === msg.chatBubble || b.bubbleClass === msg.chatBubble) : null;
+    const rawSenderBubble = (msgBubbleItem && msgBubbleItem.bubbleClass && msgBubbleItem.bubbleClass !== 'bubble-default')
+      ? msgBubbleItem.bubbleClass
+      : (msg.chatBubbleClass || '');
+    const bubbleClass = isMe ? myBubbleCls : _sanitizeChatBubbleClass(rawSenderBubble);
 
     const msgEl = document.createElement('div');
     msgEl.className = `lobby-chat-msg ${isMe ? 'is-me' : ''}`;
@@ -5368,7 +5436,7 @@
           <button type="button" class="lobby-chat-name ${unameColor === 'rainbow' ? 'nickname-rainbow' : ''}" style="${unameColor && unameColor !== 'rainbow' ? `color:${unameColor};` : ''}" title="${_escapeHtml(uname)}님의 전적 보기">${_escapeHtml(uname)}</button>
           ${isMe ? '<span class="lobby-chat-me-tag">나</span>' : ''}
         </div>
-        <div class="lobby-chat-text">${textSafe}</div>
+        <div class="lobby-chat-text ${bubbleClass ? `chat-bubble ${bubbleClass}` : ''}">${textSafe}</div>
       </div>
     `;
 
@@ -6032,10 +6100,6 @@
     }
     const backdrop = $('profile-modal-backdrop');
     if (backdrop) backdrop.classList.add('hidden');
-    const roomCard = $('lobby-room-card');
-    if (roomCard && !_isShopActive) {
-      roomCard.classList.remove('hidden');
-    }
     const homeScreen = $('screen-home');
     if (homeScreen) {
       homeScreen.classList.remove('mobile-profile-active');
@@ -6138,6 +6202,7 @@
     myAvatarColor = nextColor;
 
     localStorage.setItem('arcade_nick', myNickname);
+    localStorage.setItem('arcade_nick_customized', '1');
     localStorage.setItem('arcade_avatar_icon', myAvatarIcon);
     localStorage.setItem('arcade_avatar_color', myAvatarColor);
 
@@ -6156,6 +6221,7 @@
         me.profileCard = myProfileCard || 'default';
         me.avatarIcon = myAvatarIcon;
         me.avatarColor = myAvatarColor;
+        me.avatarFrame = myAvatarFrame || 'default';
         me.level = myLevel;
         me.exp = myExp;
         me.stats = _getMyStats();
@@ -6171,6 +6237,7 @@
           profileCard: myProfileCard || 'default',
           avatarIcon: myAvatarIcon,
           avatarColor: myAvatarColor,
+          avatarFrame: myAvatarFrame || 'default',
           level: myLevel,
           exp: myExp,
           stats: _getMyStats()
@@ -7493,7 +7560,8 @@
           myNicknameColor,
           myLevel,
           myProfileCard,
-          selectedGameKey || 'gomoku'
+          selectedGameKey || 'gomoku',
+          myAvatarFrame || 'default'
         );
       }
 
@@ -9186,27 +9254,26 @@
     }
     const emptyCount = Math.max(0, effectiveMaxPlayers - playerCount);
     for (let i = 0; i < emptyCount; i++) {
-      const slot = document.createElement('div');
+      const slot = document.createElement('button');
+      slot.type = 'button';
       slot.className = 'player-slot-empty can-invite';
       if (isDevMode) {
         slot.title = '클릭하여 봇 추가';
-        slot.style.borderColor = 'var(--green)';
-        slot.style.background = 'var(--green-tint)';
         slot.innerHTML = `
-          <div class="slot-avatar" style="color:var(--primary);"><i class="fa-solid fa-robot"></i></div>
-          <div class="slot-text" style="color:var(--primary); font-weight:800;">참가자 대기 중...</div>
+          <div class="slot-avatar"><i class="fa-solid fa-robot"></i></div>
+          <div class="slot-text">빈자리 · 봇 추가</div>
         `;
         slot.addEventListener('click', () => {
           _addDevBotPlayer();
         });
       } else {
-        slot.title = '클릭하여 친구 초대하기';
+        slot.title = '빈자리 · 초대하기';
         slot.innerHTML = `
-          <div class="slot-avatar"><i class="fa-solid fa-user-plus"></i></div>
-          <div class="slot-text">참가자 대기 중...</div>
+          <div class="slot-avatar"><i class="fa-solid fa-plus"></i></div>
+          <div class="slot-text">빈자리</div>
         `;
         slot.addEventListener('click', () => {
-          _openFriendsModal('list');
+          _openEmptySeatInviteModal();
         });
       }
       slotsEl.appendChild(slot);
@@ -9691,6 +9758,43 @@
     showScreen('home');
   }
 
+  function _openEmptySeatInviteModal() {
+    const modal = $('empty-seat-invite-modal');
+    if (modal) modal.classList.remove('hidden');
+  }
+  function _closeEmptySeatInviteModal() {
+    const modal = $('empty-seat-invite-modal');
+    if (modal) modal.classList.add('hidden');
+  }
+  if ($('btn-close-empty-invite')) {
+    $('btn-close-empty-invite').addEventListener('click', _closeEmptySeatInviteModal);
+  }
+  if ($('empty-seat-invite-modal')) {
+    $('empty-seat-invite-modal').addEventListener('click', (e) => {
+      if (e.target === $('empty-seat-invite-modal')) _closeEmptySeatInviteModal();
+    });
+  }
+  if ($('btn-empty-copy-invite')) {
+    $('btn-empty-copy-invite').addEventListener('click', () => {
+      if (isDevMode || currentRoomCode === '0000') {
+        showToast('개발자 모드(0000) 방은 초대 링크를 만들 수 없어요.', 'warn');
+        _closeEmptySeatInviteModal();
+        return;
+      }
+      const inviteUrl = _getRoomInviteUrl(currentRoomCode);
+      if (inviteUrl) {
+        _copyToClipboard(inviteUrl, $('btn-empty-copy-invite'), '방 초대 링크가 복사되었습니다!');
+      }
+      _closeEmptySeatInviteModal();
+    });
+  }
+  if ($('btn-empty-invite-friend')) {
+    $('btn-empty-invite-friend').addEventListener('click', () => {
+      _closeEmptySeatInviteModal();
+      _openFriendsModal('list');
+    });
+  }
+
   function _getRoomInviteUrl(code) {
     const cleanCode = String(code || '').replace(/\s+/g, '').trim();
     if (!cleanCode || cleanCode === '——') return '';
@@ -9699,7 +9803,14 @@
       : window.location.href.split('?')[0].split('#')[0];
     let dirBase = rawBase.replace(/\/index\.html?$/i, '/');
     if (!dirBase.endsWith('/')) dirBase += '/';
-    return `${dirBase}invite/?room=${encodeURIComponent(cleanCode)}`;
+    const params = new URLSearchParams();
+    params.set('room', cleanCode);
+    const hostObj = roomPlayers.find(p => p.isHost) || { name: myNickname };
+    if (hostObj && hostObj.name) params.set('host', _sanitizeNickname(hostObj.name, '방장'));
+    if (selectedGameKey && GAMES[selectedGameKey]) params.set('game', selectedGameKey);
+    if (roomPlayers.length > 0) params.set('count', String(roomPlayers.length));
+    if (currentRoomMaxPlayers > 0) params.set('max', String(currentRoomMaxPlayers));
+    return `${dirBase}invite/?${params.toString()}`;
   }
 
   // 🌟 방 코드/초대 링크 복사 (방 화면 상단 방 코드 클릭 시 초대 링크 복사)
@@ -10409,6 +10520,107 @@
     _showResultOverlay(win, drawInfo, customLeaderboard, coinRewardInfo, expRewardInfo, false);
   }
 
+  function _resolveResultPlayerProfile(item, myEffectiveId) {
+    const pool = activeGamePlayers.length > 0 ? activeGamePlayers : roomPlayers;
+    let found = null;
+    if (item && item.id !== undefined && item.id !== null) {
+      found = pool.find(p => String(p.id) === String(item.id)) || roomPlayers.find(p => String(p.id) === String(item.id));
+    }
+    if (!found && item && item.name) {
+      found = pool.find(p => p.name === item.name) || roomPlayers.find(p => p.name === item.name);
+    }
+    const isMe = (item && item.id && myEffectiveId && String(item.id) === String(myEffectiveId))
+      || (found && myEffectiveId && String(found.id) === String(myEffectiveId))
+      || (!found && item && item.name === myNickname);
+    return {
+      name: _sanitizeNickname((item && item.name) || (found && found.name) || (isMe ? myNickname : '참가자'), '참가자'),
+      avatarIcon: _sanitizeAvatarIcon((item && item.avatarIcon) || (found && found.avatarIcon) || (isMe ? myAvatarIcon : 'ga-avatar ga-av-dog'), 'ga-avatar ga-av-dog'),
+      avatarColor: _sanitizeHexColor((item && item.avatarColor) || (found && found.avatarColor) || (isMe ? myAvatarColor : '#38a169'), '#38a169'),
+      avatarFrame: (item && item.avatarFrame) || (found && found.avatarFrame) || (isMe ? myAvatarFrame : 'default'),
+      profileCard: (item && item.profileCard) || (found && found.profileCard) || (isMe ? myProfileCard : 'default'),
+      nameColor: _sanitizeNameColor((item && item.nameColor) || (found && found.nameColor) || (isMe ? myNicknameColor : null)),
+      isMe
+    };
+  }
+
+  function _renderResultRankRows(entries, myEffectiveId) {
+    if (!Array.isArray(entries) || entries.length === 0) return '';
+    return entries.map((entry, idx) => {
+      const prof = _resolveResultPlayerProfile(entry, myEffectiveId);
+      const cardClass = _getProfileCardThemeClass(prof.profileCard);
+      const cardTone = _getProfileCardTone(prof.profileCard);
+      const toneAttr = cardTone ? ` data-card-tone="${cardTone}"` : '';
+      const frameClass = _getAvatarFrameClass(prof.avatarFrame);
+      const nameCls = prof.nameColor === 'rainbow' ? 'nickname-rainbow' : '';
+      const nameStyle = (prof.nameColor && prof.nameColor !== 'rainbow')
+        ? ` style="color:${prof.nameColor};"`
+        : '';
+      const rankNum = entry.rankText !== undefined ? _escapeHtml(String(entry.rankText)) : String(idx + 1);
+      const subHtml = entry.subText ? `<span class="result-rank-sub">${_escapeHtml(entry.subText)}</span>` : '';
+      const scoreHtml = entry.scoreDisplay ? _escapeHtml(String(entry.scoreDisplay)) : '';
+      return `
+        <div class="result-rank-row ${cardClass}"${toneAttr}>
+          <div class="result-rank-num">${rankNum}</div>
+          <div class="result-rank-player">
+            <div class="result-rank-avatar ${frameClass}" style="background:${prof.avatarColor};"><i class="${prof.avatarIcon}"></i></div>
+            <div style="min-width:0;">
+              <span class="result-rank-name ${nameCls}"${nameStyle}>${_escapeHtml(prof.name)}</span>
+              ${subHtml}
+            </div>
+          </div>
+          <div class="result-rank-score">${scoreHtml}</div>
+        </div>
+      `;
+    }).join('');
+  }
+
+  function _buildTwoPlayerRankEntries(win, isDraw, drawInfo, isSpectatorResult, myEffectiveId) {
+    const pool = (activeGamePlayers.length > 0 ? activeGamePlayers : roomPlayers).filter(p => !p.isSpectator);
+    const meObj = pool.find(p => String(p.id) === String(myEffectiveId)) || {
+      id: myEffectiveId || 'me',
+      name: myNickname || '나',
+      avatarIcon: myAvatarIcon,
+      avatarColor: myAvatarColor,
+      avatarFrame: myAvatarFrame,
+      profileCard: myProfileCard,
+      nameColor: myNicknameColor
+    };
+    const oppObj = pool.find(p => String(p.id) !== String(myEffectiveId));
+    if (isSpectatorResult) {
+      return pool.slice(0, 4).map((p, idx) => ({
+        ...p,
+        rankText: String(idx + 1),
+        scoreDisplay: '참가'
+      }));
+    }
+    if (isDraw) {
+      const hasScores = drawInfo && typeof drawInfo === 'object' && (drawInfo.myScore !== undefined || drawInfo.oppScore !== undefined);
+      const entries = [{
+        ...meObj,
+        rankText: '1',
+        subText: '나',
+        scoreDisplay: hasScores ? `${drawInfo.myScore || 0}점` : '무승부'
+      }];
+      if (oppObj) {
+        entries.push({
+          ...oppObj,
+          rankText: '1',
+          scoreDisplay: hasScores ? `${drawInfo.oppScore || 0}점` : '무승부'
+        });
+      }
+      return entries;
+    }
+    const entries = [];
+    if (win) {
+      entries.push({ ...meObj, rankText: '1', subText: '나', scoreDisplay: '승리' });
+      if (oppObj) entries.push({ ...oppObj, rankText: '2', scoreDisplay: '패배' });
+    } else {
+      if (oppObj) entries.push({ ...oppObj, rankText: '1', scoreDisplay: '승리' });
+      entries.push({ ...meObj, rankText: oppObj ? '2' : '1', subText: '나', scoreDisplay: '패배' });
+    }
+    return entries;
+  }
+
   function _showResultOverlay(win, drawInfo, customLeaderboard, coinRewardInfo = null, expRewardInfo = null, isSpectatorResult = false) {
     const iconEl = $('result-icon');
     const titleEl = $('result-title');
@@ -10417,6 +10629,7 @@
 
     scoreRowEl.innerHTML = '';
 
+    const myP2PId = ((typeof P2P !== 'undefined' && typeof P2P.getMyId === 'function') ? P2P.getMyId() : '') || (isDevMode ? 'dev-player' : '');
     const reasonMsg = (typeof drawInfo === 'string')
       ? drawInfo
       : (drawInfo && typeof drawInfo === 'object' && drawInfo.reason ? drawInfo.reason : null);
@@ -10432,25 +10645,18 @@
       titleEl.style.color = 'var(--sky)';
       msgEl.textContent = reasonMsg || '동점으로 무승부가 되었어요.';
 
-      let rowsHtml = '';
-      customLeaderboard.forEach((item, idx) => {
-        const valDisplay = item.scoreText ? _escapeHtml(item.scoreText) : `${Number(item.score) || 0}점`;
-        const rankLabel = (item.score === customLeaderboard[0].score) ? '공동 1위' : `${idx + 1}위`;
-        rowsHtml += `
-          <div style="display:flex;justify-content:space-between;align-items:center;padding:8px 0;border-bottom:1px solid var(--border-sub);">
-            <span><b>${rankLabel}</b> ${_escapeHtml(item.name)}</span>
-            <span style="color:var(--sky);font-weight:800;">${valDisplay}</span>
-          </div>
-        `;
-      });
-      scoreRowEl.innerHTML = rowsHtml;
+      const entries = customLeaderboard.map((item, idx) => ({
+        ...item,
+        rankText: (item.score === customLeaderboard[0].score) ? '1' : String(idx + 1),
+        scoreDisplay: item.scoreText ? String(item.scoreText) : `${Number(item.score) || 0}점`
+      }));
+      scoreRowEl.innerHTML = _renderResultRankRows(entries, myP2PId);
       scoreRowEl.classList.remove('hidden');
       Sound.playClick();
       _stopVictoryEffect();
 
     } else if (customLeaderboard && customLeaderboard.length > 0) {
       const winner = customLeaderboard[0];
-      const myP2PId = ((typeof P2P !== 'undefined' && typeof P2P.getMyId === 'function') ? P2P.getMyId() : '') || (isDevMode ? 'dev-player' : '');
       const iAmWinner = !isSpectatorResult && ((winner.id && myP2PId) ? (String(winner.id) === String(myP2PId)) : (winner.name === myNickname));
 
       iconEl.innerHTML = isSpectatorResult
@@ -10466,18 +10672,12 @@
         ? (reasonMsg || '관전하던 게임이 종료되었습니다. 최종 순위표를 확인하세요.')
         : (reasonMsg || '게임이 종료되었습니다. 최종 순위표를 확인하세요.');
 
-      let rowsHtml = '';
-      customLeaderboard.forEach((item, idx) => {
-        const medal = idx === 0 ? '<i class="fa-solid fa-trophy" style="color:#ecc94b;"></i> 1위' : (idx === 1 ? '<i class="fa-solid fa-medal" style="color:#a0aec0;"></i> 2위' : (idx === 2 ? '<i class="fa-solid fa-medal" style="color:#ed8936;"></i> 3위' : `${idx + 1}위`));
-        const valDisplay = item.scoreText ? _escapeHtml(item.scoreText) : `${Number(item.score) || 0}점`;
-        rowsHtml += `
-          <div style="display:flex;justify-content:space-between;align-items:center;padding:8px 0;border-bottom:1px solid var(--border-sub);">
-            <span><b>${medal}</b> ${_escapeHtml(item.name)}</span>
-            <span style="color:var(--green-deep);font-weight:800;">${valDisplay}</span>
-          </div>
-        `;
-      });
-      scoreRowEl.innerHTML = rowsHtml;
+      const entries = customLeaderboard.map((item, idx) => ({
+        ...item,
+        rankText: String(idx + 1),
+        scoreDisplay: item.scoreText ? String(item.scoreText) : `${Number(item.score) || 0}점`
+      }));
+      scoreRowEl.innerHTML = _renderResultRankRows(entries, myP2PId);
       scoreRowEl.classList.remove('hidden');
 
       if (iAmWinner) {
@@ -10498,7 +10698,13 @@
       titleEl.textContent = '관전 종료';
       titleEl.style.color = 'var(--t1)';
       msgEl.textContent = reasonMsg || '관전하던 게임이 종료되었습니다.';
-      scoreRowEl.classList.add('hidden');
+      const entries = _buildTwoPlayerRankEntries(false, false, drawInfo, true, myP2PId);
+      if (entries.length > 0) {
+        scoreRowEl.innerHTML = _renderResultRankRows(entries, myP2PId);
+        scoreRowEl.classList.remove('hidden');
+      } else {
+        scoreRowEl.classList.add('hidden');
+      }
       _stopVictoryEffect();
 
     } else if (isDrawObject) {
@@ -10510,7 +10716,7 @@
       titleEl.textContent = '무승부!';
       titleEl.style.color = 'var(--sky)';
       msgEl.textContent = '치열한 접전 끝에 무승부로 끝났습니다!';
-      scoreRowEl.innerHTML = `<span>나: <b>${drawInfo.myScore || 0}점</b></span> &nbsp;|&nbsp; <span>상대: <b>${drawInfo.oppScore || 0}점</b></span>`;
+      scoreRowEl.innerHTML = _renderResultRankRows(_buildTwoPlayerRankEntries(false, true, drawInfo, false, myP2PId), myP2PId);
       scoreRowEl.classList.remove('hidden');
       Sound.playClick();
       _stopVictoryEffect();
@@ -10524,7 +10730,8 @@
       titleEl.textContent = '승리!';
       titleEl.style.color = 'var(--green-deep)';
       msgEl.textContent = reasonMsg || '멋진 승리입니다! 축하합니다!';
-      scoreRowEl.classList.add('hidden');
+      scoreRowEl.innerHTML = _renderResultRankRows(_buildTwoPlayerRankEntries(true, false, drawInfo, false, myP2PId), myP2PId);
+      scoreRowEl.classList.remove('hidden');
       Sound.playWin();
       _triggerVictoryEffect(myVictoryEffect);
 
@@ -10537,7 +10744,8 @@
       titleEl.textContent = '패배';
       titleEl.style.color = 'var(--coral)';
       msgEl.textContent = reasonMsg || '아쉽게 패배했습니다. 다시 도전해 보세요!';
-      scoreRowEl.classList.add('hidden');
+      scoreRowEl.innerHTML = _renderResultRankRows(_buildTwoPlayerRankEntries(false, false, drawInfo, false, myP2PId), myP2PId);
+      scoreRowEl.classList.remove('hidden');
       Sound.playLose();
       _stopVictoryEffect();
     }
@@ -11312,13 +11520,64 @@
   // Push initial state (주소창의 ?room=CODE 등 query를 정리하되, 위에서 확보한 초대 코드는 보존)
   _replaceHistory({ screen: 'home' });
 
-  // 🌐 URL 초대 링크(?room=CODE) 자동 입장 처리
+  // 🌐 URL 초대 링크(?room=CODE) 자동 입장 처리 (처음 온 사람은 닉네임부터 입력)
+  function _promptInviteNicknameAndJoin(inviteRoomCode) {
+    const modal = $('overlay-invite-nickname');
+    const form = $('form-invite-nickname');
+    const input = $('input-invite-nickname');
+    const infoEl = $('invite-nick-room-info');
+    const btnCancel = $('btn-cancel-invite-nick');
+    if (!modal || !form || !input) {
+      showToast(`초대받은 방(${inviteRoomCode})으로 입장을 시도합니다...`, 'info');
+      _startJoinRoom(inviteRoomCode);
+      return;
+    }
+    if (infoEl) infoEl.textContent = `방 코드 ${inviteRoomCode}에 들어가기 전에 사용할 닉네임을 입력해 주세요.`;
+    input.value = '';
+    modal.classList.remove('hidden');
+    setTimeout(() => input.focus(), 60);
+
+    const cleanup = () => {
+      modal.classList.add('hidden');
+      form.removeEventListener('submit', onSubmit);
+      if (btnCancel) btnCancel.removeEventListener('click', onCancel);
+    };
+    const onCancel = () => {
+      cleanup();
+    };
+    const onSubmit = (e) => {
+      e.preventDefault();
+      const chosen = _sanitizeNickname(input.value, '').trim();
+      if (!chosen) {
+        showToast('닉네임을 입력해 주세요.', 'warn');
+        input.focus();
+        return;
+      }
+      myNickname = chosen;
+      localStorage.setItem('arcade_nick', myNickname);
+      localStorage.setItem('arcade_nick_customized', '1');
+      _updateHomeUserBar();
+      if (typeof _syncOnlinePresence === 'function') _syncOnlinePresence();
+      cleanup();
+      showToast(`초대받은 방(${inviteRoomCode})으로 입장을 시도합니다...`, 'info');
+      _startJoinRoom(inviteRoomCode);
+    };
+    form.addEventListener('submit', onSubmit);
+    if (btnCancel) btnCancel.addEventListener('click', onCancel);
+  }
+
   if (_initialInviteRoomCode) {
     const inviteRoomCode = _initialInviteRoomCode;
     _initialInviteRoomCode = '';
     setTimeout(() => {
-      showToast(`초대받은 방(${inviteRoomCode})으로 입장을 시도합니다...`, 'info');
-      _startJoinRoom(inviteRoomCode);
+      const hasAccount = typeof AppSupabase !== 'undefined' && AppSupabase.getCurrentUser();
+      const nickCustomized = localStorage.getItem('arcade_nick_customized') === '1';
+      if (!hasAccount && !nickCustomized) {
+        _promptInviteNicknameAndJoin(inviteRoomCode);
+      } else {
+        showToast(`초대받은 방(${inviteRoomCode})으로 입장을 시도합니다...`, 'info');
+        _startJoinRoom(inviteRoomCode);
+      }
     }, 150);
   }
 

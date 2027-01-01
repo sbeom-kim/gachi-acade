@@ -299,6 +299,7 @@ const SeotdaGame = (() => {
         hand: null,
         theme: p.theme,
         profileCard: p.profileCard || 'default',
+        avatarFrame: p.avatarFrame || 'default',
         avatarColor: p.avatarColor || '#6b6f74',
         avatarIcon: p.avatarIcon || 'ga-avatar ga-av-dog'
       };

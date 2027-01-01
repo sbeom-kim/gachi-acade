@@ -197,7 +197,9 @@ const BlackjackGame = (() => {
         payout: 0,
         leftGame: false,
         avatarIcon: p.avatarIcon || 'fa-solid fa-user',
-        avatarColor: p.avatarColor || '#38a169'
+        avatarColor: p.avatarColor || '#38a169',
+        profileCard: p.profileCard || 'default',
+        avatarFrame: p.avatarFrame || 'default'
       };
     });
 
@@ -281,8 +283,17 @@ const BlackjackGame = (() => {
           <div class="bj-bet-players-preview">
             ${_state.players.map(p => {
               const pReady = p.status === 'ready';
+              const cRaw = String(p.profileCard || '').trim();
+              const cId = (cRaw && cRaw !== 'default' && /^[a-z0-9_-]{1,24}$/.test(cRaw)) ? cRaw : '';
+              const cCls = cId ? `pcard-theme-${cId}` : '';
+              const fRaw = String(p.avatarFrame || '').trim().replace(/_/g, '-');
+              const fCls = (fRaw && fRaw !== 'default' && fRaw !== 'frame-default' && /^[a-z0-9-]{1,32}$/.test(fRaw))
+                ? (fRaw.startsWith('frame-') ? fRaw : `frame-${fRaw}`) : '';
+              const bg = /^#[0-9a-fA-F]{3,8}$/.test(String(p.avatarColor || '').trim()) ? String(p.avatarColor).trim() : '#38a169';
+              const avIcon = /^(?:ga-avatar ga-av-[a-z0-9-]{1,24}|fa-(?:solid|regular) fa-[a-z0-9-]{1,24})$/.test(String(p.avatarIcon || '').trim()) ? String(p.avatarIcon).trim() : 'ga-avatar ga-av-dog';
               return `
-                <div class="bj-bet-player-pill ${pReady ? 'ready' : ''}" data-pid="${_escapeHtml(p.id)}">
+                <div class="bj-bet-player-pill ${cCls} ${pReady ? 'ready' : ''}" data-pid="${_escapeHtml(p.id)}">
+                  <span class="g-mini-opp-av ${fCls}" style="background:${bg};"><i class="${avIcon}"></i></span>
                   <span class="bj-bpp-name">${_escapeHtml(p.name)}</span>
                   <span class="bj-bpp-bet">${p.bet.toLocaleString()}</span>
                   <span class="bj-bpp-status">${pReady ? '준비' : '대기'}</span>
@@ -340,8 +351,17 @@ const BlackjackGame = (() => {
           ${_state.players.map(p => {
             const isPMe = String(p.id) === (_isDevMode ? String(me.id) : _myId);
             const pReady = p.status === 'ready';
+            const cRaw = String(p.profileCard || '').trim();
+            const cId = (cRaw && cRaw !== 'default' && /^[a-z0-9_-]{1,24}$/.test(cRaw)) ? cRaw : '';
+            const cCls = cId ? `pcard-theme-${cId}` : '';
+            const fRaw = String(p.avatarFrame || '').trim().replace(/_/g, '-');
+            const fCls = (fRaw && fRaw !== 'default' && fRaw !== 'frame-default' && /^[a-z0-9-]{1,32}$/.test(fRaw))
+              ? (fRaw.startsWith('frame-') ? fRaw : `frame-${fRaw}`) : '';
+            const bg = /^#[0-9a-fA-F]{3,8}$/.test(String(p.avatarColor || '').trim()) ? String(p.avatarColor).trim() : '#38a169';
+            const avIcon = /^(?:ga-avatar ga-av-[a-z0-9-]{1,24}|fa-(?:solid|regular) fa-[a-z0-9-]{1,24})$/.test(String(p.avatarIcon || '').trim()) ? String(p.avatarIcon).trim() : 'ga-avatar ga-av-dog';
             return `
-              <div class="bj-bet-player-pill ${isPMe ? 'is-me' : ''} ${pReady ? 'ready' : ''} ${_isDevMode ? 'is-dev-selectable' : ''}" data-pid="${_escapeHtml(p.id)}">
+              <div class="bj-bet-player-pill ${cCls} ${isPMe ? 'is-me' : ''} ${pReady ? 'ready' : ''} ${_isDevMode ? 'is-dev-selectable' : ''}" data-pid="${_escapeHtml(p.id)}">
+                <span class="g-mini-opp-av ${fCls}" style="background:${bg};"><i class="${avIcon}"></i></span>
                 <span class="bj-bpp-name">${_escapeHtml(p.name)}</span>
                 <span class="bj-bpp-bet">${p.bet.toLocaleString()}</span>
                 <span class="bj-bpp-status">${pReady ? '준비' : '대기'}</span>
@@ -1123,10 +1143,16 @@ const BlackjackGame = (() => {
             ? window.ArcadeSanitize.avatarIcon(p.avatarIcon, 'fa-solid fa-user')
             : (/^(?:ga-avatar ga-av-[a-z0-9-]{1,24}|fa-(?:solid|regular) fa-[a-z0-9-]{1,24})$/.test(String(p.avatarIcon || '').trim()) ? String(p.avatarIcon).trim() : 'fa-solid fa-user');
 
+          const cardId = (p.profileCard && p.profileCard !== 'default' && /^[a-z0-9-]{1,32}$/.test(String(p.profileCard))) ? String(p.profileCard) : '';
+          const cardCls = cardId ? `pcard-theme-${cardId}` : '';
+          const frameRaw = String(p.avatarFrame || '').trim().replace(/_/g, '-');
+          const frameCls = (frameRaw && frameRaw !== 'default' && frameRaw !== 'frame-default' && /^[a-z0-9-]{1,32}$/.test(frameRaw))
+            ? (frameRaw.startsWith('frame-') ? frameRaw : `frame-${frameRaw}`) : '';
+
           return `
-            <div class="bj-player-seat ${isMe ? 'is-me' : ''} ${isCurTurn ? 'active-turn' : ''} ${p.status === 'bust' ? 'is-bust' : ''}">
+            <div class="bj-player-seat ${cardCls} ${isMe ? 'is-me' : ''} ${isCurTurn ? 'active-turn' : ''} ${p.status === 'bust' ? 'is-bust' : ''}">
               <div class="bj-ps-header">
-                <div class="bj-ps-avatar" style="background:${safeBg};">
+                <div class="bj-ps-avatar ${frameCls} ${cardCls}" style="${cardCls ? '' : `background:${safeBg};`}">
                   <i class="${safeAvIcon}"></i>
                 </div>
                 <div class="bj-ps-name">${_escapeHtml(p.name)}</div>

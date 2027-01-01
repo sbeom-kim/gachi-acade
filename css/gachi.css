@@ -4,9 +4,9 @@
    2. 화면에서 가장 큰 것은 게임 물건이며, 화면 정중앙(50%)에 둔다.
    3. PC 통일 배치 (전 게임 공통):
       - 상단 전체(.hd): 게임명·진행 정보(좌) / 규칙·나가기(우)
-      - 좌측 레일(--g-rail): 참가자 목록(.me·.op) — 모든 게임 좌측 통일
-      - 중앙 스테이지(1fr): 게임 UI(.md) + 하단 행동 줄(.ac) — 정중앙 고정
-      - 우측 레일(--g-rail): 실시간 채팅(#game-chat-panel) — 좌측과 동일 폭 대칭
+      - .B(판)·.W(단어) 게임: 좌측 참가자(--g-rail) · 정중앙 게임 UI(1fr, 50%) · 우측 경계선 없는 채팅(--g-rail)
+      - .T(둘러앉는 테이블 게임, 섯다 등): 게임성에 맞게 상단 상대·넓은 테이블·하단 내 패/행동 + 우측 자연 채팅(--g-rail)
+      - 우측 채팅은 수직 칸막이 선 없이 같은 바탕 위에 자연스럽게 얹어 중앙이 좁아 보이지 않게 유지
    4. 글자는 세 단계: 큰 숫자 / 할 일 / 나머지 (12px 미만 금지).
    5. 배치는 셋: .B 판 게임, .T 둘러앉는 게임, .W 말과 속도 게임.
    6. 다크 모드를 켜도 게임 바탕과 도킹 채팅 톤은 바꾸지 않는다.
@@ -14,7 +14,7 @@
 
 /* ── #screen-game 전체 화면 스테이지 통합 (전환된 게임 한정) ── */
 #screen-game.is-gachi-stage {
-  --g-rail: 256px;
+  --g-rail: 240px;
   --g-pad-x: 24px;
   --g-pad-top: 12px;
   --g-pad-bot: 24px;
@@ -23,8 +23,8 @@
   --g-bg: #eeebe3;
   --g-fg: #16181b;
   --g-mute: #55585c;
-  --g-line: rgba(22, 24, 27, 0.18);
-  --g-soft: rgba(22, 24, 27, 0.09);
+  --g-line: rgba(22, 24, 27, 0.14);
+  --g-soft: rgba(22, 24, 27, 0.08);
   display: none;
   position: fixed;
   inset: 0;
@@ -45,7 +45,7 @@
 }
 @media (min-width: 761px) and (max-width: 1380px) {
   #screen-game.is-gachi-stage {
-    --g-rail: 236px;
+    --g-rail: 224px;
     --g-pad-x: 20px;
     --g-pad-top: 12px;
     --g-pad-bot: 20px;
@@ -54,7 +54,7 @@
 }
 @media (min-width: 761px) and (max-width: 1180px) {
   #screen-game.is-gachi-stage {
-    --g-rail: 204px;
+    --g-rail: 196px;
     --g-pad-x: 16px;
     --g-pad-top: 12px;
     --g-pad-bot: 16px;
@@ -124,12 +124,11 @@
   width: var(--g-rail);
   height: auto;
   z-index: 20;
-  padding: 0 0 0 16px;
+  padding: 0;
   margin: 0;
   background: transparent;
   color: var(--g-fg);
   border: 0;
-  border-left: 1px solid var(--g-line);
   border-radius: 0;
   box-shadow: none;
   font: 400 14px/1.45 "Pretendard Variable", Pretendard, "Noto Sans KR", sans-serif;
@@ -144,15 +143,15 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 0 0 10px;
-  margin: 0 0 8px;
-  border-bottom: 1px solid var(--g-line);
+  padding: 4px 0 8px;
+  margin: 0 0 6px;
+  border-bottom: 0;
   flex-shrink: 0;
 }
 #screen-game.is-gachi-stage .game-chat-panel .chat-drawer-head strong {
-  font-size: 14px;
+  font-size: 13px;
   font-weight: 700;
-  color: var(--g-fg);
+  color: var(--g-mute);
 }
 #screen-game.is-gachi-stage .game-chat-panel .chat-messages-wrap {
   flex: 1 1 0%;
@@ -209,8 +208,8 @@
   display: flex;
   align-items: center;
   gap: 6px;
-  padding-top: 10px;
-  border-top: 1px solid var(--g-line);
+  padding-top: 8px;
+  border-top: 0;
   flex-shrink: 0;
 }
 #screen-game.is-gachi-stage .game-chat-panel .chat-pill-input {
@@ -258,9 +257,6 @@
 }
 
 @media (max-width: 1180px) and (min-width: 761px) {
-  #screen-game.is-gachi-stage .game-chat-panel {
-    padding-left: 12px;
-  }
   #screen-game.is-gachi-stage .game-chat-panel .chat-pill-input {
     padding: 0 10px;
     font-size: 13px;
@@ -675,49 +671,43 @@
   min-width: 140px;
 }
 
-/* ── 배치 T: 둘러앉는 게임 (PC 통일 3열: 좌 참가자+상대패 · 중앙 정중앙 테이블+행동 · 우 채팅 대칭) ── */
+/* ── 배치 T: 둘러앉는 게임 (게임성에 맞춘 상단 상대 · 넓은 테이블 · 하단 내 패/행동 · 우측 자연 채팅) ── */
 .g.T .in {
   grid-template:
     "hd hd hd" var(--g-hd-h, 44px)
-    "me md rt" auto
-    "op md rt" minmax(0, 1fr)
-    ".  hn rt" auto
-    ".  ac rt" auto / var(--g-rail, 256px) minmax(0, 1fr) var(--g-rail, 256px);
+    "op op rt" auto
+    "md md rt" minmax(0, 1fr)
+    "hn hn rt" auto
+    "me ac rt" auto / 248px minmax(0, 1fr) var(--g-rail, 240px);
   padding: var(--g-pad-top, 12px) var(--g-pad-x, 24px) var(--g-pad-bot, 24px);
   column-gap: var(--g-gap, 24px);
   row-gap: 0;
 }
-.g.T .me {
-  align-self: start;
-  margin: 12px 0 0;
-}
-.g.T .me:empty {
-  margin: 0;
-}
 .g.T .op {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  padding-top: 6px;
-  min-height: 0;
-  overflow-y: auto;
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 260px);
+  justify-content: center;
+  gap: 28px;
+  padding-top: 4px;
+  overflow: visible;
 }
 .g.T .op .seat {
   display: flex;
   flex-direction: column;
-  gap: 4px;
-}
-.g.T .op .pl {
-  order: 1;
+  gap: 2px;
 }
 .g.T .op .hl {
-  order: 2;
-  height: auto;
+  order: 1;
+  height: 76px;
   display: flex;
-  gap: 4px;
-  justify-content: flex-start;
+  gap: 6px;
+  justify-content: center;
   align-items: flex-end;
-  padding: 0 0 2px 58px;
+  padding: 0;
+}
+.g.T .op .pl {
+  order: 2;
 }
 .g.T .op .hl:empty {
   display: none;
@@ -731,6 +721,13 @@
 }
 .g.T .hn:empty {
   padding-bottom: 0;
+}
+.g.T .me {
+  align-self: end;
+  margin: 0;
+}
+.g.T .me:empty {
+  margin: 0;
 }
 .g.T .ac {
   display: flex;
@@ -753,7 +750,7 @@
 }
 .g.T .bt {
   margin-top: 0;
-  justify-content: center;
+  justify-content: flex-end;
 }
 .g.T .bt .al {
   flex: 1 1 0%;
@@ -841,8 +838,15 @@
   .g .pl .big small {
     font-size: 12px;
   }
+  .g.T .in {
+    grid-template-columns: 196px minmax(0, 1fr) var(--g-rail, 196px);
+  }
+  .g.T .op {
+    gap: 14px;
+  }
   .g.T .op .hl {
-    padding-left: 48px;
+    height: 62px;
+    padding-left: 0;
   }
   .g.T .ac .tt h2 {
     font-size: 18px;

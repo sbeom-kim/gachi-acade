@@ -1,9 +1,9 @@
 /**
- * hub-controller.js — GachiArcade v5.0 Pure Event-Driven Hub Controller
- * - Replaces legacy js/ui-router.js (ZERO MutationObserver, ZERO compat-stubs).
- * - Syncs Featured/Catalog Grids, Room Hero Cover, Quick Switcher, Game Picker,
- *   Setup Modal, and Chat/Panel Drawers purely via UIBridge + GameCatalog.
- * - Exposes window.AppRouter for clean compatibility with existing controllers.
+ * hub-controller.js — GachiArcade v6.1 Event-Driven Lobby & Room Controller
+ * - "몇 명이서 해요?" (2~8명 필터, GameCatalog min/max 기준)
+ * - 상단 메뉴 내비게이션 (로비/게임 통합, 상점, 친구, 채팅 기본 닫힘 + 숫자 배지, 설정)
+ * - 간소화된 방 만들기 모달 (게임 · 공개 여부 · 인원)
+ * - 대기실 단일 게임 선택("다른 게임" -> #game-picker-modal)
  */
 (() => {
   'use strict';
@@ -15,14 +15,16 @@
 
   let _currentNav = 'rooms';
   let _selectedSetupGame = 'gomoku';
+  let _selectedPlayerCount = 2;
+  let _lobbyUnreadCount = 0;
   let _initialized = false;
   let _lastFocusedBeforeSetup = null;
   let _lastFocusedBeforePicker = null;
-  const _tabScrollTop = { rooms: 0, games: 0, shop: 0, people: 0 };
+  const _tabScrollTop = { rooms: 0, shop: 0, people: 0 };
 
   function _isMobile() {
     if (VP() && typeof VP().isMobile === 'function') return VP().isMobile();
-    return window.innerWidth <= 960;
+    return window.innerWidth <= 760;
   }
 
   function _escapeHtml(str) {
@@ -34,97 +36,124 @@
       .replace(/'/g, '&#39;');
   }
 
-  /* ── Navigation (with per-tab scroll preservation) ── */
+  function _formatPlayersLabel(g) {
+    if (!g) return '2명';
+    return g.min === g.max ? `${g.min}명` : `${g.min}~${g.max}명`;
+  }
+
+  function _formatHeadingForCount(count, total) {
+    if (count === 2) return `둘이서 되는 게임 ${total}개`;
+    return `${count}명이서 되는 게임 ${total}개`;
+  }
+
+  /* ── Navigation (rooms & games share the unified "몇 명이서 해요?" lobby) ── */
   function navigate(page) {
-    const allowed = ['rooms', 'games', 'shop', 'people'];
-    if (!allowed.includes(page)) page = 'rooms';
+    const normalized = (page === 'games' || page === 'rooms') ? 'rooms' : (['shop', 'people'].includes(page) ? page : 'rooms');
 
     const prevView = document.querySelector(`.page-view[data-page-view="${_currentNav}"]`);
     if (prevView) _tabScrollTop[_currentNav] = prevView.scrollTop;
 
-    _currentNav = page;
+    _currentNav = normalized;
     const home = $('screen-home');
-    if (home) home.setAttribute('data-page', page);
+    if (home) home.setAttribute('data-page', normalized);
 
     document.querySelectorAll('.page-view[data-page-view]').forEach((el) => {
-      el.classList.toggle('active', el.getAttribute('data-page-view') === page);
+      el.classList.toggle('active', el.getAttribute('data-page-view') === normalized);
     });
     document.querySelectorAll('[data-nav]').forEach((btn) => {
-      if (btn.classList.contains('hub-brand') || btn.classList.contains('pc-sidebar-brand') || btn.classList.contains('link-more')) return;
-      btn.classList.toggle('active', btn.getAttribute('data-nav') === page);
+      if (btn.classList.contains('hub-brand')) return;
+      const target = btn.getAttribute('data-nav');
+      const isActive = (normalized === 'rooms' && (target === 'rooms' || target === 'games')) || target === normalized;
+      btn.classList.toggle('active', isActive);
     });
 
     const b = Bridge();
-    if (page === 'shop') {
+    if (normalized === 'shop') {
       if (b) b.dispatch('syncShopTab', true);
-    } else if (page === 'rooms') {
+    } else if (normalized === 'rooms') {
       if (b) b.dispatch('syncShopTab', false);
-      const rc = $('lobby-room-card');
-      if (rc) rc.classList.remove('hidden');
     }
 
-    const nextView = document.querySelector(`.page-view[data-page-view="${page}"]`);
+    const nextView = document.querySelector(`.page-view[data-page-view="${normalized}"]`);
     if (nextView) {
-      requestAnimationFrame(() => { nextView.scrollTop = _tabScrollTop[page] || 0; });
+      requestAnimationFrame(() => { nextView.scrollTop = _tabScrollTop[normalized] || 0; });
     }
 
-    if (b) b.emit('nav:changed', { page });
+    if (b) b.emit('nav:changed', { page: normalized });
   }
 
-  /* ── Game Cover Tile Builder ── */
+  /* ── Game Cover Tile Builder & "몇 명이서 해요?" (2~8명 필터) ── */
   function buildCoverTile(g) {
     return `
-      <button type="button" class="game-cover-tile" data-game="${_escapeHtml(g.key)}" data-cats="${_escapeHtml(g.cats.join(' '))}">
+      <button type="button" class="game-cover-tile" data-game="${_escapeHtml(g.key)}" data-min="${g.min}" data-max="${g.max}">
         ${GC().renderCover(g.key)}
         <div class="gct-info">
           <strong>${_escapeHtml(g.title)}</strong>
-          <span>${_escapeHtml(g.players)}</span>
+          <span>${_escapeHtml(_formatPlayersLabel(g))}</span>
         </div>
       </button>
     `;
+  }
+
+  function filterGamesByPlayerCount(count) {
+    const gc = GC();
+    const grid = $('hub-games-grid');
+    const heading = $('lobby-games-heading');
+    const bar = $('lobby-player-count-bar');
+    if (!gc || !grid) return;
+
+    const n = Math.max(2, Math.min(8, parseInt(count, 10) || 2));
+    _selectedPlayerCount = n;
+
+    if (bar) {
+      bar.querySelectorAll('button[data-pcount]').forEach((btn) => {
+        const val = parseInt(btn.getAttribute('data-pcount'), 10);
+        btn.setAttribute('aria-pressed', val === n ? 'true' : 'false');
+      });
+    }
+
+    const matched = gc.list.filter((g) => g.min <= n && n <= g.max);
+    grid.innerHTML = matched.map(buildCoverTile).join('');
+
+    if (heading) {
+      heading.textContent = _formatHeadingForCount(n, matched.length);
+    }
   }
 
   function renderGamesGrids() {
     const gc = GC();
     if (!gc) return;
 
-    const featured = $('featured-games-grid');
-    if (featured) {
-      const list = typeof gc.getFeatured === 'function' ? gc.getFeatured() : gc.list.slice(0, 8);
-      featured.innerHTML = list.map(buildCoverTile).join('');
-      featured.addEventListener('click', (e) => {
-        const tile = e.target.closest('.game-cover-tile');
-        if (!tile) return;
-        openSetupModal('create', tile.getAttribute('data-game'));
-      });
-    }
-
     const grid = $('hub-games-grid');
-    if (grid) {
-      grid.innerHTML = gc.list.map(buildCoverTile).join('');
+    if (grid && !grid.dataset.bound) {
+      grid.dataset.bound = '1';
       grid.addEventListener('click', (e) => {
         const tile = e.target.closest('.game-cover-tile');
         if (!tile) return;
-        openSetupModal('create', tile.getAttribute('data-game'));
+        const gKey = tile.getAttribute('data-game');
+        const g = gc.get(gKey);
+        const cap = Math.max(2, Math.min(g.max, _selectedPlayerCount));
+        if (typeof window.__GA_setSetupCapacity === 'function') {
+          window.__GA_setSetupCapacity(cap);
+        }
+        openSetupModal('create', gKey);
       });
-
-      const tabs = $('hub-genre-tabs');
-      if (tabs) {
-        tabs.addEventListener('click', (e) => {
-          const btn = e.target.closest('[data-genre]');
-          if (!btn) return;
-          const genre = btn.getAttribute('data-genre') || 'all';
-          tabs.querySelectorAll('[data-genre]').forEach((b) => b.classList.toggle('active', b === btn));
-          grid.querySelectorAll('.game-cover-tile').forEach((tile) => {
-            const cats = (tile.getAttribute('data-cats') || '').split(/\s+/);
-            tile.classList.toggle('hidden', genre !== 'all' && !cats.includes(genre));
-          });
-        });
-      }
     }
+
+    const bar = $('lobby-player-count-bar');
+    if (bar && !bar.dataset.bound) {
+      bar.dataset.bound = '1';
+      bar.addEventListener('click', (e) => {
+        const btn = e.target.closest('button[data-pcount]');
+        if (!btn) return;
+        filterGamesByPlayerCount(btn.getAttribute('data-pcount'));
+      });
+    }
+
+    filterGamesByPlayerCount(_selectedPlayerCount);
   }
 
-  /* ── Setup Modal (Create / Join by Code) ── */
+  /* ── Setup Modal (게임 · 공개 여부 · 인원만 깔끔하게) ── */
   function updateSetupGamePreview(key) {
     const box = $('setup-game-preview');
     const note = $('capacity-spectator-note');
@@ -132,7 +161,7 @@
     const trig = $('btn-setup-game-trigger');
     const grid = $('setup-game-grid');
     const gc = GC();
-    if (!box || !gc) return;
+    if (!gc) return;
     const g = gc.get(key);
     _selectedSetupGame = g.key;
     if (sel && sel.value !== g.key) sel.value = g.key;
@@ -151,13 +180,15 @@
         opt.classList.toggle('active', opt.getAttribute('data-game') === g.key);
       });
     }
-    box.innerHTML = `
-      <div class="sgp-thumb" style="background:${_escapeHtml(g.bg)};">${gc.renderImg(g.key)}</div>
-      <div class="sgp-meta">
-        <strong>${_escapeHtml(g.title)}</strong>
-        <span>${_escapeHtml(g.desc)}</span>
-      </div>
-    `;
+    if (box) {
+      box.innerHTML = `
+        <div class="sgp-thumb" style="background:${_escapeHtml(g.bg)};">${gc.renderImg(g.key)}</div>
+        <div class="sgp-meta">
+          <strong>${_escapeHtml(g.title)}</strong>
+          <span>${_escapeHtml(_formatPlayersLabel(g))}</span>
+        </div>
+      `;
+    }
     if (note) note.classList.toggle('hidden', g.max >= 5);
   }
 
@@ -221,10 +252,10 @@
 
     if (m === 'join') {
       const codeInput = $('input-room-code');
-      if (codeInput) setTimeout(() => { try { codeInput.focus(); } catch (_) {} }, 80);
+      if (codeInput) setTimeout(() => { try { codeInput.focus(); } catch (err) { console.warn('[Hub] focus warn:', err); } }, 80);
     } else {
       const trig = $('btn-setup-game-trigger') || $('setup-game-select');
-      if (trig) setTimeout(() => { try { trig.focus(); } catch (_) {} }, 60);
+      if (trig) setTimeout(() => { try { trig.focus(); } catch (err) { console.warn('[Hub] focus warn:', err); } }, 60);
     }
   }
 
@@ -233,12 +264,12 @@
     const modal = $('setup-modal');
     if (modal) modal.classList.add('hidden');
     if (_lastFocusedBeforeSetup && typeof _lastFocusedBeforeSetup.focus === 'function') {
-      try { _lastFocusedBeforeSetup.focus(); } catch (_) {}
+      try { _lastFocusedBeforeSetup.focus(); } catch (err) { console.warn('[Hub] focus restore warn:', err); }
       _lastFocusedBeforeSetup = null;
     }
   }
 
-  /* ── Room Hero Cover & Quick Switcher (Event-Driven by gameKey!) ── */
+  /* ── Room Hero Cover & Single Game Picker ── */
   function syncRoomCoverByKey(gameKey) {
     const gc = GC();
     const coverBox = $('tgh-cover-art');
@@ -248,31 +279,6 @@
     coverBox.dataset.gameKey = g.key;
     coverBox.style.background = g.bg;
     coverBox.innerHTML = gc.renderImg(g.key);
-  }
-
-  function syncRoomQuickSwitcher(roomState) {
-    const strip = $('rqs-strip');
-    if (!strip || !roomState) return;
-    const gc = GC();
-    if (!gc) return;
-
-    const selectedKey = roomState.gameKey || 'gomoku';
-    const isHost = Boolean(roomState.isHost);
-    const isDev = Boolean(roomState.isDevMode);
-    const players = Array.isArray(roomState.players) ? roomState.players : [];
-    const activeCount = players.filter((p) => !p.isSpectator).length;
-
-    strip.querySelectorAll('.rqs-chip').forEach((chip) => {
-      const key = chip.getAttribute('data-game');
-      const g = gc.get(key);
-      const isOverCap = !isDev && activeCount > g.max;
-      chip.classList.toggle('selected', key === selectedKey);
-      chip.classList.toggle('disabled-3p', isOverCap);
-      chip.classList.toggle('disabled-game', !isHost || isOverCap);
-      chip.title = isOverCap
-        ? `${g.title}은(는) ${g.max}인 전용 게임입니다 (현재 참여 ${activeCount}명)`
-        : `${g.title} (${g.players})`;
-    });
   }
 
   function hydratePickerAndRoomCover() {
@@ -290,38 +296,9 @@
       }
     });
 
-    const strip = $('rqs-strip');
-    if (strip) {
-      strip.innerHTML = gc.list.map((g) => `
-        <button type="button" class="rqs-chip rqs-card" data-game="${_escapeHtml(g.key)}" title="${_escapeHtml(g.title)} (${_escapeHtml(g.players)})">
-          <span class="rqs-thumb" style="background:${_escapeHtml(g.bg)};">${gc.renderImg(g.key)}</span>
-          <span class="rqs-meta">
-            <span class="rqs-title">${_escapeHtml(g.title)}</span>
-            <span class="rqs-players">${_escapeHtml(g.players)}</span>
-          </span>
-        </button>
-      `).join('');
-
-      strip.addEventListener('click', (e) => {
-        const chip = e.target.closest('.rqs-chip');
-        if (!chip) return;
-        const gKey = chip.getAttribute('data-game');
-        if (Bridge()) Bridge().selectRoomGame(gKey);
-      });
-    }
-
-    const rqsAllBtn = $('btn-rqs-all');
-    if (rqsAllBtn) {
-      rqsAllBtn.addEventListener('click', () => {
-        const openBtn = $('btn-open-game-picker');
-        if (openBtn) openBtn.click();
-      });
-    }
-
     syncRoomCoverByKey('gomoku');
   }
 
-  /* ── Game Picker Sheet / Modal ── */
   function initGamePicker() {
     const modal = $('game-picker-modal');
     const openBtn = $('btn-open-game-picker');
@@ -346,7 +323,7 @@
     const closePicker = () => {
       modal.classList.add('hidden');
       if (_lastFocusedBeforePicker && typeof _lastFocusedBeforePicker.focus === 'function') {
-        try { _lastFocusedBeforePicker.focus(); } catch (_) {}
+        try { _lastFocusedBeforePicker.focus(); } catch (err) { console.warn('[Hub] picker focus warn:', err); }
         _lastFocusedBeforePicker = null;
       }
     };
@@ -382,19 +359,37 @@
     });
   }
 
-  /* ── Drawers, Modals & Bridges ── */
+  /* ── Lobby Chat Drawer (기본 닫힘 + 숫자 미읽음 배지) ── */
+  function _renderUnreadBadge() {
+    const badge = $('lobby-chat-unread-badge');
+    if (!badge) return;
+    if (_lobbyUnreadCount > 0) {
+      badge.textContent = _lobbyUnreadCount > 99 ? '99+' : String(_lobbyUnreadCount);
+      badge.classList.remove('hidden');
+    } else {
+      badge.textContent = '0';
+      badge.classList.add('hidden');
+    }
+  }
+
   function toggleChatDrawer(open) {
     const chatDrawer = $('lobby-chat-card');
     const chatBackdrop = $('lobby-mobile-chat-backdrop');
+    const chatBtn = $('btn-toggle-chat-drawer');
     if (!chatDrawer) return;
     const next = typeof open === 'boolean' ? open : !chatDrawer.classList.contains('is-open');
     chatDrawer.classList.toggle('is-open', next);
+    chatDrawer.classList.toggle('mobile-open', next && _isMobile());
+    if (chatBtn) {
+      chatBtn.classList.toggle('active', next);
+      chatBtn.setAttribute('aria-pressed', next ? 'true' : 'false');
+    }
     if (chatBackdrop) {
       chatBackdrop.classList.toggle('hidden', !(next && _isMobile()));
     }
     if (next) {
-      const badge = $('lobby-mobile-chat-badge');
-      if (badge) badge.classList.add('hidden');
+      _lobbyUnreadCount = 0;
+      _renderUnreadBadge();
       const msg = $('lobby-chat-messages');
       if (msg) requestAnimationFrame(() => { msg.scrollTop = msg.scrollHeight; });
     }
@@ -411,7 +406,6 @@
     if (chatClose) chatClose.addEventListener('click', () => toggleChatDrawer(false));
     if (chatBackdrop) chatBackdrop.addEventListener('click', () => toggleChatDrawer(false));
 
-    // Direct UIBridge profile open/close (zero hidden compat stubs)
     const profChip = $('hub-user-chip');
     const profClose = $('btn-close-profile-ui');
     if (profChip) {
@@ -425,7 +419,6 @@
       });
     }
 
-    // Setup Modal
     const hubCreate = $('btn-hub-create');
     if (hubCreate) hubCreate.addEventListener('click', () => openSetupModal('create', _selectedSetupGame));
     document.querySelectorAll('[data-open-setup]').forEach((el) => {
@@ -438,24 +431,7 @@
     if ($('tab-create')) $('tab-create').addEventListener('click', () => { if ($('setup-dialog-title')) $('setup-dialog-title').textContent = '방 만들기'; });
     if ($('tab-join')) $('tab-join').addEventListener('click', () => { if ($('setup-dialog-title')) $('setup-dialog-title').textContent = '코드로 입장'; });
 
-    // Inline quick-join form (legacy mobile fallback kept clean)
-    const qForm = $('quick-join-form');
-    const qInput = $('quick-join-code');
-    if (qInput) {
-      qInput.addEventListener('input', () => {
-        qInput.value = (qInput.value || '').replace(/\D/g, '').slice(0, 4);
-      });
-    }
-    if (qForm && qInput) {
-      qForm.addEventListener('submit', (e) => {
-        e.preventDefault();
-        const code = (qInput.value || '').replace(/\D/g, '').slice(0, 4);
-        if (code.length !== 4) { openSetupModal('join'); return; }
-        if (Bridge()) Bridge().joinRoom(code);
-      });
-    }
-
-    // In-game panel toggle (Desktop toggles rail / Mobile opens chat bottom sheet)
+    // In-game panel toggle (legacy games)
     const gToggle = $('btn-game-panel-toggle');
     const gScreen = $('screen-game');
     const minChat = $('btn-min-game-chat');
@@ -488,14 +464,17 @@
       });
     }
 
-    // Escape closes top overlay / picker / setup / chat
     document.addEventListener('keydown', (e) => {
       if (e.key !== 'Escape') return;
       const picker = $('game-picker-modal');
+      const emptyInv = $('empty-seat-invite-modal');
+      const inviteNick = $('overlay-invite-nickname');
       const chatDrawer = $('lobby-chat-card');
       const homeActive = $('screen-home') && $('screen-home').classList.contains('active');
       const otherOverlay = document.querySelector('.overlay:not(.hidden)');
-      if (picker && !picker.classList.contains('hidden')) picker.classList.add('hidden');
+      if (emptyInv && !emptyInv.classList.contains('hidden')) emptyInv.classList.add('hidden');
+      else if (inviteNick && !inviteNick.classList.contains('hidden')) inviteNick.classList.add('hidden');
+      else if (picker && !picker.classList.contains('hidden')) picker.classList.add('hidden');
       else if (setupModal && !setupModal.classList.contains('hidden')) closeSetupModal();
       else if (otherOverlay) return;
       else if (homeActive && chatDrawer && chatDrawer.classList.contains('is-open')) toggleChatDrawer(false);
@@ -507,17 +486,23 @@
     if (!b) return;
     b.on('screen:changed', (payload) => {
       if (payload && payload.screen === 'room') closeSetupModal();
-      if (payload && payload.screen !== 'home' && _isMobile()) toggleChatDrawer(false);
+      if (payload && payload.screen !== 'home') toggleChatDrawer(false);
     });
     b.on('room:stateChanged', (state) => {
       if (!state) return;
       syncRoomCoverByKey(state.gameKey);
-      syncRoomQuickSwitcher(state);
+    });
+    b.on('chat:message', (msg) => {
+      if (!msg || msg.scope !== 'lobby' || msg.isMe) return;
+      const drawer = $('lobby-chat-card');
+      if (drawer && !drawer.classList.contains('is-open')) {
+        _lobbyUnreadCount += 1;
+        _renderUnreadBadge();
+      }
     });
     const initRoom = b.getState('room');
     if (initRoom) {
       syncRoomCoverByKey(initRoom.gameKey);
-      syncRoomQuickSwitcher(initRoom);
     }
   }
 
@@ -534,23 +519,16 @@
     initGamePicker();
     initDrawersAndModals();
     _subscribeBridge();
-    let _lastShell = VP() && typeof VP().isMobile === 'function' ? (VP().isMobile() ? 'mobile' : 'desktop') : (window.innerWidth <= 960 ? 'mobile' : 'desktop');
-    if (VP() && typeof VP().subscribe === 'function') {
-      VP().subscribe((st) => {
-        if (!st || st.shell === _lastShell) return;
-        _lastShell = st.shell;
-        const chatBd = $('lobby-mobile-chat-backdrop');
-        if (st.shell === 'desktop') {
-          if (chatBd) chatBd.classList.add('hidden');
-        } else {
-          toggleChatDrawer(false);
-        }
-      });
-    }
     navigate('rooms');
   }
 
-  window.AppRouter = { navigate, openSetupModal, closeSetupModal, toggleChatDrawer };
+  window.AppRouter = {
+    navigate,
+    openSetupModal,
+    closeSetupModal,
+    toggleChatDrawer,
+    filterGamesByPlayerCount
+  };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
   else init();
 })();

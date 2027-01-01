@@ -334,6 +334,10 @@ const ColorOneGame = (() => {
         id: String(p.id),
         name: p.name || '플레이어',
         isBot: _isDevMode ? false : !!p.isBot,
+        avatarIcon: p.avatarIcon || 'ga-avatar ga-av-dog',
+        avatarColor: p.avatarColor || '#38a169',
+        profileCard: p.profileCard || 'default',
+        avatarFrame: p.avatarFrame || 'default',
         hand: _sortHandIds(dealt),
         unoSafe: false,
         eliminated: false
@@ -1541,9 +1545,19 @@ const ColorOneGame = (() => {
         fansHtml += '<span class="co-mini-back"></span>';
       }
 
+      const cardId = (p.profileCard && p.profileCard !== 'default' && /^[a-z0-9-]{1,32}$/.test(String(p.profileCard))) ? String(p.profileCard) : '';
+      const cardCls = cardId ? `pcard-theme-${cardId}` : '';
+      const frameRaw = String(p.avatarFrame || '').trim().replace(/_/g, '-');
+      const frameCls = (frameRaw && frameRaw !== 'default' && frameRaw !== 'frame-default' && /^[a-z0-9-]{1,32}$/.test(frameRaw))
+        ? (frameRaw.startsWith('frame-') ? frameRaw : `frame-${frameRaw}`) : '';
+      const safeBg = /^#[0-9a-fA-F]{3,8}$/.test(String(p.avatarColor || '').trim()) ? String(p.avatarColor).trim() : '#38a169';
+      const safeAvIcon = /^(?:ga-avatar ga-av-[a-z0-9-]{1,24}|fa-(?:solid|regular) fa-[a-z0-9-]{1,24})$/.test(String(p.avatarIcon || '').trim())
+        ? String(p.avatarIcon).trim() : 'ga-avatar ga-av-dog';
+
       return `
-        <div class="co-opp-seat ${isTurn ? 'is-turn' : ''} ${isWin ? 'is-win' : ''} ${p.eliminated ? 'is-out' : ''} ${isUnoVuln ? 'is-uno-vuln' : ''} ${animCls}">
+        <div class="co-opp-seat ${cardCls} ${isTurn ? 'is-turn' : ''} ${isWin ? 'is-win' : ''} ${p.eliminated ? 'is-out' : ''} ${isUnoVuln ? 'is-uno-vuln' : ''} ${animCls}">
           <div class="co-opp-top">
+            <span class="g-mini-opp-av ${cardCls} ${frameCls}" style="${cardCls ? '' : `background:${safeBg};`}"><i class="${safeAvIcon}" aria-hidden="true"></i></span>
             <span class="co-opp-name">${_escapeHtml(p.name)}</span>
             ${isUnoSafe ? '<span class="co-opp-uno-badge is-safe">원!</span>' : ''}
             ${isUnoVuln ? '<span class="co-opp-uno-badge is-danger">미선언!</span>' : ''}

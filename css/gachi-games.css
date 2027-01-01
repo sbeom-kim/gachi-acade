@@ -66,31 +66,32 @@
   cursor: pointer;
   touch-action: manipulation;
   user-select: none;
+  border-radius: 12px;
 }
 
 /* ── 섯다 담요 & 화투패 ── */
 .g.seotda .rug {
   position: absolute;
-  inset: 12px 0 0;
+  inset: 14px 0 0;
   background:
     repeating-linear-gradient(0deg, rgba(0, 0, 0, 0.05) 0 1px, transparent 1px 3px),
     linear-gradient(
       90deg,
-      transparent 22px,
-      #4a4832 22px 32px,
-      transparent 32px calc(100% - 32px),
-      #4a4832 calc(100% - 32px) calc(100% - 22px),
-      transparent calc(100% - 22px)
+      transparent 26px,
+      #4a4832 26px 38px,
+      transparent 38px calc(100% - 38px),
+      #4a4832 calc(100% - 38px) calc(100% - 26px),
+      transparent calc(100% - 26px)
     ),
     #6a674a;
-  border-radius: 2px;
+  border-radius: 10px;
 }
 .g.seotda .md {
   color: #fff;
   --fg: #fff;
   --mute: #f0edda;
   display: flex;
-  gap: 44px;
+  gap: 52px;
   justify-content: center;
   align-items: center;
 }
@@ -105,36 +106,36 @@
   font-size: 15px;
 }
 .g.seotda .hw {
-  width: 164px;
+  width: 172px;
   aspect-ratio: 0.611;
   object-fit: cover;
   display: block;
-  border-radius: 5px;
+  border-radius: 6px;
   box-shadow: 0 3px 8px rgba(0, 0, 0, 0.3);
 }
 .g.seotda .sl {
-  width: 164px;
+  width: 172px;
 }
 .g.seotda .op .cd.s,
 .g.seotda .hw-mini {
-  width: 34px;
+  width: 48px;
   aspect-ratio: 0.611;
   object-fit: cover;
-  border-radius: 3px;
+  border-radius: 4px;
   display: block;
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.24);
 }
 .g.seotda .hw-peek-btn {
   padding: 0;
-  border-radius: 5px;
+  border-radius: 6px;
   display: block;
   min-width: 44px;
   min-height: 44px;
 }
 .g.seotda .hw-peek-card {
-  width: 164px;
+  width: 172px;
   aspect-ratio: 0.611;
-  border-radius: 5px;
+  border-radius: 6px;
   display: grid;
   place-items: center;
   color: #ffffff;
@@ -142,25 +143,25 @@
   font-weight: 600;
 }
 .g.seotda .num {
-  font-size: 88px;
+  font-size: 92px;
 }
 
 /* ── 좁은 PC (1024×768 등) 섯다 테이블 스케일 ── */
 @container (min-width: 761px) and (max-width: 1180px) {
   .g.seotda .md {
-    gap: 24px;
+    gap: 32px;
   }
   .g.seotda .num {
-    font-size: 64px;
+    font-size: 72px;
   }
   .g.seotda .hw,
   .g.seotda .sl,
   .g.seotda .hw-peek-card {
-    width: 126px;
+    width: 142px;
   }
   .g.seotda .op .cd.s,
   .g.seotda .hw-mini {
-    width: 28px;
+    width: 38px;
   }
 }
 
@@ -213,6 +214,7 @@
     width: 84px;
   }
   .g .cd.s,
+  .g.seotda .op .cd.s,
   .g.seotda .hw-mini {
     width: 34px;
     border-radius: 3px;

@@ -1,17 +1,13 @@
 /**
- * shell-mobile.js — GachiArcade v5.0 Dedicated Mobile Controller (≤960px)
- * - Sticky Dual Thumb CTA ([+ 방 만들기 | 코드 입장])
- * - Mobile Games inline search bar toggle
- * - Mobile People 3-Segment Switcher (접속 중 | 내 친구 | 받은 신청)
- * - Mobile In-Game participant popover toggle (gives board 100% height)
- * - Bottom Sheet swipe-down-to-close gestures (respects inner scrollTop)
+ * shell-mobile.js — GachiArcade v6.1 Friends Tab (접속 중·열린 방 / 내 친구 / 받은 신청) & Sheet Gestures
+ * - 친구 목록·받은 신청에 프로필 카드(pcard-theme-*)와 아바타 테두리(aframe-*) 표시
+ * - 모바일·PC 공통 친구 탭 세그먼트 전환 및 바텀시트 스와이프 닫기
  */
 (() => {
   'use strict';
 
   const $ = (id) => document.getElementById(id);
   const Bridge = () => window.UIBridge;
-  const Catalog = () => window.GameCatalog || window.GameCovers;
   const VP = () => window.ViewportMode;
 
   let _initialized = false;
@@ -19,7 +15,7 @@
 
   function _isMobile() {
     if (VP() && typeof VP().isMobile === 'function') return VP().isMobile();
-    return window.innerWidth <= 960;
+    return window.innerWidth <= 760;
   }
 
   function _escapeHtml(str) {
@@ -31,30 +27,20 @@
       .replace(/'/g, '&#39;');
   }
 
-  /* ── Mobile Games Search Toggle ── */
-  function _filterMobileGames(query) {
-    const grid = $('hub-games-grid');
-    const gc = Catalog();
-    if (!grid || !gc || typeof gc.filter !== 'function') return;
-    const activeTab = document.querySelector('#hub-genre-tabs [data-genre].active');
-    const genre = activeTab ? activeTab.getAttribute('data-genre') : 'all';
-    const items = gc.filter({ genre, query });
-    if (items.length === 0) {
-      grid.innerHTML = `<div class="ga-empty-inline" style="grid-column: 1 / -1;"><span>검색 결과가 없어요.</span></div>`;
-      return;
-    }
-    grid.innerHTML = items.map((g) => `
-      <button type="button" class="game-cover-tile" data-game="${_escapeHtml(g.key)}" data-cats="${_escapeHtml(g.cats.join(' '))}">
-        ${gc.renderCover(g.key)}
-        <div class="gct-info">
-          <strong>${_escapeHtml(g.title)}</strong>
-          <span>${_escapeHtml(g.players)}</span>
-        </div>
-      </button>
-    `).join('');
+  function _safeCardClass(card) {
+    const raw = String(card || '').trim();
+    if (!raw || raw === 'default') return '';
+    return /^[a-z0-9-]{1,32}$/.test(raw) ? `pcard-theme-${raw}` : '';
   }
 
-  /* ── Mobile People 3-Segment Tabs ── */
+  function _safeFrameClass(frame) {
+    const raw = String(frame || '').trim().replace(/_/g, '-');
+    if (!raw || raw === 'default' || raw === 'frame-default') return '';
+    if (raw.startsWith('frame-')) return /^[a-z0-9-]{1,32}$/.test(raw) ? raw : '';
+    return /^[a-z0-9-]{1,32}$/.test(raw) ? `frame-${raw}` : '';
+  }
+
+  /* ── Friends / Requests 3-Segment Tabs (프로필 카드 + 아바타 테두리 포함) ── */
   function _renderMobileFriendsSnapshot(data) {
     const friendsListEl = $('mob-friends-list');
     const reqListEl = $('mob-requests-list');
@@ -72,11 +58,14 @@
         friendsListEl.innerHTML = `<div class="ga-empty-inline"><span>아직 추가한 친구가 없어요.</span></div>`;
       } else {
         friendsListEl.innerHTML = friends.map((f) => {
-          const statusLabel = f.statusText || (f.isOnline ? '접속 중 (로비)' : '오프라인');
+          const statusLabel = f.statusText || (f.isOnline ? '로비에 있어요' : '오프라인');
+          const cardCls = f.profileCardClass || _safeCardClass(f.profileCard);
+          const cardTone = f.profileCardTone || 'auto';
+          const frameCls = f.avatarFrameClass || _safeFrameClass(f.avatarFrame);
           return `
-          <div class="ga-row">
+          <div class="ga-row ${cardCls}" data-card-tone="${_escapeHtml(cardTone)}">
             <div class="ga-row-leading">
-              <div class="ga-avatar sm" style="background-color:${_escapeHtml(f.avatarColor || '#00875a')};"><i class="${_escapeHtml(f.avatarIcon || 'ga-avatar ga-av-dog')}"></i></div>
+              <div class="ga-avatar sm ${frameCls}" style="background-color:${_escapeHtml(f.avatarColor || '#00875a')};"><i class="${_escapeHtml(f.avatarIcon || 'ga-avatar ga-av-dog')}"></i></div>
             </div>
             <div class="ga-row-content">
               <span class="ga-row-title">${_escapeHtml(f.name || '플레이어')}</span>
@@ -100,10 +89,13 @@
           const reqIcon = r.fromAvatarIcon || r.avatarIcon || 'ga-avatar ga-av-dog';
           const reqLevel = Number(r.fromLevel || r.level);
           const reqMeta = Number.isFinite(reqLevel) && reqLevel >= 1 ? `Lv.${reqLevel} · 친구 신청` : '친구 신청';
+          const cardCls = r.fromProfileCardClass || _safeCardClass(r.fromProfileCard || r.profileCard);
+          const cardTone = r.fromProfileCardTone || 'auto';
+          const frameCls = r.fromAvatarFrameClass || _safeFrameClass(r.fromAvatarFrame || r.avatarFrame);
           return `
-          <div class="ga-row">
+          <div class="ga-row ${cardCls}" data-card-tone="${_escapeHtml(cardTone)}">
             <div class="ga-row-leading">
-              <div class="ga-avatar sm" style="background-color:${_escapeHtml(reqColor)};"><i class="${_escapeHtml(reqIcon)}"></i></div>
+              <div class="ga-avatar sm ${frameCls}" style="background-color:${_escapeHtml(reqColor)};"><i class="${_escapeHtml(reqIcon)}"></i></div>
             </div>
             <div class="ga-row-content">
               <span class="ga-row-title">${_escapeHtml(r.fromName || r.name || '플레이어')}</span>
@@ -127,10 +119,10 @@
         b.classList.toggle('active', b.getAttribute('data-mob-people') === tab);
       });
     }
-    const onlineCard = $('online-users-card');
+    const onlinePane = $('mob-pane-online');
     const friendsPane = $('mob-pane-friends');
     const reqPane = $('mob-pane-requests');
-    if (onlineCard) onlineCard.classList.toggle('hidden', _isMobile() && tab !== 'online');
+    if (onlinePane) onlinePane.classList.toggle('active', tab === 'online');
     if (friendsPane) friendsPane.classList.toggle('active', tab === 'friends');
     if (reqPane) reqPane.classList.toggle('active', tab === 'requests');
   }
@@ -175,41 +167,6 @@
   }
 
   function _bindControls() {
-    // Sticky dual thumb CTA bar
-    const mobCreate = $('btn-mob-lobby-create');
-    const mobCode = $('btn-mob-lobby-code');
-    if (mobCreate) {
-      mobCreate.addEventListener('click', () => {
-        if (Bridge()) Bridge().openSetup({ mode: 'create' });
-      });
-    }
-    if (mobCode) {
-      mobCode.addEventListener('click', () => {
-        if (Bridge()) Bridge().openSetup({ mode: 'join' });
-      });
-    }
-
-    // Mobile Games search toggle
-    const searchToggle = $('btn-mob-games-search');
-    const searchRow = $('mob-games-search-row');
-    const searchInput = $('mob-games-search-input');
-    if (searchToggle && searchRow) {
-      searchToggle.addEventListener('click', () => {
-        const willOpen = searchRow.classList.contains('hidden');
-        searchRow.classList.toggle('hidden', !willOpen);
-        if (willOpen && searchInput) {
-          setTimeout(() => { try { searchInput.focus(); } catch (_) {} }, 60);
-        } else if (searchInput) {
-          searchInput.value = '';
-          _filterMobileGames('');
-        }
-      });
-    }
-    if (searchInput) {
-      searchInput.addEventListener('input', () => _filterMobileGames(searchInput.value || ''));
-    }
-
-    // Mobile People 3-segment tabs
     const seg = $('mob-people-seg');
     if (seg) {
       seg.addEventListener('click', (e) => {
@@ -228,7 +185,6 @@
       });
     }
 
-    // Bottom sheet swipe-down close bindings
     _attachSheetSwipeClose($('lobby-chat-card'), () => {
       if (window.AppRouter && typeof window.AppRouter.toggleChatDrawer === 'function') {
         window.AppRouter.toggleChatDrawer(false);
@@ -251,23 +207,10 @@
     }
   }
 
-  function _syncViewportVisibility() {
-    const onlineCard = $('online-users-card');
-    if (!onlineCard) return;
-    if (!_isMobile()) {
-      onlineCard.classList.remove('hidden');
-      const gPlayersBox = $('game-players-box');
-      if (gPlayersBox) gPlayersBox.classList.remove('mob-sheet-open');
-    } else {
-      onlineCard.classList.toggle('hidden', _peopleTab !== 'online');
-    }
-  }
-
   function _subscribeBridge() {
     const b = Bridge();
     if (!b) return;
     b.on('friends:updated', _renderMobileFriendsSnapshot);
-    b.on('viewport:changed', _syncViewportVisibility);
     b.on('screen:changed', () => {
       const gPlayersBox = $('game-players-box');
       if (gPlayersBox) gPlayersBox.classList.remove('mob-sheet-open');
@@ -282,7 +225,7 @@
     _initialized = true;
     _bindControls();
     _subscribeBridge();
-    _syncViewportVisibility();
+    _switchPeopleTab('online');
   }
 
   window.ShellMobile = { init, switchPeopleTab: _switchPeopleTab };

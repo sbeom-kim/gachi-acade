@@ -92,8 +92,9 @@
   <link rel="stylesheet" href="css/game-boards.css?v=5.0.0" />
   <link rel="stylesheet" href="css/cosmetics.css?v=5.4.0" />
   <link rel="stylesheet" href="css/avatars.css?v=5.0.0" />
-  <link rel="stylesheet" href="css/gachi.css?v=6.0.1" />
-  <link rel="stylesheet" href="css/gachi-games.css?v=6.0.1" />
+  <link rel="stylesheet" href="css/gachi.css?v=6.1.0" />
+  <link rel="stylesheet" href="css/gachi-games.css?v=6.1.0" />
+  <link rel="stylesheet" href="css/gachi-lobby.css?v=6.1.0" />
 </head>
 <body>
 
@@ -111,134 +112,24 @@
 ═══════════════════════════════════════════════════════════════ -->
 <div id="screen-home" class="screen active" data-page="rooms">
 
-  <!-- PC 전용 좌측 도킹 사이드바 (220px, Phase 2) -->
-  <aside class="pc-sidebar pc-only-flex" id="pc-sidebar" aria-label="데스크톱 주 메뉴">
-    <button type="button" class="pc-sidebar-brand" data-nav="rooms">
-      <img src="favicon.svg?v=5.0.0" alt="" class="pc-sidebar-logo" aria-hidden="true" />
-      <svg class="ga-wordmark" viewBox="0 0 214 36" fill="none" stroke="currentColor" stroke-width="5.1" stroke-linecap="round" stroke-linejoin="round" role="img" aria-label="가치아케이드">
-        <path d="M 5 9.2 H 17.5 Q 20 9.2 20 11.7 V 17 Q 20 26 7 27.6"/>
-        <path d="M 27.5 7.2 V 28.8"/>
-        <path d="M 27.5 18 H 32.5"/>
-        <path d="M 48 6.5 H 55"/>
-        <path d="M 41.5 12.6 H 61.5"/>
-        <path class="ga-wordmark-shape" d="M 50 17.8 Q 51.5 15.2 53 17.8 L 59.5 27.2 Q 60.8 29.2 58.3 29.2 H 44.7 Q 42.2 29.2 43.5 27.2 Z"/>
-        <path d="M 68.5 7.2 V 28.8"/>
-        <circle class="ga-wordmark-shape" cx="87.5" cy="18" r="8.8"/>
-        <path d="M 102.5 7.2 V 28.8"/>
-        <path d="M 102.5 18 H 107.5"/>
-        <path d="M 116 9.2 H 125.8 Q 127.8 9.2 127.8 11.7 V 17 Q 127.8 26 117 27.6"/>
-        <path d="M 116 17.5 H 126"/>
-        <path d="M 131.5 18 H 135.8"/>
-        <path d="M 136.5 7.6 V 28.4"/>
-        <path d="M 144 7.2 V 28.8"/>
-        <circle class="ga-wordmark-shape" cx="162" cy="18" r="8.8"/>
-        <path d="M 177 7.2 V 28.8"/>
-        <path class="ga-wordmark-stroke-shape" d="M 205 9.2 H 189.5 A 2.2 2.2 0 0 0 187.3 11.4 V 18.6 A 2.2 2.2 0 0 0 189.5 20.8 H 205"/>
-        <path d="M 185.5 28 H 208"/>
-      </svg>
-    </button>
-
-    <nav class="pc-sidebar-nav" aria-label="주요 메뉴">
-      <button type="button" class="pc-nav-btn active" data-nav="rooms">
-        <svg class="ga-lucide" aria-hidden="true"><use href="assets/icons/lucide-sprite.svg#icon-door-open"></use></svg>
-        <span class="pc-nav-btn-label" data-i18n="nav.lobby">로비</span>
-      </button>
-      <button type="button" class="pc-nav-btn" data-nav="games">
-        <svg class="ga-lucide" aria-hidden="true"><use href="assets/icons/lucide-sprite.svg#icon-gamepad"></use></svg>
-        <span class="pc-nav-btn-label" data-i18n="nav.games">게임</span>
-        <span class="ga-caption-1 ga-num">20</span>
-      </button>
-      <button type="button" class="pc-nav-btn" data-nav="shop">
-        <svg class="ga-lucide" aria-hidden="true"><use href="assets/icons/lucide-sprite.svg#icon-bag"></use></svg>
-        <span class="pc-nav-btn-label" data-i18n="nav.shop">상점</span>
-      </button>
-      <button type="button" class="pc-nav-btn" data-nav="people">
-        <svg class="ga-lucide" aria-hidden="true"><use href="assets/icons/lucide-sprite.svg#icon-users"></use></svg>
-        <span class="pc-nav-btn-label" data-i18n="nav.friends">친구</span>
-        <span class="pc-nav-badge hidden" id="pc-friends-badge">0</span>
-      </button>
-    </nav>
-
-    <button type="button" class="ga-btn ga-btn-primary ga-btn-block pc-sidebar-create" id="btn-pc-create-room">
-      <svg class="ga-lucide" aria-hidden="true"><use href="assets/icons/lucide-sprite.svg#icon-plus"></use></svg>
-      <span class="ga-btn-label" data-i18n="lobby.createRoom">방 만들기</span>
-    </button>
-
-    <div class="pc-sidebar-footer">
-      <button type="button" class="pc-profile-card" id="pc-profile-btn" title="내 프로필 열기">
-        <div class="pc-profile-avatar-wrap">
-          <div class="pc-profile-avatar" id="pc-profile-avatar">?</div>
-          <span class="pc-profile-lvl" id="pc-profile-level">1</span>
-        </div>
-        <div class="pc-profile-meta">
-          <span class="pc-profile-name" id="pc-profile-name">플레이어</span>
-          <div class="pc-profile-exp-track">
-            <div class="pc-profile-exp-fill" id="pc-profile-exp-fill" style="width:0%;"></div>
-          </div>
-        </div>
-      </button>
-      <div class="pc-sidebar-utils">
-        <button type="button" class="pc-util-btn" id="btn-pc-toggle-chat" title="전체 채팅 (C)" aria-label="전체 채팅">
-          <svg class="ga-lucide" aria-hidden="true"><use href="assets/icons/lucide-sprite.svg#icon-chat"></use></svg>
-          <span data-i18n="nav.chat">채팅</span>
-          <span class="ga-unread-dot hidden" id="pc-chat-unread-dot"></span>
-        </button>
-        <button type="button" class="pc-util-btn" id="btn-pc-open-settings" title="설정" aria-label="설정">
-          <svg class="ga-lucide" aria-hidden="true"><use href="assets/icons/lucide-sprite.svg#icon-settings"></use></svg>
-          <span data-i18n="nav.settings">설정</span>
-        </button>
-      </div>
-    </div>
-  </aside>
-
-  <!-- 상단 1줄 게임 허브 헤더 (Mobile 전용으로 전환 — PC는 #pc-sidebar 사용) -->
+  <!-- 상단 메뉴 (좌측 사이드바 폐기, PC·모바일 공통 상단 바) -->
   <header class="hub-topbar">
     <div class="hub-topbar-inner">
-      <button type="button" class="hub-brand" data-nav="rooms">
-        <img src="favicon.svg?v=5.0.0" alt="" class="hub-brand-logo" aria-hidden="true" />
-        <svg class="ga-wordmark sm" viewBox="0 0 214 36" fill="none" stroke="currentColor" stroke-width="5.1" stroke-linecap="round" stroke-linejoin="round" role="img" aria-label="가치아케이드">
-          <path d="M 5 9.2 H 17.5 Q 20 9.2 20 11.7 V 17 Q 20 26 7 27.6"/>
-          <path d="M 27.5 7.2 V 28.8"/>
-          <path d="M 27.5 18 H 32.5"/>
-          <path d="M 48 6.5 H 55"/>
-          <path d="M 41.5 12.6 H 61.5"/>
-          <path class="ga-wordmark-shape" d="M 50 17.8 Q 51.5 15.2 53 17.8 L 59.5 27.2 Q 60.8 29.2 58.3 29.2 H 44.7 Q 42.2 29.2 43.5 27.2 Z"/>
-          <path d="M 68.5 7.2 V 28.8"/>
-          <circle class="ga-wordmark-shape" cx="87.5" cy="18" r="8.8"/>
-          <path d="M 102.5 7.2 V 28.8"/>
-          <path d="M 102.5 18 H 107.5"/>
-          <path d="M 116 9.2 H 125.8 Q 127.8 9.2 127.8 11.7 V 17 Q 127.8 26 117 27.6"/>
-          <path d="M 116 17.5 H 126"/>
-          <path d="M 131.5 18 H 135.8"/>
-          <path d="M 136.5 7.6 V 28.4"/>
-          <path d="M 144 7.2 V 28.8"/>
-          <circle class="ga-wordmark-shape" cx="162" cy="18" r="8.8"/>
-          <path d="M 177 7.2 V 28.8"/>
-          <path class="ga-wordmark-stroke-shape" d="M 205 9.2 H 189.5 A 2.2 2.2 0 0 0 187.3 11.4 V 18.6 A 2.2 2.2 0 0 0 189.5 20.8 H 205"/>
-          <path d="M 185.5 28 H 208"/>
-        </svg>
-      </button>
+      <button type="button" class="hub-brand" data-nav="rooms">가치아케이드</button>
 
-      <!-- PC 전용 상단 네비 (로비 기본 활성!) -->
-      <nav class="hub-nav pc-only-flex" aria-label="주 메뉴">
-        <button type="button" class="hub-nav-btn active" data-nav="rooms">로비</button>
-        <button type="button" class="hub-nav-btn" data-nav="games">게임</button>
-        <button type="button" class="hub-nav-btn" data-nav="shop">상점</button>
-        <button type="button" class="hub-nav-btn" data-nav="people">
+      <nav class="hub-nav" aria-label="주 메뉴">
+        <button type="button" class="hub-nav-btn pc-nav-btn active" data-nav="games">게임</button>
+        <button type="button" class="hub-nav-btn pc-nav-btn" data-nav="shop">상점</button>
+        <button type="button" class="hub-nav-btn pc-nav-btn" data-nav="people">
           <span>친구</span>
-          <span class="nav-badge hidden" id="friends-online-count-badge">0</span>
+          <span class="lb-count-badge hidden" id="friends-online-count-badge">0</span>
         </button>
+        <button type="button" class="lb-top-btn" id="btn-toggle-chat-drawer" title="전체 채팅 (C)" aria-label="전체 채팅" aria-pressed="false">
+          <span>채팅</span>
+          <span class="lb-count-badge hidden" id="lobby-chat-unread-badge">0</span>
+        </button>
+        <button type="button" class="lb-top-btn" id="btn-open-settings" title="설정" aria-label="설정">설정</button>
       </nav>
-
-      <div class="hub-actions">
-        <button type="button" class="icon-btn" id="btn-toggle-chat-drawer" title="전체 채팅" aria-label="전체 채팅">
-          <svg class="ga-lucide" aria-hidden="true"><use href="assets/icons/lucide-sprite.svg#icon-chat"></use></svg>
-          <span class="nav-dot hidden" id="lobby-mobile-chat-badge"></span>
-        </button>
-        <button type="button" class="icon-btn" id="btn-open-settings" title="설정" aria-label="설정">
-          <svg class="ga-lucide" aria-hidden="true"><use href="assets/icons/lucide-sprite.svg#icon-settings"></use></svg>
-        </button>
-      </div>
     </div>
   </header>
 
@@ -246,61 +137,40 @@
   <div class="hub-body">
     <main class="hub-stage">
 
-      <!-- ═══ TAB 1: 로비 (열린 방 · 바로 열기) ═══ -->
+      <!-- ═══ TAB 1: 로비 ("몇 명이서 해요?" + 숫자 2~8 + 게임 타일 + 우측 접속자/열린 방) ═══ -->
       <section class="page-view active" id="page-rooms" data-page-view="rooms">
         <div class="hub-container">
-          <div class="rooms-layout">
-
-            <div class="rooms-main-col">
-              <!-- PC 전용 로비 인라인 헤더 (제목 + 실시간 방 수 + 4자리 코드 입장) -->
-              <div class="pc-lobby-head pc-only-flex">
-                <div class="pc-page-title-wrap">
-                  <h1 class="pc-page-title">로비</h1>
-                  <span class="pc-count-pill is-zero" id="pc-rooms-count"></span>
-                </div>
-                <form class="pc-quick-join-form" id="pc-quick-join-form" autocomplete="off">
-                  <input type="text" id="pc-quick-join-input" class="pc-quick-join-input" placeholder="방 코드 4자리" maxlength="4" inputmode="numeric" aria-label="방 코드 4자리" />
-                  <button type="submit" class="ga-btn ga-btn-secondary ga-btn-sm">입장</button>
-                </form>
-              </div>
-
-              <!-- 열린 방 서버 리스트 헤더 + 밑줄 필터 탭 -->
-              <div class="rooms-section-head">
-                <h1 class="section-heading">열린 방</h1>
-                <div class="filter-row" id="lobby-room-card">
-                  <div class="genre-tabs underline-tabs" id="lobby-filter-tabs">
-                    <button type="button" class="genre-tab active" data-lobby-tab="all" id="tab-lobby-all">전체</button>
-                    <button type="button" class="genre-tab" data-lobby-tab="public" id="tab-lobby-public">공개</button>
-                    <button type="button" class="genre-tab" data-lobby-tab="private" id="tab-lobby-private">비밀</button>
-                  </div>
-                  <select id="lobby-game-filter" class="filter-select" aria-label="게임별 필터">
-                    <option value="all">모든 게임</option>
-                  </select>
-                </div>
-              </div>
-
-              <!-- 열린 방 가로 행 리스트 (비어 있을 때는 슬림 1줄) -->
-              <div class="lobby-list is-empty" id="lobby-room-list">
-                <div class="lobby-empty">
-                  <span>열린 방이 없어요.</span>
-                </div>
-              </div>
-
-              <!-- 바로 열기 게임 목록 (프레임리스 타일) -->
-              <section class="hub-rooms-strip">
-                <div class="strip-head">
-                  <h2>게임 바로 열기</h2>
-                  <button type="button" class="link-more" data-nav="games">
-                    전체 <svg class="ga-lucide" aria-hidden="true"><use href="assets/icons/lucide-sprite.svg#icon-chevron-right"></use></svg>
-                  </button>
-                </div>
-                <div class="games-cover-grid featured-row" id="featured-games-grid"></div>
-              </section>
+          <div class="lb-ask">
+            <h1>몇 명이서 해요?</h1>
+            <form class="lb-code" id="pc-quick-join-form" autocomplete="off">
+              <input type="text" id="pc-quick-join-input" placeholder="방 코드 네 자리" maxlength="4" inputmode="numeric" aria-label="방 코드 네 자리" />
+              <button type="submit">들어가기</button>
+            </form>
+            <div class="lb-nums" id="lobby-player-count-bar" role="group" aria-label="함께할 인원 선택">
+              <button type="button" data-pcount="2" aria-pressed="true">2</button>
+              <button type="button" data-pcount="3" aria-pressed="false">3</button>
+              <button type="button" data-pcount="4" aria-pressed="false">4</button>
+              <button type="button" data-pcount="5" aria-pressed="false">5</button>
+              <button type="button" data-pcount="6" aria-pressed="false">6</button>
+              <button type="button" data-pcount="7" aria-pressed="false">7</button>
+              <button type="button" data-pcount="8" aria-pressed="false">8</button>
             </div>
+          </div>
 
-            <!-- 우측 고정 사이드 레일: 큰 프로필 카드 + 방 만들기 + 코드 입장 -->
-            <aside class="hub-side-rail" aria-label="내 프로필 및 빠른 시작">
-              <button type="button" class="home-profile-card home-user-bar" id="hub-user-chip" title="내 프로필 열기">
+          <div class="lb-two">
+            <section aria-labelledby="lobby-games-heading">
+              <div class="lb-sec-head">
+                <h2 id="lobby-games-heading">둘이서 되는 게임 20개</h2>
+                <button type="button" class="lb-create-btn" id="btn-hub-create">
+                  <svg class="ga-lucide" aria-hidden="true"><use href="assets/icons/lucide-sprite.svg#icon-plus"></use></svg>
+                  <span>방 만들기</span>
+                </button>
+              </div>
+              <div class="lb-tiles" id="hub-games-grid"></div>
+            </section>
+
+            <aside class="lb-aside" aria-label="내 프로필 · 지금 접속 중 · 열린 방">
+              <button type="button" class="lb-my-card home-profile-card home-user-bar" id="hub-user-chip" title="내 프로필 편집">
                 <div class="home-profile-top">
                   <div class="user-avatar-wrap lg">
                     <div class="user-avatar lg" id="home-user-avatar">?</div>
@@ -308,6 +178,7 @@
                   </div>
                   <div class="home-profile-meta">
                     <span class="user-name home-profile-name" id="home-user-name">플레이어</span>
+                    <span class="lb-my-card-sub">프로필 · 전적 · 로그인</span>
                   </div>
                   <span class="home-profile-edit-cue" aria-hidden="true"><svg class="ga-lucide" aria-hidden="true"><use href="assets/icons/lucide-sprite.svg#icon-pen"></use></svg></span>
                 </div>
@@ -316,67 +187,39 @@
                 </div>
               </button>
 
-              <div class="rail-action-panel">
-                <button type="button" class="btn-hub-create rail-create-btn" id="btn-hub-create">
-                  <svg class="ga-lucide" aria-hidden="true"><use href="assets/icons/lucide-sprite.svg#icon-plus"></use></svg>
-                  <span>방 만들기</span>
-                </button>
-                <form class="quick-join-form" id="quick-join-form" autocomplete="off">
-                  <input type="text" id="quick-join-code" placeholder="방 코드 4자리" maxlength="4" inputmode="numeric" aria-label="4자리 방 코드" />
-                  <button type="submit" class="btn-quick-join">입장</button>
-                </form>
+              <div class="lb-aside-block" id="online-users-card">
+                <div class="lb-aside-head">
+                  <h2>지금 접속 중</h2>
+                  <span class="lb-aside-count" id="online-users-count">1명</span>
+                </div>
+                <div class="online-users-list" id="online-users-list"></div>
+              </div>
+
+              <div class="lb-aside-block">
+                <div class="lb-aside-head">
+                  <h2>열린 방</h2>
+                  <span class="lb-aside-count" id="pc-rooms-count"></span>
+                </div>
+                <div class="lb-room-filters filter-row hidden" id="lobby-room-card">
+                  <div class="genre-tabs" id="lobby-filter-tabs">
+                    <button type="button" class="genre-tab active" data-lobby-tab="all" id="tab-lobby-all">전체</button>
+                    <button type="button" class="genre-tab" data-lobby-tab="public" id="tab-lobby-public">공개</button>
+                    <button type="button" class="genre-tab" data-lobby-tab="private" id="tab-lobby-private">비밀</button>
+                  </div>
+                  <select id="lobby-game-filter" class="filter-select" aria-label="게임별 필터">
+                    <option value="all">모든 게임</option>
+                  </select>
+                </div>
+                <div class="lobby-list is-empty" id="lobby-room-list">
+                  <div class="lobby-empty"><span>열린 방이 없어요.</span></div>
+                </div>
               </div>
             </aside>
-
           </div>
         </div>
       </section>
 
-      <!-- ═══ TAB 2: 게임 (20종 스튜디오 커버 아트 그리드) ═══ -->
-      <section class="page-view" id="page-games" data-page-view="games">
-        <div class="hub-container">
-          <div class="view-head compact">
-            <h1 class="view-title">게임</h1>
-            <div class="pc-games-tools pc-only-flex">
-              <div class="pc-search-box">
-                <svg class="ga-lucide" aria-hidden="true"><use href="assets/icons/lucide-sprite.svg#icon-search"></use></svg>
-                <input type="search" id="pc-games-search" placeholder="게임 검색 (/)" autocomplete="off" aria-label="게임 검색" />
-              </div>
-              <select id="pc-games-sort" class="ga-select" aria-label="정렬">
-                <option value="default">기본순</option>
-                <option value="title">가나다순</option>
-                <option value="players_desc">인원 많은순</option>
-                <option value="players_asc">인원 적은순</option>
-              </select>
-            </div>
-            <button type="button" class="btn-hub-create" data-open-setup="create">
-              <svg class="ga-lucide" aria-hidden="true"><use href="assets/icons/lucide-sprite.svg#icon-plus"></use></svg>
-              <span>방 만들기</span>
-            </button>
-            <button type="button" class="ga-icon-btn mob-only" id="btn-mob-games-search" aria-label="게임 검색">
-              <svg class="ga-lucide" aria-hidden="true"><use href="assets/icons/lucide-sprite.svg#icon-search"></use></svg>
-            </button>
-          </div>
-
-          <div class="mob-games-search-row mob-only-flex hidden" id="mob-games-search-row">
-            <input type="search" class="ga-input" id="mob-games-search-input" placeholder="게임 이름 검색" autocomplete="off" aria-label="게임 이름 검색" />
-          </div>
-
-          <div class="genre-bar">
-            <div class="genre-tabs" id="hub-genre-tabs">
-              <button type="button" class="genre-tab active" data-genre="all">전체 20</button>
-              <button type="button" class="genre-tab" data-genre="2p">2인 대전</button>
-              <button type="button" class="genre-tab" data-genre="card">보드 · 카드</button>
-              <button type="button" class="genre-tab" data-genre="party">파티 · 퀴즈</button>
-              <button type="button" class="genre-tab" data-genre="speed">스피드 · 퍼즐</button>
-            </div>
-          </div>
-
-          <div class="games-cover-grid" id="hub-games-grid"></div>
-        </div>
-      </section>
-
-      <!-- ═══ TAB 3: 상점 ═══ -->
+      <!-- ═══ TAB 2: 상점 ═══ -->
       <section class="page-view" id="page-shop" data-page-view="shop">
         <div class="hub-container">
           <div class="view-head compact">
@@ -408,7 +251,7 @@
         </div>
       </section>
 
-      <!-- ═══ TAB 4: 친구 · 접속자 ═══ -->
+      <!-- ═══ TAB 3: 친구 · 접속자 · 열린 방 (모바일에서도 같은 내용 제공) ═══ -->
       <section class="page-view" id="page-people" data-page-view="people">
         <div class="hub-container narrow">
           <div class="view-head compact">
@@ -419,25 +262,32 @@
             </button>
           </div>
 
-          <!-- 모바일 전용 3단 세그먼트 (접속 중 | 내 친구 | 받은 신청) -->
-          <div class="ga-seg mob-only-flex mob-people-seg" id="mob-people-seg" role="tablist" aria-label="친구 탭">
+          <div class="ga-seg mob-people-seg" id="mob-people-seg" role="tablist" aria-label="친구 탭">
             <button type="button" class="active" data-mob-people="online" role="tab">접속 중</button>
             <button type="button" data-mob-people="friends" role="tab">내 친구</button>
-            <button type="button" data-mob-people="requests" role="tab">받은 신청 <span class="pc-nav-badge is-alert hidden" id="mob-req-badge">0</span></button>
+            <button type="button" data-mob-people="requests" role="tab">받은 신청 <span class="lb-count-badge hidden" id="mob-req-badge">0</span></button>
           </div>
 
-          <div class="online-panel" id="online-users-card">
-            <div class="online-panel-head">
-              <span class="live-status"><span class="online-live-dot"></span> 접속 중인 플레이어</span>
-              <span class="muted-count" id="online-users-count">1명</span>
+          <div class="mob-people-pane active" id="mob-pane-online">
+            <div class="online-panel">
+              <div class="online-panel-head">
+                <span class="live-status"><span class="online-live-dot"></span> 지금 접속 중</span>
+                <span class="muted-count" id="mob-online-users-count">1명</span>
+              </div>
+              <div class="online-users-list" id="mob-online-users-list"></div>
             </div>
-            <div class="online-users-list" id="online-users-list"></div>
+            <div class="mob-people-rooms-wrap">
+              <h2>열린 방</h2>
+              <div class="lobby-list is-empty" id="mob-open-rooms-list">
+                <div class="lobby-empty"><span>열린 방이 없어요.</span></div>
+              </div>
+            </div>
           </div>
 
-          <div class="mob-people-pane mob-only" id="mob-pane-friends">
+          <div class="mob-people-pane" id="mob-pane-friends">
             <div class="ga-list" id="mob-friends-list"></div>
           </div>
-          <div class="mob-people-pane mob-only" id="mob-pane-requests">
+          <div class="mob-people-pane" id="mob-pane-requests">
             <div class="ga-list" id="mob-requests-list"></div>
           </div>
         </div>
@@ -445,7 +295,7 @@
 
     </main>
 
-    <!-- PC 우측 비차단 채팅 드로어 / 모바일 바텀시트 -->
+    <!-- 전체 채팅 서랍 (기본 닫힘, 새 말 도착 시 상단 채팅 버튼에 숫자 배지 표시) -->
     <aside class="chat-drawer lobby-chat-card" id="lobby-chat-card" aria-label="전체 채팅">
       <div class="ga-sheet-handle" aria-hidden="true"></div>
       <div class="chat-drawer-head">
@@ -470,35 +320,6 @@
 
   <!-- 모바일 백드롭 -->
   <div class="mobile-chat-backdrop hidden" id="lobby-mobile-chat-backdrop"></div>
-
-  <!-- 모바일 로비 하단 엄지 영역 듀얼 CTA 바 -->
-  <div class="mob-lobby-cta mob-only" id="mob-lobby-cta">
-    <button type="button" class="ga-btn ga-btn-primary" id="btn-mob-lobby-create">
-      <svg class="ga-lucide" aria-hidden="true"><use href="assets/icons/lucide-sprite.svg#icon-plus"></use></svg>
-      <span class="ga-btn-label" data-i18n="lobby.createRoom">방 만들기</span>
-    </button>
-    <button type="button" class="ga-btn ga-btn-secondary" id="btn-mob-lobby-code" data-i18n="lobby.joinWithCode">코드 입장</button>
-  </div>
-
-  <!-- 모바일 전용 하단 4탭 바 -->
-  <nav class="mob-bottom-nav" aria-label="하단 메뉴">
-    <button type="button" class="mob-tab active" data-nav="rooms">
-      <svg class="ga-lucide" aria-hidden="true"><use href="assets/icons/lucide-sprite.svg#icon-door-open"></use></svg>
-      <span data-i18n="nav.lobby">로비</span>
-    </button>
-    <button type="button" class="mob-tab" data-nav="games">
-      <svg class="ga-lucide" aria-hidden="true"><use href="assets/icons/lucide-sprite.svg#icon-gamepad"></use></svg>
-      <span data-i18n="nav.games">게임</span>
-    </button>
-    <button type="button" class="mob-tab" data-nav="shop">
-      <svg class="ga-lucide" aria-hidden="true"><use href="assets/icons/lucide-sprite.svg#icon-bag"></use></svg>
-      <span data-i18n="nav.shop">상점</span>
-    </button>
-    <button type="button" class="mob-tab" data-nav="people">
-      <svg class="ga-lucide" aria-hidden="true"><use href="assets/icons/lucide-sprite.svg#icon-users"></use></svg>
-      <span data-i18n="nav.friends">친구</span>
-    </button>
-  </nav>
 </div>
 
 
@@ -662,7 +483,7 @@
 ═══════════════════════════════════════════════════════════════ -->
 <div id="screen-room" class="screen">
   <header class="sub-header">
-    <button type="button" class="btn-header-back" id="btn-leave-room">
+    <button type="button" class="btn-header-back" id="btn-leave-room" aria-label="방 나가기">
       <svg class="ga-lucide" aria-hidden="true"><use href="assets/icons/lucide-sprite.svg#icon-chevron-left"></use></svg>
       <span>나가기</span>
     </button>
@@ -685,53 +506,6 @@
 
   <div class="room-table-shell" id="room-body">
     <section class="table-stage">
-      <div class="table-game-hero" id="room-selected-game-banner">
-        <div class="tgh-cover" id="tgh-cover-art">
-          <div class="tgh-icon-fallback" id="rsgb-icon-wrap"><i class="fa-solid fa-chess-board" id="rsgb-icon"></i></div>
-        </div>
-        <div class="tgh-body">
-          <div class="tgh-meta">
-            <span class="sgc-tag" id="rsgb-tag">2인</span>
-            <span class="sgc-role-hint" id="game-select-role-hint">방장만 변경 가능</span>
-          </div>
-          <h2 class="tgh-title" id="rsgb-title">오목</h2>
-          <p class="tgh-desc" id="rsgb-desc">15×15 바둑판 5목 승부</p>
-        </div>
-        <div class="tgh-actions">
-          <button type="button" class="btn btn-secondary btn-sm" id="btn-open-game-picker">
-            <svg class="ga-lucide" aria-hidden="true"><use href="assets/icons/lucide-sprite.svg#icon-grid"></use></svg>
-            <span>게임 변경</span>
-          </button>
-          <div class="game-extra-settings-bar hidden" id="game-extra-settings-bar">
-            <div class="extra-setting-item hidden" id="game-rounds-setting">
-              <span class="esi-cap">라운드</span>
-              <div class="stepper compact">
-                <button type="button" class="btn-step" id="btn-round-minus" aria-label="감소"><svg class="ga-lucide" aria-hidden="true"><use href="assets/icons/lucide-sprite.svg#icon-minus"></use></svg></button>
-                <span class="esi-val" id="game-round-val">3 라운드</span>
-                <button type="button" class="btn-step" id="btn-round-plus" aria-label="증가"><svg class="ga-lucide" aria-hidden="true"><use href="assets/icons/lucide-sprite.svg#icon-plus"></use></svg></button>
-              </div>
-            </div>
-            <div class="extra-setting-item hidden" id="game-side-setting">
-              <span class="esi-cap">진영</span>
-              <div class="side-select-toggle" id="side-select-toggle">
-                <button type="button" class="side-btn active" data-side="shuffle" id="btn-side-shuffle">셔플</button>
-                <button type="button" class="side-btn" data-side="host_black" id="btn-side-black"><span id="side-label-black">방장 흑</span></button>
-                <button type="button" class="side-btn" data-side="host_white" id="btn-side-white"><span id="side-label-white">방장 백</span></button>
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <!-- 1클릭 큰 커버 게임 선택 그리드 (PC/모바일 공통, 방장은 클릭 즉시 전환) -->
-      <div class="room-quick-switcher" id="room-quick-switcher" aria-label="게임 선택">
-        <div class="rqs-head">
-          <span class="rqs-label">게임 선택</span>
-          <button type="button" class="rqs-all-btn" id="btn-rqs-all">전체 보기</button>
-        </div>
-        <div class="rqs-strip custom-scroll" id="rqs-strip"></div>
-      </div>
-
       <div class="table-seats-section" id="room-players-card">
         <div class="seats-head">
           <h3>참가자</h3>
@@ -752,6 +526,43 @@
             <button type="button" class="btn-emoji" data-emoji="😡" title="화남"><img src="assets/emoji/1f621.svg" alt="😡" class="emoji-img" loading="lazy" decoding="async" /></button>
             <button type="button" class="btn-emoji" data-emoji="😮" title="놀람"><img src="assets/emoji/1f62e.svg" alt="😮" class="emoji-img" loading="lazy" decoding="async" /></button>
             <button type="button" class="btn-emoji" data-emoji="🎉" title="축하"><img src="assets/emoji/1f389.svg" alt="🎉" class="emoji-img" loading="lazy" decoding="async" /></button>
+          </div>
+        </div>
+      </div>
+
+      <div class="table-game-hero" id="room-selected-game-banner">
+        <div class="tgh-cover" id="tgh-cover-art">
+          <div class="tgh-icon-fallback" id="rsgb-icon-wrap"><i class="fa-solid fa-chess-board" id="rsgb-icon"></i></div>
+        </div>
+        <div class="tgh-body">
+          <div class="tgh-meta">
+            <span class="sgc-tag" id="rsgb-tag">2명</span>
+            <span class="sgc-role-hint" id="game-select-role-hint">방장만 변경 가능</span>
+          </div>
+          <h2 class="tgh-title" id="rsgb-title">오목</h2>
+          <p class="tgh-desc" id="rsgb-desc">15×15 바둑판 5목 승부</p>
+        </div>
+        <div class="tgh-actions">
+          <button type="button" class="btn btn-secondary btn-sm" id="btn-open-game-picker">
+            <span>다른 게임</span>
+          </button>
+          <div class="game-extra-settings-bar hidden" id="game-extra-settings-bar">
+            <div class="extra-setting-item hidden" id="game-rounds-setting">
+              <span class="esi-cap">라운드</span>
+              <div class="stepper compact">
+                <button type="button" class="btn-step" id="btn-round-minus" aria-label="감소"><svg class="ga-lucide" aria-hidden="true"><use href="assets/icons/lucide-sprite.svg#icon-minus"></use></svg></button>
+                <span class="esi-val" id="game-round-val">3 라운드</span>
+                <button type="button" class="btn-step" id="btn-round-plus" aria-label="증가"><svg class="ga-lucide" aria-hidden="true"><use href="assets/icons/lucide-sprite.svg#icon-plus"></use></svg></button>
+              </div>
+            </div>
+            <div class="extra-setting-item hidden" id="game-side-setting">
+              <span class="esi-cap">진영</span>
+              <div class="side-select-toggle" id="side-select-toggle">
+                <button type="button" class="side-btn active" data-side="shuffle" id="btn-side-shuffle">셔플</button>
+                <button type="button" class="side-btn" data-side="host_black" id="btn-side-black"><span id="side-label-black">방장 흑</span></button>
+                <button type="button" class="side-btn" data-side="host_white" id="btn-side-white"><span id="side-label-white">방장 백</span></button>
+              </div>
+            </div>
           </div>
         </div>
       </div>
@@ -845,7 +656,7 @@
 ═══════════════════════════════════════════════════════════════ -->
 <div id="screen-game" class="screen">
   <header class="sub-header game-header-slim">
-    <button type="button" class="btn-header-back" id="btn-back-to-room">
+    <button type="button" class="btn-header-back" id="btn-back-to-room" aria-label="대기실로 돌아가기">
       <svg class="ga-lucide" aria-hidden="true"><use href="assets/icons/lucide-sprite.svg#icon-chevron-left"></use></svg>
       <span>대기실</span>
     </button>
@@ -1113,7 +924,7 @@
                 <path class="ga-wordmark-stroke-shape" d="M 205 9.2 H 189.5 A 2.2 2.2 0 0 0 187.3 11.4 V 18.6 A 2.2 2.2 0 0 0 189.5 20.8 H 205"/>
                 <path d="M 185.5 28 H 208"/>
               </svg>
-              <span class="version-pill">v6.0.1</span>
+              <span class="version-pill">v6.1.0</span>
             </div>
             <span class="about-copy">© 2026 GachiArcade</span>
           </div>
@@ -1121,6 +932,9 @@
         <div class="changelog-heading" data-i18n="settings.about.title">업데이트 내역</div>
         <div class="settings-changelog-box custom-scroll" id="settings-changelog-box" style="height: 210px; overflow-y: auto;">
           <div class="changelog-entry current">
+            <span class="changelog-ver">[v6.1.0]</span> 로비·대기실·초대·결과 전면 개편 및 인게임 보정: 로비 "몇 명이서 해요?"(2~8명 필터)·상단 메뉴·우측 접속자/열린 방(0개 시 필터 숨김)·기본 닫힘 채팅+숫자 배지·간소화된 방 만들기 창, 대기실 참가자 최상단·단일 게임 선택("다른 게임")·"빈자리" 링크/친구 초대·초대 링크 첫 방문 닉네임 입력·초대 페이지 방 정보 표시, 프로필 카드·테두리 12곳 및 로비 말풍선 전량 적용, 오목 판 라운딩·섯다 상단 테이블 배치·우측 채팅 경계선 제거
+          </div>
+          <div class="changelog-entry">
             <span class="changelog-ver">[v6.0.1]</span> PC 게임 화면 통일 3열 대칭 배치 적용: 전 게임(오목·섯다·끝말잇기) 공통 좌측 참가자 레일·중앙 정중앙 게임 스테이지(50% 고정)·우측 동일 폭 실시간 채팅 도킹으로 좌우 밸런스 및 정중앙 정렬 확보
           </div>
           <div class="changelog-entry">
@@ -1232,7 +1046,7 @@
     </div>
 
     <div class="settings-footer">
-      <span class="version-pill">v6.0.1</span>
+      <span class="version-pill">v6.1.0</span>
       <div class="settings-footer-actions">
         <button type="button" class="btn btn-secondary btn-sm" id="btn-reset-settings">설정 초기화</button>
         <button type="button" class="btn btn-primary btn-sm" id="btn-confirm-settings">닫기</button>
@@ -1350,6 +1164,36 @@
   </div>
 </div>
 
+<!-- 빈자리 초대 모달 -->
+<div id="empty-seat-invite-modal" class="overlay hidden" role="dialog" aria-modal="true" aria-label="친구 초대">
+  <div class="empty-invite-dialog">
+    <div class="sheet-head">
+      <h3>빈자리에 초대하기</h3>
+      <button type="button" class="icon-btn sm" id="btn-close-empty-invite" aria-label="닫기"><svg class="ga-lucide" aria-hidden="true"><use href="assets/icons/lucide-sprite.svg#icon-x"></use></svg></button>
+    </div>
+    <p style="margin:0;font-size:14px;color:var(--lb-mute);">초대 링크를 복사하거나 접속 중인 친구를 바로 부를 수 있어요.</p>
+    <div class="empty-invite-actions">
+      <button type="button" class="btn-inv-primary" id="btn-empty-copy-invite">초대 링크 복사</button>
+      <button type="button" class="btn-inv-secondary" id="btn-empty-invite-friend">친구 초대</button>
+    </div>
+  </div>
+</div>
+
+<!-- 초대 링크 첫 방문 닉네임 입력 모달 -->
+<div id="overlay-invite-nickname" class="overlay hidden" role="dialog" aria-modal="true" aria-label="닉네임 입력">
+  <form class="invite-nick-dialog" id="form-invite-nickname">
+    <div class="sheet-head">
+      <h3>닉네임을 정해 주세요</h3>
+      <button type="button" class="icon-btn sm" id="btn-cancel-invite-nick" aria-label="닫기"><svg class="ga-lucide" aria-hidden="true"><use href="assets/icons/lucide-sprite.svg#icon-x"></use></svg></button>
+    </div>
+    <p id="invite-nick-room-info" style="margin:0;font-size:14px;color:var(--lb-mute);">초대받은 방에 들어가기 전에 사용할 닉네임을 입력해 주세요.</p>
+    <input type="text" id="input-invite-nickname" class="form-text-input" placeholder="닉네임 (최대 6글자)" maxlength="6" autocomplete="off" spellcheck="false" required />
+    <div class="empty-invite-actions">
+      <button type="submit" class="btn-inv-primary" id="btn-confirm-invite-nickname">방으로 들어가기</button>
+    </div>
+  </form>
+</div>
+
 <!-- 참가자 메뉴 / 초대 팝업 / 토스트 -->
 <div id="host-action-dropdown" class="host-action-dropdown hidden">
   <div class="host-action-target-name" id="host-action-target-name">플레이어</div>
@@ -1368,17 +1212,17 @@
 <script defer src="js/i18n.js?v=5.0.0"></script>
 <script defer src="js/sound.js?v=5.6.1"></script>
 <script defer src="js/p2p.js?v=5.8.0"></script>
-<script type="module" src="js/firebase.js?v=5.9.0"></script>
+<script type="module" src="js/firebase.js?v=6.1.0"></script>
 <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.min.js" integrity="sha384-WNkkpSDVun++lc5olg6hk3UJoG6WIndnfdfLtjOTYBJYWqroRMUETn46wGgXAmM5" crossorigin="anonymous"></script>
 <script defer src="js/supabase-config.js?v=3.12.0"></script>
 <script defer src="js/supabase.js?v=5.9.0"></script>
 <script defer src="js/core/viewport-mode.js?v=5.0.0"></script>
 <script defer src="js/core/ui-bridge.js?v=5.0.0"></script>
 <script defer src="js/ui/game-catalog.js?v=5.4.0"></script>
-<script defer src="js/ui/gachi-stage.js?v=6.0.1"></script>
-<script defer src="js/app.js?v=6.0.1"></script>
-<script defer src="js/ui/hub-controller.js?v=5.6.2"></script>
-<script defer src="js/ui/shell-desktop.js?v=5.5.0"></script>
-<script defer src="js/ui/shell-mobile.js?v=5.9.0"></script>
+<script defer src="js/ui/gachi-stage.js?v=6.1.0"></script>
+<script defer src="js/app.js?v=6.1.0"></script>
+<script defer src="js/ui/hub-controller.js?v=6.1.0"></script>
+<script defer src="js/ui/shell-desktop.js?v=6.1.0"></script>
+<script defer src="js/ui/shell-mobile.js?v=6.1.0"></script>
 </body>
 </html>

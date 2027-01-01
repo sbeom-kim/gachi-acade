@@ -1,28 +1,20 @@
 /**
- * shell-desktop.js — GachiArcade v5.0 Dedicated Desktop Controller (961px+)
- * - Syncs Left Sidebar (#pc-sidebar), Lobby Header (#pc-lobby-head),
- *   Games live search/sort, Shop live preview strip, and In-Game Zen mode
- *   purely via UIBridge + GameCatalog (ZERO MutationObserver).
- * - Handles Desktop keyboard shortcuts: '/', '1'..'4', 'C', 'Z', 'Escape'.
+ * shell-desktop.js — GachiArcade v6.1 Desktop Controller
+ * - 상단 메뉴 + 기본 닫힘 전체 채팅 + 코드 입장 폼 + 상점 미리보기 + 단축키
  */
 (() => {
   'use strict';
 
   const $ = (id) => document.getElementById(id);
   const Bridge = () => window.UIBridge;
-  const Catalog = () => window.GameCatalog || window.GameCovers;
   const VP = () => window.ViewportMode;
 
   let _initialized = false;
-  let _userToggledLobbyChat = false;
   let _userToggledGameChat = false;
-  let _gamesQuery = '';
-  let _gamesSort = 'default';
-  let _gamesGenre = 'all';
 
   function _isDesktopViewport() {
     if (VP() && typeof VP().isDesktop === 'function') return VP().isDesktop();
-    return window.innerWidth >= 961;
+    return window.innerWidth >= 761;
   }
 
   function _isEditableTarget(el) {
@@ -39,44 +31,6 @@
       .replace(/>/g, '&gt;')
       .replace(/"/g, '&quot;')
       .replace(/'/g, '&#39;');
-  }
-
-  /* ── Left Sidebar Profile Sync (Unified Card Theme + Frame + Tier) ── */
-  function _syncProfile(profile) {
-    if (!profile) return;
-    const card = $('pc-profile-btn');
-    const avatar = $('pc-profile-avatar');
-    const lvl = $('pc-profile-level');
-    const name = $('pc-profile-name');
-    const fill = $('pc-profile-exp-fill');
-
-    if (card) {
-      Array.from(card.classList).forEach((c) => {
-        if (c.startsWith('pcard-theme-')) card.classList.remove(c);
-      });
-      if (profile.profileCardClass) card.classList.add(profile.profileCardClass);
-      card.setAttribute('data-card-tone', profile.profileCardTone || 'auto');
-    }
-    if (avatar) {
-      avatar.className = 'pc-profile-avatar' + (profile.avatarFrameClass ? ` ${profile.avatarFrameClass}` : '');
-      avatar.innerHTML = `<i class="${_escapeHtml(profile.avatarIcon || 'ga-avatar ga-av-dog')}"></i>`;
-      avatar.style.backgroundColor = profile.avatarColor || '';
-    }
-    if (lvl) {
-      lvl.textContent = String(profile.level || 1);
-      lvl.className = 'pc-profile-lvl' + (profile.levelTierClass ? ` ${profile.levelTierClass}` : '');
-    }
-    if (name) {
-      name.textContent = profile.nickname || '익명';
-      name.classList.toggle('nickname-rainbow', profile.nameColor === 'rainbow');
-      name.style.color = profile.nameColor && profile.nameColor !== 'rainbow' ? profile.nameColor : '';
-    }
-    if (fill) {
-      const pct = profile.expNext > 0 ? Math.max(0, Math.min(100, Math.round((profile.exp / profile.expNext) * 100))) : 0;
-      fill.style.width = `${pct}%`;
-    }
-
-    _syncShopPreview(profile);
   }
 
   /* ── Shop Live Preview Strip (Matches Equipped Profile Card 1:1) ── */
@@ -166,116 +120,37 @@
     });
   }
 
-  /* ── Nav Active State Sync ── */
-  function _syncNav(page) {
-    document.querySelectorAll('.pc-nav-btn[data-nav]').forEach((btn) => {
-      btn.classList.toggle('active', btn.getAttribute('data-nav') === page);
-    });
-  }
-
-  /* ── Friends Online / Request Badge ── */
-  function _syncFriendsBadge(data) {
-    const badge = $('pc-friends-badge');
-    if (!badge || !data) return;
-    const reqCount = Array.isArray(data.requests) ? data.requests.length : 0;
-    const onlineCount = Number(data.onlineCount) || 0;
-    if (reqCount > 0) {
-      badge.textContent = reqCount > 99 ? '99+' : String(reqCount);
-      badge.classList.add('is-alert');
-      badge.classList.remove('hidden');
-    } else if (onlineCount > 0) {
-      badge.textContent = onlineCount > 99 ? '99+' : String(onlineCount);
-      badge.classList.remove('is-alert');
-      badge.classList.remove('hidden');
-    } else {
-      badge.classList.add('hidden');
-    }
-  }
-
-  /* ── Lobby Room Count Sync (hide 0 for cleaner header) ── */
+  /* ── Lobby Room Count Sync ── */
   function _syncRoomCount(rooms) {
     const el = $('pc-rooms-count');
     if (!el) return;
     const n = Array.isArray(rooms) ? rooms.length : 0;
-    el.textContent = n > 0 ? `${n}` : '';
+    el.textContent = n > 0 ? `${n}개` : '';
     el.classList.toggle('is-zero', n === 0);
   }
 
-  /* ── Lobby Chat Drawer State (Direct toggle, zero hidden-button indirection) ── */
+  /* ── Chat Button State (채팅은 기본 닫힘!) ── */
   function _syncChatButtonState() {
     const drawer = $('lobby-chat-card');
-    const btn = $('btn-pc-toggle-chat');
+    const btn = $('btn-toggle-chat-drawer');
     if (!btn || !drawer) return;
     const open = drawer.classList.contains('is-open');
     btn.classList.toggle('active', open);
     btn.setAttribute('aria-pressed', open ? 'true' : 'false');
-    if (open) {
-      const dot = $('pc-chat-unread-dot');
-      if (dot) dot.classList.add('hidden');
-      const legacyBadge = $('lobby-mobile-chat-badge');
-      if (legacyBadge) legacyBadge.classList.add('hidden');
-      const msg = $('lobby-chat-messages');
-      if (msg) requestAnimationFrame(() => { msg.scrollTop = msg.scrollHeight; });
-    }
   }
 
-  function _toggleLobbyChat(forceOpen) {
-    const drawer = $('lobby-chat-card');
-    if (!drawer) return;
-    _userToggledLobbyChat = true;
-    const next = typeof forceOpen === 'boolean' ? forceOpen : !drawer.classList.contains('is-open');
-    drawer.classList.toggle('is-open', next);
-    const chatBd = $('lobby-mobile-chat-backdrop');
-    if (chatBd) chatBd.classList.add('hidden');
-    _syncChatButtonState();
-  }
-
-  function _applyDefaultChatVisibility() {
+  function _applyDefaultGameChatVisibility() {
     if (!_isDesktopViewport()) return;
-    const drawer = $('lobby-chat-card');
-    if (drawer && !_userToggledLobbyChat) {
-      // Open PC global lobby chat by default until the user explicitly toggles it off
-      drawer.classList.add('is-open');
-      _syncChatButtonState();
-    }
     const gScreen = $('screen-game');
-    if (gScreen && !_userToggledGameChat && gScreen.classList.contains('active')) {
+    if (gScreen && !gScreen.classList.contains('is-gachi-stage') && !_userToggledGameChat && gScreen.classList.contains('active')) {
       gScreen.classList.toggle('chat-minimized', window.innerWidth < 1280);
     }
   }
 
-  /* ── Games Tab Live Search & Sort (via GameCatalog.filter) ── */
-  function _renderFilteredGamesGrid() {
-    const grid = $('hub-games-grid');
-    const gc = Catalog();
-    if (!grid || !gc || typeof gc.filter !== 'function') return;
-
-    const items = gc.filter({
-      genre: _gamesGenre,
-      query: _gamesQuery,
-      sort: _gamesSort
-    });
-
-    if (items.length === 0) {
-      grid.innerHTML = `<div class="ga-empty-inline" style="grid-column: 1 / -1;"><span>검색 결과가 없어요.</span></div>`;
-      return;
-    }
-
-    grid.innerHTML = items.map((g) => `
-      <button type="button" class="game-cover-tile" data-game="${_escapeHtml(g.key)}" data-cats="${_escapeHtml(g.cats.join(' '))}">
-        ${gc.renderCover(g.key)}
-        <div class="gct-info">
-          <strong>${_escapeHtml(g.title)}</strong>
-          <span>${_escapeHtml(g.players)}</span>
-        </div>
-      </button>
-    `).join('');
-  }
-
-  /* ── Zen Mode Helper ── */
+  /* ── Zen Mode Helper (legacy non-v6 games) ── */
   function _toggleZenMode() {
     const gScreen = $('screen-game');
-    if (!gScreen || !gScreen.classList.contains('active')) return;
+    if (!gScreen || !gScreen.classList.contains('active') || gScreen.classList.contains('is-gachi-stage')) return;
     const collapsed = gScreen.classList.toggle('rail-collapsed');
     const btn = $('btn-pc-zen-toggle');
     if (btn) {
@@ -284,7 +159,6 @@
     }
   }
 
-  /* ── Desktop Keyboard Shortcuts ── */
   function _initShortcuts() {
     document.addEventListener('keydown', (e) => {
       if (!_isDesktopViewport()) return;
@@ -294,26 +168,10 @@
       const homeActive = $('screen-home') && $('screen-home').classList.contains('active');
       const gameActive = $('screen-game') && $('screen-game').classList.contains('active');
       const openModal = document.querySelector('.overlay:not(.hidden)');
-
-      if (e.key === '/') {
-        const pickerOpen = $('game-picker-modal') && !$('game-picker-modal').classList.contains('hidden');
-        const target = pickerOpen
-          ? $('input-picker-search')
-          : (homeActive && $('page-games') && $('page-games').classList.contains('active')
-              ? $('pc-games-search')
-              : null);
-        if (target) {
-          e.preventDefault();
-          target.focus();
-          target.select();
-        }
-        return;
-      }
-
       if (openModal) return;
 
-      if (homeActive && ['1', '2', '3', '4'].includes(e.key)) {
-        const map = { '1': 'rooms', '2': 'games', '3': 'shop', '4': 'people' };
+      if (homeActive && ['1', '2', '3'].includes(e.key)) {
+        const map = { '1': 'rooms', '2': 'shop', '3': 'people' };
         if (window.AppRouter && typeof window.AppRouter.navigate === 'function') {
           window.AppRouter.navigate(map[e.key]);
         }
@@ -321,12 +179,14 @@
       }
 
       if (e.key === 'c' || e.key === 'C') {
-        if (homeActive) {
-          _toggleLobbyChat();
+        if (homeActive && window.AppRouter && typeof window.AppRouter.toggleChatDrawer === 'function') {
+          window.AppRouter.toggleChatDrawer();
         } else if (gameActive) {
-          _userToggledGameChat = true;
           const gScreen = $('screen-game');
-          if (gScreen) {
+          if (gScreen && gScreen.classList.contains('is-gachi-stage')) {
+            if (window.App && typeof window.App.openGachiChat === 'function') window.App.openGachiChat();
+          } else if (gScreen) {
+            _userToggledGameChat = true;
             gScreen.classList.remove('rail-collapsed');
             gScreen.classList.toggle('chat-minimized');
           }
@@ -341,47 +201,6 @@
   }
 
   function _bindControls() {
-    const createBtn = $('btn-pc-create-room');
-    if (createBtn) {
-      createBtn.addEventListener('click', () => {
-        if (Bridge()) Bridge().openSetup({ mode: 'create' });
-      });
-    }
-
-    const profBtn = $('pc-profile-btn');
-    if (profBtn) {
-      profBtn.addEventListener('click', () => {
-        if (Bridge()) Bridge().openModal('profile');
-      });
-    }
-
-    const settingsBtn = $('btn-pc-open-settings');
-    if (settingsBtn) {
-      settingsBtn.addEventListener('click', () => {
-        if (Bridge()) Bridge().openModal('settings');
-      });
-    }
-
-    const chatBtn = $('btn-pc-toggle-chat');
-    if (chatBtn) {
-      chatBtn.addEventListener('click', () => _toggleLobbyChat());
-    }
-
-    const closeChatBtn = $('btn-close-lobby-mobile-chat');
-    if (closeChatBtn) {
-      closeChatBtn.addEventListener('click', () => {
-        if (_isDesktopViewport()) _toggleLobbyChat(false);
-        else requestAnimationFrame(_syncChatButtonState);
-      });
-    }
-
-    const legacyChatBtn = $('btn-toggle-chat-drawer');
-    if (legacyChatBtn) {
-      legacyChatBtn.addEventListener('click', () => {
-        requestAnimationFrame(_syncChatButtonState);
-      });
-    }
-
     const qForm = $('pc-quick-join-form');
     const qInput = $('pc-quick-join-input');
     if (qInput) {
@@ -394,7 +213,7 @@
         e.preventDefault();
         const code = (qInput.value || '').replace(/\D/g, '').slice(0, 4);
         if (code.length !== 4) {
-          if (Bridge()) Bridge().openSetup({ mode: 'join' });
+          qInput.focus();
           return;
         }
         if (Bridge()) Bridge().joinRoom(code);
@@ -402,83 +221,34 @@
       });
     }
 
-    // Games tab search & sort
-    const searchInput = $('pc-games-search');
-    const sortSelect = $('pc-games-sort');
-    const genreTabs = $('hub-genre-tabs');
-    if (searchInput) {
-      searchInput.addEventListener('input', () => {
-        _gamesQuery = searchInput.value || '';
-        _renderFilteredGamesGrid();
-      });
-    }
-    if (sortSelect) {
-      sortSelect.addEventListener('change', () => {
-        _gamesSort = sortSelect.value || 'default';
-        _renderFilteredGamesGrid();
-      });
-    }
-    if (genreTabs) {
-      genreTabs.addEventListener('click', (e) => {
-        const btn = e.target.closest('[data-genre]');
-        if (!btn) return;
-        _gamesGenre = btn.getAttribute('data-genre') || 'all';
-        if (_isDesktopViewport() && (_gamesQuery || _gamesSort !== 'default')) {
-          _renderFilteredGamesGrid();
-        }
-      });
-    }
-
     const zenBtn = $('btn-pc-zen-toggle');
-    if (zenBtn) {
-      zenBtn.addEventListener('click', _toggleZenMode);
-    }
+    if (zenBtn) zenBtn.addEventListener('click', _toggleZenMode);
 
     const minChat = $('btn-min-game-chat');
-    if (minChat) {
-      minChat.addEventListener('click', () => { _userToggledGameChat = true; });
-    }
+    if (minChat) minChat.addEventListener('click', () => { _userToggledGameChat = true; });
+
     _bindShopHoverPreview();
   }
 
   function _subscribeBridge() {
     const b = Bridge();
     if (!b) return;
-    b.on('profile:updated', _syncProfile);
-    b.on('nav:changed', (payload) => {
-      if (payload && payload.page) _syncNav(payload.page);
-    });
-    b.on('friends:updated', _syncFriendsBadge);
+    b.on('profile:updated', _syncShopPreview);
     b.on('rooms:updated', _syncRoomCount);
     b.on('shop:updated', () => _syncShopPreview(null));
     b.on('screen:changed', (payload) => {
-      if (payload && payload.screen === 'home') {
-        _applyDefaultChatVisibility();
-      } else if (payload && payload.screen === 'game') {
+      if (payload && payload.screen === 'game') {
         const gScreen = $('screen-game');
         const zenBtn = $('btn-pc-zen-toggle');
         if (gScreen && zenBtn) zenBtn.classList.toggle('active', gScreen.classList.contains('rail-collapsed'));
-        _applyDefaultChatVisibility();
-      }
-    });
-    b.on('chat:message', (msg) => {
-      if (!msg || msg.scope !== 'lobby' || msg.isMe) return;
-      const drawer = $('lobby-chat-card');
-      const dot = $('pc-chat-unread-dot');
-      if (drawer && dot && !drawer.classList.contains('is-open')) {
-        dot.classList.remove('hidden');
+        _applyDefaultGameChatVisibility();
       }
     });
 
-    // Hydrate initial cached state if app.js emitted before this script ran
     const initProf = b.getState('profile');
-    if (initProf) _syncProfile(initProf);
-    const initFriends = b.getState('friends');
-    if (initFriends) _syncFriendsBadge(initFriends);
+    if (initProf) _syncShopPreview(initProf);
     const initRooms = b.getState('rooms');
     if (initRooms) _syncRoomCount(initRooms);
-    const initNav = b.getState('nav');
-    if (initNav && initNav.page) _syncNav(initNav.page);
   }
 
   function init() {
@@ -487,13 +257,7 @@
     _bindControls();
     _initShortcuts();
     _subscribeBridge();
-    _applyDefaultChatVisibility();
-
-    if (VP() && typeof VP().subscribe === 'function') {
-      VP().subscribe(_applyDefaultChatVisibility);
-    } else {
-      window.addEventListener('resize', _applyDefaultChatVisibility, { passive: true });
-    }
+    _syncChatButtonState();
   }
 
   window.ShellDesktop = { init, toggleZenMode: _toggleZenMode, syncChatButtonState: _syncChatButtonState };

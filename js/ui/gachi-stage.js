@@ -51,12 +51,20 @@
     return /^[a-z0-9-]{1,32}$/.test(raw) ? raw : '';
   }
 
+  function safeFrameClass(frame) {
+    const raw = String(frame || '').trim().replace(/_/g, '-');
+    if (!raw || raw === 'default' || raw === 'frame-default') return '';
+    if (raw.startsWith('frame-')) return /^[a-z0-9-]{1,32}$/.test(raw) ? raw : '';
+    return /^[a-z0-9-]{1,32}$/.test(raw) ? `frame-${raw}` : '';
+  }
+
   /**
-   * 상점에서 산 프로필 카드 무늬를 얼굴 칸(.av)에 표시
+   * 상점에서 산 프로필 카드 무늬와 아바타 테두리를 얼굴 칸(.av)에 표시
    */
   function renderAvatar(player) {
     const p = player || {};
     const cardId = safeCardId(p.profileCard);
+    const frameCls = safeFrameClass(p.avatarFrame);
     const iconClass = safeIcon(p.avatarIcon);
     const classes = ['av'];
     let styleAttr = '';
@@ -67,6 +75,7 @@
     } else {
       styleAttr = ` style="background-color:${safeHex(p.avatarColor, '#6b6f74')}"`;
     }
+    if (frameCls) classes.push(frameCls);
 
     return `<span class="${classes.join(' ')}"${styleAttr}><i class="${escapeHtml(iconClass)}" aria-hidden="true"></i></span>`;
   }

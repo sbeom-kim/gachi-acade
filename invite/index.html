@@ -7,12 +7,13 @@
   <meta name="description" content="친구가 가치아케이드 게임 방에 초대했어요. 링크를 눌러 바로 참가해 보세요." />
   <meta name="robots" content="noindex, nofollow" />
   <meta name="referrer" content="no-referrer" />
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' https://gachiarcade.kro.kr; base-uri 'self'; form-action 'self'; object-src 'none';" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; font-src 'self' https://cdn.jsdelivr.net data:; img-src 'self' https://gachiarcade.kro.kr; connect-src 'self' https://acadeio-default-rtdb.firebaseio.com https://*.firebaseio.com https://*.firebasedatabase.app; base-uri 'self'; form-action 'self'; object-src 'none';" />
 
   <link rel="shortcut icon" href="https://gachiarcade.kro.kr/favicon.ico?v=5.0.0" />
   <link rel="icon" type="image/svg+xml" href="https://gachiarcade.kro.kr/favicon.svg?v=5.0.0" />
   <link rel="icon" type="image/png" sizes="192x192" href="https://gachiarcade.kro.kr/favicon-192.png?v=5.0.0" />
   <link rel="apple-touch-icon" sizes="180x180" href="https://gachiarcade.kro.kr/favicon.png?v=5.0.0" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css" />
 
   <meta property="og:type" content="website" />
   <meta property="og:site_name" content="가치아케이드" />
@@ -27,101 +28,134 @@
   <meta property="og:image:alt" content="가치아케이드 방 초대" />
   <meta property="og:locale" content="ko_KR" />
 
-  <meta name="twitter:card" content="summary_large_image" />
-  <meta name="twitter:title" content="가치아케이드 - 방으로 초대되었어요" />
-  <meta name="twitter:description" content="링크를 눌러 친구의 게임 방에 바로 입장해 보세요." />
-  <meta name="twitter:image" content="https://gachiarcade.kro.kr/og-image-invite-v3.png?v=5.0.0" />
-
   <style>
     :root {
-      --canvas: #f4f5f7;
-      --card: #ffffff;
-      --border: #e5e8eb;
-      --t1: #191f28;
-      --t2: #5f6b7a;
-      --brand: #00875a;
-      --brand-hover: #00734c;
-      --brand-on: #ffffff;
+      --bg: #f4f3ef;
+      --surface: #fbfaf6;
+      --fg: #16181b;
+      --mute: #585b60;
+      --soft: #e5e3dc;
+      --line: #d5d3cb;
     }
     @media (prefers-color-scheme: dark) {
       :root {
-        --canvas: #111317;
-        --card: #181b20;
-        --border: #262b33;
-        --t1: #f2f4f6;
-        --t2: #8f99a6;
-        --brand: #26c485;
-        --brand-hover: #3cd196;
-        --brand-on: #091e16;
+        --bg: #15171a;
+        --surface: #1d2025;
+        --fg: #f4f4f2;
+        --mute: #a8adb5;
+        --soft: #262a31;
+        --line: #323740;
       }
     }
     * { box-sizing: border-box; }
     body {
       margin: 0;
       min-height: 100dvh;
-      display: flex;
-      align-items: center;
-      justify-content: center;
+      display: grid;
+      place-items: center;
       padding: 20px;
-      background: var(--canvas);
-      color: var(--t1);
-      font-family: "Pretendard Variable", "Pretendard", -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Segoe UI", sans-serif;
-      text-align: center;
+      background: var(--bg);
+      color: var(--fg);
+      font-family: "Pretendard Variable", Pretendard, "Noto Sans KR", -apple-system, sans-serif;
+      font-variant-numeric: tabular-nums;
+      letter-spacing: -0.015em;
       word-break: keep-all;
-      -webkit-font-smoothing: antialiased;
     }
-    .invite-box {
-      padding: 32px 24px 24px;
-      border-radius: 16px;
-      background: var(--card);
-      border: 1px solid var(--border);
-      max-width: 340px;
-      width: 100%;
+    .invite-card {
+      width: min(400px, 100%);
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      padding: 28px 24px 24px;
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
     }
-    .invite-logo {
-      width: 48px;
-      height: 48px;
-      border-radius: 12px;
-      margin: 0 auto 16px;
-      display: block;
+    .invite-brand {
+      font-size: 14px;
+      font-weight: 800;
+      letter-spacing: -0.04em;
+      color: var(--mute);
     }
-    .invite-box h1 {
-      margin: 0 0 8px;
-      font-size: 1.25rem;
-      font-weight: 700;
-      letter-spacing: -0.025em;
+    .invite-title {
+      margin: 0;
+      font-size: 28px;
+      font-weight: 800;
+      line-height: 1.2;
+      letter-spacing: -0.04em;
     }
-    .invite-box p {
-      margin: 0 0 24px;
-      font-size: 0.9375rem;
-      color: var(--t2);
+    .invite-sub {
+      margin: 0;
+      font-size: 15px;
+      color: var(--mute);
       line-height: 1.5;
+    }
+    .invite-meta {
+      border-top: 2px solid var(--fg);
+      border-bottom: 1px solid var(--line);
+      padding: 12px 0;
+      display: grid;
+      gap: 8px;
+    }
+    .invite-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 12px;
+      font-size: 15px;
+    }
+    .invite-row span {
+      color: var(--mute);
+      font-size: 14px;
+    }
+    .invite-row strong {
+      font-weight: 700;
+      color: var(--fg);
     }
     .invite-btn {
       display: flex;
       align-items: center;
       justify-content: center;
       width: 100%;
-      height: 48px;
-      border-radius: 12px;
-      background: var(--brand);
-      color: var(--brand-on);
+      height: 52px;
+      border-radius: 4px;
+      background: var(--fg);
+      color: var(--bg);
       text-decoration: none;
       font-weight: 700;
-      font-size: 0.9375rem;
-      transition: background-color 120ms ease, transform 120ms ease;
+      font-size: 16px;
     }
-    .invite-btn:hover { background: var(--brand-hover); }
-    .invite-btn:active { transform: scale(0.98); }
+    .invite-secondary {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: 100%;
+      height: 44px;
+      border-radius: 4px;
+      background: var(--soft);
+      color: var(--fg);
+      text-decoration: none;
+      font-weight: 600;
+      font-size: 14px;
+    }
   </style>
-  <script src="invite.js?v=5.0.0"></script>
+  <script defer src="invite.js?v=6.1.0"></script>
 </head>
 <body>
-  <main class="invite-box">
-    <img class="invite-logo" src="https://gachiarcade.kro.kr/favicon.svg?v=3.1.1" alt="가치아케이드" />
-    <h1>방으로 초대되었어요</h1>
-    <p>잠시 후 친구의 게임 방으로 이동합니다.</p>
-    <a class="invite-btn" id="invite-fallback-link" href="../">바로 입장하기</a>
+  <main class="invite-card">
+    <div class="invite-brand">가치아케이드</div>
+    <div>
+      <h1 class="invite-title" id="invite-title">방으로 초대되었어요</h1>
+      <p class="invite-sub" id="invite-sub">친구가 게임 방에서 기다리고 있어요.</p>
+    </div>
+    <div class="invite-meta" id="invite-meta">
+      <div class="invite-row"><span>초대한 사람</span><strong id="invite-host">확인 중</strong></div>
+      <div class="invite-row"><span>게임</span><strong id="invite-game">확인 중</strong></div>
+      <div class="invite-row"><span>현재 인원</span><strong id="invite-players">확인 중</strong></div>
+      <div class="invite-row"><span>방 코드</span><strong id="invite-code">——</strong></div>
+    </div>
+    <a class="invite-btn" id="invite-fallback-link" href="../">방으로 들어가기</a>
+    <a class="invite-secondary" href="../">로비로 가기</a>
   </main>
 </body>
 </html>
