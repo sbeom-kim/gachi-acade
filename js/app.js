@@ -877,23 +877,51 @@
   // 🔐 보안 정제 헬퍼 (XSS / CSS 인젝션 / 코스메틱 스푸핑 / 브루트포스 방어)
   const _VALID_HEX_COLOR_RE = /^#[0-9a-fA-F]{3,8}$/;
   const _VALID_AVATAR_ICON_RE = /^(?:ga-avatar ga-av-[a-z0-9-]{1,24}|fa-(?:solid|regular) fa-[a-z0-9-]{1,24})$/;
+  const _VALID_NICKNAME_COLOR_ID_SET = new Set(
+    SHOP_NICKNAME_COLORS.map(c => c && c.id).filter(Boolean)
+  );
   const _VALID_PROFILE_CARD_ID_SET = new Set(
-    ['default', ...SHOP_PROFILE_CARDS.map(c => c && c.id).filter(Boolean)]
+    SHOP_PROFILE_CARDS.map(c => c && c.id).filter(Boolean)
   );
   const _VALID_CHAT_BUBBLE_ID_SET = new Set(
-    ['default', ...SHOP_CHAT_BUBBLES.map(b => b && b.id).filter(Boolean)]
+    SHOP_CHAT_BUBBLES.map(b => b && b.id).filter(Boolean)
   );
   const _VALID_CHAT_BUBBLE_CLASS_SET = new Set(
     SHOP_CHAT_BUBBLES.map(b => b && b.bubbleClass).filter(cls => cls && cls !== 'bubble-default')
   );
   const _VALID_AVATAR_FRAME_ID_SET = new Set(
-    ['default', 'frame_default', ...SHOP_AVATAR_FRAMES.map(f => f && f.id).filter(Boolean)]
+    SHOP_AVATAR_FRAMES.map(f => f && f.id).filter(Boolean)
   );
   const _VALID_VICTORY_EFFECT_ID_SET = new Set(
-    ['default', ...SHOP_VICTORY_EFFECTS.map(v => v && v.id).filter(Boolean)]
+    SHOP_VICTORY_EFFECTS.map(v => v && v.id).filter(Boolean)
   );
   const _VALID_TWEMOJI_SRC_RE = /(?:^|\/)(assets\/emoji\/(1f602|1f621|1f62e|1f389)\.svg)(?:[?#].*)?$/i;
   const _VALID_LEGACY_TWEMOJI_RE = /^https:\/\/cdn\.jsdelivr\.net\/gh\/twitter\/twemoji@14\.0\.2\/assets\/svg\/(1f602|1f621|1f62e|1f389)\.svg$/i;
+
+  function _sanitizePurchasedList(list, validIdSet, includeDefault = false) {
+    const out = [];
+    const seen = new Set();
+    if (Array.isArray(list)) {
+      for (let i = 0; i < list.length; i++) {
+        const id = String(list[i] || '').trim();
+        if (id && validIdSet.has(id) && !seen.has(id)) {
+          seen.add(id);
+          out.push(id);
+        }
+      }
+    }
+    if (includeDefault && validIdSet.has('default') && !seen.has('default')) {
+      out.unshift('default');
+    }
+    return out;
+  }
+
+  // 초기 localStorage 구매 목록 5종도 실제 상점 ID 집합으로 정제
+  myPurchasedNameColors = _sanitizePurchasedList(myPurchasedNameColors, _VALID_NICKNAME_COLOR_ID_SET, false);
+  myPurchasedProfileCards = _sanitizePurchasedList(myPurchasedProfileCards, _VALID_PROFILE_CARD_ID_SET, true);
+  myPurchasedChatBubbles = _sanitizePurchasedList(myPurchasedChatBubbles, _VALID_CHAT_BUBBLE_ID_SET, true);
+  myPurchasedAvatarFrames = _sanitizePurchasedList(myPurchasedAvatarFrames, _VALID_AVATAR_FRAME_ID_SET, true);
+  myPurchasedVictoryEffects = _sanitizePurchasedList(myPurchasedVictoryEffects, _VALID_VICTORY_EFFECT_ID_SET, true);
 
   function _sanitizeHexColor(val, fallback = '#38a169') {
     const s = String(val || '').trim();
@@ -2327,7 +2355,7 @@
   }
 
   // 🌟 경험치 획득 및 레벨업 처리 (로컬스토리지, Supabase 및 대기방 P2P 동기화)
-  function _addExperience(expGain) {
+  function _addExperience(expGain, options = {}) {
     const gain = Number(expGain) || 0;
     if (gain <= 0) {
       return {
@@ -2365,11 +2393,15 @@
     localStorage.setItem('arcade_user_exp', String(myExp));
     _updateLevelUI();
 
-    // Supabase 로그인 상태라면 클라우드 DB에 비동기 저장
-    if (typeof AppSupabase !== 'undefined') {
+    // Supabase 로그인 상태라면 클라우드 DB에 비동기 저장 (승리 보상 등 일괄 저장 시 중복 호출 생략)
+    if (!options.skipCloudSave && typeof AppSupabase !== 'undefined') {
       const user = AppSupabase.getCurrentUser();
       if (user && typeof AppSupabase.saveLevelAndExp === 'function') {
-        AppSupabase.saveLevelAndExp(user.id, myLevel, myExp).catch(() => {});
+        AppSupabase.saveLevelAndExp(user.id, myLevel, myExp).then((res) => {
+          if (!res || !res.success) {
+            console.warn('[EXP] 레벨/경험치 클라우드 저장 실패:', res && res.error);
+          }
+        });
       }
     }
 
@@ -2536,60 +2568,76 @@
   let _shopTabsInitialized = false;
   let _isShopActionProcessing = false;
 
-  function _handleShopActionClick(btn) {
+  async function _persistShopProfilePatch(patch) {
+    if (typeof AppSupabase === 'undefined') return { success: true, guest: true };
+    const user = AppSupabase.getCurrentUser();
+    if (!user || !user.id) return { success: true, guest: true };
+    const res = await AppSupabase.saveProfile(user.id, patch);
+    if (!res || !res.success) {
+      console.warn('[Shop] 클라우드 저장 실패:', res && res.error);
+      showToast('저장하지 못했어요. 다시 시도해 주세요.', 'error');
+      return { success: false, error: (res && res.error) || '저장 실패' };
+    }
+    return { success: true };
+  }
+
+  async function _handleShopActionClick(btn) {
     if (!btn || btn.disabled || btn.classList.contains('is-equipped')) return;
     if (_isShopActionProcessing) return;
-    _isShopActionProcessing = true;
-    setTimeout(() => { _isShopActionProcessing = false; }, 200);
 
     const type = btn.dataset.shopType;
     const itemId = btn.dataset.itemId;
     if (!type || !itemId) return;
 
-    if (type === 'chat_bubble') {
-      const item = SHOP_CHAT_BUBBLES.find(b => b.id === itemId);
-      if (!item) return;
-      if (item.isDefault || myPurchasedChatBubbles.includes(item.id)) {
-        _handleEquipChatBubble(item);
-      } else {
-        _handleBuyChatBubble(item);
+    _isShopActionProcessing = true;
+    try {
+      if (type === 'chat_bubble') {
+        const item = SHOP_CHAT_BUBBLES.find(b => b.id === itemId);
+        if (!item) return;
+        if (item.isDefault || myPurchasedChatBubbles.includes(item.id)) {
+          await _handleEquipChatBubble(item);
+        } else {
+          await _handleBuyChatBubble(item);
+        }
+      } else if (type === 'avatar_frame') {
+        const item = SHOP_AVATAR_FRAMES.find(f => f.id === itemId);
+        if (!item) return;
+        if (item.isDefault || myPurchasedAvatarFrames.includes(item.id)) {
+          await _handleEquipAvatarFrame(item);
+        } else {
+          await _handleBuyAvatarFrame(item);
+        }
+      } else if (type === 'victory_effect') {
+        const item = SHOP_VICTORY_EFFECTS.find(f => f.id === itemId);
+        if (!item) return;
+        if (item.isDefault || myPurchasedVictoryEffects.includes(item.id)) {
+          await _handleEquipVictoryEffect(item);
+        } else {
+          await _handleBuyVictoryEffect(item);
+        }
+      } else if (type === 'profile_card') {
+        const item = SHOP_PROFILE_CARDS.find(c => c.id === itemId);
+        if (!item) return;
+        if (item.isDefault) {
+          await _handleResetProfileCard();
+        } else if (myPurchasedProfileCards.includes(item.id)) {
+          await _handleEquipProfileCard(item);
+        } else {
+          await _handleBuyProfileCard(item);
+        }
+      } else if (type === 'nickname') {
+        const item = SHOP_NICKNAME_COLORS.find(c => c.id === itemId);
+        if (!item) return;
+        if (item.isDefault) {
+          await _handleResetNicknameColor();
+        } else if (myPurchasedNameColors.includes(item.id)) {
+          await _handleEquipNicknameColor(item);
+        } else {
+          await _handleBuyNicknameColor(item);
+        }
       }
-    } else if (type === 'avatar_frame') {
-      const item = SHOP_AVATAR_FRAMES.find(f => f.id === itemId);
-      if (!item) return;
-      if (item.isDefault || myPurchasedAvatarFrames.includes(item.id)) {
-        _handleEquipAvatarFrame(item);
-      } else {
-        _handleBuyAvatarFrame(item);
-      }
-    } else if (type === 'victory_effect') {
-      const item = SHOP_VICTORY_EFFECTS.find(f => f.id === itemId);
-      if (!item) return;
-      if (item.isDefault || myPurchasedVictoryEffects.includes(item.id)) {
-        _handleEquipVictoryEffect(item);
-      } else {
-        _handleBuyVictoryEffect(item);
-      }
-    } else if (type === 'profile_card') {
-      const item = SHOP_PROFILE_CARDS.find(c => c.id === itemId);
-      if (!item) return;
-      if (item.isDefault) {
-        _handleResetProfileCard();
-      } else if (myPurchasedProfileCards.includes(item.id)) {
-        _handleEquipProfileCard(item);
-      } else {
-        _handleBuyProfileCard(item);
-      }
-    } else if (type === 'nickname') {
-      const item = SHOP_NICKNAME_COLORS.find(c => c.id === itemId);
-      if (!item) return;
-      if (item.isDefault) {
-        _handleResetNicknameColor();
-      } else if (myPurchasedNameColors.includes(item.id)) {
-        _handleEquipNicknameColor(item);
-      } else {
-        _handleBuyNicknameColor(item);
-      }
+    } finally {
+      _isShopActionProcessing = false;
     }
   }
 
@@ -2891,71 +2939,60 @@
     }).join('');
   }
 
-  function _handleBuyNicknameColor(item) {
+  async function _handleBuyNicknameColor(item) {
     if (myCoins < item.price) {
       if (typeof Sound !== 'undefined' && typeof Sound.playEvent === 'function') Sound.playEvent('shop.empty');
       showToast(`${item.price - myCoins} 코인이 더 필요해요.`, 'warn');
       return;
     }
 
-    myCoins -= item.price;
+    const nextCoins = myCoins - item.price;
+    const nextPurchased = myPurchasedNameColors.includes(item.id)
+      ? myPurchasedNameColors.slice()
+      : [...myPurchasedNameColors, item.id];
+    const nextColor = item.hex;
+
+    const saveRes = await _persistShopProfilePatch({
+      coins: nextCoins,
+      nameColor: nextColor,
+      purchasedNameColors: nextPurchased
+    });
+    if (!saveRes.success) return;
+
+    myCoins = nextCoins;
     localStorage.setItem('arcade_user_coins', String(myCoins));
-
-    if (!myPurchasedNameColors.includes(item.id)) {
-      myPurchasedNameColors.push(item.id);
-    }
+    myPurchasedNameColors = nextPurchased;
     localStorage.setItem('arcade_purchased_name_colors', JSON.stringify(myPurchasedNameColors));
-
-    myNicknameColor = item.hex;
+    myNicknameColor = nextColor;
     localStorage.setItem('arcade_name_color', myNicknameColor);
 
     _applyColorToAllUI();
-
-    // Supabase 저장
-    if (typeof AppSupabase !== 'undefined' && AppSupabase.getCurrentUser()) {
-      const user = AppSupabase.getCurrentUser();
-      AppSupabase.saveProfile(user.id, {
-        coins: myCoins,
-        nameColor: myNicknameColor,
-        purchasedNameColors: myPurchasedNameColors
-      }).catch(() => {});
-    }
-
     _renderShopUI();
     showToast(`🎉 [${item.name}] 닉네임 색상을 구매하여 착용했습니다!`, 'success');
     if (typeof Sound !== 'undefined' && typeof Sound.playEvent === 'function') Sound.playEvent('shop.buy');
   }
 
-  function _handleEquipNicknameColor(item) {
-    myNicknameColor = item.hex;
+  async function _handleEquipNicknameColor(item) {
+    const nextColor = item.hex;
+    const saveRes = await _persistShopProfilePatch({ nameColor: nextColor });
+    if (!saveRes.success) return;
+
+    myNicknameColor = nextColor;
     localStorage.setItem('arcade_name_color', myNicknameColor);
 
     _applyColorToAllUI();
-
-    if (typeof AppSupabase !== 'undefined' && AppSupabase.getCurrentUser()) {
-      const user = AppSupabase.getCurrentUser();
-      AppSupabase.saveProfile(user.id, {
-        nameColor: myNicknameColor
-      }).catch(() => {});
-    }
-
     _renderShopUI();
     showToast(`[${item.name}] 닉네임 색상으로 변경되었습니다.`, 'info');
   }
 
-  function _handleResetNicknameColor() {
+  async function _handleResetNicknameColor() {
+    const saveRes = await _persistShopProfilePatch({ nameColor: '' });
+    if (!saveRes.success) return;
+
     myNicknameColor = '';
     localStorage.removeItem('arcade_name_color');
 
     _applyColorToAllUI();
-
-    if (typeof AppSupabase !== 'undefined' && AppSupabase.getCurrentUser()) {
-      const user = AppSupabase.getCurrentUser();
-      AppSupabase.saveProfile(user.id, {
-        nameColor: ''
-      }).catch(() => {});
-    }
-
     _renderShopUI();
     showToast('기본 닉네임 색상으로 복원되었습니다.', 'info');
   }
@@ -3596,71 +3633,60 @@
     }, 3500);
   };
 
-  function _handleBuyProfileCard(item) {
+  async function _handleBuyProfileCard(item) {
     if (myCoins < item.price) {
       if (typeof Sound !== 'undefined' && typeof Sound.playEvent === 'function') Sound.playEvent('shop.empty');
       showToast(`${item.price - myCoins} 코인이 더 필요해요.`, 'warn');
       return;
     }
 
-    myCoins -= item.price;
+    const nextCoins = myCoins - item.price;
+    const nextPurchased = myPurchasedProfileCards.includes(item.id)
+      ? myPurchasedProfileCards.slice()
+      : [...myPurchasedProfileCards, item.id];
+    const nextCard = item.id;
+
+    const saveRes = await _persistShopProfilePatch({
+      coins: nextCoins,
+      profileCard: nextCard,
+      purchasedProfileCards: nextPurchased
+    });
+    if (!saveRes.success) return;
+
+    myCoins = nextCoins;
     localStorage.setItem('arcade_user_coins', String(myCoins));
-
-    if (!myPurchasedProfileCards.includes(item.id)) {
-      myPurchasedProfileCards.push(item.id);
-    }
+    myPurchasedProfileCards = nextPurchased;
     localStorage.setItem('arcade_purchased_profile_cards', JSON.stringify(myPurchasedProfileCards));
-
-    myProfileCard = item.id;
+    myProfileCard = nextCard;
     localStorage.setItem('arcade_profile_card', myProfileCard);
 
     _applyProfileCardToAllUI();
-
-    // Supabase 저장
-    if (typeof AppSupabase !== 'undefined' && AppSupabase.getCurrentUser()) {
-      const user = AppSupabase.getCurrentUser();
-      AppSupabase.saveProfile(user.id, {
-        coins: myCoins,
-        profileCard: myProfileCard,
-        purchasedProfileCards: myPurchasedProfileCards
-      }).catch(() => {});
-    }
-
     _renderShopUI();
     showToast(`🎉 [${item.name}] 프로필 카드를 구매하여 착용했습니다!`, 'success');
     if (typeof Sound !== 'undefined' && typeof Sound.playEvent === 'function') Sound.playEvent('shop.buy');
   }
 
-  function _handleEquipProfileCard(item) {
-    myProfileCard = item.id;
+  async function _handleEquipProfileCard(item) {
+    const nextCard = item.id;
+    const saveRes = await _persistShopProfilePatch({ profileCard: nextCard });
+    if (!saveRes.success) return;
+
+    myProfileCard = nextCard;
     localStorage.setItem('arcade_profile_card', myProfileCard);
 
     _applyProfileCardToAllUI();
-
-    if (typeof AppSupabase !== 'undefined' && AppSupabase.getCurrentUser()) {
-      const user = AppSupabase.getCurrentUser();
-      AppSupabase.saveProfile(user.id, {
-        profileCard: myProfileCard
-      }).catch(() => {});
-    }
-
     _renderShopUI();
     showToast(`[${item.name}] 프로필 카드로 변경되었습니다.`, 'info');
   }
 
-  function _handleResetProfileCard() {
+  async function _handleResetProfileCard() {
+    const saveRes = await _persistShopProfilePatch({ profileCard: 'default' });
+    if (!saveRes.success) return;
+
     myProfileCard = 'default';
     localStorage.removeItem('arcade_profile_card');
 
     _applyProfileCardToAllUI();
-
-    if (typeof AppSupabase !== 'undefined' && AppSupabase.getCurrentUser()) {
-      const user = AppSupabase.getCurrentUser();
-      AppSupabase.saveProfile(user.id, {
-        profileCard: 'default'
-      }).catch(() => {});
-    }
-
     _renderShopUI();
     showToast('기본 프로필 카드로 복원되었습니다.', 'info');
   }
@@ -3716,103 +3742,136 @@
   }
 
   /* ── 💬 말풍선 스킨 구매 / 착용 ── */
-  function _handleBuyChatBubble(item) {
+  async function _handleBuyChatBubble(item) {
     if (myCoins < item.price) {
       if (typeof Sound !== 'undefined' && typeof Sound.playEvent === 'function') Sound.playEvent('shop.empty');
       showToast(`${item.price - myCoins} 코인이 더 필요해요.`, 'warn');
       return;
     }
-    myCoins -= item.price;
+    const nextCoins = myCoins - item.price;
+    const nextPurchased = myPurchasedChatBubbles.includes(item.id)
+      ? myPurchasedChatBubbles.slice()
+      : [...myPurchasedChatBubbles, item.id];
+    const nextBubble = item.id;
+
+    const saveRes = await _persistShopProfilePatch({
+      coins: nextCoins,
+      chatBubble: nextBubble,
+      purchasedChatBubbles: nextPurchased
+    });
+    if (!saveRes.success) return;
+
+    myCoins = nextCoins;
     localStorage.setItem('arcade_user_coins', String(myCoins));
-    if (!myPurchasedChatBubbles.includes(item.id)) myPurchasedChatBubbles.push(item.id);
+    myPurchasedChatBubbles = nextPurchased;
     localStorage.setItem('arcade_purchased_chat_bubbles', JSON.stringify(myPurchasedChatBubbles));
-    myChatBubble = item.id;
+    myChatBubble = nextBubble;
     localStorage.setItem('arcade_user_chat_bubble', myChatBubble);
     _applyCosmeticsToAllUI();
-    if (typeof AppSupabase !== 'undefined' && AppSupabase.getCurrentUser()) {
-      AppSupabase.saveProfile(AppSupabase.getCurrentUser().id, { coins: myCoins, chatBubble: myChatBubble, purchasedChatBubbles: myPurchasedChatBubbles }).catch(() => {});
-    }
     _updateCoinsUI();
     _renderShopUI();
     showToast(`🎉 [${item.name}] 말풍선을 구매하여 착용했습니다!`, 'success');
     if (typeof Sound !== 'undefined' && typeof Sound.playEvent === 'function') Sound.playEvent('shop.buy');
   }
 
-  function _handleEquipChatBubble(item) {
-    myChatBubble = (item.isDefault) ? 'default' : item.id;
+  async function _handleEquipChatBubble(item) {
+    const nextBubble = item.isDefault ? 'default' : item.id;
+    const saveRes = await _persistShopProfilePatch({ chatBubble: nextBubble });
+    if (!saveRes.success) return;
+
+    myChatBubble = nextBubble;
     if (myChatBubble && myChatBubble !== 'default') { localStorage.setItem('arcade_user_chat_bubble', myChatBubble); } else { localStorage.removeItem('arcade_user_chat_bubble'); }
     _applyCosmeticsToAllUI();
-    if (typeof AppSupabase !== 'undefined' && AppSupabase.getCurrentUser()) {
-      AppSupabase.saveProfile(AppSupabase.getCurrentUser().id, { chatBubble: myChatBubble }).catch(() => {});
-    }
     _renderShopUI();
     showToast(item.isDefault ? '기본 말풍선으로 복원되었습니다.' : `[${item.name}] 말풍선으로 변경되었습니다.`, 'info');
   }
 
   /* ── 🖼️ 아바타 테두리 구매 / 착용 ── */
-  function _handleBuyAvatarFrame(item) {
+  async function _handleBuyAvatarFrame(item) {
     if (myCoins < item.price) {
       if (typeof Sound !== 'undefined' && typeof Sound.playEvent === 'function') Sound.playEvent('shop.empty');
       showToast(`${item.price - myCoins} 코인이 더 필요해요.`, 'warn');
       return;
     }
-    myCoins -= item.price;
+    const nextCoins = myCoins - item.price;
+    const nextPurchased = myPurchasedAvatarFrames.includes(item.id)
+      ? myPurchasedAvatarFrames.slice()
+      : [...myPurchasedAvatarFrames, item.id];
+    const nextFrame = item.id;
+
+    const saveRes = await _persistShopProfilePatch({
+      coins: nextCoins,
+      avatarFrame: nextFrame,
+      purchasedAvatarFrames: nextPurchased
+    });
+    if (!saveRes.success) return;
+
+    myCoins = nextCoins;
     localStorage.setItem('arcade_user_coins', String(myCoins));
-    if (!myPurchasedAvatarFrames.includes(item.id)) myPurchasedAvatarFrames.push(item.id);
+    myPurchasedAvatarFrames = nextPurchased;
     localStorage.setItem('arcade_purchased_avatar_frames', JSON.stringify(myPurchasedAvatarFrames));
-    myAvatarFrame = item.id;
+    myAvatarFrame = nextFrame;
     localStorage.setItem('arcade_user_avatar_frame', myAvatarFrame);
     _applyCosmeticsToAllUI();
-    if (typeof AppSupabase !== 'undefined' && AppSupabase.getCurrentUser()) {
-      AppSupabase.saveProfile(AppSupabase.getCurrentUser().id, { coins: myCoins, avatarFrame: myAvatarFrame, purchasedAvatarFrames: myPurchasedAvatarFrames }).catch(() => {});
-    }
     _updateCoinsUI();
     _renderShopUI();
     showToast(`🎉 [${item.name}] 테두리를 구매하여 착용했습니다!`, 'success');
     if (typeof Sound !== 'undefined' && typeof Sound.playEvent === 'function') Sound.playEvent('shop.buy');
   }
 
-  function _handleEquipAvatarFrame(item) {
-    myAvatarFrame = (item.isDefault) ? 'default' : item.id;
+  async function _handleEquipAvatarFrame(item) {
+    const nextFrame = item.isDefault ? 'default' : item.id;
+    const saveRes = await _persistShopProfilePatch({ avatarFrame: nextFrame });
+    if (!saveRes.success) return;
+
+    myAvatarFrame = nextFrame;
     if (myAvatarFrame && myAvatarFrame !== 'default') { localStorage.setItem('arcade_user_avatar_frame', myAvatarFrame); } else { localStorage.removeItem('arcade_user_avatar_frame'); }
     _applyCosmeticsToAllUI();
-    if (typeof AppSupabase !== 'undefined' && AppSupabase.getCurrentUser()) {
-      AppSupabase.saveProfile(AppSupabase.getCurrentUser().id, { avatarFrame: myAvatarFrame }).catch(() => {});
-    }
     _renderShopUI();
     showToast(item.isDefault ? '기본 테두리로 복원되었습니다.' : `[${item.name}] 테두리로 변경되었습니다.`, 'info');
   }
 
   /* ── 🎆 승리 세레머니 연출 구매 / 착용 ── */
-  function _handleBuyVictoryEffect(item) {
+  async function _handleBuyVictoryEffect(item) {
     if (myCoins < item.price) {
       if (typeof Sound !== 'undefined' && typeof Sound.playEvent === 'function') Sound.playEvent('shop.empty');
       showToast(`${item.price - myCoins} 코인이 더 필요해요.`, 'warn');
       return;
     }
-    myCoins -= item.price;
+    const nextCoins = myCoins - item.price;
+    const nextPurchased = myPurchasedVictoryEffects.includes(item.id)
+      ? myPurchasedVictoryEffects.slice()
+      : [...myPurchasedVictoryEffects, item.id];
+    const nextEffect = item.id;
+
+    const saveRes = await _persistShopProfilePatch({
+      coins: nextCoins,
+      victoryEffect: nextEffect,
+      purchasedVictoryEffects: nextPurchased
+    });
+    if (!saveRes.success) return;
+
+    myCoins = nextCoins;
     localStorage.setItem('arcade_user_coins', String(myCoins));
-    if (!myPurchasedVictoryEffects.includes(item.id)) myPurchasedVictoryEffects.push(item.id);
+    myPurchasedVictoryEffects = nextPurchased;
     localStorage.setItem('arcade_purchased_victory_effects', JSON.stringify(myPurchasedVictoryEffects));
-    myVictoryEffect = item.id;
+    myVictoryEffect = nextEffect;
     localStorage.setItem('arcade_user_victory_effect', myVictoryEffect);
     _applyCosmeticsToAllUI();
-    if (typeof AppSupabase !== 'undefined' && AppSupabase.getCurrentUser()) {
-      AppSupabase.saveProfile(AppSupabase.getCurrentUser().id, { coins: myCoins, victoryEffect: myVictoryEffect, purchasedVictoryEffects: myPurchasedVictoryEffects }).catch(() => {});
-    }
     _updateCoinsUI();
     _renderShopUI();
     showToast(`🎉 [${item.name}] 승리 연출을 구매하여 착용했습니다!`, 'success');
     if (typeof Sound !== 'undefined' && typeof Sound.playEvent === 'function') Sound.playEvent('shop.buy');
   }
 
-  function _handleEquipVictoryEffect(item) {
-    myVictoryEffect = (item.isDefault) ? 'default' : item.id;
+  async function _handleEquipVictoryEffect(item) {
+    const nextEffect = item.isDefault ? 'default' : item.id;
+    const saveRes = await _persistShopProfilePatch({ victoryEffect: nextEffect });
+    if (!saveRes.success) return;
+
+    myVictoryEffect = nextEffect;
     if (myVictoryEffect && myVictoryEffect !== 'default') { localStorage.setItem('arcade_user_victory_effect', myVictoryEffect); } else { localStorage.removeItem('arcade_user_victory_effect'); }
     _applyCosmeticsToAllUI();
-    if (typeof AppSupabase !== 'undefined' && AppSupabase.getCurrentUser()) {
-      AppSupabase.saveProfile(AppSupabase.getCurrentUser().id, { victoryEffect: myVictoryEffect }).catch(() => {});
-    }
     _renderShopUI();
     showToast(item.isDefault ? '기본 승리 연출로 복원되었습니다.' : `[${item.name}] 승리 연출로 변경되었습니다.`, 'info');
   }
@@ -4957,10 +5016,18 @@
     _loadFriendsFromStorage();
     _loadSentFriendRequests();
 
-    // Supabase 사용자라면 DB 친구 목록도 비동기 로드하여 병합
+    // Supabase 사용자라면 DB 친구 목록도 비동기 로드하여 병합 (USER_UPDATED/TOKEN_REFRESHED 재호출 방지)
+    let _loadedFriendsUserId = null;
     if (typeof AppSupabase !== 'undefined' && typeof AppSupabase.onAuthStateChange === 'function') {
       AppSupabase.onAuthStateChange(async (event, session, user) => {
-        if (user && typeof AppSupabase.getFriends === 'function') {
+        if (event === 'SIGNED_OUT') {
+          _loadedFriendsUserId = null;
+          return;
+        }
+        if (event !== 'SIGNED_IN' && event !== 'INITIAL_SESSION') return;
+        if (!user || !user.id || _loadedFriendsUserId === user.id) return;
+        if (typeof AppSupabase.getFriends === 'function') {
+          _loadedFriendsUserId = user.id;
           try {
             const dbFriends = await AppSupabase.getFriends(user.id);
             if (Array.isArray(dbFriends)) {
@@ -4978,7 +5045,10 @@
               });
               _saveFriendsToStorage();
             }
-          } catch (_) {}
+          } catch (err) {
+            _loadedFriendsUserId = null;
+            console.warn('[Friends] DB 친구 목록 조회 실패:', err);
+          }
         }
       });
     }
@@ -6182,28 +6252,37 @@
     }
   }
 
-  function _handleSaveProfile() {
+  async function _handleSaveProfile() {
     let val = $('profile-input-nick') ? $('profile-input-nick').value.trim() : '';
     if (!val) val = '익명';
-    myNickname = val.slice(0, 6);
-    myAvatarIcon = _normalizeAvatarIcon(_tempSelectedIcon) || 'ga-avatar ga-av-dog';
-    myAvatarColor = _tempSelectedColor || '#38a169';
+    const nextNick = val.slice(0, 6);
+    const nextIcon = _normalizeAvatarIcon(_tempSelectedIcon) || 'ga-avatar ga-av-dog';
+    const nextColor = _tempSelectedColor || '#38a169';
+
+    // 🌟 Supabase 로그인 상태라면 클라우드 저장 성공 확인 후 반영
+    if (typeof AppSupabase !== 'undefined' && AppSupabase.getCurrentUser()) {
+      const user = AppSupabase.getCurrentUser();
+      const saveRes = await AppSupabase.saveProfile(user.id, {
+        nickname: nextNick,
+        avatarIcon: nextIcon,
+        avatarColor: nextColor
+      });
+      if (!saveRes || !saveRes.success) {
+        console.warn('[Profile] 프로필 클라우드 저장 실패:', saveRes && saveRes.error);
+        showToast('저장하지 못했어요. 다시 시도해 주세요.', 'error');
+        return;
+      }
+    }
+
+    myNickname = nextNick;
+    myAvatarIcon = nextIcon;
+    myAvatarColor = nextColor;
 
     localStorage.setItem('arcade_nick', myNickname);
     localStorage.setItem('arcade_avatar_icon', myAvatarIcon);
     localStorage.setItem('arcade_avatar_color', myAvatarColor);
 
     _updateHomeUserBar();
-
-    // 🌟 Supabase 로그인 상태라면 클라우드에도 저장
-    if (typeof AppSupabase !== 'undefined' && AppSupabase.getCurrentUser()) {
-      const user = AppSupabase.getCurrentUser();
-      AppSupabase.saveProfile(user.id, {
-        nickname: myNickname,
-        avatarIcon: myAvatarIcon,
-        avatarColor: myAvatarColor
-      }).catch(() => {});
-    }
 
     // 현재 방에 참여 중이라면 방 참가자 정보도 즉시 동기화
     if (currentRoomCode && roomPlayers.length > 0) {
@@ -6294,6 +6373,20 @@
      ===================================================================== */
   let _authCurrentTab = 'signin'; // 'signin' | 'signup'
 
+  function _getAuthProviderLabel(user) {
+    if (!user || !user.id) return '게스트 모드';
+    const provider = String(
+      (user.app_metadata && user.app_metadata.provider) ||
+      (Array.isArray(user.identities) && user.identities[0] && user.identities[0].provider) ||
+      ''
+    ).toLowerCase();
+    if (provider === 'google') return '구글 로그인 중';
+    if (provider === 'kakao') return '카카오 로그인 중';
+    if (provider === 'naver' || provider === 'custom:naver') return '네이버 로그인 중';
+    if (provider === 'email') return '이메일 로그인 중';
+    return '로그인 중';
+  }
+
   function _updateProfileAuthUI(user) {
     const statusEl = $('profile-auth-status');
     const subEl = $('profile-auth-sub');
@@ -6302,9 +6395,9 @@
 
     if (!statusEl || !subEl || !actionWrap) return;
 
-    if (user && user.email) {
+    if (user && user.id) {
       if (iconEl) iconEl.className = 'fa-solid fa-cloud-check profile-auth-icon logged-in';
-      statusEl.textContent = '구글 로그인 중';
+      statusEl.textContent = _getAuthProviderLabel(user);
       statusEl.removeAttribute('title');
       subEl.textContent = '클라우드 프로필 동기화 중';
       actionWrap.innerHTML = `
@@ -6428,19 +6521,71 @@
     // 🌟 OAuth 리다이렉트 콜백 후 URL의 에러 및 상태 파싱
     _checkOAuthUrlFeedback();
 
-    // 2. Supabase 모듈 초기화 및 리스너 연결
+    // 2. Supabase 모듈 초기화 및 이벤트별 리스너 연결 (USER_UPDATED/TOKEN_REFRESHED 재로드 차단)
     if (typeof AppSupabase !== 'undefined') {
-      AppSupabase.onAuthStateChange(async (event, session, user) => {
-        _updateProfileAuthUI(user);
+      let _loadedAuthUserId = null;
+      let _profileLoadInFlightUserId = null;
 
-        if (user) {
-          // 로그인 시 클라우드 프로필 로드 및 복원
+      const _sanitizeMigrationPatch = (rawPatch) => {
+        if (!rawPatch || typeof rawPatch !== 'object') return null;
+        const clean = {};
+        if (rawPatch.nickname) clean.nickname = _sanitizeNickname(rawPatch.nickname, myNickname || '익명');
+        if (rawPatch.avatarIcon) clean.avatarIcon = _sanitizeAvatarIcon(rawPatch.avatarIcon, myAvatarIcon || 'ga-avatar ga-av-dog');
+        if (rawPatch.avatarColor) clean.avatarColor = _sanitizeHexColor(rawPatch.avatarColor, myAvatarColor || '#38a169');
+        if (rawPatch.nameColor !== undefined) clean.nameColor = _sanitizeNameColor(rawPatch.nameColor) || '';
+        if (rawPatch.purchasedNameColors !== undefined) {
+          clean.purchasedNameColors = _sanitizePurchasedList(rawPatch.purchasedNameColors, _VALID_NICKNAME_COLOR_ID_SET, false);
+        }
+        if (rawPatch.profileCard !== undefined) clean.profileCard = _sanitizeProfileCard(rawPatch.profileCard);
+        if (rawPatch.purchasedProfileCards !== undefined) {
+          clean.purchasedProfileCards = _sanitizePurchasedList(rawPatch.purchasedProfileCards, _VALID_PROFILE_CARD_ID_SET, true);
+        }
+        if (rawPatch.chatBubble !== undefined) clean.chatBubble = _sanitizeChatBubble(rawPatch.chatBubble);
+        if (rawPatch.purchasedChatBubbles !== undefined) {
+          clean.purchasedChatBubbles = _sanitizePurchasedList(rawPatch.purchasedChatBubbles, _VALID_CHAT_BUBBLE_ID_SET, true);
+        }
+        if (rawPatch.avatarFrame !== undefined) clean.avatarFrame = _sanitizeAvatarFrame(rawPatch.avatarFrame);
+        if (rawPatch.purchasedAvatarFrames !== undefined) {
+          clean.purchasedAvatarFrames = _sanitizePurchasedList(rawPatch.purchasedAvatarFrames, _VALID_AVATAR_FRAME_ID_SET, true);
+        }
+        if (rawPatch.victoryEffect !== undefined) clean.victoryEffect = _sanitizeVictoryEffect(rawPatch.victoryEffect);
+        if (rawPatch.purchasedVictoryEffects !== undefined) {
+          clean.purchasedVictoryEffects = _sanitizePurchasedList(rawPatch.purchasedVictoryEffects, _VALID_VICTORY_EFFECT_ID_SET, true);
+        }
+        if (rawPatch.stats !== undefined) clean.stats = _sanitizeStatsObject(rawPatch.stats);
+        if (typeof rawPatch.coins === 'number' && Number.isFinite(rawPatch.coins)) {
+          clean.coins = Math.max(0, Math.min(10000000, Math.floor(rawPatch.coins)));
+        }
+        if (typeof rawPatch.level === 'number' && rawPatch.level >= 1) clean.level = _sanitizeLevel(rawPatch.level);
+        if (typeof rawPatch.exp === 'number' && rawPatch.exp >= 0) clean.exp = _sanitizeExp(rawPatch.exp);
+        return Object.keys(clean).length > 0 ? clean : null;
+      };
+
+      const _syncCloudProfileOnSignIn = async (user) => {
+        if (!user || !user.id) return;
+        if (_loadedAuthUserId === user.id || _profileLoadInFlightUserId === user.id) return;
+        _profileLoadInFlightUserId = user.id;
+        try {
           const profile = await AppSupabase.loadProfile(user.id);
+          const current = AppSupabase.getCurrentUser();
+          if (!current || current.id !== user.id) return;
+
+          _loadedAuthUserId = user.id;
           if (profile) {
-            _applyLoadedProfile(profile, user.id);
+            // 읽기와 쓰기 분리: _applyLoadedProfile은 로컬 상태와 UI만 갱신
+            _applyLoadedProfile(profile);
+
+            // 레거시 user_metadata에만 있던 데이터가 감지된 경우에만 1회 profiles 테이블로 이관
+            const migPatch = _sanitizeMigrationPatch(profile._migrationPatch);
+            if (migPatch) {
+              const migRes = await AppSupabase.saveProfile(user.id, migPatch);
+              if (!migRes || !migRes.success) {
+                console.warn('[Auth] 레거시 프로필 이관 저장 실패:', migRes && migRes.error);
+              }
+            }
           } else {
-            // 소셜 로그인 첫 접속 등의 경우 로컬 프로필로 DB 최초 등록
-            AppSupabase.saveProfile(user.id, {
+            // 신규 계정 최초 접속 시에만 로컬 초기 프로필을 profiles 테이블에 1회 등록
+            const initRes = await AppSupabase.saveProfile(user.id, {
               nickname: myNickname,
               avatarIcon: myAvatarIcon,
               avatarColor: myAvatarColor,
@@ -6448,26 +6593,54 @@
               level: myLevel || 1,
               exp: myExp || 0,
               stats: _getMyStats()
-            }).catch(() => {});
+            });
+            if (!initRes || !initRes.success) {
+              console.warn('[Auth] 신규 프로필 초기 등록 실패:', initRes && initRes.error);
+            }
           }
           _updateHomeUserBar();
-        } else if (event === 'SIGNED_OUT') {
-          // 명시적 로그아웃 이벤트 수신 시에만 게스트 기본 프로필로 전환
-          await _handleLogoutProfileReset(false);
+        } catch (err) {
+          console.warn('[Auth] 클라우드 프로필 로드 실패:', err);
+        } finally {
+          if (_profileLoadInFlightUserId === user.id) {
+            _profileLoadInFlightUserId = null;
+          }
         }
+      };
+
+      AppSupabase.onAuthStateChange(async (event, session, user) => {
+        if (event === 'USER_UPDATED' || event === 'TOKEN_REFRESHED') {
+          _updateProfileAuthUI(user);
+          return;
+        }
+
+        if (event === 'SIGNED_OUT') {
+          _loadedAuthUserId = null;
+          _profileLoadInFlightUserId = null;
+          _updateProfileAuthUI(null);
+          await _handleLogoutProfileReset(false);
+          return;
+        }
+
+        if (event === 'SIGNED_IN' || event === 'INITIAL_SESSION') {
+          _updateProfileAuthUI(user);
+          if (user && user.id) {
+            await _syncCloudProfileOnSignIn(user);
+          }
+          return;
+        }
+
+        _updateProfileAuthUI(user);
       });
 
-      // 초기 세션 확인
+      // 초기 세션 확인 (INITIAL_SESSION 이벤트와 중복 로드되지 않도록 _syncCloudProfileOnSignIn이 1회만 실행)
       AppSupabase.init().then(async user => {
         _updateProfileAuthUI(user);
-        if (user) {
-          const profile = await AppSupabase.loadProfile(user.id);
-          if (profile) {
-            _applyLoadedProfile(profile, user.id);
-          }
-          _updateHomeUserBar();
+        if (user && user.id) {
+          await _syncCloudProfileOnSignIn(user);
         }
-      }).catch(() => {
+      }).catch((err) => {
+        console.warn('[Auth] Supabase 초기화 실패:', err);
         _updateProfileAuthUI(null);
       });
     } else {
@@ -6740,8 +6913,8 @@
     return merged;
   }
 
-  // 🌟 로그인 시 Supabase에서 불러온 계정 프로필 및 전적을 로컬과 UI에 완벽 복원
-  function _applyLoadedProfile(profile, userId = null) {
+  // 🌟 로그인 시 Supabase에서 불러온 계정 프로필 및 전적을 로컬과 UI에만 적용 (서버 쓰기 금지: 읽기/쓰기 분리)
+  function _applyLoadedProfile(profile) {
     if (!profile) return;
 
     // 1. 닉네임 복원
@@ -6787,7 +6960,7 @@
     const mergedStats = _mergeStats(_sanitizeStatsObject(profile.stats), localStats);
     localStorage.setItem(GAME_STATS_KEY, JSON.stringify(mergedStats));
 
-    // 7. 닉네임 색상 & 구매한 색상 목록 복원
+    // 7. 닉네임 색상 & 구매한 색상 목록 복원 (구매 목록은 상점 실제 ID 집합으로 검증)
     if (profile.nameColor !== undefined) {
       myNicknameColor = _sanitizeNameColor(profile.nameColor) || '';
       if (myNicknameColor) {
@@ -6797,7 +6970,7 @@
       }
     }
     if (Array.isArray(profile.purchasedNameColors)) {
-      myPurchasedNameColors = profile.purchasedNameColors.map(c => _sanitizeNameColor(c)).filter(Boolean);
+      myPurchasedNameColors = _sanitizePurchasedList(profile.purchasedNameColors, _VALID_NICKNAME_COLOR_ID_SET, false);
       localStorage.setItem('arcade_purchased_name_colors', JSON.stringify(myPurchasedNameColors));
     }
 
@@ -6811,8 +6984,7 @@
       }
     }
     if (Array.isArray(profile.purchasedProfileCards)) {
-      myPurchasedProfileCards = profile.purchasedProfileCards.map(c => _sanitizeProfileCard(c));
-      if (!myPurchasedProfileCards.includes('default')) myPurchasedProfileCards.push('default');
+      myPurchasedProfileCards = _sanitizePurchasedList(profile.purchasedProfileCards, _VALID_PROFILE_CARD_ID_SET, true);
       localStorage.setItem('arcade_purchased_profile_cards', JSON.stringify(myPurchasedProfileCards));
     }
 
@@ -6826,8 +6998,7 @@
       }
     }
     if (Array.isArray(profile.purchasedChatBubbles)) {
-      myPurchasedChatBubbles = profile.purchasedChatBubbles.map(b => _sanitizeChatBubble(b));
-      if (!myPurchasedChatBubbles.includes('default')) myPurchasedChatBubbles.push('default');
+      myPurchasedChatBubbles = _sanitizePurchasedList(profile.purchasedChatBubbles, _VALID_CHAT_BUBBLE_ID_SET, true);
       localStorage.setItem('arcade_purchased_chat_bubbles', JSON.stringify(myPurchasedChatBubbles));
     }
 
@@ -6841,8 +7012,7 @@
       }
     }
     if (Array.isArray(profile.purchasedAvatarFrames)) {
-      myPurchasedAvatarFrames = profile.purchasedAvatarFrames.map(f => _sanitizeAvatarFrame(f));
-      if (!myPurchasedAvatarFrames.includes('default')) myPurchasedAvatarFrames.push('default');
+      myPurchasedAvatarFrames = _sanitizePurchasedList(profile.purchasedAvatarFrames, _VALID_AVATAR_FRAME_ID_SET, true);
       localStorage.setItem('arcade_purchased_avatar_frames', JSON.stringify(myPurchasedAvatarFrames));
     }
 
@@ -6856,32 +7026,8 @@
       }
     }
     if (Array.isArray(profile.purchasedVictoryEffects)) {
-      myPurchasedVictoryEffects = profile.purchasedVictoryEffects.map(v => _sanitizeVictoryEffect(v));
-      if (!myPurchasedVictoryEffects.includes('default')) myPurchasedVictoryEffects.push('default');
+      myPurchasedVictoryEffects = _sanitizePurchasedList(profile.purchasedVictoryEffects, _VALID_VICTORY_EFFECT_ID_SET, true);
       localStorage.setItem('arcade_purchased_victory_effects', JSON.stringify(myPurchasedVictoryEffects));
-    }
-
-    // 클라우드와 로컬에 차이가 있다면 클라우드에도 즉시 동기화
-    if (userId && typeof AppSupabase !== 'undefined') {
-      AppSupabase.saveProfile(userId, {
-        nickname: myNickname,
-        nameColor: myNicknameColor,
-        purchasedNameColors: myPurchasedNameColors,
-        profileCard: myProfileCard,
-        purchasedProfileCards: myPurchasedProfileCards,
-        chatBubble: myChatBubble,
-        purchasedChatBubbles: myPurchasedChatBubbles,
-        avatarFrame: myAvatarFrame,
-        purchasedAvatarFrames: myPurchasedAvatarFrames,
-        victoryEffect: myVictoryEffect,
-        purchasedVictoryEffects: myPurchasedVictoryEffects,
-        avatarIcon: myAvatarIcon,
-        avatarColor: myAvatarColor,
-        coins: myCoins,
-        level: myLevel,
-        exp: myExp,
-        stats: mergedStats
-      }).catch(() => {});
     }
 
     _updateHomeUserBar();
@@ -6908,24 +7054,22 @@
     }
   }
 
-  function _saveMyStats(stats) {
+  function _saveMyStats(stats, options = {}) {
     if (!stats || typeof stats !== 'object') return;
     try {
       localStorage.setItem(GAME_STATS_KEY, JSON.stringify(stats));
-    } catch (_) {}
+    } catch (err) {
+      console.warn('[Stats] 로컬 전적 저장 실패:', err);
+    }
 
-    // Supabase 로그인 상태라면 클라우드에도 저장 (모든 정보 동봉하여 덮어쓰기 방지)
-    if (typeof AppSupabase !== 'undefined' && AppSupabase.getCurrentUser()) {
+    // Supabase 로그인 상태라면 변경된 stats만 저장 (다른 필드의 구값 덮어쓰기 방지)
+    if (!options.skipCloudSave && typeof AppSupabase !== 'undefined' && AppSupabase.getCurrentUser()) {
       const user = AppSupabase.getCurrentUser();
-      AppSupabase.saveProfile(user.id, {
-        nickname: myNickname,
-        avatarIcon: myAvatarIcon,
-        avatarColor: myAvatarColor,
-        coins: myCoins,
-        level: myLevel,
-        exp: myExp,
-        stats: stats
-      }).catch(() => {});
+      AppSupabase.saveProfile(user.id, { stats: stats }).then((res) => {
+        if (!res || !res.success) {
+          console.warn('[Stats] 클라우드 전적 저장 실패:', res && res.error);
+        }
+      });
     }
 
     // 대기방에 있다면 P2P 방 참가자들에게 최신 stats 공유
@@ -6949,7 +7093,7 @@
     }
   }
 
-  function _recordGameStats(gameKey, resultType) { // 'win' | 'lose' | 'draw'
+  function _recordGameStats(gameKey, resultType, options = {}) { // 'win' | 'lose' | 'draw'
     if (!gameKey) gameKey = selectedGameKey;
     const stats = _getMyStats();
 
@@ -6977,7 +7121,8 @@
       gStat.draws = (gStat.draws || 0) + 1;
     }
 
-    _saveMyStats(stats);
+    _saveMyStats(stats, options);
+    return stats;
   }
 
   function _renderStatsModal(name, avatarIcon, avatarColor, stats, isMe = false, level = 1, profileCard = 'default', nameColor = null, avatarFrame = 'default') {
@@ -7145,9 +7290,11 @@
         try {
           const profile = await AppSupabase.loadProfile(user.id);
           if (profile) {
-            _applyLoadedProfile(profile, user.id);
+            _applyLoadedProfile(profile);
           }
-        } catch (_) {}
+        } catch (err) {
+          console.warn('[Stats] 내 전적 클라우드 로드 실패:', err);
+        }
       }
       const myStats = _getMyStats();
       _renderStatsModal(myNickname, myAvatarIcon, myAvatarColor, myStats, true, myLevel, myProfileCard, myNicknameColor, myAvatarFrame);
@@ -9962,25 +10109,24 @@
       resultType = 'lose';
     }
 
-    // 🌟 전적 집계 자동 기록
+    // 🌟 전적 집계·승리 코인·경험치를 로컬에 모두 반영한 뒤 클라우드에 단 1회 합산 저장 (동시 저장 레이스 방지)
+    let updatedStats = null;
     try {
-      _recordGameStats(selectedGameKey, resultType);
+      updatedStats = _recordGameStats(selectedGameKey, resultType, { skipCloudSave: true });
     } catch (e) {
       console.warn('[Stats] 전적 기록 오류:', e);
     }
 
+    const loggedInUser = (typeof AppSupabase !== 'undefined') ? AppSupabase.getCurrentUser() : null;
+    const isLoggedIn = !!(loggedInUser && loggedInUser.id);
+
     // 🪙 승리 코인 지급 처리 (오직 로그인된 계정에만 지급)
     let coinRewardInfo = null;
     if (resultType === 'win') {
-      const isLoggedIn = typeof AppSupabase !== 'undefined' && !!AppSupabase.getCurrentUser();
       if (isLoggedIn) {
         myCoins += WIN_REWARD_COINS;
         localStorage.setItem('arcade_user_coins', String(myCoins));
         _updateCoinsUI();
-        const user = AppSupabase.getCurrentUser();
-        if (user && typeof AppSupabase.addCoins === 'function') {
-          AppSupabase.addCoins(user.id, WIN_REWARD_COINS).catch(() => {});
-        }
         coinRewardInfo = { granted: true, amount: WIN_REWARD_COINS, total: myCoins };
       } else {
         coinRewardInfo = { granted: false, reason: 'guest' };
@@ -9991,9 +10137,23 @@
     let expRewardInfo = null;
     try {
       const expGain = _calcGameProgressionExp(selectedGameKey, resultType, { win, drawInfo, customLeaderboard });
-      expRewardInfo = _addExperience(expGain);
+      expRewardInfo = _addExperience(expGain, { skipCloudSave: true });
     } catch (e) {
       console.warn('[EXP] 경험치 지급 오류:', e);
+    }
+
+    if (isLoggedIn) {
+      const rewardPatch = {
+        level: myLevel,
+        exp: myExp
+      };
+      if (updatedStats) rewardPatch.stats = updatedStats;
+      if (coinRewardInfo && coinRewardInfo.granted) rewardPatch.coins = myCoins;
+      AppSupabase.saveProfile(loggedInUser.id, rewardPatch).then((res) => {
+        if (!res || !res.success) {
+          console.warn('[Result] 경기 보상 클라우드 저장 실패:', res && res.error);
+        }
+      });
     }
 
     _showResultOverlay(win, drawInfo, customLeaderboard, coinRewardInfo, expRewardInfo, false);

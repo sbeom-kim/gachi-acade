@@ -1065,7 +1065,7 @@
                 <path class="ga-wordmark-stroke-shape" d="M 205 9.2 H 189.5 A 2.2 2.2 0 0 0 187.3 11.4 V 18.6 A 2.2 2.2 0 0 0 189.5 20.8 H 205"/>
                 <path d="M 185.5 28 H 208"/>
               </svg>
-              <span class="version-pill">v5.7.0</span>
+              <span class="version-pill">v5.7.1</span>
             </div>
             <span class="about-copy">© 2026 GachiArcade</span>
           </div>
@@ -1073,6 +1073,9 @@
         <div class="changelog-heading" data-i18n="settings.about.title">업데이트 내역</div>
         <div class="settings-changelog-box custom-scroll" id="settings-changelog-box" style="height: 210px; overflow-y: auto;">
           <div class="changelog-entry current">
+            <span class="changelog-ver">[v5.7.1]</span> 로그인·프로필·상점 저장 버그 수정: 구매 목록 5종 상점 ID 집합 검증(닉네임 색 소실 차단), 프로필 읽기/쓰기 분리·USER_UPDATED/TOKEN_REFRESHED 재로드 차단·user_metadata 중복 저장 제거(무한 요청 루프 해소), saveProfile 직렬화·병합 큐 및 실패 반환/안내, 승리 보상 단일 저장, 이메일 없는 카카오 로그인 상태 표시 수정
+          </div>
+          <div class="changelog-entry">
             <span class="changelog-ver">[v5.7.0]</span> 개발자 모드(0000) 개편: 대기 문구 괄호 제거·봇 이름 단축(알파/베타/감마...)·봇 아바타 아이콘 정중앙 정렬 수정·봇 도구 바(+1/정원 맞춤/비우기)·인게임 다시 시작 버튼·나가기 확인 생략·중복 이름 버그 수정
           </div>
           <div class="changelog-entry">
@@ -1166,7 +1169,7 @@
     </div>
 
     <div class="settings-footer">
-      <span class="version-pill">v5.7.0</span>
+      <span class="version-pill">v5.7.1</span>
       <button type="button" class="btn btn-primary btn-sm" id="btn-confirm-settings">닫기</button>
     </div>
   </div>
@@ -1302,11 +1305,11 @@
 <script type="module" src="js/firebase.js?v=3.13.0"></script>
 <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.min.js" integrity="sha384-WNkkpSDVun++lc5olg6hk3UJoG6WIndnfdfLtjOTYBJYWqroRMUETn46wGgXAmM5" crossorigin="anonymous"></script>
 <script defer src="js/supabase-config.js?v=3.12.0"></script>
-<script defer src="js/supabase.js?v=3.12.0"></script>
+<script defer src="js/supabase.js?v=5.7.1"></script>
 <script defer src="js/core/viewport-mode.js?v=5.0.0"></script>
 <script defer src="js/core/ui-bridge.js?v=5.0.0"></script>
 <script defer src="js/ui/game-catalog.js?v=5.4.0"></script>
-<script defer src="js/app.js?v=5.7.0"></script>
+<script defer src="js/app.js?v=5.7.1"></script>
 <script defer src="js/ui/hub-controller.js?v=5.6.2"></script>
 <script defer src="js/ui/shell-desktop.js?v=5.5.0"></script>
 <script defer src="js/ui/shell-mobile.js?v=5.2.0"></script>

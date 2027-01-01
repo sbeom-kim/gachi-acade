@@ -8,6 +8,60 @@ const AppSupabase = (() => {
   let _currentUser = null;
   let _authListeners = [];
 
+  // 프로필 저장 직렬화 및 변경 병합 큐 (동시 저장 레이스·코인 되돌림 방지)
+  let _saveQueue = {
+    userId: null,
+    inFlight: false,
+    scheduled: false,
+    pendingPatch: null,
+    pendingResolvers: [],
+    activePromise: null
+  };
+
+  function _cancelPendingSaves(reason = '저장이 취소되었어요.') {
+    const resolvers = _saveQueue.pendingResolvers;
+    _saveQueue.pendingResolvers = [];
+    _saveQueue.pendingPatch = null;
+    _saveQueue.scheduled = false;
+    _saveQueue.userId = null;
+    resolvers.forEach((resolve) => resolve({ success: false, error: reason }));
+  }
+
+  function _parseJsonSafe(val, fallback, label) {
+    if (typeof val !== 'string') return fallback;
+    try {
+      return JSON.parse(val);
+    } catch (err) {
+      console.warn(`[Supabase] ${label} JSON 파싱 실패:`, err);
+      return fallback;
+    }
+  }
+
+  function _parseStringArray(val, label) {
+    if (Array.isArray(val)) return val.slice();
+    if (typeof val === 'string') {
+      const parsed = _parseJsonSafe(val, [], label);
+      return Array.isArray(parsed) ? parsed : [];
+    }
+    return [];
+  }
+
+  function _hasOwnVal(obj, key) {
+    return !!(obj && Object.prototype.hasOwnProperty.call(obj, key) && obj[key] !== undefined && obj[key] !== null);
+  }
+
+  function _mergeLegacyArray(tableHasCol, tableArr, metaArr, defaultList) {
+    const base = tableHasCol ? tableArr.slice() : defaultList.slice();
+    let migrated = !tableHasCol && metaArr.length > 0;
+    metaArr.forEach((item) => {
+      if (item !== undefined && item !== null && !base.includes(item)) {
+        base.push(item);
+        migrated = true;
+      }
+    });
+    return { values: base, migrated };
+  }
+
   /**
    * Supabase 설정이 완료되었는지 확인
    */
@@ -113,11 +167,14 @@ const AppSupabase = (() => {
       const user = data.user;
       if (user) {
         // profiles 테이블에 공개 가능한 프로필 정보만 동기화 저장 시도 (email 등 PII 미저장)
-        await saveProfile(user.id, {
+        const saveRes = await saveProfile(user.id, {
           nickname: nickname.trim().slice(0, 8),
           avatar_icon: avatarIcon,
           avatar_color: avatarColor
-        }).catch(() => {});
+        });
+        if (!saveRes || !saveRes.success) {
+          console.warn('[Supabase] signUp 초기 프로필 저장 건너뜀/실패:', saveRes && saveRes.error);
+        }
       }
 
       return {
@@ -166,9 +223,10 @@ const AppSupabase = (() => {
    */
   async function signOut() {
     const client = getClient();
+    _cancelPendingSaves('로그아웃되어 저장이 취소되었어요.');
     _currentUser = null;
     if (_presenceChannel) {
-      try { await _presenceChannel.untrack(); } catch (_) {}
+      try { await _presenceChannel.untrack(); } catch (err) { console.warn('[Supabase] presence untrack 경고:', err); }
     }
     if (!client) return { success: true };
 
@@ -229,14 +287,14 @@ const AppSupabase = (() => {
   }
 
   /**
-   * 클라우드 프로필 로드 (DB profiles 테이블 + user_metadata 이중 백업 통합)
+   * 클라우드 프로필 로드 (profiles 테이블을 단일 진실 원천으로 사용, 미이관 레거시 user_metadata는 1회 이관 패치 반환)
    */
   async function loadProfile(userId) {
     const client = getClient();
     if (!client || !userId) return null;
 
     try {
-      // 1. profiles 테이블 조회 시도 (email 등 민감 컬럼 제외하고 명시적 공개/프로필 컬럼만 조회)
+      // 1. profiles 테이블 조회 (email 등 민감 컬럼 제외하고 명시적 공개/프로필 컬럼만 조회)
       let tableData = null;
       try {
         const { data, error } = await client
@@ -244,14 +302,16 @@ const AppSupabase = (() => {
           .select('id, nickname, avatar_icon, avatar_color, name_color, purchased_name_colors, profile_card, purchased_profile_cards, chat_bubble, purchased_chat_bubbles, avatar_frame, purchased_avatar_frames, victory_effect, purchased_victory_effects, stats, coins, level, exp')
           .eq('id', userId)
           .maybeSingle();
-        if (!error && data) {
+        if (error) {
+          console.warn('[Supabase] profiles 테이블 조회 오류:', error.message);
+        } else if (data) {
           tableData = data;
         }
       } catch (e) {
         console.warn('[Supabase] profiles 테이블 조회 예외:', e);
       }
 
-      // 2. user_metadata 확보 (이중 백업)
+      // 2. 레거시 user_metadata 확인 (이미 메모리에 세션 유저가 있으면 추가 네트워크 요청 생략)
       let meta = (_currentUser && _currentUser.id === userId) ? _currentUser.user_metadata : null;
       if (!meta) {
         try {
@@ -260,78 +320,165 @@ const AppSupabase = (() => {
             meta = authData.user.user_metadata;
             _currentUser = authData.user;
           }
-        } catch (_) {}
+        } catch (authErr) {
+          console.warn('[Supabase] auth.getUser 조회 경고:', authErr);
+        }
       }
       meta = meta || {};
 
+      const migrationPatch = {};
       const oAuthName = meta.full_name || meta.name || meta.nickname || null;
 
-      // 3. stats 안전 파싱 (JSONB 또는 JSON 문자열 지원)
-      let rawStats = (tableData && tableData.stats) || meta.stats || null;
+      // 3. stats 안전 파싱 (profiles 우선, 미존재 시 레거시 user_metadata에서 1회 이관)
+      const tableHasStats = _hasOwnVal(tableData, 'stats');
+      let rawStats = tableHasStats ? tableData.stats : (_hasOwnVal(meta, 'stats') ? meta.stats : null);
       if (typeof rawStats === 'string') {
-        try { rawStats = JSON.parse(rawStats); } catch (_) {}
+        rawStats = _parseJsonSafe(rawStats, null, 'stats');
+      }
+      if (!tableHasStats && rawStats && typeof rawStats === 'object') {
+        migrationPatch.stats = rawStats;
       }
 
-      const nickname = (tableData && tableData.nickname) || (meta && meta.nickname) || (oAuthName ? oAuthName.slice(0, 8) : null);
-      const avatarIcon = (tableData && tableData.avatar_icon) || (meta && meta.avatar_icon) || null;
-      const avatarColor = (tableData && tableData.avatar_color) || (meta && meta.avatar_color) || null;
-      const nameColor = (tableData && tableData.name_color) || (meta && meta.name_color) || null;
-      let purchasedNameColors = (tableData && tableData.purchased_name_colors) || (meta && meta.purchased_name_colors) || [];
-      if (typeof purchasedNameColors === 'string') {
-        try { purchasedNameColors = JSON.parse(purchasedNameColors); } catch (_) { purchasedNameColors = []; }
+      const nickname = _hasOwnVal(tableData, 'nickname')
+        ? tableData.nickname
+        : (_hasOwnVal(meta, 'nickname') ? meta.nickname : (oAuthName ? String(oAuthName).slice(0, 8) : null));
+      if (!_hasOwnVal(tableData, 'nickname') && nickname) {
+        migrationPatch.nickname = nickname;
       }
-      if (!Array.isArray(purchasedNameColors)) purchasedNameColors = [];
 
-      const profileCard = (tableData && tableData.profile_card) || (meta && meta.profile_card) || 'default';
-      let purchasedProfileCards = (tableData && tableData.purchased_profile_cards) || (meta && meta.purchased_profile_cards) || ['default'];
-      if (typeof purchasedProfileCards === 'string') {
-        try { purchasedProfileCards = JSON.parse(purchasedProfileCards); } catch (_) { purchasedProfileCards = ['default']; }
+      const avatarIcon = _hasOwnVal(tableData, 'avatar_icon')
+        ? tableData.avatar_icon
+        : (_hasOwnVal(meta, 'avatar_icon') ? meta.avatar_icon : null);
+      if (!_hasOwnVal(tableData, 'avatar_icon') && avatarIcon) {
+        migrationPatch.avatarIcon = avatarIcon;
       }
-      if (!Array.isArray(purchasedProfileCards)) purchasedProfileCards = ['default'];
 
-      // 💬 말풍선 스킨
-      const chatBubble = (tableData && tableData.chat_bubble) || (meta && meta.chat_bubble) || 'default';
-      let purchasedChatBubbles = (tableData && tableData.purchased_chat_bubbles) || (meta && meta.purchased_chat_bubbles) || ['default'];
-      if (typeof purchasedChatBubbles === 'string') {
-        try { purchasedChatBubbles = JSON.parse(purchasedChatBubbles); } catch (_) { purchasedChatBubbles = ['default']; }
+      const avatarColor = _hasOwnVal(tableData, 'avatar_color')
+        ? tableData.avatar_color
+        : (_hasOwnVal(meta, 'avatar_color') ? meta.avatar_color : null);
+      if (!_hasOwnVal(tableData, 'avatar_color') && avatarColor) {
+        migrationPatch.avatarColor = avatarColor;
       }
-      if (!Array.isArray(purchasedChatBubbles)) purchasedChatBubbles = ['default'];
 
-      // 🖼️ 아바타 테두리
-      const avatarFrame = (tableData && tableData.avatar_frame) || (meta && meta.avatar_frame) || 'default';
-      let purchasedAvatarFrames = (tableData && tableData.purchased_avatar_frames) || (meta && meta.purchased_avatar_frames) || ['default'];
-      if (typeof purchasedAvatarFrames === 'string') {
-        try { purchasedAvatarFrames = JSON.parse(purchasedAvatarFrames); } catch (_) { purchasedAvatarFrames = ['default']; }
+      const nameColor = _hasOwnVal(tableData, 'name_color')
+        ? tableData.name_color
+        : (_hasOwnVal(meta, 'name_color') ? meta.name_color : null);
+      if (!_hasOwnVal(tableData, 'name_color') && nameColor) {
+        migrationPatch.nameColor = nameColor;
       }
-      if (!Array.isArray(purchasedAvatarFrames)) purchasedAvatarFrames = ['default'];
 
-      // 🎉 승리 세레머니 연출
-      const victoryEffect = (tableData && tableData.victory_effect) || (meta && meta.victory_effect) || 'default';
-      let purchasedVictoryEffects = (tableData && tableData.purchased_victory_effects) || (meta && meta.purchased_victory_effects) || ['default'];
-      if (typeof purchasedVictoryEffects === 'string') {
-        try { purchasedVictoryEffects = JSON.parse(purchasedVictoryEffects); } catch (_) { purchasedVictoryEffects = ['default']; }
+      const nameColorsMerged = _mergeLegacyArray(
+        _hasOwnVal(tableData, 'purchased_name_colors'),
+        _parseStringArray(tableData && tableData.purchased_name_colors, 'purchased_name_colors'),
+        _parseStringArray(meta.purchased_name_colors, 'meta.purchased_name_colors'),
+        []
+      );
+      const purchasedNameColors = nameColorsMerged.values;
+      if (nameColorsMerged.migrated) {
+        migrationPatch.purchasedNameColors = purchasedNameColors;
       }
-      if (!Array.isArray(purchasedVictoryEffects)) purchasedVictoryEffects = ['default'];
 
-      const coins = (tableData && typeof tableData.coins === 'number')
-        ? tableData.coins
-        : (meta && typeof meta.coins === 'number')
-          ? meta.coins
-          : (parseInt(tableData?.coins, 10) || parseInt(meta?.coins, 10) || 0);
+      const profileCard = _hasOwnVal(tableData, 'profile_card')
+        ? tableData.profile_card
+        : (_hasOwnVal(meta, 'profile_card') ? meta.profile_card : 'default');
+      if (!_hasOwnVal(tableData, 'profile_card') && _hasOwnVal(meta, 'profile_card')) {
+        migrationPatch.profileCard = profileCard;
+      }
 
-      const level = (tableData && typeof tableData.level === 'number' && tableData.level >= 1)
-        ? tableData.level
-        : (meta && typeof meta.level === 'number' && meta.level >= 1)
-          ? meta.level
-          : (parseInt(tableData?.level, 10) || parseInt(meta?.level, 10) || 1);
+      const cardsMerged = _mergeLegacyArray(
+        _hasOwnVal(tableData, 'purchased_profile_cards'),
+        _parseStringArray(tableData && tableData.purchased_profile_cards, 'purchased_profile_cards'),
+        _parseStringArray(meta.purchased_profile_cards, 'meta.purchased_profile_cards'),
+        ['default']
+      );
+      const purchasedProfileCards = cardsMerged.values;
+      if (cardsMerged.migrated) {
+        migrationPatch.purchasedProfileCards = purchasedProfileCards;
+      }
 
-      const exp = (tableData && typeof tableData.exp === 'number' && tableData.exp >= 0)
-        ? tableData.exp
-        : (meta && typeof meta.exp === 'number' && meta.exp >= 0)
-          ? meta.exp
-          : (parseInt(tableData?.exp, 10) || parseInt(meta?.exp, 10) || 0);
+      const chatBubble = _hasOwnVal(tableData, 'chat_bubble')
+        ? tableData.chat_bubble
+        : (_hasOwnVal(meta, 'chat_bubble') ? meta.chat_bubble : 'default');
+      if (!_hasOwnVal(tableData, 'chat_bubble') && _hasOwnVal(meta, 'chat_bubble')) {
+        migrationPatch.chatBubble = chatBubble;
+      }
+
+      const bubblesMerged = _mergeLegacyArray(
+        _hasOwnVal(tableData, 'purchased_chat_bubbles'),
+        _parseStringArray(tableData && tableData.purchased_chat_bubbles, 'purchased_chat_bubbles'),
+        _parseStringArray(meta.purchased_chat_bubbles, 'meta.purchased_chat_bubbles'),
+        ['default']
+      );
+      const purchasedChatBubbles = bubblesMerged.values;
+      if (bubblesMerged.migrated) {
+        migrationPatch.purchasedChatBubbles = purchasedChatBubbles;
+      }
+
+      const avatarFrame = _hasOwnVal(tableData, 'avatar_frame')
+        ? tableData.avatar_frame
+        : (_hasOwnVal(meta, 'avatar_frame') ? meta.avatar_frame : 'default');
+      if (!_hasOwnVal(tableData, 'avatar_frame') && _hasOwnVal(meta, 'avatar_frame')) {
+        migrationPatch.avatarFrame = avatarFrame;
+      }
+
+      const framesMerged = _mergeLegacyArray(
+        _hasOwnVal(tableData, 'purchased_avatar_frames'),
+        _parseStringArray(tableData && tableData.purchased_avatar_frames, 'purchased_avatar_frames'),
+        _parseStringArray(meta.purchased_avatar_frames, 'meta.purchased_avatar_frames'),
+        ['default']
+      );
+      const purchasedAvatarFrames = framesMerged.values;
+      if (framesMerged.migrated) {
+        migrationPatch.purchasedAvatarFrames = purchasedAvatarFrames;
+      }
+
+      const victoryEffect = _hasOwnVal(tableData, 'victory_effect')
+        ? tableData.victory_effect
+        : (_hasOwnVal(meta, 'victory_effect') ? meta.victory_effect : 'default');
+      if (!_hasOwnVal(tableData, 'victory_effect') && _hasOwnVal(meta, 'victory_effect')) {
+        migrationPatch.victoryEffect = victoryEffect;
+      }
+
+      const effectsMerged = _mergeLegacyArray(
+        _hasOwnVal(tableData, 'purchased_victory_effects'),
+        _parseStringArray(tableData && tableData.purchased_victory_effects, 'purchased_victory_effects'),
+        _parseStringArray(meta.purchased_victory_effects, 'meta.purchased_victory_effects'),
+        ['default']
+      );
+      const purchasedVictoryEffects = effectsMerged.values;
+      if (effectsMerged.migrated) {
+        migrationPatch.purchasedVictoryEffects = purchasedVictoryEffects;
+      }
+
+      const tableCoinsNum = _hasOwnVal(tableData, 'coins') ? Number(tableData.coins) : NaN;
+      const metaCoinsNum = _hasOwnVal(meta, 'coins') ? Number(meta.coins) : NaN;
+      const coins = Number.isFinite(tableCoinsNum)
+        ? tableCoinsNum
+        : (Number.isFinite(metaCoinsNum) ? metaCoinsNum : 0);
+      if (!Number.isFinite(tableCoinsNum) && Number.isFinite(metaCoinsNum)) {
+        migrationPatch.coins = coins;
+      }
+
+      const tableLevelNum = _hasOwnVal(tableData, 'level') ? Number(tableData.level) : NaN;
+      const metaLevelNum = _hasOwnVal(meta, 'level') ? Number(meta.level) : NaN;
+      const level = (Number.isFinite(tableLevelNum) && tableLevelNum >= 1)
+        ? tableLevelNum
+        : ((Number.isFinite(metaLevelNum) && metaLevelNum >= 1) ? metaLevelNum : 1);
+      if (!(Number.isFinite(tableLevelNum) && tableLevelNum >= 1) && Number.isFinite(metaLevelNum) && metaLevelNum >= 1) {
+        migrationPatch.level = level;
+      }
+
+      const tableExpNum = _hasOwnVal(tableData, 'exp') ? Number(tableData.exp) : NaN;
+      const metaExpNum = _hasOwnVal(meta, 'exp') ? Number(meta.exp) : NaN;
+      const exp = (Number.isFinite(tableExpNum) && tableExpNum >= 0)
+        ? tableExpNum
+        : ((Number.isFinite(metaExpNum) && metaExpNum >= 0) ? metaExpNum : 0);
+      if (!(Number.isFinite(tableExpNum) && tableExpNum >= 0) && Number.isFinite(metaExpNum) && metaExpNum >= 0) {
+        migrationPatch.exp = exp;
+      }
 
       if (tableData || Object.keys(meta).length > 0) {
+        const hasMigration = Object.keys(migrationPatch).length > 0;
         return {
           nickname,
           avatarIcon,
@@ -349,7 +496,9 @@ const AppSupabase = (() => {
           stats: rawStats,
           coins,
           level,
-          exp
+          exp,
+          _hasTableRow: !!tableData,
+          _migrationPatch: hasMigration ? migrationPatch : null
         };
       }
 
@@ -360,116 +509,169 @@ const AppSupabase = (() => {
     }
   }
 
-  /**
-   * 클라우드 프로필 부분 저장 (전달된 필드만 안전하게 업데이트하여 프로필 초기화 방지)
-   */
-  async function saveProfile(userId, profileData) {
-    const client = getClient();
-    if (!client || !userId || !profileData || typeof profileData !== 'object') return false;
-
-    // 본인 계정 세션과 일치할 때만 저장 허용 (교차 계정 쓰기 방어)
-    try {
-      const uid = _currentUser && _currentUser.id;
-      if (uid && String(uid) !== String(userId)) {
-        console.warn('[Supabase] saveProfile 차단: 현재 로그인 사용자와 대상 userId 불일치');
-        return false;
-      }
-    } catch (_) {}
-
-    const payload = {
-      id: userId,
-      updated_at: new Date().toISOString()
-    };
-    if (profileData.nickname) payload.nickname = profileData.nickname;
+  function _buildProfilePatch(profileData) {
+    const patch = {};
+    if (profileData.nickname) patch.nickname = profileData.nickname;
     if (profileData.avatarIcon || profileData.avatar_icon) {
-      payload.avatar_icon = profileData.avatarIcon || profileData.avatar_icon;
+      patch.avatar_icon = profileData.avatarIcon || profileData.avatar_icon;
     }
     if (profileData.avatarColor || profileData.avatar_color) {
-      payload.avatar_color = profileData.avatarColor || profileData.avatar_color;
+      patch.avatar_color = profileData.avatarColor || profileData.avatar_color;
     }
     if (profileData.nameColor !== undefined || profileData.name_color !== undefined) {
-      payload.name_color = profileData.nameColor !== undefined ? profileData.nameColor : profileData.name_color;
+      patch.name_color = profileData.nameColor !== undefined ? profileData.nameColor : profileData.name_color;
     }
     if (profileData.purchasedNameColors !== undefined || profileData.purchased_name_colors !== undefined) {
-      payload.purchased_name_colors = profileData.purchasedNameColors !== undefined ? profileData.purchasedNameColors : profileData.purchased_name_colors;
+      patch.purchased_name_colors = profileData.purchasedNameColors !== undefined ? profileData.purchasedNameColors : profileData.purchased_name_colors;
     }
     if (profileData.profileCard !== undefined || profileData.profile_card !== undefined) {
-      payload.profile_card = profileData.profileCard !== undefined ? profileData.profileCard : profileData.profile_card;
+      patch.profile_card = profileData.profileCard !== undefined ? profileData.profileCard : profileData.profile_card;
     }
     if (profileData.purchasedProfileCards !== undefined || profileData.purchased_profile_cards !== undefined) {
-      payload.purchased_profile_cards = profileData.purchasedProfileCards !== undefined ? profileData.purchasedProfileCards : profileData.purchased_profile_cards;
+      patch.purchased_profile_cards = profileData.purchasedProfileCards !== undefined ? profileData.purchasedProfileCards : profileData.purchased_profile_cards;
     }
     if (profileData.chatBubble !== undefined || profileData.chat_bubble !== undefined) {
-      payload.chat_bubble = profileData.chatBubble !== undefined ? profileData.chatBubble : profileData.chat_bubble;
+      patch.chat_bubble = profileData.chatBubble !== undefined ? profileData.chatBubble : profileData.chat_bubble;
     }
     if (profileData.purchasedChatBubbles !== undefined || profileData.purchased_chat_bubbles !== undefined) {
-      payload.purchased_chat_bubbles = profileData.purchasedChatBubbles !== undefined ? profileData.purchasedChatBubbles : profileData.purchased_chat_bubbles;
+      patch.purchased_chat_bubbles = profileData.purchasedChatBubbles !== undefined ? profileData.purchasedChatBubbles : profileData.purchased_chat_bubbles;
     }
     if (profileData.avatarFrame !== undefined || profileData.avatar_frame !== undefined) {
-      payload.avatar_frame = profileData.avatarFrame !== undefined ? profileData.avatarFrame : profileData.avatar_frame;
+      patch.avatar_frame = profileData.avatarFrame !== undefined ? profileData.avatarFrame : profileData.avatar_frame;
     }
     if (profileData.purchasedAvatarFrames !== undefined || profileData.purchased_avatar_frames !== undefined) {
-      payload.purchased_avatar_frames = profileData.purchasedAvatarFrames !== undefined ? profileData.purchasedAvatarFrames : profileData.purchased_avatar_frames;
+      patch.purchased_avatar_frames = profileData.purchasedAvatarFrames !== undefined ? profileData.purchasedAvatarFrames : profileData.purchased_avatar_frames;
     }
     if (profileData.victoryEffect !== undefined || profileData.victory_effect !== undefined) {
-      payload.victory_effect = profileData.victoryEffect !== undefined ? profileData.victoryEffect : profileData.victory_effect;
+      patch.victory_effect = profileData.victoryEffect !== undefined ? profileData.victoryEffect : profileData.victory_effect;
     }
     if (profileData.purchasedVictoryEffects !== undefined || profileData.purchased_victory_effects !== undefined) {
-      payload.purchased_victory_effects = profileData.purchasedVictoryEffects !== undefined ? profileData.purchasedVictoryEffects : profileData.purchased_victory_effects;
+      patch.purchased_victory_effects = profileData.purchasedVictoryEffects !== undefined ? profileData.purchasedVictoryEffects : profileData.purchased_victory_effects;
     }
-    if (profileData.stats !== undefined) payload.stats = profileData.stats;
+    if (profileData.stats !== undefined) patch.stats = profileData.stats;
     if (profileData.coins !== undefined && Number.isFinite(Number(profileData.coins))) {
-      payload.coins = Math.max(0, Math.min(10000000, Math.floor(Number(profileData.coins))));
+      patch.coins = Math.max(0, Math.min(10000000, Math.floor(Number(profileData.coins))));
     }
     if (profileData.level !== undefined && Number.isFinite(Number(profileData.level))) {
-      payload.level = Math.max(1, Math.min(9999, Math.floor(Number(profileData.level))));
+      patch.level = Math.max(1, Math.min(9999, Math.floor(Number(profileData.level))));
     }
     if (profileData.exp !== undefined && Number.isFinite(Number(profileData.exp))) {
-      payload.exp = Math.max(0, Math.min(100000000, Math.floor(Number(profileData.exp))));
+      patch.exp = Math.max(0, Math.min(100000000, Math.floor(Number(profileData.exp))));
     }
+    return patch;
+  }
+
+  async function _drainSaveQueue() {
+    if (_saveQueue.inFlight) return;
+    _saveQueue.inFlight = true;
 
     try {
-      // 1. user_metadata 부분 업데이트 (전달된 필드만 반영)
-      const metaData = {};
-      if (payload.nickname) metaData.nickname = payload.nickname;
-      if (payload.avatar_icon) metaData.avatar_icon = payload.avatar_icon;
-      if (payload.avatar_color) metaData.avatar_color = payload.avatar_color;
-      if (payload.name_color !== undefined) metaData.name_color = payload.name_color;
-      if (payload.purchased_name_colors !== undefined) metaData.purchased_name_colors = payload.purchased_name_colors;
-      if (payload.profile_card !== undefined) metaData.profile_card = payload.profile_card;
-      if (payload.purchased_profile_cards !== undefined) metaData.purchased_profile_cards = payload.purchased_profile_cards;
-      if (payload.chat_bubble !== undefined) metaData.chat_bubble = payload.chat_bubble;
-      if (payload.purchased_chat_bubbles !== undefined) metaData.purchased_chat_bubbles = payload.purchased_chat_bubbles;
-      if (payload.avatar_frame !== undefined) metaData.avatar_frame = payload.avatar_frame;
-      if (payload.purchased_avatar_frames !== undefined) metaData.purchased_avatar_frames = payload.purchased_avatar_frames;
-      if (payload.victory_effect !== undefined) metaData.victory_effect = payload.victory_effect;
-      if (payload.purchased_victory_effects !== undefined) metaData.purchased_victory_effects = payload.purchased_victory_effects;
-      if (payload.stats !== undefined) metaData.stats = payload.stats;
-      if (payload.coins !== undefined) metaData.coins = payload.coins;
-      if (payload.level !== undefined) metaData.level = payload.level;
-      if (payload.exp !== undefined) metaData.exp = payload.exp;
+      while (_saveQueue.pendingPatch && _saveQueue.userId) {
+        const targetUserId = _saveQueue.userId;
+        const batchPatch = _saveQueue.pendingPatch;
+        const resolvers = _saveQueue.pendingResolvers;
+        _saveQueue.pendingPatch = null;
+        _saveQueue.pendingResolvers = [];
 
-      if (Object.keys(metaData).length > 0) {
-        try {
-          await client.auth.updateUser({ data: metaData });
-        } catch (authErr) {
-          console.warn('[Supabase] auth.updateUser 경고:', authErr);
+        const client = getClient();
+        if (!client) {
+          const fail = { success: false, error: 'Supabase 클라이언트가 준비되지 않았어요.' };
+          resolvers.forEach((resolve) => resolve(fail));
+          continue;
         }
-      }
 
-      // 2. profiles 테이블 upsert
-      const { error } = await client
-        .from('profiles')
-        .upsert(payload, { onConflict: 'id' });
+        const currentUid = _currentUser && _currentUser.id;
+        if (currentUid && String(currentUid) !== String(targetUserId)) {
+          const fail = { success: false, error: '현재 로그인 계정과 저장 대상이 일치하지 않아요.' };
+          resolvers.forEach((resolve) => resolve(fail));
+          continue;
+        }
 
-      if (error) {
-        console.warn('[Supabase] profiles 테이블 저장 실패 (테이블 미생성 또는 RLS 정책 확인 필요):', error.message);
+        const payload = {
+          id: targetUserId,
+          ...batchPatch,
+          updated_at: new Date().toISOString()
+        };
+
+        let result;
+        try {
+          // profiles 테이블 단일 저장 (user_metadata 중복 기록·USER_UPDATED 무한 루프 차단)
+          const { error } = await client
+            .from('profiles')
+            .upsert(payload, { onConflict: 'id' });
+
+          if (error) {
+            console.warn('[Supabase] profiles 테이블 저장 실패:', error.message);
+            result = { success: false, error: error.message || '프로필 테이블 저장에 실패했어요.' };
+          } else {
+            result = { success: true };
+          }
+        } catch (err) {
+          console.warn('[Supabase] 프로필 저장 에러:', err);
+          result = { success: false, error: (err && err.message) || '프로필 저장 중 오류가 발생했어요.' };
+        }
+
+        resolvers.forEach((resolve) => resolve(result));
       }
-      return true;
-    } catch (err) {
-      console.warn('[Supabase] 프로필 저장 에러:', err);
-      return false;
+    } finally {
+      _saveQueue.inFlight = false;
+      _saveQueue.activePromise = null;
+      if (!_saveQueue.pendingPatch) {
+        _saveQueue.userId = null;
+      }
     }
+  }
+
+  async function _waitForSaveQueueIdle() {
+    while (_saveQueue.scheduled || _saveQueue.inFlight) {
+      if (_saveQueue.activePromise) {
+        await _saveQueue.activePromise;
+      } else {
+        await Promise.resolve();
+      }
+    }
+  }
+
+  /**
+   * 클라우드 프로필 부분 저장 (직렬화·병합 큐, 실패 시 { success: false, error } 반환)
+   */
+  function saveProfile(userId, profileData) {
+    const client = getClient();
+    if (!client || !userId || !profileData || typeof profileData !== 'object') {
+      return Promise.resolve({ success: false, error: '저장할 프로필 정보가 올바르지 않아요.' });
+    }
+
+    // 본인 계정 세션과 일치할 때만 저장 허용 (교차 계정 쓰기 방어)
+    const uid = _currentUser && _currentUser.id;
+    if (uid && String(uid) !== String(userId)) {
+      console.warn('[Supabase] saveProfile 차단: 현재 로그인 사용자와 대상 userId 불일치');
+      return Promise.resolve({ success: false, error: '로그인한 계정과 저장 대상이 달라요.' });
+    }
+
+    const patch = _buildProfilePatch(profileData);
+    if (Object.keys(patch).length === 0) {
+      return Promise.resolve({ success: true });
+    }
+
+    if (_saveQueue.userId && String(_saveQueue.userId) !== String(userId)) {
+      _cancelPendingSaves('계정이 변경되어 이전 저장이 취소되었어요.');
+    }
+
+    _saveQueue.userId = userId;
+    _saveQueue.pendingPatch = Object.assign(_saveQueue.pendingPatch || {}, patch);
+
+    return new Promise((resolve) => {
+      _saveQueue.pendingResolvers.push(resolve);
+
+      // 동일 틱의 연속 저장 요청을 하나로 합친 뒤 직렬 전송
+      if (!_saveQueue.inFlight && !_saveQueue.scheduled) {
+        _saveQueue.scheduled = true;
+        _saveQueue.activePromise = Promise.resolve().then(() => {
+          _saveQueue.scheduled = false;
+          return _drainSaveQueue();
+        });
+      }
+    });
   }
 
   /**
@@ -480,11 +682,13 @@ const AppSupabase = (() => {
     if (!client || !userId || !amount) return null;
 
     try {
+      await _waitForSaveQueueIdle();
       const profile = await loadProfile(userId);
       const currentCoins = (profile && typeof profile.coins === 'number') ? profile.coins : 0;
       const newCoins = Math.max(0, currentCoins + amount);
 
-      await saveProfile(userId, { coins: newCoins });
+      const res = await saveProfile(userId, { coins: newCoins });
+      if (!res || !res.success) return null;
       return newCoins;
     } catch (err) {
       console.warn('[Supabase] 코인 지급 에러:', err);
@@ -497,7 +701,7 @@ const AppSupabase = (() => {
    */
   async function saveLevelAndExp(userId, level, exp) {
     const client = getClient();
-    if (!client || !userId) return false;
+    if (!client || !userId) return { success: false, error: '저장 대상 계정이 없어요.' };
     return await saveProfile(userId, { level, exp });
   }
 
