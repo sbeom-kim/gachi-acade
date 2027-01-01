@@ -79,7 +79,7 @@
     .pc-sidebar-brand {
       display: flex;
       align-items: center;
-      gap: 10px;
+      gap: 9px;
       height: 40px;
       padding: 0 var(--sp-2);
       border-radius: var(--radius-control);
@@ -95,12 +95,8 @@
       border-radius: var(--radius-tag);
       flex-shrink: 0;
     }
-    .pc-sidebar-title {
-      font-size: var(--type-title-3);
-      font-weight: 800;
-      letter-spacing: -0.025em;
-      color: var(--text-primary);
-      white-space: nowrap;
+    .pc-sidebar-brand .ga-wordmark {
+      height: 19px;
     }
 
     .pc-sidebar-nav {
@@ -366,6 +362,9 @@
       color: var(--text-tertiary);
       font-variant-numeric: tabular-nums;
     }
+    .pc-count-pill.is-zero {
+      display: none;
+    }
     .pc-quick-join-form {
       display: flex;
       align-items: center;
@@ -426,6 +425,7 @@
     }
     .filter-select {
       height: 32px;
+      padding: 0 26px 0 10px;
       border-radius: var(--radius-control);
       border: 1px solid var(--border-default);
       background-color: var(--surface-card);

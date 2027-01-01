@@ -1139,25 +1139,17 @@
     return false;
   }
 
-  /* ── 💡 방 화면 하단 도움말/팁 10초 랜덤 순환 ── */
+  /* ── 방 화면 하단 팁 순환 ── */
   const ROOM_TIPS = [
-    'Tip - 로그인을 하면 전적과 레벨 등의 정보를 안전하게 저장할 수 있어요.',
-    'Tip - 승리 시 지급되는 코인으로 상점에서 멋진 아이템을 살 수 있어요.',
-    'Tip - 상점에서 프로필 카드와 닉네임 염색약을 구매해 나만의 개성을 뽐내보세요!',
-    'Tip - 채팅창에 다양한 감정표현 이모지를 사용해 플레이어들과 소통해 보세요.',
-    'Tip - 상단 방 코드를 클릭하면 초대 링크가 복사되어 친구를 쉽게 초대할 수 있어요.',
-    'Tip - 오목과 체스는 방장이 진영(흑/백/셔플)을 자유롭게 설정할 수 있어요.',
-    'Tip - 끝말잇기와 캐치마인드는 방장이 게임 라운드 수를 1~20라운드까지 조절할 수 있어요.',
-    'Tip - 대기실과 인게임 좌측 패널에서 플레이어를 클릭하면 프로필과 전적 통계를 볼 수 있어요.',
-    'Tip - 프로필 카드를 장착하면 대기실, 인게임, 접속자 목록에 멋진 테마가 표시돼요.',
-    'Tip - 캐치마인드에서 그림을 그릴 때 투명도, 브러시 크기, 무지개 컬러 휠을 활용해 보세요!',
-    'Tip - 요트 다이스는 주사위를 최대 3번까지 굴릴 수 있으며, 높은 족보를 전략적으로 선점하는 게 중요해요.',
-    'Tip - 게임 도중 관전자로 참여해도 실시간으로 채팅과 이모지로 함께 응원할 수 있어요.',
-    'Tip - 사이드바 상단의 프로필 설정 버튼을 눌러 언제든 귀여운 동물 아바타로 변경할 수 있어요.',
-    'Tip - 다크 모드를 켜면 눈의 피로를 덜면서 더욱 몰입감 있게 게임을 즐길 수 있어요.',
-    'Tip - 게임에서 아쉽게 패배하더라도 판수와 경험치가 누적되어 레벨을 올릴 수 있어요.',
-    'Tip - 쿼리도는 말 이동뿐만 아니라 상대의 경로를 벽으로 막아 턴을 낭비시키는 전략이 핵심이에요.',
-    'Tip - 로비 실시간 채팅에서 접속 중인 모든 플레이어들과 자유롭게 대화를 나눠보세요.'
+    '로그인하면 전적과 코인이 저장돼요.',
+    '이긴 코인으로 상점에서 꾸미기 아이템을 살 수 있어요.',
+    '상단 방 코드를 누르면 초대 링크가 복사돼요.',
+    '오목과 체스는 방장이 흑·백·셔플을 정할 수 있어요.',
+    '끝말잇기와 캐치마인드는 라운드 수를 바꿀 수 있어요.',
+    '참가자 프로필을 누르면 전적을 볼 수 있어요.',
+    '관전으로 들어가도 채팅과 이모지를 쓸 수 있어요.',
+    '설정에서 다크 모드와 포인트 색상을 바꿀 수 있어요.',
+    '져도 판수와 경험치는 조금씩 쌓여요.'
   ];
 
   let _roomTipTimer = null;
@@ -1797,29 +1789,23 @@
   }
 
   function _updateSettingsMuteButtons(isBgmMuted, isSfxMuted) {
+    const volOn = (color) => `<svg class="ga-lucide" style="color:${color};" aria-hidden="true"><use href="assets/icons/arcade-sprite.svg?v=5.5.0#icon-volume-on"></use></svg>`;
+    const volOff = '<svg class="ga-lucide" style="color:var(--status-live);" aria-hidden="true"><use href="assets/icons/arcade-sprite.svg?v=5.5.0#icon-volume-off"></use></svg>';
     const bgmBtn = $('btn-toggle-bgm-mute');
     const sfxBtn = $('btn-toggle-sfx-mute');
-    if (bgmBtn) {
-      bgmBtn.innerHTML = isBgmMuted
-        ? '<i class="fa-solid fa-volume-xmark" style="color:var(--coral);"></i>'
-        : '<i class="fa-solid fa-volume-high" style="color:var(--sky);"></i>';
-    }
-    if (sfxBtn) {
-      sfxBtn.innerHTML = isSfxMuted
-        ? '<i class="fa-solid fa-volume-xmark" style="color:var(--coral);"></i>'
-        : '<i class="fa-solid fa-volume-high" style="color:var(--green);"></i>';
-    }
+    if (bgmBtn) bgmBtn.innerHTML = isBgmMuted ? volOff : volOn('var(--brand-text)');
+    if (sfxBtn) sfxBtn.innerHTML = isSfxMuted ? volOff : volOn('var(--brand-text)');
 
     const masterMuteStatus = $('text-master-mute-status');
     const masterMuteBtn = $('btn-master-mute-toggle');
     const allMuted = (isBgmMuted && isSfxMuted);
     if (masterMuteStatus) {
-      masterMuteStatus.textContent = allMuted ? '소리 꺼짐 (음소거)' : '소리 켜짐';
+      masterMuteStatus.textContent = allMuted ? '소리 꺼짐' : '소리 켜짐';
     }
     if (masterMuteBtn) {
       masterMuteBtn.innerHTML = allMuted
-        ? '<i class="fa-solid fa-volume-xmark" style="color:var(--coral); margin-right:4px;"></i> <span>소리 켜기</span>'
-        : '<i class="fa-solid fa-volume-high" style="color:var(--green); margin-right:4px;"></i> <span>전체 끄기</span>';
+        ? `${volOff}<span>소리 켜기</span>`
+        : `${volOn('var(--brand-text)')}<span>전체 끄기</span>`;
     }
 
     const mainSoundIcon = $('sound-icon');
@@ -2084,10 +2070,10 @@
     if (testSoundBtn) {
       testSoundBtn.addEventListener('click', () => {
         if (Sound.isSfxMuted()) {
-          showToast('효과음이 음소거되어 있습니다. 음소거를 해제해주세요.', 'warn');
+          showToast('효과음이 꺼져 있어요.', 'warn');
         } else {
-          Sound.playClick();
-          showToast('효과음 테스트 재생 완료', 'info');
+          if (typeof Sound.playTestSample === 'function') Sound.playTestSample();
+          else Sound.playClick();
         }
       });
     }
@@ -3841,21 +3827,22 @@
       if (_selectedLobbyGameFilter && _selectedLobbyGameFilter !== 'all') {
         const gDef = GAMES[_selectedLobbyGameFilter];
         const gTitle = gDef ? gDef.title : _selectedLobbyGameFilter;
-        return `현재 열려있는 [${gTitle}] 방이 없습니다.<br>직접 방을 만들어 플레이어를 모집해 보세요!`;
+        return `${gTitle} 방이 없어요.`;
       }
-      if (_currentLobbyTab === 'public') return '열린 공개방이 없습니다.';
-      if (_currentLobbyTab === 'private') return '열린 비밀방이 없습니다.';
+      if (_currentLobbyTab === 'public') return '공개방이 없어요.';
+      if (_currentLobbyTab === 'private') return '비밀방이 없어요.';
       return '열린 방이 없어요.';
     };
 
+    const emptyTrioHtml = '<span class="ga-empty-trio" aria-hidden="true">'
+      + '<svg viewBox="0 0 16 16" fill="currentColor"><path d="M7.1 2.4a1 1 0 0 1 1.8 0l5 9.2A1 1 0 0 1 13 13H3a1 1 0 0 1-.9-1.4Z"/></svg>'
+      + '<svg viewBox="0 0 16 16" fill="currentColor"><circle cx="8" cy="8" r="5.5"/></svg>'
+      + '<svg viewBox="0 0 16 16" fill="currentColor"><rect x="2.5" y="2.5" width="11" height="11" rx="2.8"/></svg>'
+      + '</span>';
+
     if (!roomsData || typeof roomsData !== 'object' || Object.keys(roomsData).length === 0) {
       listEl.classList.add('is-empty');
-      listEl.innerHTML = `
-        <div class="lobby-empty">
-          <i class="fa-regular fa-compass"></i>
-          <p>${getEmptyText()}</p>
-        </div>
-      `;
+      listEl.innerHTML = `<div class="lobby-empty">${emptyTrioHtml}<span>${getEmptyText()}</span></div>`;
       if (_bridge) _bridge.emit('rooms:updated', []);
       return;
     }
@@ -3887,7 +3874,7 @@
 
     if (roomEntries.length === 0) {
       listEl.classList.add('is-empty');
-      listEl.innerHTML = `<div class="lobby-empty"><span>${getEmptyText()}</span></div>`;
+      listEl.innerHTML = `<div class="lobby-empty">${emptyTrioHtml}<span>${getEmptyText()}</span></div>`;
       if (_bridge) _bridge.emit('rooms:updated', []);
       return;
     }
@@ -6277,7 +6264,7 @@
       if (iconEl) iconEl.className = 'fa-solid fa-cloud profile-auth-icon';
       statusEl.textContent = '게스트 모드';
       statusEl.removeAttribute('title');
-      subEl.textContent = '로그인하면 프로필이 클라우드에 보관됩니다.';
+      subEl.textContent = '전적과 코인을 저장해요.';
       actionWrap.innerHTML = `
         <button type="button" class="btn btn-primary btn-sm profile-auth-btn" id="btn-open-auth-modal">
           <i class="fa-solid fa-cloud"></i>
@@ -8820,19 +8807,19 @@
         }
 
         if (roomPlayers.length < 2) {
-          readyHint.textContent = '게임을 시작하려면 최소 1명의 참가자가 필요합니다.';
+          readyHint.textContent = '친구가 들어오면 시작할 수 있어요.';
         } else if (!hasEnoughPlayers) {
-          readyHint.textContent = '게임을 시작하려면 관전자 외 최소 2명의 참가자가 필요합니다.';
+          readyHint.textContent = '관전자 말고 최소 2명이 필요해요.';
         } else if (isSelectedOverCapacity) {
-          readyHint.textContent = `${selGameObj.title}은(는) ${selGameObj.maxPlayers}인 전용 게임입니다. 다른 게임을 선택해 주세요.`;
+          readyHint.textContent = `${selGameObj.title}은(는) ${selGameObj.maxPlayers}인 게임이에요.`;
         } else if (!allGuestsReady) {
           const notReadyCount = activeGuests.filter(p => !p.isReady).length;
-          readyHint.textContent = `모든 참가자가 준비 완료되어야 시작할 수 있습니다. (${notReadyCount}명 준비 중)`;
+          readyHint.textContent = `모두 준비되면 시작할 수 있어요. (${notReadyCount}명 대기)`;
         } else {
           const specCount = playerCount - activeCandidateCount;
           readyHint.textContent = specCount > 0
-            ? `참가자(${activeCandidateCount}명) 준비 완료 · 관전 ${specCount}명! 게임을 시작하세요.`
-            : `모든 참가자(${activeCandidateCount}명) 준비 완료! 게임을 시작하세요.`;
+            ? `준비 완료! 관전 ${specCount}명`
+            : '모두 준비됐어요.';
         }
       }
 
@@ -8848,10 +8835,10 @@
       if (readyIcon) readyIcon.className = (!isMySpectating && isMyReady) ? 'fa-solid fa-circle-check' : 'fa-regular fa-circle';
 
       readyHint.textContent = isMySpectating
-        ? '관전 모드가 선택되었습니다. 게임이 시작되면 관전자로 입장합니다.'
+        ? '시작하면 관전으로 들어가요.'
         : (isMyReady
-          ? '준비 완료! 방장이 게임을 시작할 때까지 기다려 주세요.'
-          : '준비하기 또는 관전 버튼을 눌러 상태를 선택하세요.');
+          ? '방장이 시작하길 기다리는 중이에요.'
+          : '준비하거나 관전을 눌러 주세요.');
     }
 
     _updateGameExtraSettingsUI();
@@ -9099,10 +9086,10 @@
     const roomChatEl = $('room-chat-messages');
     const gameChatEl = $('game-chat-messages');
     if (roomChatEl) {
-      roomChatEl.innerHTML = '<div class="chat-system-msg">방 채팅입니다.</div>';
+      roomChatEl.innerHTML = '<div class="chat-system-msg">여기는 방 채팅이에요.</div>';
     }
     if (gameChatEl) {
-      gameChatEl.innerHTML = '<div class="chat-system-msg">실시간 채팅입니다.</div>';
+      gameChatEl.innerHTML = '<div class="chat-system-msg">게임 채팅이에요.</div>';
     }
     _scrollRoomChatToBottom();
   }

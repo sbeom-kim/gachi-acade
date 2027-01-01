@@ -71,11 +71,8 @@
       height: 24px;
       border-radius: var(--radius-tag);
     }
-    .hub-brand-name {
-      font-size: var(--type-title-3);
-      font-weight: 800;
-      letter-spacing: -0.025em;
-      color: var(--text-primary);
+    .hub-brand .ga-wordmark {
+      height: 17px;
     }
     .hub-actions {
       gap: 2px;
@@ -222,7 +219,7 @@
       width: auto;
       max-width: 118px;
       height: 30px;
-      padding: 0 var(--sp-2);
+      padding: 0 24px 0 var(--sp-2);
       margin-bottom: 4px;
       border-radius: var(--radius-control);
       border: 1px solid var(--border-default);

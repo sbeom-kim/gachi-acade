@@ -1,6 +1,6 @@
 # 가치아케이드 (GachiArcade)
 
-[![Version](https://img.shields.io/badge/version-5.4.2-00875a.svg)](https://github.com/sbeom-kim/gachi-acade)
+[![Version](https://img.shields.io/badge/version-5.5.0-00875a.svg)](https://github.com/sbeom-kim/gachi-acade)
 [![License](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
 
 웹 브라우저에서 별도 설치 없이 링크를 통해 즐길 수 있는 실시간 멀티플레이 웹 아케이드 플랫폼입니다.
@@ -47,9 +47,11 @@
 ├── security/                # Supabase RLS SQL 및 보안 규칙 적용 안내
 ├── locales/                 # 다국어 JSON 번역 사전 (ko.json, en.json 등)
 ├── assets/
+│   ├── brand/               # 직접 그린 가치아케이드 한글 워드마크 SVG
 │   ├── covers/              # 20종 통일 규격 게임 커버 SVG (seotda.svg 포함)
 │   ├── emoji/               # 감정표현 4종 로컬 SVG 내장
-│   └── icons/               # 핵심 쉘 Lucide SVG 스프라이트
+│   ├── icons/               # 직접 그린 기하학 UI 아이콘 스프라이트 (arcade-sprite.svg)
+│   └── sfx/                 # GachiArcade-SFX 10종 효과음 (ogg + Safari/iOS용 mp3)
 ├── css/
 │   ├── tokens.css           # 디자인 토큰 (라이트/다크/5종 액센트, @layer 순서)
 │   ├── legacy-wrapper.css   # 구버전 토큰 격리 래퍼
@@ -109,6 +111,10 @@
 
 ## 변경 이력 (Changelog)
 
+- v5.5.0 (2027-01)
+  - 직접 그린 가치아케이드 한글 워드마크 SVG(`assets/brand/wordmark.svg` 및 인라인 테마 연동) 교체 및 `og-image-v3` 반영
+  - 기존 스톡 Lucide 아이콘을 ▲●■ 모티프의 단순 기하학 수제 아이콘 스프라이트(`assets/icons/arcade-sprite.svg`)로 전면 교체하고, 드롭다운 화살표·빈 채팅 박스·문구(AI 느낌 제거, 짧은 해요체) 단순화
+  - `GachiArcade-SFX` 10종 음원(`ogg` + Safari/iOS 호환 `mp3`) 내장 및 `js/sound.js` 하이브리드 샘플/따뜻한 어쿠스틱 합성 엔진 리뉴얼(거친 `sawtooth`/`square` 파형 제거, 공유 리미터 적용)
 - v5.0.0 (2026-12)
   - 데스크톱(`≥961px`)·모바일(`≤960px`) 전용 UI/UX 쉘 완전 분리: PC 좌측 `220px` 도킹 사이드바·비차단 우측 채팅·Zen 집중 모드 / 모바일 `56px` 1줄 프로필·하단 엄지 듀얼 CTA(`방 만들기`/`코드 입장`)·바텀시트·가로 모드/가상 키보드 대응
   - 토스형 클린 디자인 시스템 구축(`tokens.css`, `base.css`, `components.css`, `modals.css`): 라이트/다크/시스템 3단 테마, WCAG AA 4.5:1+ 검증 5종 액센트(`에메랄드`/`코발트 블루`/`딥 인디고`/`코랄`/`앰버`), `check-anti-slop.ps1 -Strict` 0 위반

@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 630" width="1200" height="630">
-  <!-- GachiArcade v5.0 OpenGraph Image -->
+  <!-- GachiArcade v5.5 OpenGraph Image (custom hand-drawn Hangul wordmark) -->
   <rect width="1200" height="630" fill="#f4f5f7"/>
   <rect x="64" y="56" width="1072" height="518" rx="32" fill="#ffffff" stroke="#e5e8eb" stroke-width="2"/>
 
@@ -29,7 +29,7 @@
     <circle cx="256" cy="267" r="7" fill="#1b64da"/>
   </g>
 
-  <!-- Brand mark + Wordmark on left -->
+  <!-- Brand mark + Custom Wordmark on left -->
   <g transform="translate(132, 168)">
     <g transform="scale(0.1875)">
       <rect x="24" y="24" width="464" height="464" rx="116" fill="#00875a"/>
@@ -39,9 +39,30 @@
         <rect x="272" y="272" width="128" height="128" rx="28"/>
       </g>
     </g>
-    <text x="0" y="188" fill="#191f28" font-family="'Pretendard Variable', 'Pretendard', 'Malgun Gothic', 'Apple SD Gothic Neo', sans-serif" font-size="76" font-weight="800" letter-spacing="-2.5px">가치아케이드</text>
-    <text x="2" y="244" fill="#5f6b7a" font-family="'Pretendard Variable', 'Pretendard', 'Malgun Gothic', 'Apple SD Gothic Neo', sans-serif" font-size="30" font-weight="500" letter-spacing="-0.5px">브라우저에서 바로 즐기는 20종 멀티플레이 게임</text>
-    <rect x="2" y="280" width="186" height="44" rx="10" fill="#e6f6ef"/>
-    <text x="95" y="309" text-anchor="middle" fill="#006e48" font-family="'Pretendard Variable', 'Pretendard', 'Malgun Gothic', 'Apple SD Gothic Neo', sans-serif" font-size="20" font-weight="700">gachiarcade.kro.kr</text>
+    <g transform="translate(-8, 126) scale(2.45)" fill="none" stroke="#191f28" stroke-width="4.2" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M 5 9.8 L 17.5 9.2 Q 19.6 9.2 19 11.8 C 18.2 18.4 13 23.8 5.2 26.2"/>
+      <path d="M 26.2 6.8 L 26.2 27.6"/>
+      <path d="M 26.2 17 L 31.8 16.6"/>
+      <circle cx="51" cy="6.6" r="2.9" fill="#00875a" stroke="none"/>
+      <path d="M 41 13.6 L 60.8 12.8"/>
+      <path d="M 50.8 13.4 C 49.4 19 46 23.6 41.2 26.4"/>
+      <path d="M 51.2 17.6 C 53.8 21 57 24 60.6 26"/>
+      <path d="M 67.6 6.8 L 67.6 27.6"/>
+      <rect x="78.2" y="9.2" width="14.2" height="15.8" rx="7.1"/>
+      <path d="M 99.6 6.8 L 99.6 27.6"/>
+      <path d="M 99.6 17 L 105.2 16.6"/>
+      <path d="M 113.5 10.2 L 123.5 9.6 Q 125.2 9.6 124.8 12.2 C 124.1 18.6 119.5 23.6 113.5 25.8"/>
+      <path d="M 113.5 17.2 L 123.4 16.6"/>
+      <path d="M 129.6 17.2 L 133.4 17.2"/>
+      <path d="M 134 7.4 L 134 27"/>
+      <path d="M 141 6.8 L 141 27.6"/>
+      <rect x="151.6" y="9.2" width="13.8" height="15.8" rx="6.9"/>
+      <path d="M 172.4 6.8 L 172.4 27.6"/>
+      <path d="M 195 9.4 L 184 9.4 Q 182.4 9.4 182.4 11 L 182.4 18.4 Q 182.4 20 184 20 L 195.5 19.6"/>
+      <path d="M 180.6 27 L 197.2 26.6"/>
+    </g>
+    <text x="2" y="248" fill="#5f6b7a" font-family="'Pretendard Variable', 'Pretendard', 'Malgun Gothic', 'Apple SD Gothic Neo', sans-serif" font-size="28" font-weight="500" letter-spacing="-0.5px">친구와 바로 즐기는 20종 웹 게임</text>
+    <rect x="2" y="282" width="186" height="44" rx="10" fill="#e6f6ef"/>
+    <text x="95" y="311" text-anchor="middle" fill="#006e48" font-family="'Pretendard Variable', 'Pretendard', 'Malgun Gothic', 'Apple SD Gothic Neo', sans-serif" font-size="20" font-weight="700">gachiarcade.kro.kr</text>
   </g>
 </svg>

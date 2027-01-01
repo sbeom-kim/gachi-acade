@@ -105,7 +105,7 @@
       nm.classList.toggle('nickname-rainbow', p.nameColor === 'rainbow');
       nm.style.color = p.nameColor && p.nameColor !== 'rainbow' ? p.nameColor : '';
     }
-    if (lbl) lbl.textContent = '현재 착용 중인 미리보기';
+    if (lbl) lbl.textContent = '착용 미리보기';
   }
 
   function _bindShopHoverPreview() {
@@ -192,12 +192,13 @@
     }
   }
 
-  /* ── Lobby Room Count Sync ── */
+  /* ── Lobby Room Count Sync (hide 0 for cleaner header) ── */
   function _syncRoomCount(rooms) {
     const el = $('pc-rooms-count');
     if (!el) return;
     const n = Array.isArray(rooms) ? rooms.length : 0;
-    el.textContent = n > 0 ? `${n}` : '0';
+    el.textContent = n > 0 ? `${n}` : '';
+    el.classList.toggle('is-zero', n === 0);
   }
 
   /* ── Lobby Chat Drawer State (Direct toggle, zero hidden-button indirection) ── */

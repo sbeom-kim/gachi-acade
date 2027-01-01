@@ -722,7 +722,7 @@
     animation: gaSpin 0.8s linear infinite;
   }
 
-  /* ── 15. Local Lucide SVG Icon Utility ── */
+  /* ── 15. Local Hand-Drawn Arcade SVG Icon & Wordmark Primitives ── */
   .ga-lucide {
     width: 1em;
     height: 1em;
@@ -730,5 +730,60 @@
     flex-shrink: 0;
     vertical-align: -0.125em;
     color: currentColor;
+  }
+
+  .ga-wordmark {
+    display: block;
+    width: auto;
+    height: 19px;
+    flex-shrink: 0;
+    color: var(--text-primary);
+  }
+  .ga-wordmark-dot {
+    fill: var(--brand-solid);
+    stroke: none;
+  }
+  .ga-wordmark.sm { height: 18px; }
+  .ga-wordmark.lg { height: 22px; }
+
+  /* Clean custom select chevron (removes clunky native OS arrow) */
+  .filter-select,
+  .ga-select {
+    appearance: none;
+    -webkit-appearance: none;
+    padding-right: 26px;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%235f6b7a' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m4 6 4 4 4-4'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 8px center;
+    background-size: 13px 13px;
+  }
+  [data-theme="dark"] .filter-select,
+  [data-theme="dark"] .ga-select {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%238f99a6' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m4 6 4 4 4-4'/%3E%3C/svg%3E");
+  }
+
+  /* Quiet borderless empty chat/system notes (no clunky grey pill soup) */
+  .lobby-chat-welcome,
+  .chat-system-msg {
+    background-color: transparent;
+    color: var(--text-tertiary);
+    padding: 6px 8px;
+    font-size: var(--type-caption-1);
+    font-weight: 500;
+  }
+
+  /* Minimal hand-drawn trio mark (▲ ● ■) for quiet empty states */
+  .ga-empty-trio {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    opacity: 0.30;
+    flex-shrink: 0;
+  }
+  .ga-empty-trio svg {
+    width: 11px;
+    height: 11px;
+    display: block;
+    color: var(--text-tertiary);
   }
 }
