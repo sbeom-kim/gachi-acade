@@ -1444,29 +1444,29 @@ const CodeBreakerGame = (() => {
 
   function _playCbEventSfx(ev) {
     if (!ev || !window.Sound) return;
+    const playId = (id, fb) => {
+      if (typeof Sound.play === 'function') Sound.play(id);
+      else if (typeof fb === 'function') fb();
+    };
     if (ev.type === 'deal') {
-      if (typeof Sound.playHwatuDeal === 'function') Sound.playHwatuDeal();
+      playId('deal', Sound.playHwatuDeal);
     } else if (ev.type === 'draw') {
-      if (typeof Sound.playTileDraw === 'function') Sound.playTileDraw();
-      else if (typeof Sound.playClick === 'function') Sound.playClick();
+      playId('code.pick', Sound.playTileDraw);
     } else if (ev.type === 'place_joker') {
-      if ((_isDevMode || String(ev.playerId) === _myId) && typeof Sound.playTileDrop === 'function') {
-        Sound.playTileDrop(1, false);
+      if (_isDevMode || String(ev.playerId) === _myId) {
+        playId('code.input', () => Sound.playTileDrop && Sound.playTileDrop(1, false));
       }
     } else if (ev.type === 'guess') {
-      if (ev.correct) {
-        if (typeof Sound.playDing === 'function') Sound.playDing();
-      } else {
-        if (typeof Sound.playError === 'function') Sound.playError();
-      }
+      if (ev.correct) playId('code.hit', Sound.playDing);
+      else playId('code.miss', Sound.playError);
     } else if (ev.type === 'reveal_self') {
-      if (typeof Sound.playTileDrop === 'function') Sound.playTileDrop(1, !_isDevMode && String(ev.playerId) !== _myId);
+      playId('code.lock', () => Sound.playTileDrop && Sound.playTileDrop(1, !_isDevMode && String(ev.playerId) !== _myId));
     } else if (ev.type === 'stop') {
-      if (typeof Sound.playPieceMove === 'function') Sound.playPieceMove();
+      playId('code.lock', Sound.playPieceMove);
     } else if (ev.type === 'gameover') {
       const iWon = ev.winnerId && String(ev.winnerId) === _myId;
-      if (iWon && typeof Sound.playWin === 'function') Sound.playWin();
-      else if (!iWon && typeof Sound.playLose === 'function') Sound.playLose();
+      if (iWon) playId('code.solve', Sound.playWin);
+      else if (typeof Sound.playLose === 'function') Sound.playLose();
     }
   }
 

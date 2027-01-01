@@ -310,7 +310,13 @@ const WordchainGame = (() => {
       subLabel.textContent = `[${playerName}] 제출 완료!`;
     }
 
-    if (typeof Sound !== 'undefined') Sound.playWordSubmit();
+    if (typeof Sound !== 'undefined') {
+      if (typeof Sound.play === 'function') {
+        Sound.play(word.length >= 4 ? 'word.long' : 'word.ok');
+      } else {
+        Sound.playWordSubmit();
+      }
+    }
 
     // 1초 동안 완성 단어를 팡! 띄워준 후 다음 단어로 넘어가면서 새 턴 타이머 시작
     _setGameTimeout(() => {
@@ -337,7 +343,14 @@ const WordchainGame = (() => {
       subLabel.textContent = customErrorMsg ? `[${playerName}] ${customErrorMsg}` : `[${playerName}] 사전에 없는 단어!`;
     }
 
-    if (typeof Sound !== 'undefined') Sound.playError();
+    if (typeof Sound !== 'undefined') {
+      if (typeof Sound.play === 'function') {
+        const msg = String(customErrorMsg || '');
+        Sound.play(msg.includes('중복') || msg.includes('이미') ? 'word.repeat' : 'word.unknown');
+      } else {
+        Sound.playError();
+      }
+    }
 
     if (isLocal && !_isDevMode()) {
       P2P.send({
@@ -662,7 +675,13 @@ const WordchainGame = (() => {
       const subLabel = document.getElementById('wc-stage-sub-label');
       if (focusEl)  { focusEl.textContent = data.word; focusEl.className = 'wc-focus-char bounce-pop'; }
       if (subLabel) subLabel.textContent = `[${data.whoName || '상대방'}] 제출 완료!`;
-      if (typeof Sound !== 'undefined') Sound.playWordSubmit();
+      if (typeof Sound !== 'undefined') {
+      if (typeof Sound.play === 'function') {
+        Sound.play(word.length >= 4 ? 'word.long' : 'word.ok');
+      } else {
+        Sound.playWordSubmit();
+      }
+    }
       _setGameTimeout(() => {
         if (gameOver) return;
         _addWord(data.word, data.whoName || '상대방', false, data.nextTurnIndex, data.scorerId);

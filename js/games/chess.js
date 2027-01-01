@@ -322,8 +322,17 @@ const ChessGame = (() => {
     validMoves = [];
 
     if (typeof Sound !== 'undefined') {
-      if (move.captured) Sound.playApplePop();
-      else Sound.playStone();
+      if (typeof Sound.play === 'function') {
+        if (chess.in_checkmate()) Sound.play('chess.mate');
+        else if (move.promotion) Sound.play('chess.promote');
+        else if (chess.in_check()) Sound.play('chess.check');
+        else if (move.flags && (move.flags.includes('k') || move.flags.includes('q'))) Sound.play('chess.castle');
+        else if (move.captured) Sound.play('chess.take');
+        else Sound.play('chess.move');
+      } else {
+        if (move.captured) Sound.playApplePop();
+        else Sound.playStone();
+      }
     }
 
     // P2P 패킷 브로드캐스트 (남은 체스 시계 시간 포함)

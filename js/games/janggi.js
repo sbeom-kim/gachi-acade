@@ -365,7 +365,10 @@ const JanggiGame = (() => {
           } else {
             selectedPos = { r, c };
             legalMoves = _getLegalMoves(r, c);
-            if (typeof Sound !== 'undefined' && Sound.playDing) Sound.playDing();
+            if (typeof Sound !== 'undefined') {
+        if (typeof Sound.play === 'function') Sound.play('janggi.check');
+        else if (Sound.playDing) Sound.playDing();
+      }
           }
           _renderBoardPieces();
           return;
@@ -411,12 +414,18 @@ const JanggiGame = (() => {
     selectedPos = null;
     legalMoves = [];
 
-    // 포획 사운드 / 착수 사운드
+    // 포획 사운드 / 착수 사운드 (V2 전용)
     if (typeof Sound !== 'undefined') {
-      if (targetPiece) {
-        if (Sound.playPop) Sound.playPop();
+      if (typeof Sound.play === 'function') {
+        if (isCapturingKing) Sound.play('janggi.finish');
+        else if (targetPiece) Sound.play('janggi.capture');
+        else Sound.play('janggi.move');
       } else {
-        if (Sound.playStart) Sound.playStart();
+        if (targetPiece) {
+          if (Sound.playPop) Sound.playPop();
+        } else {
+          if (Sound.playStart) Sound.playStart();
+        }
       }
     }
 
@@ -507,7 +516,10 @@ const JanggiGame = (() => {
       if (isCheck) {
         statusBadge.classList.remove('hidden');
         statusText.textContent = '장군';
-        if (typeof Sound !== 'undefined' && Sound.playDing) Sound.playDing();
+        if (typeof Sound !== 'undefined') {
+        if (typeof Sound.play === 'function') Sound.play('janggi.check');
+        else if (Sound.playDing) Sound.playDing();
+      }
       } else {
         statusBadge.classList.add('hidden');
       }

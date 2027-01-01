@@ -1606,7 +1606,10 @@ const CatchmindGame = (() => {
     redoStack = [];
     activeStroke = null;
     _redrawCanvas();
-    if (typeof Sound !== 'undefined' && Sound.playTrash) Sound.playTrash();
+    if (typeof Sound !== 'undefined') {
+      if (typeof Sound.play === 'function') Sound.play('draw.clear');
+      else if (Sound.playTrash) Sound.playTrash();
+    }
 
     P2P.send({ type: 'CLEAR_CANVAS' });
   }
@@ -2491,12 +2494,18 @@ const CatchmindGame = (() => {
         if (submitBtn)  { submitBtn.disabled  = true; submitBtn.style.display  = 'none'; }
         if (solvedMsg)  solvedMsg.classList.remove('hidden');
       }
-      if (typeof Sound !== 'undefined' && Sound.playWordSubmit) Sound.playWordSubmit();
+      if (typeof Sound !== 'undefined') {
+        if (typeof Sound.play === 'function') Sound.play('draw.answer');
+        else if (Sound.playWordSubmit) Sound.playWordSubmit();
+      }
       return;
     }
 
     if (isMe) {
-      if (typeof Sound !== 'undefined' && Sound.playWordSubmit) Sound.playWordSubmit();
+      if (typeof Sound !== 'undefined') {
+        if (typeof Sound.play === 'function') Sound.play('draw.answer');
+        else if (Sound.playWordSubmit) Sound.playWordSubmit();
+      }
       const guessInput = document.getElementById('cm-guess-input');
       const submitBtn  = document.getElementById('cm-btn-submit');
       const solvedMsg  = document.getElementById('cm-guess-solved-msg');
@@ -2504,7 +2513,10 @@ const CatchmindGame = (() => {
       if (submitBtn)  { submitBtn.disabled  = true; submitBtn.style.display  = 'none'; }
       if (solvedMsg)  solvedMsg.classList.remove('hidden');
     } else {
-      if (typeof Sound !== 'undefined' && Sound.playDing) Sound.playDing();
+      if (typeof Sound !== 'undefined') {
+        if (typeof Sound.play === 'function') Sound.play('draw.answer');
+        else if (Sound.playDing) Sound.playDing();
+      }
     }
   }
 

@@ -521,10 +521,10 @@ const BlackjackGame = (() => {
       }
     });
 
-    if (window.Sound && typeof Sound.playHwatuDeal === 'function') {
+    if (window.Sound && typeof Sound.play === 'function') {
+      Sound.play('deal');
+    } else if (window.Sound && typeof Sound.playHwatuDeal === 'function') {
       Sound.playHwatuDeal();
-    } else if (window.Sound && typeof Sound.playClick === 'function') {
-      Sound.playClick();
     }
 
     // 정통 블랙잭 룰: 딜러 업카드(첫 장)가 A 또는 10/J/Q/K일 때 홀카드 포함 21(블랙잭)이면 즉시 공개 & 정산
@@ -588,7 +588,9 @@ const BlackjackGame = (() => {
       const val = _calcHandValue(curPlayer.cards);
       curPlayer.status = (val > 21) ? 'bust' : 'stand';
 
-      if (window.Sound && typeof Sound.playChipBet === 'function') {
+      if (window.Sound && typeof Sound.play === 'function') {
+        Sound.play('blackjack.chips');
+      } else if (window.Sound && typeof Sound.playChipBet === 'function') {
         Sound.playChipBet();
       }
       _advanceTurn();
@@ -602,15 +604,14 @@ const BlackjackGame = (() => {
       curPlayer.cards.push(_state.deck.pop());
       const val = _calcHandValue(curPlayer.cards);
 
-      if (window.Sound && typeof Sound.playClick === 'function') {
-        Sound.playClick();
-      }
-
       if (val > 21) {
         curPlayer.status = 'bust';
+        if (window.Sound && typeof Sound.play === 'function') Sound.play('blackjack.bust');
       } else if (val === 21) {
         curPlayer.status = 'stand';
+        if (window.Sound && typeof Sound.play === 'function') Sound.play('blackjack.blackjack');
       } else {
+        if (window.Sound && typeof Sound.play === 'function') Sound.play('blackjack.hit');
         // 21 미만이면 현재 플레이어가 추가 Hit / Stand 가능
         _syncAndRender();
         _startTurnTimer();
@@ -618,9 +619,7 @@ const BlackjackGame = (() => {
       }
     } else if (action === 'stand') {
       curPlayer.status = 'stand';
-      if (window.Sound && typeof Sound.playClick === 'function') {
-        Sound.playClick();
-      }
+      if (window.Sound && typeof Sound.play === 'function') Sound.play('blackjack.stand');
     }
 
     _advanceTurn();
@@ -679,7 +678,9 @@ const BlackjackGame = (() => {
     }
     _state.dealerCards.push(_state.deck.pop());
 
-    if (window.Sound && typeof Sound.playClick === 'function') {
+    if (window.Sound && typeof Sound.play === 'function') {
+      Sound.play('blackjack.hit');
+    } else if (window.Sound && typeof Sound.playClick === 'function') {
       Sound.playClick();
     }
 

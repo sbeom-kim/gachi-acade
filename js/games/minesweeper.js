@@ -307,7 +307,13 @@ const MinesweeperGame = (() => {
           isFlagMode = !isFlagMode;
           flagBtn.classList.toggle('active', isFlagMode);
           flagBtn.querySelector('span').textContent = isFlagMode ? '깃발 모드 ON' : '깃발 모드 OFF';
-          if (typeof Sound !== 'undefined' && Sound.playClick) Sound.playClick();
+          if (typeof Sound !== 'undefined') {
+        if (typeof Sound.play === 'function') {
+          Sound.play(newlyOpened.length > 1 ? 'mine.spread' : 'mine.open');
+        } else if (Sound.playClick) {
+          Sound.playClick();
+        }
+      }
         });
       }
     }
@@ -699,7 +705,8 @@ const MinesweeperGame = (() => {
 
   function _triggerExplosionEffect() {
     if (typeof Sound !== 'undefined') {
-      if (Sound.playBomb) Sound.playBomb();
+      if (typeof Sound.play === 'function') Sound.play('mine.blast');
+      else if (Sound.playBomb) Sound.playBomb();
       else if (Sound.playLose) Sound.playLose();
     }
 
@@ -751,7 +758,13 @@ const MinesweeperGame = (() => {
     }
 
     if (newlyOpened.length > 0) {
-      if (typeof Sound !== 'undefined' && Sound.playClick) Sound.playClick();
+      if (typeof Sound !== 'undefined') {
+        if (typeof Sound.play === 'function') {
+          Sound.play(newlyOpened.length > 1 ? 'mine.spread' : 'mine.open');
+        } else if (Sound.playClick) {
+          Sound.playClick();
+        }
+      }
       _updateMyToolbarUI();
       _updateScoreCardUI(myId);
 

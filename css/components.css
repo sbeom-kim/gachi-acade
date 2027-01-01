@@ -739,11 +739,14 @@
     flex-shrink: 0;
     color: var(--text-primary);
   }
-  .ga-wordmark-dot {
+  .ga-wordmark-shape {
     fill: var(--brand-solid);
     stroke: none;
   }
-  .ga-wordmark.sm { height: 18px; }
+  .ga-wordmark-stroke-shape {
+    stroke: var(--brand-solid);
+  }
+  .ga-wordmark.sm { height: 17px; }
   .ga-wordmark.lg { height: 22px; }
 
   /* Clean custom select chevron (removes clunky native OS arrow) */

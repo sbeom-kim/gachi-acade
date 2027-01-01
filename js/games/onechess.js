@@ -1277,44 +1277,46 @@ const OneChessGame = (() => {
   function _playSyncedSfx(ev) {
     const sfx = _sfx();
     if (!ev || !sfx) return;
+    const playChessMove = (captured) => {
+      if (typeof sfx.play === 'function') sfx.play(captured ? 'chess.take' : 'chess.move');
+      else if (captured && typeof sfx.playApplePop === 'function') sfx.playApplePop();
+      else if (typeof sfx.playStone === 'function') sfx.playStone();
+    };
+    const playSpecial = () => {
+      if (typeof sfx.play === 'function') sfx.play('chess.special');
+      else if (typeof sfx.playPieceStack === 'function') sfx.playPieceStack();
+    };
     if (ev.type === 'turn_wait_draw') {
-      if (ev.prevMoved) {
-        if (ev.prevCaptured && typeof sfx.playApplePop === 'function') sfx.playApplePop();
-        else if (typeof sfx.playStone === 'function') sfx.playStone();
-      } else if (ev.prevRevived) {
-        if (typeof sfx.playPieceStack === 'function') sfx.playPieceStack();
-        else if (typeof sfx.playPop === 'function') sfx.playPop();
-      }
+      if (ev.prevMoved) playChessMove(ev.prevCaptured);
+      else if (ev.prevRevived) playSpecial();
       return;
     }
     if (ev.type === 'card_draw' || ev.type === 'card_skip' || ev.type === 'card_reverse' || ev.type === 'card_empty_revive') {
       let delay = 0;
       if (ev.prevMoved) {
-        if (ev.prevCaptured && typeof sfx.playApplePop === 'function') sfx.playApplePop();
-        else if (typeof sfx.playStone === 'function') sfx.playStone();
+        playChessMove(ev.prevCaptured);
         delay = 140;
       } else if (ev.prevRevived) {
-        if (typeof sfx.playPieceStack === 'function') sfx.playPieceStack();
-        else if (typeof sfx.playPop === 'function') sfx.playPop();
+        playSpecial();
         delay = 140;
       }
       const playCardSfx = () => {
         const sfxNow = _sfx();
         if (!sfxNow) return;
-        if (typeof sfxNow.playCardPlay === 'function') sfxNow.playCardPlay(ev.cardValue || '');
-        else if (typeof sfxNow.playCardDraw === 'function') sfxNow.playCardDraw(1);
+        if (typeof sfxNow.play === 'function' && (ev.type === 'card_skip' || ev.type === 'card_reverse' || ev.type === 'card_empty_revive')) {
+          sfxNow.play('chess.special');
+        } else if (typeof sfxNow.playCardPlay === 'function') {
+          sfxNow.playCardPlay(ev.cardValue || '');
+        } else if (typeof sfxNow.playCardDraw === 'function') {
+          sfxNow.playCardDraw(1);
+        }
       };
       if (delay > 0) setTimeout(playCardSfx, delay);
       else playCardSfx();
     } else if (ev.type === 'piece_move') {
-      if (ev.captured) {
-        if (typeof sfx.playApplePop === 'function') sfx.playApplePop();
-      } else {
-        if (typeof sfx.playStone === 'function') sfx.playStone();
-      }
+      playChessMove(ev.captured);
     } else if (ev.type === 'pawn_revive') {
-      if (typeof sfx.playPieceStack === 'function') sfx.playPieceStack();
-      else if (typeof sfx.playPop === 'function') sfx.playPop();
+      playSpecial();
     } else if (ev.type === 'gameover') {
       const winner = _state.players[_state.winnerIdx];
       const iWon = _isDevMode ? (_state.winnerIdx === 0) : (!!winner && String(winner.id) === _myId);

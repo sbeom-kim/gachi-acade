@@ -1272,7 +1272,8 @@ const TwentyQGame = (() => {
       _showSpeechBubble(pendingQuestion.askerId, pendingQuestion.text, 'ask');
     }
     _updateAllUI();
-    _playSfx('playPop');
+    if (typeof Sound !== 'undefined' && typeof Sound.play === 'function') Sound.play('quiz.ask');
+    else _playSfx('playPop');
   }
 
   function _applyQuestionAnswered(data) {
@@ -1281,9 +1282,13 @@ const TwentyQGame = (() => {
     if (data.entry) {
       qaLog.push(data.entry);
       _showSpeechBubble(data.entry.askerId, `${VERDICT_META[data.entry.verdict]?.label || data.entry.verdict}`, data.entry.verdict);
-      if (data.entry.verdict === 'O') _playSfx('playDing');
-      else if (data.entry.verdict === 'X' || data.entry.verdict === 'WRONG') _playSfx('playError');
-      else _playSfx('playPop');
+      if (typeof Sound !== 'undefined' && typeof Sound.play === 'function') {
+        if (data.entry.verdict === 'O') Sound.play('quiz.yes');
+        else if (data.entry.verdict === 'X' || data.entry.verdict === 'WRONG') Sound.play('quiz.no');
+      } else {
+        if (data.entry.verdict === 'O') _playSfx('playDing');
+        else if (data.entry.verdict === 'X' || data.entry.verdict === 'WRONG') _playSfx('playError');
+      }
     }
     questionCount = (typeof data.questionCount === 'number') ? data.questionCount : qaLog.length;
     currentAskerId = String(data.nextAskerId || '');
@@ -1306,7 +1311,8 @@ const TwentyQGame = (() => {
     timeLeft = (typeof data.timeLeft === 'number') ? data.timeLeft : ASK_TIME;
     maxTimeForPhase = ASK_TIME;
     _updateAllUI();
-    _playSfx('playPop');
+    if (typeof Sound !== 'undefined' && typeof Sound.play === 'function') Sound.play('quiz.ask');
+    else _playSfx('playPop');
   }
 
   function _applyRoundEnd(data) {
@@ -1327,10 +1333,12 @@ const TwentyQGame = (() => {
     };
 
     if (data.reason === 'correct') {
-      _playSfx('playWin');
+      if (typeof Sound !== 'undefined' && typeof Sound.play === 'function') Sound.play('quiz.reveal');
+      else _playSfx('playWin');
       _showSpeechBubble(data.winnerId, `정답! +${data.scoreGain}점`, 'CORRECT');
     } else {
-      _playSfx('playDing');
+      if (typeof Sound !== 'undefined' && typeof Sound.play === 'function') Sound.play('quiz.end');
+      else _playSfx('playDing');
     }
 
     _updateAllUI();

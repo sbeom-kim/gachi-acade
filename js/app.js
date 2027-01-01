@@ -1964,7 +1964,7 @@
 
         if (res && res.success) {
           showToast('문의가 정상적으로 접수되었습니다. 소중한 의견 감사합니다!', 'success');
-          if (typeof Sound !== 'undefined' && Sound.playWordSubmit) Sound.playWordSubmit();
+          if (typeof Sound !== 'undefined' && typeof Sound.playEvent === 'function') Sound.playEvent('ui.confirm');
           titleEl.value = '';
           contentEl.value = '';
           if (charCount) charCount.textContent = '0 / 500자';
@@ -2188,11 +2188,27 @@
   _initSettingsReset();
   _applyGlobalSettings();
 
-  // 전역 버튼 클릭 효과음 자동 연동
+  // 전역 버튼 클릭 효과음 자동 연동 (V2: 전용음 우선, 탭/닫기/취소 무음)
   document.addEventListener('click', (e) => {
     const btn = e.target.closest('button, .btn, .sidebar-game-item, .room-game-btn, .baskin-pick-btn');
-    if (btn && !btn.disabled && !btn.id?.includes('toggle') && !btn.id?.includes('ready') && !btn.id?.includes('settings')) {
-      Sound.playClick();
+    if (
+      btn && !btn.disabled
+      && !btn.id?.includes('toggle')
+      && !btn.id?.includes('ready')
+      && !btn.id?.includes('settings')
+      && !btn.id?.includes('close')
+      && !btn.id?.includes('cancel')
+      && !btn.classList?.contains('settings-tab-btn')
+      && !btn.classList?.contains('genre-tab')
+      && !btn.classList?.contains('pc-nav-btn')
+      && !btn.classList?.contains('mob-tab')
+    ) {
+      const ts = (typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now();
+      setTimeout(() => {
+        if (typeof Sound !== 'undefined' && (!Sound.hadDedicatedSince || !Sound.hadDedicatedSince(ts))) {
+          Sound.playClick();
+        }
+      }, 0);
     }
   }, true);
 
@@ -2839,6 +2855,7 @@
 
   function _handleBuyNicknameColor(item) {
     if (myCoins < item.price) {
+      if (typeof Sound !== 'undefined' && typeof Sound.playEvent === 'function') Sound.playEvent('shop.empty');
       showToast(`${item.price - myCoins} 코인이 더 필요해요.`, 'warn');
       return;
     }
@@ -2868,6 +2885,7 @@
 
     _renderShopUI();
     showToast(`🎉 [${item.name}] 닉네임 색상을 구매하여 착용했습니다!`, 'success');
+    if (typeof Sound !== 'undefined' && typeof Sound.playEvent === 'function') Sound.playEvent('shop.buy');
   }
 
   function _handleEquipNicknameColor(item) {
@@ -3542,6 +3560,7 @@
 
   function _handleBuyProfileCard(item) {
     if (myCoins < item.price) {
+      if (typeof Sound !== 'undefined' && typeof Sound.playEvent === 'function') Sound.playEvent('shop.empty');
       showToast(`${item.price - myCoins} 코인이 더 필요해요.`, 'warn');
       return;
     }
@@ -3571,6 +3590,7 @@
 
     _renderShopUI();
     showToast(`🎉 [${item.name}] 프로필 카드를 구매하여 착용했습니다!`, 'success');
+    if (typeof Sound !== 'undefined' && typeof Sound.playEvent === 'function') Sound.playEvent('shop.buy');
   }
 
   function _handleEquipProfileCard(item) {
@@ -3660,6 +3680,7 @@
   /* ── 💬 말풍선 스킨 구매 / 착용 ── */
   function _handleBuyChatBubble(item) {
     if (myCoins < item.price) {
+      if (typeof Sound !== 'undefined' && typeof Sound.playEvent === 'function') Sound.playEvent('shop.empty');
       showToast(`${item.price - myCoins} 코인이 더 필요해요.`, 'warn');
       return;
     }
@@ -3676,6 +3697,7 @@
     _updateCoinsUI();
     _renderShopUI();
     showToast(`🎉 [${item.name}] 말풍선을 구매하여 착용했습니다!`, 'success');
+    if (typeof Sound !== 'undefined' && typeof Sound.playEvent === 'function') Sound.playEvent('shop.buy');
   }
 
   function _handleEquipChatBubble(item) {
@@ -3692,6 +3714,7 @@
   /* ── 🖼️ 아바타 테두리 구매 / 착용 ── */
   function _handleBuyAvatarFrame(item) {
     if (myCoins < item.price) {
+      if (typeof Sound !== 'undefined' && typeof Sound.playEvent === 'function') Sound.playEvent('shop.empty');
       showToast(`${item.price - myCoins} 코인이 더 필요해요.`, 'warn');
       return;
     }
@@ -3708,6 +3731,7 @@
     _updateCoinsUI();
     _renderShopUI();
     showToast(`🎉 [${item.name}] 테두리를 구매하여 착용했습니다!`, 'success');
+    if (typeof Sound !== 'undefined' && typeof Sound.playEvent === 'function') Sound.playEvent('shop.buy');
   }
 
   function _handleEquipAvatarFrame(item) {
@@ -3724,6 +3748,7 @@
   /* ── 🎆 승리 세레머니 연출 구매 / 착용 ── */
   function _handleBuyVictoryEffect(item) {
     if (myCoins < item.price) {
+      if (typeof Sound !== 'undefined' && typeof Sound.playEvent === 'function') Sound.playEvent('shop.empty');
       showToast(`${item.price - myCoins} 코인이 더 필요해요.`, 'warn');
       return;
     }
@@ -3740,6 +3765,7 @@
     _updateCoinsUI();
     _renderShopUI();
     showToast(`🎉 [${item.name}] 승리 연출을 구매하여 착용했습니다!`, 'success');
+    if (typeof Sound !== 'undefined' && typeof Sound.playEvent === 'function') Sound.playEvent('shop.buy');
   }
 
   function _handleEquipVictoryEffect(item) {
@@ -4844,9 +4870,9 @@
     const codeEl = $('rip-room-code');
     if (codeEl) codeEl.textContent = safeInviteCode;
 
-    // 효과음 재생
-    if (typeof Sound !== 'undefined' && typeof Sound.playWordSubmit === 'function') {
-      try { Sound.playWordSubmit(); } catch (_) {}
+    // V2: 방 초대 알림음 (notice)
+    if (typeof Sound !== 'undefined' && typeof Sound.playEvent === 'function') {
+      try { Sound.playEvent('chat.invite'); } catch (_) {}
     }
 
     // 버튼 바인딩
@@ -4989,8 +5015,8 @@
           if (_receivedFriendRequests.length > prevCount) {
             const latest = _receivedFriendRequests[_receivedFriendRequests.length - 1];
             if (latest && latest.fromName) {
-              if (typeof Sound !== 'undefined' && typeof Sound.playWordSubmit === 'function') {
-                try { Sound.playWordSubmit(); } catch (_) {}
+              if (typeof Sound !== 'undefined' && typeof Sound.playEvent === 'function') {
+                try { Sound.playEvent('chat.friend'); } catch (_) {}
               }
               showToast(`'${latest.fromName}'님으로부터 친구 신청이 도착했습니다.`, 'info');
             }
@@ -8915,7 +8941,13 @@
     } else {
       isMyReady = !isMyReady;
     }
-    Sound.playReady();
+    if (typeof Sound !== 'undefined') {
+      if (typeof Sound.playEvent === 'function') {
+        Sound.playEvent(isMyReady ? 'social.ready' : 'social.unready');
+      } else if (isMyReady) {
+        Sound.playReady();
+      }
+    }
     P2P.send({ type: 'toggle_ready', isReady: isMyReady });
     _updateRoomUI();
     const cp = document.querySelector('.room-center-panel');
@@ -9283,7 +9315,6 @@
       } else if (count === 0) {
         overlay.classList.add('is-start');
         numEl.textContent = 'START!';
-        Sound.playCountdown(0);
         Sound.playStart();
       } else {
         clearInterval(interval);
@@ -9303,6 +9334,9 @@
     if (currentGameModule) {
       try { currentGameModule.destroy(); } catch (_) {}
       currentGameModule = null;
+    }
+    if (typeof Sound !== 'undefined' && typeof Sound.preloadGame === 'function') {
+      Sound.preloadGame(gameKey);
     }
 
     let currentActivePlayers = playersList || activeGamePlayers || [...roomPlayers];
@@ -9905,7 +9939,6 @@
       titleEl.style.color = 'var(--t1)';
       msgEl.textContent = reasonMsg || '관전하던 게임이 종료되었습니다.';
       scoreRowEl.classList.add('hidden');
-      Sound.playClick();
       _stopVictoryEffect();
 
     } else if (isDrawObject) {
@@ -10091,7 +10124,13 @@
         isMyReady = true;
         setTimeout(() => {
           P2P.send({ type: 'toggle_ready', isReady: true });
-          Sound.playReady();
+          if (typeof Sound !== 'undefined') {
+      if (typeof Sound.playEvent === 'function') {
+        Sound.playEvent(isMyReady ? 'social.ready' : 'social.unready');
+      } else if (isMyReady) {
+        Sound.playReady();
+      }
+    }
           _updateRoomUI();
         }, 300);
       } else {

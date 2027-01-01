@@ -248,10 +248,13 @@ const GomokuGame = (() => {
   function _placeStone(row, col, color) {
     board[row][col] = color;
     _draw();
-    if (typeof Sound !== 'undefined') Sound.playStone();
 
     const won = _checkWin(row, col, color);
     if (won) {
+      if (typeof Sound !== 'undefined') {
+        if (typeof Sound.play === 'function') Sound.play('stone.five');
+        else Sound.playStone();
+      }
       const isDev = !!(_context && _context.isDevMode);
       const players = (_context && _context.players) || [];
       const winnerName = color === 1 ? (players[0]?.name || '흑') : (players[1]?.name || '백');
@@ -260,6 +263,7 @@ const GomokuGame = (() => {
       return;
     }
 
+    if (typeof Sound !== 'undefined') Sound.playStone();
     currentTurn = currentTurn === 1 ? 2 : 1;
     _updateTurnIndicator();
   }

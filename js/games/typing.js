@@ -205,8 +205,15 @@ const TypingGame = (() => {
     if (gameOver || myDone || roundOver || (_context && _context.isSpectator && !_context.isDevMode)) return;
     const inputEl = document.getElementById('typing-input');
     if (!inputEl) return;
+    const prevLen = myTyped.length;
     myTyped = inputEl.value;
-    if (typeof Sound !== 'undefined') Sound.playTypeKey();
+    if (typeof Sound !== 'undefined') {
+      if (typeof Sound.play === 'function') {
+        Sound.play(myTyped.length < prevLen ? 'type.fix' : 'type.key');
+      } else {
+        Sound.playTypeKey();
+      }
+    }
 
     let correctLen = 0;
     for (let i = 0; i < myTyped.length && i < sentence.length; i++) {

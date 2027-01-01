@@ -118,7 +118,15 @@ const Baskin31Game = (() => {
       _markNum(n, colorIdx, false);
     }
     currentNum = newNum;
-    if (typeof Sound !== 'undefined') Sound.playBaskinPick();
+    if (typeof Sound !== 'undefined') {
+      if (typeof Sound.play === 'function') {
+        if (currentNum === MAX_NUM) Sound.play('count.end');
+        else if (currentNum >= 27) Sound.play('count.risk');
+        else Sound.play('count.select');
+      } else {
+        Sound.playBaskinPick();
+      }
+    }
 
     // 31 도달 확인
     if (currentNum === MAX_NUM) {

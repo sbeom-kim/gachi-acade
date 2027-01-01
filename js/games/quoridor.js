@@ -151,7 +151,10 @@ const QuoridorGame = (() => {
         const mode = btn.dataset.mode;
         if ((mode === 'wall-h' || mode === 'wall-v') && (activePlayer < 0 || wallsLeft[activePlayer] <= 0)) {
           _showNotice('남은 벽이 없습니다!', true);
-          if (typeof Sound !== 'undefined') Sound.playError();
+          if (typeof Sound !== 'undefined') {
+        if (typeof Sound.play === 'function') Sound.play('alk.invalid');
+        else Sound.playError();
+      }
           return;
         }
         _setMode(mode);
@@ -367,7 +370,10 @@ const QuoridorGame = (() => {
 
     pawns[activePlayer] = { row, col };
 
-    if (typeof Sound !== 'undefined') Sound.playStone();
+    if (typeof Sound !== 'undefined') {
+      if (typeof Sound.play === 'function') Sound.play('alk.pawn');
+      else Sound.playStone();
+    }
 
     if (!isDev) {
       P2P.send({
@@ -396,14 +402,20 @@ const QuoridorGame = (() => {
 
     if (wallsLeft[activePlayer] <= 0) {
       _showNotice('남은 벽이 없습니다!', true);
-      if (typeof Sound !== 'undefined') Sound.playError();
+      if (typeof Sound !== 'undefined') {
+        if (typeof Sound.play === 'function') Sound.play('alk.invalid');
+        else Sound.playError();
+      }
       return;
     }
 
     const type = (currentMode === 'wall-h') ? 'h' : 'v';
     if (!_isValidWallPlacement(row, col, type)) {
       _showNotice('여기에 벽을 놓을 수 없거나 상대방의 길이 완전히 막힙니다!', true);
-      if (typeof Sound !== 'undefined') Sound.playError();
+      if (typeof Sound !== 'undefined') {
+        if (typeof Sound.play === 'function') Sound.play('alk.invalid');
+        else Sound.playError();
+      }
       return;
     }
 
@@ -414,7 +426,10 @@ const QuoridorGame = (() => {
     wallsLeft[activePlayer]--;
     hoveredWall = null;
 
-    if (typeof Sound !== 'undefined') Sound.playApplePop();
+    if (typeof Sound !== 'undefined') {
+      if (typeof Sound.play === 'function') Sound.play('alk.wall');
+      else Sound.playApplePop();
+    }
 
     if (!isDev) {
       P2P.send({
@@ -694,7 +709,10 @@ const QuoridorGame = (() => {
 
       if (data.action === 'pawn') {
         pawns[playerIdx] = { row, col };
-        if (typeof Sound !== 'undefined') Sound.playStone();
+        if (typeof Sound !== 'undefined') {
+      if (typeof Sound.play === 'function') Sound.play('alk.pawn');
+      else Sound.playStone();
+    }
         _checkWinCondition();
         if (!gameOver) {
           currentTurn = 1 - playerIdx;
@@ -714,7 +732,10 @@ const QuoridorGame = (() => {
           return;
         }
         wallsLeft[playerIdx]--;
-        if (typeof Sound !== 'undefined') Sound.playApplePop();
+        if (typeof Sound !== 'undefined') {
+      if (typeof Sound.play === 'function') Sound.play('alk.wall');
+      else Sound.playApplePop();
+    }
         currentTurn = 1 - playerIdx;
         _renderBoard();
         _updateUI();

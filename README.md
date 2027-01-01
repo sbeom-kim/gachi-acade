@@ -1,6 +1,6 @@
 # 가치아케이드 (GachiArcade)
 
-[![Version](https://img.shields.io/badge/version-5.5.0-00875a.svg)](https://github.com/sbeom-kim/gachi-acade)
+[![Version](https://img.shields.io/badge/version-5.6.0-00875a.svg)](https://github.com/sbeom-kim/gachi-acade)
 [![License](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
 
 웹 브라우저에서 별도 설치 없이 링크를 통해 즐길 수 있는 실시간 멀티플레이 웹 아케이드 플랫폼입니다.
@@ -47,11 +47,12 @@
 ├── security/                # Supabase RLS SQL 및 보안 규칙 적용 안내
 ├── locales/                 # 다국어 JSON 번역 사전 (ko.json, en.json 등)
 ├── assets/
-│   ├── brand/               # 직접 그린 가치아케이드 한글 워드마크 SVG
+│   ├── bgm/                 # 대기실 로비 BGM (lobby.mp3, 32s 루프)
+│   ├── brand/               # 둥근 기하학 도형 강조 가치아케이드 워드마크 SVG
 │   ├── covers/              # 20종 통일 규격 게임 커버 SVG (seotda.svg 포함)
 │   ├── emoji/               # 감정표현 4종 로컬 SVG 내장
 │   ├── icons/               # 직접 그린 기하학 UI 아이콘 스프라이트 (arcade-sprite.svg)
-│   └── sfx/                 # GachiArcade-SFX 10종 효과음 (ogg + Safari/iOS용 mp3)
+│   └── sfx/                 # GachiArcade-V2 효과음 169종 (mp3)
 ├── css/
 │   ├── tokens.css           # 디자인 토큰 (라이트/다크/5종 액센트, @layer 순서)
 │   ├── legacy-wrapper.css   # 구버전 토큰 격리 래퍼
@@ -111,6 +112,10 @@
 
 ## 변경 이력 (Changelog)
 
+- v5.6.0 (2027-01)
+  - 가치아케이드 워드마크를 깔끔한 둥근 기하학 형태(`▲`치·`●`아·`●`이·`■`드 도형 컬러 강조, 테마/액센트 자동 연동)로 재디자인 및 `og-image-v3` 갱신
+  - `GachiArcade-V2` 169종 효과음(`assets/sfx/*.mp3`) 전면 적용, `events.json` 기반 `null` 무음 규칙(호버/탭/창 전환/일반 채팅 무음, 전용음 우선 1회 재생), 게임별 전용 이벤트 직결
+  - 신규 로비 BGM(`assets/bgm/lobby.mp3`, Web Audio 32.00초 무음 갭 루프) 적용
 - v5.5.0 (2027-01)
   - 직접 그린 가치아케이드 한글 워드마크 SVG(`assets/brand/wordmark.svg` 및 인라인 테마 연동) 교체 및 `og-image-v3` 반영
   - 기존 스톡 Lucide 아이콘을 ▲●■ 모티프의 단순 기하학 수제 아이콘 스프라이트(`assets/icons/arcade-sprite.svg`)로 전면 교체하고, 드롭다운 화살표·빈 채팅 박스·문구(AI 느낌 제거, 짧은 해요체) 단순화

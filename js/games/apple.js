@@ -660,7 +660,13 @@ const AppleGame = (() => {
         removedCells: cells
       });
 
-      if (typeof Sound !== 'undefined') Sound.playApplePop();
+      if (typeof Sound !== 'undefined') {
+        if (typeof Sound.play === 'function') {
+          Sound.play(cells.length >= 4 ? 'fruit.many' : 'apple');
+        } else {
+          Sound.playApplePop();
+        }
+      }
     }
   }
 
