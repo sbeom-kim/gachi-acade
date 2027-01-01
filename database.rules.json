@@ -4,11 +4,12 @@
     ".write": false,
 
     "rooms": {
-      ".read": true,
+      ".read": "auth != null",
       ".indexOn": ["lastSeen", "createdAt", "game"],
       "$roomCode": {
-        ".write": true,
-        ".validate": "newData.hasChild('lastSeen') || newData.hasChild('hostName')",
+        ".write": "auth != null && (!data.exists() || data.child('hostUid').val() === auth.uid)",
+        ".validate": "!newData.exists() || ((newData.hasChild('lastSeen') || newData.hasChild('hostName')) && newData.child('hostUid').isString() && (data.exists() || newData.child('hostUid').val() === auth.uid))",
+        "hostUid":         { ".validate": "newData.isString() && newData.val().length <= 128" },
         "hostName":        { ".validate": "newData.isString() && newData.val().length <= 24" },
         "hostPeerId":      { ".validate": "newData.isString() || !newData.exists()" },
         "hostAvatarIcon":  { ".validate": "newData.isString() && newData.val().length <= 64" },
@@ -28,10 +29,11 @@
     },
 
     "online_users": {
-      ".read": true,
+      ".read": "auth != null",
       "$sessionKey": {
-        ".write": true,
-        ".validate": "newData.hasChild('presenceKey') || newData.hasChild('lastSeen')",
+        ".write": "auth != null && (!data.exists() || data.child('ownerUid').val() === auth.uid || $sessionKey === auth.uid)",
+        ".validate": "!newData.exists() || ((newData.hasChild('presenceKey') || newData.hasChild('lastSeen')) && newData.child('ownerUid').val() === auth.uid)",
+        "ownerUid":    { ".validate": "newData.isString() && newData.val() === auth.uid" },
         "presenceKey": { ".validate": "newData.isString() && newData.val() === $sessionKey" },
         "id":          { ".validate": "newData.isString() && newData.val().length <= 80" },
         "supabaseId":  { ".validate": "newData.isString() || !newData.exists()" },
@@ -51,9 +53,9 @@
 
     "room_invites": {
       "$inviteKey": {
-        ".read": true,
-        ".write": true,
-        ".validate": "newData.hasChild('roomCode') && newData.hasChild('timestamp')",
+        ".read": "auth != null",
+        ".write": "auth != null",
+        ".validate": "!newData.exists() || (newData.hasChild('roomCode') && newData.hasChild('timestamp'))",
         "roomCode":  { ".validate": "newData.isString() && newData.val().length <= 24" },
         "fromName":  { ".validate": "newData.isString() && newData.val().length <= 24" },
         "gameName":  { ".validate": "newData.isString() && newData.val().length <= 60" },
@@ -63,10 +65,10 @@
 
     "friend_requests": {
       "$targetKey": {
-        ".read": true,
-        ".write": true,
+        ".read": "auth != null",
+        ".write": "auth != null",
         "$fromKey": {
-          ".validate": "newData.hasChild('fromKey') && newData.hasChild('timestamp')",
+          ".validate": "!newData.exists() || (newData.hasChild('fromKey') && newData.hasChild('timestamp'))",
           "fromKey":  { ".validate": "newData.isString() && newData.val().length <= 120" },
           "fromName": { ".validate": "newData.isString() && newData.val().length <= 24" },
           "timestamp": { ".validate": "newData.isNumber()" }
@@ -76,10 +78,10 @@
 
     "friend_requests_by_name": {
       "$targetName": {
-        ".read": true,
-        ".write": true,
+        ".read": "auth != null",
+        ".write": "auth != null",
         "$fromKey": {
-          ".validate": "newData.hasChild('fromKey') && newData.hasChild('timestamp')",
+          ".validate": "!newData.exists() || (newData.hasChild('fromKey') && newData.hasChild('timestamp'))",
           "fromKey":  { ".validate": "newData.isString() && newData.val().length <= 120" },
           "fromName": { ".validate": "newData.isString() && newData.val().length <= 24" },
           "timestamp": { ".validate": "newData.isNumber()" }
@@ -89,10 +91,10 @@
 
     "friend_accepts": {
       "$targetKey": {
-        ".read": true,
-        ".write": true,
+        ".read": "auth != null",
+        ".write": "auth != null",
         "$fromKey": {
-          ".validate": "newData.hasChild('fromKey') && newData.hasChild('timestamp')",
+          ".validate": "!newData.exists() || (newData.hasChild('fromKey') && newData.hasChild('timestamp'))",
           "fromKey":  { ".validate": "newData.isString() && newData.val().length <= 120" },
           "fromName": { ".validate": "newData.isString() && newData.val().length <= 24" },
           "timestamp": { ".validate": "newData.isNumber()" }
@@ -102,10 +104,10 @@
 
     "friend_accepts_by_name": {
       "$targetName": {
-        ".read": true,
-        ".write": true,
+        ".read": "auth != null",
+        ".write": "auth != null",
         "$fromKey": {
-          ".validate": "newData.hasChild('fromKey') && newData.hasChild('timestamp')",
+          ".validate": "!newData.exists() || (newData.hasChild('fromKey') && newData.hasChild('timestamp'))",
           "fromKey":  { ".validate": "newData.isString() && newData.val().length <= 120" },
           "fromName": { ".validate": "newData.isString() && newData.val().length <= 24" },
           "timestamp": { ".validate": "newData.isNumber()" }
@@ -115,10 +117,10 @@
 
     "friend_removals": {
       "$targetKey": {
-        ".read": true,
-        ".write": true,
+        ".read": "auth != null",
+        ".write": "auth != null",
         "$fromKey": {
-          ".validate": "newData.hasChild('fromKey') && newData.hasChild('timestamp')",
+          ".validate": "!newData.exists() || (newData.hasChild('fromKey') && newData.hasChild('timestamp'))",
           "fromKey":  { ".validate": "newData.isString() && newData.val().length <= 120" },
           "fromName": { ".validate": "newData.isString() && newData.val().length <= 24" },
           "timestamp": { ".validate": "newData.isNumber()" }
@@ -128,10 +130,10 @@
 
     "friend_removals_by_name": {
       "$targetName": {
-        ".read": true,
-        ".write": true,
+        ".read": "auth != null",
+        ".write": "auth != null",
         "$fromKey": {
-          ".validate": "newData.hasChild('fromKey') && newData.hasChild('timestamp')",
+          ".validate": "!newData.exists() || (newData.hasChild('fromKey') && newData.hasChild('timestamp'))",
           "fromKey":  { ".validate": "newData.isString() && newData.val().length <= 120" },
           "fromName": { ".validate": "newData.isString() && newData.val().length <= 24" },
           "timestamp": { ".validate": "newData.isNumber()" }
@@ -142,7 +144,7 @@
     "bug_reports": {
       ".indexOn": ["createdAt"],
       "$reportId": {
-        ".write": "!data.exists()",
+        ".write": "auth != null && !data.exists()",
         ".validate": "newData.hasChildren(['content', 'type', 'status', 'createdAt']) && newData.child('type').isString() && newData.child('type').val().length <= 16 && newData.child('title').isString() && newData.child('title').val().length <= 120 && newData.child('content').isString() && newData.child('content').val().length <= 4000 && newData.child('status').val() === 'open' && newData.child('createdAt').isNumber()"
       }
     }

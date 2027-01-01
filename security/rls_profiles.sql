@@ -6,12 +6,16 @@
 -- =====================================================================
 --
 -- [설계 근거 — js/supabase.js 실제 사용 방식]
---  * profiles SELECT : 익명(비로그인) 방문자도 조회해야 함.
---      - loadProfile()      : .select('*')  .eq('id', 내 id)
+--  * profiles SELECT : 익명(비로그인) 방문자도 공개 프로필 컬럼은 조회해야 함.
+--      - loadProfile()      : .select('id, nickname, avatar_icon, avatar_color, name_color,
+--                                     purchased_name_colors, profile_card, purchased_profile_cards,
+--                                     chat_bubble, purchased_chat_bubbles, avatar_frame,
+--                                     purchased_avatar_frames, victory_effect, purchased_victory_effects,
+--                                     stats, coins, level, exp') .eq('id', 내 id)  -- email 제외 완료
 --      - fetchUserStats()   : .select('id, nickname, avatar_icon, avatar_color, name_color,
 --                                     profile_card, stats, coins, level, exp') .eq('id', 상대 id)
 --      → 로비에서 상대 프로필 카드를 눌러 전적을 보는 기능은 "비로그인 상태"에서도 동작해야 하므로
---        행(row) 단위 SELECT 는 anon 포함 전체 공개로 둔다. (RLS 로는 컬럼 단위 숨김 불가)
+--        행(row) 단위 SELECT 는 anon 포함 전체 공개로 두고, email 컬럼은 4단계에서 권한 회수한다.
 --  * profiles 쓰기 : saveProfile() 의 upsert( {id, ...}, onConflict:'id' ) — 본인 행만.
 --      → INSERT/UPDATE 모두 auth.uid() = id 로 제한. upsert 는 INSERT+UPDATE 권한을 함께 요구하므로
 --        두 정책이 모두 필요하다.
@@ -143,35 +147,35 @@ create trigger on_auth_user_created
   for each row execute function public.handle_new_user();
 
 -- ---------------------------------------------------------------------
--- 4) [2단계·코드 수정 필요] profiles.email 노출 차단
+-- 4) profiles.email 노출 차단 (js/supabase.js loadProfile()은 이미 email 제외 완료)
 --    RLS 는 "행" 단위라서 email 컬럼만 숨길 수 없다. 컬럼 권한 회수로 처리한다.
---    ⚠ 선행 조건: js/supabase.js loadProfile() 의 .select('*') 를
---       .select('id, nickname, avatar_icon, avatar_color, name_color, profile_card,
---                purchased_name_colors, purchased_profile_cards, chat_bubble,
---                purchased_chat_bubbles, avatar_frame, purchased_avatar_frames,
---                victory_effect, purchased_victory_effects, stats, coins, level, exp')
---       로 바꾼 뒤에 실행해야 한다. (select('*') 는 권한 없는 컬럼까지 확장되어 401 이 된다)
---
---    revoke select (email) on public.profiles from anon, authenticated;
---
---    되돌리기:
---    grant select (email) on public.profiles to anon, authenticated;
---
---    (같은 시점에 js/supabase.js 의 signUp/ saveProfile 에서 email 저장 코드도 지우면
---     auth.users 에 이미 있는 이메일을 중복 저장하지 않게 된다.)
+--    아래 revoke 문 실행 후 5번 검증 쿼리로 차단 여부를 확인하세요.
 -- ---------------------------------------------------------------------
+-- revoke select (email) on public.profiles from anon, authenticated;
+--
+-- 되돌리기:
+-- grant select (email) on public.profiles to anon, authenticated;
 
 -- ---------------------------------------------------------------------
--- 5) 적용 후 확인
+-- 5) 적용 후 확인 (Supabase SQL Editor에서 바로 실행 가능)
 -- ---------------------------------------------------------------------
+-- (A) 정책 목록 확인:
 -- select tablename, policyname, cmd, roles::text
 --   from pg_policies where schemaname = 'public' and tablename in ('profiles','friends')
 --  order by tablename, cmd;
 --
--- 익명 읽기 확인(행 수가 0 이 아니면 SELECT 개방 정상):
---   set role anon; select count(*) from public.profiles; reset role;
+-- (B) email 컬럼 SELECT 권한 차단 여부 확인 (모두 false 여야 안전):
+-- select
+--   has_column_privilege('anon', 'public.profiles', 'email', 'SELECT')          as anon_can_read_email,
+--   has_column_privilege('authenticated', 'public.profiles', 'email', 'SELECT') as auth_can_read_email;
 --
--- 익명 쓰기 차단 확인(0 rows 또는 권한 오류여야 정상):
+-- (C) 익명 공개 컬럼 읽기 정상 & email 읽기 차단 실제 확인:
+--   set role anon;
+--   select id, nickname from public.profiles limit 1;     -- 정상 조회되어야 함
+--   select email from public.profiles limit 1;            -- permission denied for table profiles 오류여야 정상
+--   reset role;
+--
+-- (D) 익명 쓰기 차단 확인(0 rows 또는 권한 오류여야 정상):
 --   set role anon;
 --   update public.profiles set coins = 999999 where id = (select id from public.profiles limit 1);
 --   reset role;

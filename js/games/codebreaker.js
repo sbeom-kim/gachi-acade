@@ -394,11 +394,20 @@ const CodeBreakerGame = (() => {
       return;
     }
 
-    // 3. 상대방 비공개 타일 지목 추리
+    // 3. 상대방 비공개 타일 지목 추리 (마스킹된 불투명 ID hidden_<pid>_<idx>도 안전 해석)
     if (act === 'guess' && (_state.phase === 'guess' || _state.phase === 'continue_or_stop')) {
       const targetPlayer = _state.players.find(p => String(p.id) === String(payload.targetPlayerId));
       if (!targetPlayer || targetPlayer.eliminated || String(targetPlayer.id) === String(curPlayer.id)) return;
-      const targetTile = targetPlayer.tiles.find(t => t.id === payload.tileId);
+      let targetTile = targetPlayer.tiles.find(t => t.id === payload.tileId);
+      if (!targetTile && typeof payload.tileId === 'string') {
+        const prefix = `hidden_${targetPlayer.id}_`;
+        if (payload.tileId.startsWith(prefix)) {
+          const slotIdx = parseInt(payload.tileId.slice(prefix.length), 10);
+          if (Number.isInteger(slotIdx) && slotIdx >= 0 && slotIdx < targetPlayer.tiles.length) {
+            targetTile = targetPlayer.tiles[slotIdx];
+          }
+        }
+      }
       if (!targetTile || targetTile.revealed) return;
 
       const guessVal = payload.guessValue;
@@ -1437,9 +1446,106 @@ const CodeBreakerGame = (() => {
       requestAnimationFrame(restoreScroll);
     }
 
-    if (_isHost && !_isDevMode && typeof P2P !== 'undefined' && typeof P2P.send === 'function') {
-      P2P.send({ type: 'codebreaker_sync', state: _state });
+    _broadcastMaskedState();
+  }
+
+  function _maskStateForPeer(state, viewerPeerId) {
+    const cloned = JSON.parse(JSON.stringify(state));
+    const isGameOver = cloned.phase === 'gameover';
+    const vid = String(viewerPeerId || '');
+    const curPlayer = Array.isArray(cloned.players) ? cloned.players[cloned.currentTurnIdx] : null;
+    const isViewerCurTurn = !!(vid && curPlayer && String(curPlayer.id) === vid);
+
+    // 1. 덱 타일 값 완전 은닉 (길이만 유지)
+    let blackLen = Array.isArray(state.deckBlack) ? state.deckBlack.length : 0;
+    let whiteLen = Array.isArray(state.deckWhite) ? state.deckWhite.length : 0;
+
+    // 2. 타인이 와일드 배치 중일 때는 와일드 획득 사실·색상까지 숨김
+    const hideOtherJokerPhase = !isGameOver && cloned.phase === 'place_joker' && !isViewerCurTurn;
+    if (hideOtherJokerPhase) {
+      if (cloned.drawnPendingColor === 'black') blackLen += 1;
+      else if (cloned.drawnPendingColor === 'white') whiteLen += 1;
+      cloned.phase = 'draw';
+      cloned.drawnPendingColor = null;
+      cloned.drawnTileId = null;
     }
+
+    cloned.deckBlack = new Array(blackLen).fill('hidden_black');
+    cloned.deckWhite = new Array(whiteLen).fill('hidden_white');
+
+    // 3. 플레이어별 비공개 타일 마스킹 (공개 색 정보만 남기고 숫자/와일드/실제 ID 차단)
+    const realToOpaque = new Map();
+    const maskedMap = {};
+    const srcMap = state.allTilesMap || {};
+
+    if (Array.isArray(cloned.players)) {
+      cloned.players = cloned.players.map(p => {
+        if (!p || !Array.isArray(p.tiles)) return p;
+        const isOwner = !!(vid && String(p.id) === vid);
+        p.tiles = p.tiles.map((t, idx) => {
+          if (isGameOver || isOwner || t.revealed) {
+            if (srcMap[t.id]) maskedMap[t.id] = srcMap[t.id];
+            return t;
+          }
+          const realMeta = srcMap[t.id] || {};
+          const color = realMeta.color === 'white' ? 'white' : 'black';
+          const opaqueId = `hidden_${p.id}_${idx}`;
+          realToOpaque.set(t.id, opaqueId);
+          maskedMap[opaqueId] = { id: opaqueId, color, num: null, isJoker: false, sortKey: -1, hidden: true };
+          return { id: opaqueId, revealed: false, hidden: true };
+        });
+        return p;
+      });
+    }
+
+    // 4. drawnTileId 및 lastEvent 내 비공개 타일 ID 치환/차단
+    if (!isGameOver && !hideOtherJokerPhase && cloned.drawnTileId) {
+      if (realToOpaque.has(cloned.drawnTileId)) {
+        cloned.drawnTileId = realToOpaque.get(cloned.drawnTileId);
+      } else if (!maskedMap[cloned.drawnTileId]) {
+        // 본인이 와일드 배치 중인 경우(place_joker) 본인에게만 해당 타일 메타 유지
+        if (isViewerCurTurn && srcMap[cloned.drawnTileId]) {
+          maskedMap[cloned.drawnTileId] = srcMap[cloned.drawnTileId];
+        } else {
+          cloned.drawnTileId = null;
+        }
+      }
+    }
+
+    if (!isGameOver && cloned.lastEvent) {
+      if (hideOtherJokerPhase && cloned.lastEvent.type === 'place_joker') {
+        cloned.lastEvent = null;
+      } else {
+        if (cloned.lastEvent.tileId) {
+          if (realToOpaque.has(cloned.lastEvent.tileId)) {
+            cloned.lastEvent.tileId = realToOpaque.get(cloned.lastEvent.tileId);
+          } else if (!maskedMap[cloned.lastEvent.tileId]) {
+            cloned.lastEvent.tileId = null;
+          }
+        }
+        if (cloned.lastEvent.revealedSelfTileId && !maskedMap[cloned.lastEvent.revealedSelfTileId]) {
+          cloned.lastEvent.revealedSelfTileId = null;
+        }
+      }
+    }
+
+    cloned.allTilesMap = maskedMap;
+    return cloned;
+  }
+
+  function _broadcastMaskedState(targetPeerId) {
+    if (!_isHost || _isDevMode || typeof P2P === 'undefined' || typeof P2P.send !== 'function') return;
+    if (targetPeerId) {
+      P2P.send({ type: 'codebreaker_sync', state: _maskStateForPeer(_state, targetPeerId) }, targetPeerId);
+      return;
+    }
+    const peerIds = typeof P2P.getAuthorizedPeers === 'function'
+      ? P2P.getAuthorizedPeers()
+      : _state.players.filter(p => !p.isHost && !p.isBot && p.id).map(p => p.id);
+    peerIds.forEach(peerId => {
+      if (!peerId) return;
+      P2P.send({ type: 'codebreaker_sync', state: _maskStateForPeer(_state, peerId) }, peerId);
+    });
   }
 
   function _playCbEventSfx(ev) {
@@ -1621,12 +1727,10 @@ const CodeBreakerGame = (() => {
 
   function sendSnapshotTo(targetPeerId) {
     if (!_isHost) return;
-    if (typeof P2P !== 'undefined' && typeof P2P.send === 'function') {
-      if (_state.phase !== 'gameover' && _turnDeadlineMs > 0) {
-        _state.turnRemainingSec = Math.max(1, Math.ceil((_turnDeadlineMs - Date.now()) / 1000));
-      }
-      P2P.send({ type: 'codebreaker_sync', state: _state }, targetPeerId);
+    if (_state.phase !== 'gameover' && _turnDeadlineMs > 0) {
+      _state.turnRemainingSec = Math.max(1, Math.ceil((_turnDeadlineMs - Date.now()) / 1000));
     }
+    _broadcastMaskedState(targetPeerId);
   }
 
   function removePlayer(playerId) {

@@ -145,10 +145,10 @@
     yacht:       { getModule: () => (typeof YachtGame !== 'undefined' ? YachtGame : window.YachtGame),              deps: [THREE_JS_DEP, 'js/games/yacht-dice3d.js?v=3.8.2'], moduleDeps: ['js/rapier-init.js?v=3.12.0'], scripts: ['js/games/yacht.js?v=3.12.0'], title: '요트 다이스', maxPlayers: 4, isTurnBased: true },
     seotda:      { getModule: () => (typeof SeotdaGame !== 'undefined' ? SeotdaGame : window.SeotdaGame),           scripts: ['js/games/seotda.js?v=5.8.0'],                                         title: '섯다',            maxPlayers: 5, isTurnBased: true },
     minesweeper: { getModule: () => (typeof MinesweeperGame !== 'undefined' ? MinesweeperGame : window.MinesweeperGame), scripts: ['js/games/minesweeper.js?v=5.8.0'],                               title: '지뢰찾기',      maxPlayers: 8, isTurnBased: false },
-    blackjack:   { getModule: () => (typeof BlackjackGame !== 'undefined' ? BlackjackGame : window.BlackjackGame),  scripts: ['js/games/blackjack.js?v=5.8.0'],                                      title: '블랙잭',        maxPlayers: 5, isTurnBased: true },
-    codebreaker: { getModule: () => (typeof CodeBreakerGame !== 'undefined' ? CodeBreakerGame : window.CodeBreakerGame), scripts: ['js/games/codebreaker.js?v=5.8.0'],                               title: '코드 브레이커', maxPlayers: 4, isTurnBased: true },
-    tilerummy:   { getModule: () => (typeof TileRummyGame !== 'undefined' ? TileRummyGame : window.TileRummyGame),  scripts: ['js/games/tilerummy.js?v=5.8.0'],                                      title: '타일 러미',     maxPlayers: 4, isTurnBased: true },
-    colorone:    { getModule: () => (typeof ColorOneGame !== 'undefined' ? ColorOneGame : window.ColorOneGame),     scripts: ['js/games/colorone.js?v=5.8.0'],                                       title: '컬러원',        maxPlayers: 6, isTurnBased: true },
+    blackjack:   { getModule: () => (typeof BlackjackGame !== 'undefined' ? BlackjackGame : window.BlackjackGame),  scripts: ['js/games/blackjack.js?v=5.8.1'],                                      title: '블랙잭',        maxPlayers: 5, isTurnBased: true },
+    codebreaker: { getModule: () => (typeof CodeBreakerGame !== 'undefined' ? CodeBreakerGame : window.CodeBreakerGame), scripts: ['js/games/codebreaker.js?v=5.8.1'],                               title: '코드 브레이커', maxPlayers: 4, isTurnBased: true },
+    tilerummy:   { getModule: () => (typeof TileRummyGame !== 'undefined' ? TileRummyGame : window.TileRummyGame),  scripts: ['js/games/tilerummy.js?v=5.8.1'],                                      title: '타일 러미',     maxPlayers: 4, isTurnBased: true },
+    colorone:    { getModule: () => (typeof ColorOneGame !== 'undefined' ? ColorOneGame : window.ColorOneGame),     scripts: ['js/games/colorone.js?v=5.8.1'],                                       title: '컬러원',        maxPlayers: 6, isTurnBased: true },
     onechess:    { getModule: () => (typeof OneChessGame !== 'undefined' ? OneChessGame : window.OneChessGame),     scripts: ['js/games/onechess.js?v=3.12.0'],                                       title: '원 체스',       maxPlayers: 2, isTurnBased: true },
   };
 
@@ -1078,10 +1078,9 @@
     myClientId = 'cid_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 10);
   }
 
-  // 호스트 보안 상태 (비밀번호 브루트포스 방어, 강퇴 재입장 차단, 재연결 유예 및 채팅 쿨타임)
+  // 호스트 보안 상태 (비밀번호 브루트포스 방어: 시도자 단위 잠금, 강퇴 재입장 차단, 재연결 유예 및 채팅 쿨타임)
   const _pwFailByPeer = new Map();
-  let _roomPwFailTimestamps = [];
-  let _roomPwLockUntil = 0;
+  const _pwFailByClient = new Map(); // lockKey -> { count, lockUntil } (방 전체 잠금 금지, 공격자 단위 제한)
   const _peerChatLastTs = new Map();
   const _kickedPeerIds = new Set();
   const _kickedClientIds = new Set();
@@ -1194,8 +1193,7 @@
 
   function _resetRoomSecurityState() {
     _pwFailByPeer.clear();
-    _roomPwFailTimestamps = [];
-    _roomPwLockUntil = 0;
+    _pwFailByClient.clear();
     _peerChatLastTs.clear();
     _kickedPeerIds.clear();
     _kickedClientIds.clear();
@@ -4916,6 +4914,9 @@
       if (ok) {
         if (!_sentFriendRequests.includes(targetKey)) _sentFriendRequests.push(targetKey);
         if (!_sentFriendRequests.includes(cleanName)) _sentFriendRequests.push(cleanName);
+        if (targetUser.supabaseId && !_sentFriendRequests.includes('sb_' + targetUser.supabaseId)) {
+          _sentFriendRequests.push('sb_' + targetUser.supabaseId);
+        }
         _saveSentFriendRequests();
 
         showToast(`'${cleanName}'님에게 친구 신청을 보냈습니다.`, 'success');
@@ -5005,11 +5006,16 @@
     _friendsList = _friendsList.filter(f => f.name !== name);
     _saveFriendsToStorage();
 
-    // 🌐 상대방에게 양방향 삭제 알림 전송 (상대방도 자동 삭제 처리)
+    // 🌐 상대방에게 양방향 삭제 알림 전송 (상대방도 발신자 검증 후 삭제 처리)
     if (window.FirebaseLobby && typeof window.FirebaseLobby.sendFriendRemoval === 'function') {
+      let mySupabaseId = null;
+      if (typeof AppSupabase !== 'undefined' && typeof AppSupabase.getCurrentUser === 'function' && AppSupabase.getCurrentUser()) {
+        mySupabaseId = AppSupabase.getCurrentUser().id;
+      }
       window.FirebaseLobby.sendFriendRemoval(targetKey, name, {
         fromKey: _getMyUserKey(),
         fromName: myNickname || '플레이어',
+        fromSupabaseId: mySupabaseId,
         timestamp: Date.now()
       });
     }
@@ -5268,20 +5274,33 @@
         });
       }
 
-      // 3) 친구 수락 수신 리스너 (상대방이 내 신청을 수락했을 때)
+      // 3) 친구 수락 수신 리스너 (내가 실제로 보낸 신청 목록과 대조 후에만 등록)
       if (typeof window.FirebaseLobby.onFriendAccepts === 'function') {
         const myKey = _getMyUserKey();
         window.FirebaseLobby.onFriendAccepts(myKey, myNickname, (acceptData) => {
           if (!acceptData || !acceptData.fromName) return;
-          const friendKey = acceptData.fromKey;
-          const friendName = acceptData.fromName;
+          const friendKey = acceptData.fromKey ? String(acceptData.fromKey) : '';
+          const friendName = String(acceptData.fromName).trim();
+          const sbKey = acceptData.fromSupabaseId ? ('sb_' + String(acceptData.fromSupabaseId)) : '';
+
+          const didISendRequest = (friendKey && _sentFriendRequests.includes(friendKey))
+            || (friendName && _sentFriendRequests.includes(friendName))
+            || (sbKey && _sentFriendRequests.includes(sbKey));
+
+          if (!didISendRequest) {
+            console.warn('[Friends] 보낸 신청 내역이 없는 친구 수락 알림 차단:', friendName, friendKey);
+            if (typeof window.FirebaseLobby.removeFriendAccept === 'function') {
+              window.FirebaseLobby.removeFriendAccept(_getMyUserKey(), myNickname, friendKey);
+            }
+            return;
+          }
 
           // 보낸 신청 기록에서 제거
-          _sentFriendRequests = _sentFriendRequests.filter(k => k !== friendKey && k !== friendName);
+          _sentFriendRequests = _sentFriendRequests.filter(k => k !== friendKey && k !== friendName && (!sbKey || k !== sbKey));
           _saveSentFriendRequests();
 
           // 내 친구 목록에 추가
-          if (!_friendsList.some(f => f.name === friendName || (f.friendKey && f.friendKey === friendKey))) {
+          if (!_friendsList.some(f => f.name === friendName || (f.friendKey && friendKey && f.friendKey === friendKey))) {
             _friendsList.unshift({
               name: friendName,
               avatarIcon: acceptData.fromAvatarIcon || 'fa-solid fa-user',
@@ -5290,13 +5309,13 @@
               profileCard: acceptData.fromProfileCard || 'default',
               nameColor: acceptData.fromNameColor || '',
               friendId: acceptData.fromSupabaseId || null,
-              friendKey: friendKey,
+              friendKey: friendKey || null,
               addedAt: Date.now()
             });
             _saveFriendsToStorage();
 
             if (typeof Sound !== 'undefined' && typeof Sound.playWinSound === 'function') {
-              try { Sound.playWinSound(); } catch (_) {}
+              try { Sound.playWinSound(); } catch (err) { console.warn('[Friends] playWinSound warn:', err); }
             }
             showToast(`'${friendName}'님이 친구 신청을 수락했습니다. 이제 친구입니다.`, 'success');
             _renderFriendsModalContent();
@@ -5313,30 +5332,38 @@
         });
       }
 
-      // 4) 친구 삭제 수신 리스너 (상대방이 나를 친구에서 삭제했을 때 양방향 자동 삭제)
+      // 4) 친구 삭제 수신 리스너 (발신자 키/ID가 저장된 친구 정보와 일치할 때만 삭제)
       if (typeof window.FirebaseLobby.onFriendRemovals === 'function') {
         const myKey = _getMyUserKey();
         window.FirebaseLobby.onFriendRemovals(myKey, myNickname, (removalData) => {
           if (!removalData || (!removalData.fromName && !removalData.fromKey)) return;
-          const friendKey = removalData.fromKey;
-          const friendName = removalData.fromName;
+          const friendKey = removalData.fromKey ? String(removalData.fromKey) : '';
+          const friendName = removalData.fromName ? String(removalData.fromName).trim() : '';
+          const senderSbId = removalData.fromSupabaseId ? String(removalData.fromSupabaseId) : '';
 
-          const exists = _friendsList.some(f => 
-            (friendName && f.name === friendName) || 
-            (friendKey && f.friendKey === friendKey)
-          );
+          const matchedFriend = _friendsList.find(f => {
+            if (!f) return false;
+            const hasStoredKey = !!(f.friendKey && String(f.friendKey).trim());
+            const hasStoredId = !!(f.friendId && String(f.friendId).trim());
+            if (hasStoredKey || hasStoredId) {
+              const keyMatch = hasStoredKey && friendKey && String(f.friendKey) === friendKey;
+              const idMatch = hasStoredId && senderSbId && String(f.friendId) === senderSbId;
+              return keyMatch || idMatch;
+            }
+            // 키/ID가 기록되지 않은 구버전 로컬 친구에 한해 발신자 키 존재 + 닉네임 일치 확인
+            return !!(friendKey && friendName && f.name === friendName);
+          });
 
-          if (exists) {
-            _friendsList = _friendsList.filter(f => 
-              !(friendName && f.name === friendName) && 
-              !(friendKey && f.friendKey === friendKey)
-            );
+          if (matchedFriend) {
+            _friendsList = _friendsList.filter(f => f !== matchedFriend);
             _saveFriendsToStorage();
             _renderFriendsModalContent();
 
-            if (_currentInspectedPlayer && (_currentInspectedPlayer.name === friendName)) {
+            if (_currentInspectedPlayer && _currentInspectedPlayer.name === matchedFriend.name) {
               _updateStatsModalFriendBtn(_currentInspectedPlayer);
             }
+          } else {
+            console.warn('[Friends] 발신자 불일치 친구 삭제 알림 차단:', friendName, friendKey);
           }
 
           // 통보 데이터 정리
@@ -7814,11 +7841,27 @@
     }
   }
 
+  function _isLocalhostEnv() {
+    try {
+      const h = (window.location && window.location.hostname)
+        ? String(window.location.hostname).toLowerCase()
+        : '';
+      return h === 'localhost' || h === '127.0.0.1' || h === '[::1]' || h === '::1' || h.endsWith('.localhost');
+    } catch (err) {
+      console.warn('[App] localhost 확인 경고:', err);
+      return false;
+    }
+  }
+
   async function _startJoinRoom(code, inputPassword = '') {
     const cleanCode = String(code || '').replace(/\s+/g, '').trim();
 
-    // 🛠️ 개발자 테스트 모드 (0000 입력 시 1인 게임 테스트 및 봇 생성 모드 활성화)
+    // 🛠️ 개발자 테스트 모드 (localhost 환경에서만 0000 입장 허용)
     if (cleanCode === '0000') {
+      if (!_isLocalhostEnv()) {
+        showToast('개발자 모드는 로컬(localhost) 환경에서만 사용할 수 있어요.', 'warn');
+        return;
+      }
       isDevMode = true;
       _devRoundsManual = false;
       currentRoomCode = '0000';
@@ -8138,14 +8181,19 @@
 
       if (currentRoomPassword) {
         const now = Date.now();
-        if (now < _roomPwLockUntil) {
+        const lockKey = incomingClientId ? `cid:${incomingClientId}` : `peer:${senderPeerId}`;
+        const clientRec = _pwFailByClient.get(lockKey);
+        if (clientRec && now < clientRec.lockUntil) {
           P2P.send({
             type: 'wrong_password',
             locked: true,
-            message: '비밀번호 입력 오류가 반복되어 잠시 입장이 제한되었습니다. 잠시 후 다시 시도하세요.'
+            message: '비밀번호 입력 오류가 반복되어 30초간 입장이 제한되었습니다. 잠시 후 다시 시도하세요.'
           }, senderPeerId);
           setTimeout(() => { try { P2P.kickGuest(senderPeerId); } catch (e) { console.warn('[Host] lock kick warn:', e); } }, 120);
           return;
+        }
+        if (clientRec && now >= clientRec.lockUntil && clientRec.lockUntil > 0) {
+          _pwFailByClient.delete(lockKey);
         }
         if (!data.password) {
           P2P.send({ type: 'password_required', roomCode: currentRoomCode }, senderPeerId);
@@ -8153,20 +8201,20 @@
         } else if (String(data.password) !== currentRoomPassword) {
           const peerFails = (_pwFailByPeer.get(senderPeerId) || 0) + 1;
           _pwFailByPeer.set(senderPeerId, peerFails);
-          _roomPwFailTimestamps = _roomPwFailTimestamps.filter(ts => now - ts < 60000);
-          _roomPwFailTimestamps.push(now);
 
-          const globalLocked = _roomPwFailTimestamps.length >= 8;
-          if (globalLocked) {
-            _roomPwLockUntil = now + 30000;
-            showToast('비밀번호 입력 오류가 반복되어 30초간 입장이 잠겼습니다.', 'warn');
+          const curRec = _pwFailByClient.get(lockKey) || { count: 0, lockUntil: 0 };
+          curRec.count += 1;
+          const isLocked = curRec.count >= 3 || peerFails >= 3;
+          if (isLocked) {
+            curRec.lockUntil = now + 30000;
           }
-          const isLocked = globalLocked || peerFails >= 3;
+          _pwFailByClient.set(lockKey, curRec);
+
           P2P.send({
             type: 'wrong_password',
             locked: isLocked,
             message: isLocked
-              ? '비밀번호 입력 오류가 반복되어 잠시 연결이 제한되었습니다.'
+              ? '비밀번호 입력 오류가 반복되어 30초간 연결이 제한되었습니다.'
               : '비밀번호가 일치하지 않습니다.'
           }, senderPeerId);
           if (isLocked) {
@@ -8175,6 +8223,7 @@
           return;
         }
         _pwFailByPeer.delete(senderPeerId);
+        _pwFailByClient.delete(lockKey);
       }
 
       let matchedPendingOldId = null;

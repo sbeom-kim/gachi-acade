@@ -105,6 +105,8 @@ const BlackjackGame = (() => {
   let _myId = null;
   let _isHost = false;
 
+  const START_CHIPS = 2000;
+  const REFILL_CHIPS = 500;
   const DEFAULT_BET = 100;
   const MIN_BET = 100;
   const BET_STEP = 100;
@@ -168,32 +170,25 @@ const BlackjackGame = (() => {
     let botNickIdx = 0;
     const shuffledNicknames = [...BOT_NICKNAMES].sort(() => Math.random() - 0.5);
 
-    // 보유 코인 산출 (context 우선, 로컬스토리지 fallback)
-    let myStoredCoins = (typeof _context.myCoins === 'number')
-      ? _context.myCoins
-      : parseInt(localStorage.getItem('arcade_user_coins') || '0', 10);
-    if (isNaN(myStoredCoins) || myStoredCoins < 0) myStoredCoins = 0;
-
+    // 블랙잭 전용 게임 칩 초기화 (상점 실제 코인/localStorage/Supabase와 완전 분리)
     _state.players = rawPlayers.map(p => {
       let assignedName = p.name || '플레이어';
       if (!_isDevMode && p.isBot && (!p.name || p.name.startsWith('테스트봇') || p.name.startsWith('봇') || p.name.startsWith('Bot'))) {
         assignedName = shuffledNicknames[botNickIdx++ % shuffledNicknames.length];
       }
 
-      const isMe = String(p.id) === _myId;
-      // 봇은 3,000~10,000 코인 가상 보유, 플레이어는 실제 코인 보유
-      const playerCoins = p.isBot
+      const playerChips = p.isBot
         ? (3000 + Math.floor(Math.random() * 7000))
-        : (isMe ? myStoredCoins : (p.coins || 1000));
+        : START_CHIPS;
 
-      const initialBet = Math.min(playerCoins >= MIN_BET ? DEFAULT_BET : 0, playerCoins);
+      const initialBet = Math.min(playerChips >= MIN_BET ? DEFAULT_BET : 0, playerChips);
 
       return {
         id: String(p.id),
         name: assignedName,
         isBot: !!p.isBot,
         isHost: !!p.isHost,
-        coins: playerCoins,
+        coins: playerChips,
         bet: initialBet,
         cards: [],
         status: 'betting', // 'betting' | 'ready' | 'playing' | 'stand' | 'bust' | 'blackjack'
@@ -209,14 +204,13 @@ const BlackjackGame = (() => {
     _renderTemplate();
     _renderBettingPhase();
 
-    // 내가 게스트라면 내 보유 코인 정보를 호스트에게 알려 동기화
+    // 게스트는 초기 베팅 설정을 호스트에게 전달 (칩 잔액은 호스트가 권한 관리)
     if (!_isHost && typeof P2P !== 'undefined' && typeof P2P.send === 'function') {
       const me = _state.players.find(p => String(p.id) === _myId);
       if (me) {
         P2P.send({
           type: 'blackjack_bet_update',
           playerId: _myId,
-          coins: me.coins,
           bet: me.bet,
           status: me.status
         });
@@ -315,14 +309,14 @@ const BlackjackGame = (() => {
     betArea.innerHTML = `
       <div class="bj-bet-setup">
         <div class="bj-bet-title">판돈 설정 · Round ${_state.round}</div>
-        <div class="bj-bet-my-coins">${_isDevMode ? `[${_escapeHtml(me.name)}] ` : ''}보유 코인: <strong>${me.coins.toLocaleString()}</strong></div>
+        <div class="bj-bet-my-coins">${_isDevMode ? `[${_escapeHtml(me.name)}] ` : ''}보유 칩: <strong>${me.coins.toLocaleString()}</strong></div>
 
         ${!hasEnoughCoins ? `
           <div class="bj-bet-warning">
-            <i class="fa-solid fa-circle-exclamation"></i> 코인 부족 (최소 100)
+            <i class="fa-solid fa-circle-exclamation"></i> 칩 부족 (최소 100 · 게임 전용 칩)
           </div>
           <button type="button" class="btn btn-secondary btn-sm" id="btn-bj-free-coins">
-            <i class="fa-solid fa-coins"></i> 500 충전
+            <i class="fa-solid fa-coins"></i> ${REFILL_CHIPS} 칩 보충
           </button>
         ` : ''}
 
@@ -392,11 +386,19 @@ const BlackjackGame = (() => {
 
     if (freeCoinsBtn) {
       freeCoinsBtn.addEventListener('click', () => {
-        me.coins += 500;
-        if (me.bet < MIN_BET) me.bet = MIN_BET;
-        _saveLocalCoins(me.coins);
-        _notifyBetChange(me);
-        _updateBettingUI();
+        if (me.coins >= MIN_BET) return;
+        if (_isHost) {
+          me.coins += REFILL_CHIPS;
+          if (me.bet < MIN_BET) me.bet = MIN_BET;
+          _notifyBetChange(me);
+          _updateBettingUI();
+        } else if (typeof P2P !== 'undefined' && typeof P2P.send === 'function') {
+          P2P.send({
+            type: 'blackjack_bet_update',
+            playerId: me.id,
+            refillChips: true
+          });
+        }
       });
     }
 
@@ -468,18 +470,9 @@ const BlackjackGame = (() => {
       P2P.send({
         type: 'blackjack_bet_update',
         playerId: player.id,
-        coins: player.coins,
         bet: player.bet,
         status: player.status
       });
-    }
-  }
-
-  function _saveLocalCoins(newCoins) {
-    if (_isDevMode) return;
-    localStorage.setItem('arcade_user_coins', String(newCoins));
-    if (_context && typeof _context.updateCoins === 'function') {
-      _context.updateCoins(newCoins);
     }
   }
 
@@ -493,7 +486,7 @@ const BlackjackGame = (() => {
     _state.pot = 0;
     _pendingActionLock = false;
 
-    // 참가자 판돈 차감
+    // 참가자 판돈 차감 (게임 전용 칩)
     _state.players.forEach(p => {
       p.doubled = false;
       p.result = null;
@@ -504,16 +497,10 @@ const BlackjackGame = (() => {
         p.cards = [];
         p.status = 'playing';
       } else {
-        p.status = 'stand'; // 코인 부족 시 이번 판 휴식
+        p.status = 'stand'; // 칩 부족 시 이번 판 휴식
         p.cards = [];
       }
     });
-
-    // 내 코인 즉시 저장
-    const me = _state.players.find(p => String(p.id) === _myId);
-    if (me && !me.isBot) {
-      _saveLocalCoins(me.coins);
-    }
 
     // 초기 카드 배분 (각 플레이어 2장, 딜러 2장)
     for (let i = 0; i < 2; i++) {
@@ -589,10 +576,6 @@ const BlackjackGame = (() => {
       curPlayer.bet += extraBet;
       curPlayer.doubled = true;
       _state.pot += extraBet;
-
-      if (String(curPlayer.id) === _myId && !curPlayer.isBot) {
-        _saveLocalCoins(curPlayer.coins);
-      }
 
       if (_state.deck.length === 0) _state.deck = _shuffleDeck(_buildDeck());
       curPlayer.cards.push(_state.deck.pop());
@@ -706,17 +689,6 @@ const BlackjackGame = (() => {
 
     const me = _state.players.find(p => String(p.id) === _myId);
     if (!me || me.isBot) return;
-
-    if (!_isDevMode) {
-      _saveLocalCoins(me.coins);
-
-      if (typeof AppSupabase !== 'undefined') {
-        const user = AppSupabase.getCurrentUser && AppSupabase.getCurrentUser();
-        if (user && typeof AppSupabase.setCoins === 'function') {
-          AppSupabase.setCoins(user.id, me.coins).catch(() => {});
-        }
-      }
-    }
 
     if (window.Sound) {
       if (me.result === 'win' || me.result === 'blackjack_win') {
@@ -973,6 +945,53 @@ const BlackjackGame = (() => {
     }
   }
 
+  function _maskStateForPeer(state, viewerPeerId) {
+    const cloned = JSON.parse(JSON.stringify(state));
+    cloned.deck = [];
+    const vid = String(viewerPeerId || '');
+    const revealDealer = cloned.phase === 'dealer' || cloned.phase === 'result' || cloned.phase === 'gameover';
+    const revealOpponents = cloned.phase === 'result' || cloned.phase === 'gameover';
+
+    if (!revealDealer && Array.isArray(cloned.dealerCards)) {
+      cloned.dealerCards = cloned.dealerCards.map((c, idx) =>
+        idx === 0 ? c : { hidden: true, suit: 'hidden', value: 'hidden', id: 'hidden' }
+      );
+    }
+
+    if (!revealOpponents && Array.isArray(cloned.players)) {
+      cloned.players = cloned.players.map(p => {
+        if (!p || !Array.isArray(p.cards)) return p;
+        const isRecipient = vid && String(p.id) === vid;
+        if (!isRecipient) {
+          p.cards = p.cards.map(() => ({ hidden: true, suit: 'hidden', value: 'hidden', id: 'hidden' }));
+        }
+        return p;
+      });
+    }
+    return cloned;
+  }
+
+  function _broadcastMaskedState(targetPeerId) {
+    if (!_isHost || _isDevMode || typeof P2P === 'undefined' || typeof P2P.send !== 'function') return;
+    if (targetPeerId) {
+      P2P.send({
+        type: 'blackjack_sync',
+        state: _maskStateForPeer(_state, targetPeerId)
+      }, targetPeerId);
+      return;
+    }
+    const peerIds = typeof P2P.getAuthorizedPeers === 'function'
+      ? P2P.getAuthorizedPeers()
+      : _state.players.filter(p => !p.isHost && !p.isBot && p.id).map(p => p.id);
+    peerIds.forEach(peerId => {
+      if (!peerId) return;
+      P2P.send({
+        type: 'blackjack_sync',
+        state: _maskStateForPeer(_state, peerId)
+      }, peerId);
+    });
+  }
+
   function _syncAndRender() {
     if (!_container) return;
 
@@ -989,7 +1008,8 @@ const BlackjackGame = (() => {
         const showAll = _state.phase === 'dealer' || _state.phase === 'result';
 
         dealerCardsEl.innerHTML = _state.dealerCards.map((c, idx) => {
-          return (idx === 1 && !showAll) ? _renderCardSVG(c, true) : _renderCardSVG(c, false);
+          const isBack = (idx >= 1 && !showAll) || !!(c && c.hidden);
+          return _renderCardSVG(c, isBack);
         }).join('');
 
         if (dealerScoreEl) {
@@ -1094,7 +1114,7 @@ const BlackjackGame = (() => {
             }
           }
 
-          const cardsHtml = p.cards.map(c => _renderCardSVG(c, false)).join('');
+          const cardsHtml = p.cards.map(c => _renderCardSVG(c, !!(c && c.hidden))).join('');
 
           const safeBg = (window.ArcadeSanitize && window.ArcadeSanitize.color)
             ? window.ArcadeSanitize.color(p.avatarColor, '#38a169')
@@ -1130,13 +1150,8 @@ const BlackjackGame = (() => {
     _updateActionControls();
     _updateTurnLabel();
 
-    // 호스트면 모든 클라이언트에게 상태 브로드캐스트
-    if (_isHost && !_isDevMode && typeof P2P !== 'undefined' && typeof P2P.send === 'function') {
-      P2P.send({
-        type: 'blackjack_sync',
-        state: _state
-      });
-    }
+    // 호스트면 수신자별로 비공개 패·덱·딜러 홀카드를 마스킹해 개별 전송
+    _broadcastMaskedState();
   }
 
   function _updateActionControls() {
@@ -1217,8 +1232,9 @@ const BlackjackGame = (() => {
         const verifiedActor = (senderId && senderId !== 'host') ? senderId : data.playerId;
         const p = _state.players.find(x => String(x.id) === String(verifiedActor));
         if (p) {
-          if (typeof data.coins === 'number' && Number.isFinite(data.coins)) {
-            p.coins = Math.max(0, Math.min(10000000, Math.floor(data.coins)));
+          if (data.refillChips && p.coins < MIN_BET) {
+            p.coins += REFILL_CHIPS;
+            if (p.bet < MIN_BET) p.bet = MIN_BET;
           }
           if (typeof data.bet === 'number' && Number.isFinite(data.bet)) {
             p.bet = Math.max(0, Math.min(p.coins, Math.floor(data.bet)));
@@ -1236,9 +1252,6 @@ const BlackjackGame = (() => {
         _pendingActionLock = false;
         if (_state.phase === 'betting') {
           _updateBettingUI();
-        } else if (_state.phase === 'playing') {
-          const me = _state.players.find(p => String(p.id) === _myId);
-          if (me && !me.isBot) _saveLocalCoins(me.coins);
         } else if (_state.phase === 'result') {
           _applyLocalSettlementEffects();
         }
@@ -1271,12 +1284,7 @@ const BlackjackGame = (() => {
 
   function sendSnapshotTo(targetPeerId) {
     if (!_isHost) return;
-    if (typeof P2P !== 'undefined' && typeof P2P.send === 'function') {
-      P2P.send({
-        type: 'blackjack_sync',
-        state: _state
-      }, targetPeerId);
-    }
+    _broadcastMaskedState(targetPeerId);
   }
 
   function removePlayer(playerId) {

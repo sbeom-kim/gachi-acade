@@ -1350,9 +1350,65 @@ const ColorOneGame = (() => {
       _playedEventSeq = _state.eventSeq;
     }
 
-    if (_isHost && !_isDevMode && typeof P2P !== 'undefined' && typeof P2P.send === 'function') {
-      P2P.send({ type: 'colorone_sync', state: _state });
+    _broadcastMaskedState();
+  }
+
+  function _maskStateForPeer(state, viewerPeerId) {
+    const cloned = JSON.parse(JSON.stringify(state));
+    const isGameOver = cloned.phase === 'gameover';
+    const vid = String(viewerPeerId || '');
+
+    // 덱 카드 ID 노출 차단 (남은 장수 length만 유지)
+    cloned.deck = new Array(Array.isArray(state.deck) ? state.deck.length : 0).fill('hidden');
+
+    const visibleCardIds = new Set(Array.isArray(cloned.discardPile) ? cloned.discardPile : []);
+
+    if (Array.isArray(cloned.players)) {
+      cloned.players = cloned.players.map(p => {
+        if (!p || !Array.isArray(p.hand)) return p;
+        const isRecipient = vid && String(p.id) === vid;
+        if (isGameOver || isRecipient) {
+          p.hand.forEach(cid => visibleCardIds.add(cid));
+        } else {
+          p.hand = p.hand.map((_, idx) => `hidden_${p.id}_${idx}`);
+        }
+        return p;
+      });
     }
+
+    if (!isGameOver && cloned.drawnCardId && !visibleCardIds.has(cloned.drawnCardId)) {
+      cloned.drawnCardId = null;
+    }
+
+    if (!isGameOver && cloned.lastEvent && Array.isArray(cloned.lastEvent.drawnIds)) {
+      if (!vid || String(cloned.lastEvent.actorId) !== vid) {
+        cloned.lastEvent.drawnIds = [];
+      }
+    }
+
+    const maskedMap = {};
+    const srcMap = state.allCardsMap || {};
+    visibleCardIds.forEach(cid => {
+      if (srcMap[cid]) maskedMap[cid] = srcMap[cid];
+    });
+    cloned.allCardsMap = maskedMap;
+
+    return cloned;
+  }
+
+  function _broadcastMaskedState(targetPeerId) {
+    if (!_isHost || _isDevMode || typeof P2P === 'undefined' || typeof P2P.send !== 'function') return;
+    if (targetPeerId) {
+      P2P.send({ type: 'colorone_sync', state: _maskStateForPeer(_state, targetPeerId) }, targetPeerId);
+      return;
+    }
+    const peerIds = typeof P2P.getAuthorizedPeers === 'function'
+      ? P2P.getAuthorizedPeers()
+      : _state.players.filter(p => !p.isHost && !p.isBot && p.id).map(p => p.id);
+    peerIds.forEach(peerId => {
+      if (!peerId) return;
+      P2P.send({ type: 'colorone_sync', state: _maskStateForPeer(_state, peerId) }, peerId);
+    });
   }
 
   function _scheduleSfxTimeout(fn, delayMs) {
@@ -2041,12 +2097,10 @@ const ColorOneGame = (() => {
 
   function sendSnapshotTo(targetPeerId) {
     if (!_isHost) return;
-    if (typeof P2P !== 'undefined' && typeof P2P.send === 'function') {
-      if (_state.phase !== 'gameover' && _turnDeadlineMs > 0) {
-        _state.turnRemainingSec = Math.max(1, Math.ceil((_turnDeadlineMs - Date.now()) / 1000));
-      }
-      P2P.send({ type: 'colorone_sync', state: _state }, targetPeerId);
+    if (_state.phase !== 'gameover' && _turnDeadlineMs > 0) {
+      _state.turnRemainingSec = Math.max(1, Math.ceil((_turnDeadlineMs - Date.now()) / 1000));
     }
+    _broadcastMaskedState(targetPeerId);
   }
 
   function removePlayer(playerId) {

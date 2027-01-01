@@ -4,6 +4,9 @@
  */
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js';
 import {
+  getAuth, signInAnonymously, onAuthStateChanged
+} from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js';
+import {
   getDatabase, ref, set, get, remove, update, push,
   onValue, off, serverTimestamp, onDisconnect as dbOnDisconnect
 } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js';
@@ -19,30 +22,79 @@ const firebaseConfig = {
   databaseURL: "https://acadeio-default-rtdb.firebaseio.com"
 };
 
-let _app, _db;
+let _app, _db, _auth;
+let _authUid = null;
+let _authReadyPromise = null;
 let _myRoomCode = null;
 let _myRoomRef  = null;
 let _roomHeartbeatInterval = null;
 let _lobbyListenerRef = null;
 
+function _ensureAnonAuth() {
+  if (_authUid) return Promise.resolve(_authUid);
+  if (!_auth) return Promise.resolve(null);
+  if (_authReadyPromise) return _authReadyPromise;
+
+  _authReadyPromise = new Promise((resolve) => {
+    let settled = false;
+    const finish = (uid) => {
+      if (settled) return;
+      settled = true;
+      _authUid = uid || null;
+      resolve(_authUid);
+    };
+    const timeout = setTimeout(() => finish(_auth.currentUser ? _auth.currentUser.uid : null), 4000);
+    const unsub = onAuthStateChanged(_auth, (user) => {
+      if (user && user.uid) {
+        clearTimeout(timeout);
+        unsub();
+        finish(user.uid);
+      } else {
+        signInAnonymously(_auth)
+          .then((cred) => {
+            clearTimeout(timeout);
+            unsub();
+            finish(cred && cred.user ? cred.user.uid : null);
+          })
+          .catch((err) => {
+            clearTimeout(timeout);
+            unsub();
+            console.warn('[Firebase] 익명 로그인 실패 (콘솔에서 Anonymous 인증 활성화 필요):', err && err.code || err);
+            finish(null);
+          });
+      }
+    });
+  });
+
+  return _authReadyPromise;
+}
+
 try {
-  _app = initializeApp(firebaseConfig);
-  _db  = getDatabase(_app);
-  console.log('[Firebase] 초기화 완료');
+  _app  = initializeApp(firebaseConfig);
+  _auth = getAuth(_app);
+  _db   = getDatabase(_app);
+  _ensureAnonAuth();
+  console.log('[Firebase] 초기화 완료 (익명 인증 연동)');
 } catch (e) {
   console.error('[Firebase] 초기화 실패:', e);
 }
 
 const FirebaseLobby = {
+  getAuthUid() {
+    return _authUid || (_auth && _auth.currentUser ? _auth.currentUser.uid : null);
+  },
+
   /**
    * 방 생성 — Firebase /rooms/{code} 에 방 정보 등록 + onDisconnect 자동 삭제 훅
    */
   async registerRoom(roomCode, hostName, peerId, maxPlayers, hostAvatarIcon, hostAvatarColor, isPrivate, hasPassword, hostNameColor, hostLevel, hostProfileCard, game) {
     if (!_db) return;
+    const hostUid = await _ensureAnonAuth();
     _myRoomCode = roomCode;
     _myRoomRef  = ref(_db, `rooms/${roomCode}`);
 
     const roomData = {
+      hostUid:         hostUid || null,
       hostPeerId:      peerId,
       hostName:        hostName,
       hostNameColor:   hostNameColor || null,
@@ -160,14 +212,14 @@ const FirebaseLobby = {
    */
   async claimRoomHost(roomCode, newHostData) {
     if (!_db || !roomCode) return;
+    const hostUid = await _ensureAnonAuth();
     _myRoomCode = roomCode;
     _myRoomRef = ref(_db, `rooms/${roomCode}`);
 
     try {
       const roomSnap = await get(_myRoomRef);
-      if (!roomSnap.exists()) return;
-
-      const updatePayload = {
+      const basePayload = {
+        hostUid:         hostUid || null,
         hostName:        newHostData.name || '방장',
         hostPeerId:      newHostData.peerId || null,
         hostNameColor:   newHostData.nameColor || null,
@@ -178,7 +230,20 @@ const FirebaseLobby = {
         lastSeen:        Date.now()
       };
 
-      await update(_myRoomRef, updatePayload);
+      if (roomSnap.exists()) {
+        await update(_myRoomRef, basePayload);
+      } else {
+        await set(_myRoomRef, {
+          ...basePayload,
+          game:        newHostData.game || 'gomoku',
+          playerCount: typeof newHostData.playerCount === 'number' ? newHostData.playerCount : 1,
+          maxPlayers:  typeof newHostData.maxPlayers === 'number' ? newHostData.maxPlayers : 5,
+          isPrivate:   !!newHostData.isPrivate,
+          hasPassword: !!newHostData.hasPassword,
+          status:      'waiting',
+          createdAt:   Date.now()
+        });
+      }
 
       // 새 방장의 onDisconnect 삭제 훅 등록
       try {
@@ -314,6 +379,7 @@ const FirebaseLobby = {
    */
   async registerOnlineUser(userPayload) {
     if (!_db) return;
+    const ownerUid = await _ensureAnonAuth();
     let sessionKey = null;
     try {
       sessionKey = sessionStorage.getItem('gachi_presence_key');
@@ -321,7 +387,8 @@ const FirebaseLobby = {
         sessionKey = 'usr_' + Math.random().toString(36).substring(2, 10);
         sessionStorage.setItem('gachi_presence_key', sessionKey);
       }
-    } catch (_) {
+    } catch (err) {
+      console.warn('[Firebase] sessionStorage presenceKey warn:', err);
       sessionKey = 'usr_' + Math.random().toString(36).substring(2, 10);
     }
 
@@ -330,6 +397,7 @@ const FirebaseLobby = {
 
     const payload = {
       ...userPayload,
+      ownerUid: ownerUid || null,
       presenceKey: sessionKey,
       lastSeen: Date.now()
     };
@@ -358,8 +426,10 @@ const FirebaseLobby = {
   async updateOnlineUser(newPayload) {
     if (!_db || !_myUserPresenceRef) return;
     try {
+      const ownerUid = await _ensureAnonAuth();
       const payload = {
         ...newPayload,
+        ownerUid: ownerUid || null,
         presenceKey: _myUserPresenceKey,
         lastSeen: Date.now()
       };

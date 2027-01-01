@@ -2870,9 +2870,82 @@ const TileRummyGame = (() => {
       _playedEventSeq = _state.eventSeq;
     }
 
-    if (_isHost && !_isDevMode && typeof P2P !== 'undefined' && typeof P2P.send === 'function') {
-      P2P.send({ type: 'tilerummy_sync', state: _state });
+    _broadcastMaskedState();
+  }
+
+  function _ensureTileMeta(tileId) {
+    if (!tileId || typeof tileId !== 'string') return;
+    if (!_state.allTilesMap) _state.allTilesMap = {};
+    if (_state.allTilesMap[tileId]) return;
+    if (tileId === 'joker_0') {
+      _state.allTilesMap[tileId] = { id: 'joker_0', color: 'joker', num: 0, isJoker: true, copy: 0, variant: 'dark' };
+      return;
     }
+    if (tileId === 'joker_1') {
+      _state.allTilesMap[tileId] = { id: 'joker_1', color: 'joker', num: 0, isJoker: true, copy: 1, variant: 'red' };
+      return;
+    }
+    const parts = tileId.split('_');
+    if (parts.length === 3) {
+      const num = parseInt(parts[1], 10);
+      const copy = parseInt(parts[2], 10);
+      if (Number.isFinite(num) && Number.isFinite(copy)) {
+        _state.allTilesMap[tileId] = { id: tileId, color: parts[0], num, isJoker: false, copy };
+      }
+    }
+  }
+
+  function _maskStateForPeer(state, viewerPeerId) {
+    const cloned = JSON.parse(JSON.stringify(state));
+    const isGameOver = cloned.phase === 'gameover';
+    const vid = String(viewerPeerId || '');
+
+    // 덱 타일 ID 노출 차단 (남은 장수 length만 유지)
+    cloned.deck = new Array(Array.isArray(state.deck) ? state.deck.length : 0).fill('hidden');
+
+    const visibleTileIds = new Set();
+    _getGridTileIds(cloned.tableGrid).forEach(tid => visibleTileIds.add(tid));
+    _getGridTileIds(cloned.turnStartGrid).forEach(tid => visibleTileIds.add(tid));
+    if (Array.isArray(cloned.lastPlayedTileIds)) {
+      cloned.lastPlayedTileIds.forEach(tid => visibleTileIds.add(tid));
+    }
+
+    if (Array.isArray(cloned.players)) {
+      cloned.players = cloned.players.map(p => {
+        if (!p || !Array.isArray(p.tiles)) return p;
+        const isRecipient = vid && String(p.id) === vid;
+        if (isGameOver || isRecipient) {
+          p.tiles.forEach(tid => visibleTileIds.add(tid));
+        } else {
+          p.tiles = p.tiles.map((_, idx) => `hidden_${p.id}_${idx}`);
+        }
+        return p;
+      });
+    }
+
+    const maskedMap = {};
+    const srcMap = state.allTilesMap || {};
+    visibleTileIds.forEach(tid => {
+      if (srcMap[tid]) maskedMap[tid] = srcMap[tid];
+    });
+    cloned.allTilesMap = maskedMap;
+
+    return cloned;
+  }
+
+  function _broadcastMaskedState(targetPeerId) {
+    if (!_isHost || _isDevMode || typeof P2P === 'undefined' || typeof P2P.send !== 'function') return;
+    if (targetPeerId) {
+      P2P.send({ type: 'tilerummy_sync', state: _maskStateForPeer(_state, targetPeerId) }, targetPeerId);
+      return;
+    }
+    const peerIds = typeof P2P.getAuthorizedPeers === 'function'
+      ? P2P.getAuthorizedPeers()
+      : _state.players.filter(p => !p.isHost && !p.isBot && p.id).map(p => p.id);
+    peerIds.forEach(peerId => {
+      if (!peerId) return;
+      P2P.send({ type: 'tilerummy_sync', state: _maskStateForPeer(_state, peerId) }, peerId);
+    });
   }
 
   function _playSyncedEventSfx(ev) {
@@ -3402,7 +3475,9 @@ const TileRummyGame = (() => {
 
       if (actor !== _myId && data.tableGrid) {
         _state.tableGrid = _cloneGrid(data.tableGrid);
+        _getGridTileIds(_state.tableGrid).forEach(tid => _ensureTileMeta(tid));
         if (data.movedTileIds && data.movedTileIds.length > 0) {
+          data.movedTileIds.forEach(tid => _ensureTileMeta(tid));
           _markRecentMoved(data.movedTileIds);
         }
         if (window.Sound) {
@@ -3438,6 +3513,7 @@ const TileRummyGame = (() => {
         const nextHover = (data.tiles && data.tiles.length > 0)
           ? { actorId: actor, tiles: [...data.tiles], r: data.r, c: data.c }
           : null;
+        if (nextHover) nextHover.tiles.forEach(tid => _ensureTileMeta(tid));
         if (nextHover && hadHover && (_remoteHover.r !== nextHover.r || _remoteHover.c !== nextHover.c)) {
           const now = Date.now();
           if (now - _lastHoverSoundTs >= 75 && window.Sound && typeof Sound.playTileSlide === 'function') {
@@ -3484,12 +3560,10 @@ const TileRummyGame = (() => {
 
   function sendSnapshotTo(targetPeerId) {
     if (!_isHost) return;
-    if (typeof P2P !== 'undefined' && typeof P2P.send === 'function') {
-      if (_state.phase !== 'gameover' && _turnDeadlineMs > 0) {
-        _state.turnRemainingSec = Math.max(1, Math.ceil((_turnDeadlineMs - Date.now()) / 1000));
-      }
-      P2P.send({ type: 'tilerummy_sync', state: _state }, targetPeerId);
+    if (_state.phase !== 'gameover' && _turnDeadlineMs > 0) {
+      _state.turnRemainingSec = Math.max(1, Math.ceil((_turnDeadlineMs - Date.now()) / 1000));
     }
+    _broadcastMaskedState(targetPeerId);
   }
 
   function removePlayer(playerId) {
