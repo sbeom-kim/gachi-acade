@@ -7,7 +7,7 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="referrer" content="no-referrer" />
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval' https://unpkg.com https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://www.gstatic.com https://*.firebaseio.com https://*.firebasedatabase.app; style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://cdnjs.cloudflare.com; font-src 'self' https://cdn.jsdelivr.net https://cdnjs.cloudflare.com data:; img-src 'self' data: blob: https://gachiarcade.kro.kr; connect-src 'self' data: blob: https://rhsvvbjbpoyvmyvkfngu.supabase.co wss://rhsvvbjbpoyvmyvkfngu.supabase.co https://*.firebaseio.com wss://*.firebaseio.com https://*.firebasedatabase.app wss://*.firebasedatabase.app https://0.peerjs.com wss://0.peerjs.com https://*.peerjs.com wss://*.peerjs.com https://cdn.jsdelivr.net; frame-src 'self' https://*.firebaseio.com https://*.firebasedatabase.app; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self';" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval' https://unpkg.com https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://www.gstatic.com https://*.firebaseio.com https://*.firebasedatabase.app; style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://cdnjs.cloudflare.com https://fonts.googleapis.com; font-src 'self' https://cdn.jsdelivr.net https://cdnjs.cloudflare.com https://fonts.gstatic.com data:; img-src 'self' data: blob: https://gachiarcade.kro.kr; connect-src 'self' data: blob: https://rhsvvbjbpoyvmyvkfngu.supabase.co wss://rhsvvbjbpoyvmyvkfngu.supabase.co https://*.firebaseio.com wss://*.firebaseio.com https://*.firebasedatabase.app wss://*.firebasedatabase.app https://0.peerjs.com wss://0.peerjs.com https://*.peerjs.com wss://*.peerjs.com https://cdn.jsdelivr.net; frame-src 'self' https://*.firebaseio.com https://*.firebasedatabase.app; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self';" />
   <title>가치아케이드</title>
 
   <meta name="description" content="가치아케이드(GachiArcade)는 설치 없이 브라우저에서 친구와 함께 즐기는 실시간 멀티플레이 웹 아케이드 플랫폼입니다. 스무고개, 원 체스, 컬러원, 타일 러미, 코드 브레이커, 윷놀이, 캐치마인드, 섯다, 블랙잭, 오목 등 20종의 다양한 대전 게임을 무료로 플레이해보세요!" />
@@ -80,6 +80,7 @@
   <link rel="preconnect" href="https://unpkg.com" crossorigin />
   <link rel="preconnect" href="https://rhsvvbjbpoyvmyvkfngu.supabase.co" crossorigin />
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css" integrity="sha384-ei/b2Mz3F5J8nqTvpKS89CkzDCuD7Cc+/F+OsaPUKItzHgLNKnGq3rjtYq/B7RnO" crossorigin="anonymous" />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Serif+KR:wght@900&display=swap" />
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" integrity="sha384-t1nt8BQoYMLFN5p42tRAtuAAFQaCQODekUVeKKZrEnEyp4H2R0RHFz0KWpmj7i8g" crossorigin="anonymous" />
 
   <link rel="stylesheet" href="css/tokens.css?v=5.3.0" />
@@ -92,8 +93,8 @@
   <link rel="stylesheet" href="css/game-boards.css?v=5.0.0" />
   <link rel="stylesheet" href="css/cosmetics.css?v=5.4.0" />
   <link rel="stylesheet" href="css/avatars.css?v=5.0.0" />
-  <link rel="stylesheet" href="css/gachi.css?v=6.1.0" />
-  <link rel="stylesheet" href="css/gachi-games.css?v=6.1.0" />
+  <link rel="stylesheet" href="css/gachi.css?v=6.2.0" />
+  <link rel="stylesheet" href="css/gachi-games.css?v=6.2.0" />
   <link rel="stylesheet" href="css/gachi-lobby.css?v=6.1.0" />
 </head>
 <body>
@@ -924,7 +925,7 @@
                 <path class="ga-wordmark-stroke-shape" d="M 205 9.2 H 189.5 A 2.2 2.2 0 0 0 187.3 11.4 V 18.6 A 2.2 2.2 0 0 0 189.5 20.8 H 205"/>
                 <path d="M 185.5 28 H 208"/>
               </svg>
-              <span class="version-pill">v6.1.0</span>
+              <span class="version-pill">v6.2.0</span>
             </div>
             <span class="about-copy">© 2026 GachiArcade</span>
           </div>
@@ -932,6 +933,9 @@
         <div class="changelog-heading" data-i18n="settings.about.title">업데이트 내역</div>
         <div class="settings-changelog-box custom-scroll" id="settings-changelog-box" style="height: 210px; overflow-y: auto;">
           <div class="changelog-entry current">
+            <span class="changelog-ver">[v6.2.0]</span> 7단계 1차(체스·원 체스·장기) 새 인게임 디자인(배치 B) 전환: PC 좌측 참가자·정중앙 판(50%)·우측 무경계 채팅 통일, 체스 이름 옆 큰 시계·실시간 기보·판 내 이동/포획/승급 표시, 원 체스 판 밀림 없는 카드 레일·남은 횟수 강조·도형 카드, 장기 Noto Serif KR 900 한자·밝은 한/어두운 초 옥타곤 말·이동점/포획 점선 적용
+          </div>
+          <div class="changelog-entry">
             <span class="changelog-ver">[v6.1.0]</span> 로비·대기실·초대·결과 전면 개편 및 인게임 보정: 로비 "몇 명이서 해요?"(2~8명 필터)·상단 메뉴·우측 접속자/열린 방(0개 시 필터 숨김)·기본 닫힘 채팅+숫자 배지·간소화된 방 만들기 창, 대기실 참가자 최상단·단일 게임 선택("다른 게임")·"빈자리" 링크/친구 초대·초대 링크 첫 방문 닉네임 입력·초대 페이지 방 정보 표시, 프로필 카드·테두리 12곳 및 로비 말풍선 전량 적용, 오목 판 라운딩·섯다 상단 테이블 배치·우측 채팅 경계선 제거
           </div>
           <div class="changelog-entry">
@@ -1046,7 +1050,7 @@
     </div>
 
     <div class="settings-footer">
-      <span class="version-pill">v6.1.0</span>
+      <span class="version-pill">v6.2.0</span>
       <div class="settings-footer-actions">
         <button type="button" class="btn btn-secondary btn-sm" id="btn-reset-settings">설정 초기화</button>
         <button type="button" class="btn btn-primary btn-sm" id="btn-confirm-settings">닫기</button>
@@ -1220,7 +1224,7 @@
 <script defer src="js/core/ui-bridge.js?v=5.0.0"></script>
 <script defer src="js/ui/game-catalog.js?v=5.4.0"></script>
 <script defer src="js/ui/gachi-stage.js?v=6.1.0"></script>
-<script defer src="js/app.js?v=6.1.0"></script>
+<script defer src="js/app.js?v=6.2.0"></script>
 <script defer src="js/ui/hub-controller.js?v=6.1.0"></script>
 <script defer src="js/ui/shell-desktop.js?v=6.1.0"></script>
 <script defer src="js/ui/shell-mobile.js?v=6.1.0"></script>

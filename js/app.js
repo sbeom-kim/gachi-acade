@@ -131,8 +131,8 @@
   /* ── 게임 목록 정의 ── */
   const GAMES = {
     gomoku:      { getModule: () => (typeof GomokuGame !== 'undefined' ? GomokuGame : window.GomokuGame),           scripts: ['js/games/gomoku.js?v=6.1.0'],                                         title: '오목',          maxPlayers: 2, isTurnBased: true },
-    chess:       { getModule: () => (typeof ChessGame !== 'undefined' ? ChessGame : window.ChessGame),              deps: [CHESS_JS_DEP], scripts: ['js/games/chess.js?v=5.8.0'],                   title: '체스',          maxPlayers: 2, isTurnBased: true },
-    janggi:      { getModule: () => (typeof JanggiGame !== 'undefined' ? JanggiGame : window.JanggiGame),           scripts: ['js/games/janggi.js?v=5.8.0'],                                         title: '장기',          maxPlayers: 2, isTurnBased: true },
+    chess:       { getModule: () => (typeof ChessGame !== 'undefined' ? ChessGame : window.ChessGame),              deps: [CHESS_JS_DEP], scripts: ['js/games/chess.js?v=6.2.0'],                   title: '체스',          maxPlayers: 2, isTurnBased: true },
+    janggi:      { getModule: () => (typeof JanggiGame !== 'undefined' ? JanggiGame : window.JanggiGame),           scripts: ['js/games/janggi.js?v=6.2.0'],                                         title: '장기',          maxPlayers: 2, isTurnBased: true },
     alkkagi:     { getModule: () => (typeof AlkkagiGame !== 'undefined' ? AlkkagiGame : window.AlkkagiGame),        scripts: ['js/games/alkkagi.js?v=5.8.0'],                                        title: '알까기',        maxPlayers: 2, isTurnBased: true },
     quoridor:    { getModule: () => (typeof QuoridorGame !== 'undefined' ? QuoridorGame : window.QuoridorGame),     scripts: ['js/games/quoridor.js?v=5.8.0'],                                       title: '쿼리도',        maxPlayers: 2, isTurnBased: true },
     baskin31:    { getModule: () => (typeof Baskin31Game !== 'undefined' ? Baskin31Game : window.Baskin31Game),     scripts: ['js/games/baskin31.js?v=3.12.0'],                                       title: '베스킨라빈스 31', maxPlayers: 8, isTurnBased: true },
@@ -149,7 +149,7 @@
     codebreaker: { getModule: () => (typeof CodeBreakerGame !== 'undefined' ? CodeBreakerGame : window.CodeBreakerGame), scripts: ['js/games/codebreaker.js?v=6.1.0'],                               title: '코드 브레이커', maxPlayers: 4, isTurnBased: true },
     tilerummy:   { getModule: () => (typeof TileRummyGame !== 'undefined' ? TileRummyGame : window.TileRummyGame),  scripts: ['js/games/tilerummy.js?v=6.1.0'],                                      title: '타일 러미',     maxPlayers: 4, isTurnBased: true },
     colorone:    { getModule: () => (typeof ColorOneGame !== 'undefined' ? ColorOneGame : window.ColorOneGame),     scripts: ['js/games/colorone.js?v=6.1.0'],                                       title: '컬러원',        maxPlayers: 6, isTurnBased: true },
-    onechess:    { getModule: () => (typeof OneChessGame !== 'undefined' ? OneChessGame : window.OneChessGame),     scripts: ['js/games/onechess.js?v=3.12.0'],                                       title: '원 체스',       maxPlayers: 2, isTurnBased: true },
+    onechess:    { getModule: () => (typeof OneChessGame !== 'undefined' ? OneChessGame : window.OneChessGame),     scripts: ['js/games/onechess.js?v=6.2.0'],                                       title: '원 체스',       maxPlayers: 2, isTurnBased: true },
   };
 
   // 끝말잇기 첫 단어 랜덤 풀
@@ -9908,7 +9908,7 @@
     }, 900);
   }
 
-  const GACHI_V6_GAMES = new Set(['gomoku', 'seotda', 'wordchain']);
+  const GACHI_V6_GAMES = new Set(['gomoku', 'seotda', 'wordchain', 'chess', 'onechess', 'janggi']);
   let _lastGameChatEntry = null;
 
   function _launchGame(gameKey, playersList, startWord, targetRounds, sideMode, isSpectator = false, remoteLaunchSeq = 0) {

@@ -35,6 +35,15 @@
   overflow: hidden;
   background: transparent;
 }
+#screen-game.is-gachi-stage[data-gachi-game="chess"] {
+  --g-bg: #d5d9dc;
+}
+#screen-game.is-gachi-stage[data-gachi-game="onechess"] {
+  --g-bg: #d9d5de;
+}
+#screen-game.is-gachi-stage[data-gachi-game="janggi"] {
+  --g-bg: #ece7db;
+}
 #screen-game.is-gachi-stage[data-gachi-game="seotda"] {
   --g-bg: #d9c9a3;
   --g-mute: #5a4c2c;
@@ -621,17 +630,27 @@
   position: relative;
 }
 
-/* ── 배치 B: 판 게임 (PC 통일 3열: 좌 참가자 · 중앙 정중앙 판+행동 · 우 채팅 대칭) ── */
+/* ── 배치 B: 판 게임 (PC 통일 3열: 좌 참가자·기보/카드 · 중앙 정중앙 판+행동 · 우 채팅 대칭) ── */
 .g.B .in {
   grid-template:
     "hd hd hd" var(--g-hd-h, 44px)
     "me md rt" auto
     "op md rt" auto
-    ".  md rt" minmax(0, 1fr)
-    ".  ac rt" auto / var(--g-rail, 256px) minmax(0, 1fr) var(--g-rail, 256px);
+    "lg md rt" minmax(0, 1fr)
+    "lg ac rt" auto / var(--g-rail, 256px) minmax(0, 1fr) var(--g-rail, 256px);
   padding: var(--g-pad-top, 12px) var(--g-pad-x, 24px) var(--g-pad-bot, 24px);
   column-gap: var(--g-gap, 24px);
   row-gap: 0;
+}
+.g.B .lg {
+  margin-top: 16px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+  justify-content: flex-start;
+  overflow-y: auto;
+}
+.g.B .lg:empty {
+  display: none;
 }
 .g.B .md {
   container-type: size;
@@ -1204,4 +1223,60 @@
   font-size: 14px;
   line-height: 1.5;
   color: #46494d;
+}
+
+/* ── 승급 선택 시트 (체스 · 원 체스 공용, 먹색·종이 무채색) ── */
+.g-promo-backdrop {
+  position: absolute;
+  inset: 0;
+  z-index: 65;
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  background: rgba(22, 24, 27, 0.56);
+}
+.g-promo-backdrop.hidden {
+  display: none;
+}
+.g-promo-card {
+  width: min(360px, 100%);
+  background: #fbfaf6;
+  color: #16181b;
+  border-radius: 6px;
+  border: 1px solid rgba(22, 24, 27, 0.16);
+  padding: 18px;
+  display: grid;
+  gap: 14px;
+}
+.g-promo-card h3 {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 700;
+  color: #16181b;
+}
+.g-promo-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+.g .g-promo-btn {
+  min-height: 76px;
+  padding: 8px 4px;
+  border-radius: 4px;
+  background: rgba(22, 24, 27, 0.08);
+  color: #16181b;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  font-size: 13px;
+  font-weight: 600;
+}
+.g .g-promo-btn:hover {
+  background: rgba(22, 24, 27, 0.16);
+}
+.g .g-promo-btn svg {
+  width: 40px;
+  height: 40px;
 }

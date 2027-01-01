@@ -61,12 +61,160 @@
   color: var(--mute);
 }
 
-/* ── 오목 판 ── */
-.g.gomoku .ob svg {
+/* ── 오목 · 체스 · 원 체스 · 장기 판 공통 ── */
+.g.gomoku .ob svg,
+.g.chess .ob svg,
+.g.onechess .ob svg,
+.g.janggi .ob svg {
   cursor: pointer;
   touch-action: manipulation;
   user-select: none;
   border-radius: 12px;
+}
+
+/* ── 체스 기보 ── */
+.g.chess .lg > ol {
+  row-gap: 4px;
+  font-size: 14px;
+}
+.g.chess .lg .ch-lg-empty {
+  color: var(--mute);
+  font-size: 13px;
+}
+
+/* ── 컬러원 / 원 체스 도형 카드 물건 ── */
+.g .co {
+  color: #ffffff;
+  display: grid;
+  place-items: center;
+  border: 6px solid #ffffff;
+}
+.g .co .n {
+  font-size: 64px;
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: -0.05em;
+}
+.g .co i {
+  position: absolute;
+  left: 7px;
+  top: 7px;
+  width: 16px;
+  height: 16px;
+  display: block;
+}
+.g .co i svg {
+  width: 100%;
+  height: 100%;
+}
+.g .co-r {
+  background: #d1372c;
+}
+.g .co-b {
+  background: #1c62b0;
+}
+.g .co-y {
+  background: #edb41c;
+  color: #16181b;
+}
+.g .co-g {
+  background: #1f7f4d;
+}
+.g .co-w {
+  background: #16181b;
+  color: #ffffff;
+}
+.g .co-w .co-w-quad {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  width: 56%;
+  aspect-ratio: 1;
+  border-radius: 2px;
+  overflow: hidden;
+}
+.g .co-w .co-w-quad.has-txt {
+  width: 34%;
+  position: absolute;
+  right: 7px;
+  bottom: 7px;
+}
+
+/* ── 원 체스 카드 레일 (.lg > .dec) ── */
+.g.onechess .lg {
+  gap: 12px;
+}
+.g.onechess .dec {
+  display: flex;
+  gap: 14px;
+  align-items: center;
+  color: var(--fg);
+}
+.g.onechess .dec .cd {
+  width: 82px;
+}
+.g.onechess .dec .co {
+  border-width: 4px;
+}
+.g.onechess .dec .co .n {
+  font-size: 42px;
+}
+.g.onechess .dec .co i {
+  width: 13px;
+  height: 13px;
+  left: 5px;
+  top: 5px;
+}
+.g.onechess .dec .oc-draw-card {
+  width: 82px;
+  aspect-ratio: 5 / 7;
+  border-radius: 7px;
+  background: #565a61;
+  box-shadow:
+    inset 0 0 0 4px #565a61,
+    inset 0 0 0 5px #b9bcc1,
+    0 2px 5px rgba(0, 0, 0, 0.22);
+  color: #ffffff;
+  font-size: 14px;
+  font-weight: 700;
+  display: grid;
+  place-items: center;
+  flex: none;
+  padding: 4px;
+  text-align: center;
+  line-height: 1.2;
+}
+.g.onechess .dec .oc-draw-card:disabled {
+  opacity: 0.7;
+  cursor: default;
+}
+.g.onechess .dec-copy {
+  min-width: 0;
+  flex: 1;
+}
+.g.onechess .dec strong {
+  display: block;
+  font-size: 26px;
+  font-weight: 800;
+  line-height: 1.1;
+  letter-spacing: -0.04em;
+  color: var(--fg);
+}
+.g.onechess .dec-copy span {
+  display: block;
+  margin-top: 4px;
+  font-size: 13px;
+  line-height: 1.35;
+  color: var(--mute);
+}
+.g.onechess .oc-cap-summary {
+  font-size: 13px;
+  color: var(--mute);
+  padding-top: 8px;
+  border-top: 1px solid var(--line);
+}
+.g.onechess .oc-cap-summary strong {
+  color: var(--fg);
+  font-weight: 700;
 }
 
 /* ── 섯다 담요 & 화투패 ── */
@@ -273,6 +421,63 @@
   .g.wordchain .ch p i {
     margin: 0 5px;
   }
+  .g.onechess .in {
+    grid-template:
+      "hd" 48px
+      "op" auto
+      "md" minmax(0, 1fr)
+      "lg" auto
+      "me" auto
+      "ac" auto / minmax(0, 1fr);
+  }
+  .g.onechess .ob {
+    width: min(100cqw, 100cqh);
+    height: min(100cqw, 100cqh);
+  }
+  .g.onechess .lg {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    margin-top: 0;
+    padding: 6px 16px;
+    border-top: 0;
+    overflow: visible;
+    gap: 10px;
+  }
+  .g.onechess .dec {
+    gap: 10px;
+  }
+  .g.onechess .dec .cd,
+  .g.onechess .dec .oc-draw-card {
+    width: 44px;
+    border-radius: 5px;
+  }
+  .g.onechess .dec .oc-draw-card {
+    font-size: 12px;
+  }
+  .g.onechess .dec .co {
+    border-width: 3px;
+  }
+  .g.onechess .dec .co .n {
+    font-size: 24px;
+  }
+  .g.onechess .dec .co i {
+    width: 8px;
+    height: 8px;
+    left: 3px;
+    top: 3px;
+  }
+  .g.onechess .dec strong {
+    font-size: 18px;
+  }
+  .g.onechess .dec-copy span {
+    margin-top: 1px;
+    font-size: 12px;
+  }
+  .g.onechess .oc-cap-summary {
+    display: none;
+  }
 }
 
 /* ── 소형 모바일 세로 압축 (360×640 등) ── */
@@ -320,6 +525,30 @@
   .g.seotda .bt .go {
     padding: 0 10px;
     font-size: 15px;
+  }
+  .g.B.onechess .pl {
+    padding: 5px 12px;
+  }
+  .g.B.onechess .ac {
+    padding: 8px 14px 0;
+  }
+  .g.B.onechess .bt {
+    margin-top: 8px;
+  }
+  .g.B.onechess .lg {
+    padding: 4px 14px;
+  }
+  .g.B.onechess .dec .cd,
+  .g.B.onechess .dec .oc-draw-card {
+    width: 44px;
+    min-width: 44px;
+    min-height: 44px;
+  }
+  .g.B.onechess .dec .co .n {
+    font-size: 20px;
+  }
+  .g.B.onechess .dec strong {
+    font-size: 16px;
   }
 }
 
