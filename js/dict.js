@@ -120,8 +120,12 @@ const KkutuDict = (() => {
         _saveToIDB(text);
       } catch (err) {
         console.error('[KkutuDict] 단어 사전 파일 로드 실패:', err);
+        _loadPromise = null;
       }
 
+      if (!_isLoaded) {
+        _loadPromise = null;
+      }
       return _wordSet;
     })();
 

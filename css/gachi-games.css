@@ -1,0 +1,368 @@
+/* =====================================================================
+   가치아케이드 게임별 물건 & 바탕색 (디자인시안/games.css 기준)
+   ===================================================================== */
+
+/* 공통 카드·숫자 물건 */
+.g .cd {
+  width: 128px;
+  aspect-ratio: 5 / 7;
+  border-radius: 7px;
+  background: #fff;
+  color: #16181b;
+  position: relative;
+  flex: none;
+  display: block;
+  box-shadow: 0 2px 5px rgba(0, 0, 0, 0.22);
+}
+.g .cd.s {
+  width: 54px;
+  border-radius: 4px;
+}
+.g .cd.l {
+  width: 172px;
+  border-radius: 9px;
+}
+.g .bk {
+  background: #8f2d27;
+  box-shadow:
+    inset 0 0 0 5px #8f2d27,
+    inset 0 0 0 6px #d9a49f,
+    0 2px 5px rgba(0, 0, 0, 0.22);
+}
+.g .bk.s {
+  box-shadow:
+    inset 0 0 0 3px #8f2d27,
+    inset 0 0 0 4px #d9a49f,
+    0 1px 3px rgba(0, 0, 0, 0.2);
+}
+.g .hand {
+  display: flex;
+  gap: 10px;
+  align-items: flex-end;
+}
+.g .sl {
+  width: 172px;
+  aspect-ratio: 0.611;
+  border: 1.5px dashed color-mix(in srgb, var(--fg) 50%, transparent);
+  border-radius: 6px;
+  display: grid;
+  place-items: center;
+  color: var(--mute);
+  font-size: 15px;
+}
+.g .num {
+  font-weight: 700;
+  line-height: 0.9;
+  letter-spacing: -0.05em;
+}
+.g .num small {
+  font-weight: 500;
+  letter-spacing: 0;
+  color: var(--mute);
+}
+
+/* ── 오목 판 ── */
+.g.gomoku .ob svg {
+  cursor: pointer;
+  touch-action: manipulation;
+  user-select: none;
+}
+
+/* ── 섯다 담요 & 화투패 ── */
+.g.seotda .rug {
+  position: absolute;
+  inset: 18px 0 -1px;
+  background:
+    repeating-linear-gradient(0deg, rgba(0, 0, 0, 0.05) 0 1px, transparent 1px 3px),
+    linear-gradient(
+      90deg,
+      transparent 26px,
+      #4a4832 26px 38px,
+      transparent 38px calc(100% - 38px),
+      #4a4832 calc(100% - 38px) calc(100% - 26px),
+      transparent calc(100% - 26px)
+    ),
+    #6a674a;
+  border-radius: 2px;
+}
+.g.seotda .md {
+  color: #fff;
+  --fg: #fff;
+  --mute: #f0edda;
+  display: flex;
+  gap: 56px;
+  justify-content: center;
+  align-items: center;
+}
+.g.seotda .md > * {
+  position: relative;
+}
+.g.seotda .md > .rug {
+  position: absolute;
+}
+.g.seotda .md p {
+  color: var(--mute);
+  font-size: 15px;
+}
+.g.seotda .hw {
+  width: 172px;
+  aspect-ratio: 0.611;
+  object-fit: cover;
+  display: block;
+  border-radius: 5px;
+  box-shadow: 0 3px 8px rgba(0, 0, 0, 0.3);
+}
+.g.seotda .hw-mini {
+  width: 54px;
+  aspect-ratio: 0.611;
+  object-fit: cover;
+  border-radius: 4px;
+  display: block;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.24);
+}
+.g.seotda .hw-peek-btn {
+  padding: 0;
+  border-radius: 5px;
+  display: block;
+  min-width: 44px;
+  min-height: 44px;
+}
+.g.seotda .hw-peek-card {
+  width: 172px;
+  aspect-ratio: 0.611;
+  border-radius: 5px;
+  display: grid;
+  place-items: center;
+  color: #ffffff;
+  font-size: 15px;
+  font-weight: 600;
+}
+.g.seotda .num {
+  font-size: 96px;
+}
+
+/* ── 끝말잇기 큰 글자와 단어 줄 ── */
+.g.wordchain .ch {
+  display: grid;
+  justify-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 0 12px;
+  text-align: center;
+}
+.g.wordchain .ch .big1 {
+  font-weight: 800;
+  font-size: min(46cqh, 420px);
+  line-height: 0.95;
+  letter-spacing: -0.06em;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+.g.wordchain .ch .big1.is-dueum {
+  font-size: min(30cqh, 240px);
+}
+.g.wordchain .ch .big1.is-word {
+  font-size: min(22cqh, 176px);
+  letter-spacing: -0.04em;
+}
+.g.wordchain .ch p {
+  font-size: 22px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.g.wordchain .ch p span {
+  opacity: 0.55;
+  font-weight: 500;
+}
+.g.wordchain .ch p i {
+  font-style: normal;
+  margin: 0 10px;
+  opacity: 0.4;
+}
+
+/* ── 모바일 (≤760px) ── */
+@container (max-width: 760px) {
+  .g .cd {
+    width: 84px;
+  }
+  .g .cd.s,
+  .g.seotda .hw-mini {
+    width: 34px;
+    border-radius: 3px;
+  }
+  .g .cd.l {
+    width: 104px;
+  }
+  .g.T .op .hl .cd + .cd,
+  .g.T .op .hl .hw-mini + .hw-mini {
+    margin-left: -10px;
+  }
+  .g.T .op .hl {
+    gap: 0;
+  }
+  .g.seotda .md {
+    gap: 14px;
+    flex-direction: column;
+    justify-content: center;
+  }
+  .g.seotda .num {
+    font-size: 76px;
+    text-align: center;
+  }
+  .g.seotda .md p {
+    text-align: center;
+  }
+  .g.seotda .hw,
+  .g.seotda .sl,
+  .g.seotda .hw-peek-card {
+    width: 118px;
+  }
+  .g.seotda .rug {
+    inset: 8px 0 0;
+  }
+  .g.seotda .bt {
+    gap: 6px;
+  }
+  .g.seotda .bt .tx {
+    padding: 0 10px;
+  }
+  .g.seotda .bt .go {
+    padding: 0 12px;
+  }
+  .g.wordchain .ch .big1 {
+    font-size: min(36cqh, 290px);
+  }
+  .g.wordchain .ch .big1.is-dueum {
+    font-size: min(24cqh, 150px);
+  }
+  .g.wordchain .ch .big1.is-word {
+    font-size: min(16cqh, 96px);
+  }
+  .g.wordchain .ch p {
+    font-size: 17px;
+  }
+  .g.wordchain .ch p i {
+    margin: 0 5px;
+  }
+}
+
+/* ── 소형 모바일 세로 압축 (360×640 등) ── */
+@container (max-width: 760px) and (max-height: 780px) {
+  .g.seotda .op .hl {
+    height: 40px;
+  }
+  .g.seotda .op .pl {
+    padding: 4px 2px;
+    gap: 3px;
+  }
+  .g.seotda .md {
+    gap: 8px;
+  }
+  .g.seotda .num {
+    font-size: 52px;
+  }
+  .g.seotda .hw,
+  .g.seotda .sl,
+  .g.seotda .hw-peek-card {
+    width: 82px;
+  }
+  .g.seotda .sl,
+  .g.seotda .hw-peek-card {
+    font-size: 13px;
+  }
+  .g.seotda .ac {
+    padding: 10px 12px 0;
+  }
+  .g.seotda .bt {
+    gap: 4px;
+    margin-top: 10px;
+  }
+  .g.seotda .bt .tx {
+    padding: 0 6px;
+    font-size: 14px;
+  }
+  .g.seotda .bt .al {
+    padding: 0 3px;
+    font-size: 14px;
+  }
+  .g.seotda .bt .al small {
+    font-size: 12px;
+  }
+  .g.seotda .bt .go {
+    padding: 0 10px;
+    font-size: 15px;
+  }
+}
+
+/* ── 게임별 바탕색 (다크 모드에도 불변) ── */
+.g.gomoku {
+  --bg: #eeebe3;
+}
+.g.chess {
+  --bg: #d5d9dc;
+}
+.g.onechess {
+  --bg: #d9d5de;
+}
+.g.janggi {
+  --bg: #ece7db;
+}
+.g.alkkagi {
+  --bg: #dfe5e6;
+}
+.g.quoridor {
+  --bg: #dcd7cd;
+}
+.g.yutnori {
+  --bg: #1f3350;
+}
+.g.yacht {
+  --bg: #1f4a5b;
+}
+.g.seotda {
+  --bg: #d9c9a3;
+  --mute: #5a4c2c;
+}
+.g.blackjack {
+  --bg: #2a3547;
+}
+.g.colorone {
+  --bg: #202226;
+}
+.g.tilerummy {
+  --bg: #b4c0c6;
+  --mute: #3e494f;
+}
+.g.codebreaker {
+  --bg: #979ea3;
+  --mute: #2f3437;
+}
+.g.catchmind {
+  --bg: #c8c5bd;
+  --mute: #4a4b4a;
+}
+.g.twentyq {
+  --bg: #f1efe9;
+}
+.g.wordchain {
+  --bg: #f0c62f;
+  --mute: #594a10;
+}
+.g.baskin31 {
+  --bg: #df5b45;
+  --fg: #16181b;
+  --mute: #2c0f0b;
+}
+.g.apple {
+  --bg: #e9e6dc;
+}
+.g.typing {
+  --bg: #1e2227;
+}
+.g.minesweeper {
+  --bg: #cdd2d6;
+}

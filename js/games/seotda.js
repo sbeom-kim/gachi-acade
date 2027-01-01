@@ -298,7 +298,9 @@ const SeotdaGame = (() => {
         cards: [],
         hand: null,
         theme: p.theme,
-        avatarIcon: p.avatarIcon || 'fa-solid fa-user'
+        profileCard: p.profileCard || 'default',
+        avatarColor: p.avatarColor || '#6b6f74',
+        avatarIcon: p.avatarIcon || 'ga-avatar ga-av-dog'
       };
     });
 
@@ -934,179 +936,110 @@ const SeotdaGame = (() => {
   }
 
   /* ═══════════════════════════════════════════════════════════════════
-     8. 템플릿 렌더링 & UI 뷰
+     8. 템플릿 렌더링 & UI 뷰 (배치 T: 위 상대 · 가운데 군용 담요 · 아래 내 줄과 무채색 행동 버튼)
      ═══════════════════════════════════════════════════════════════════ */
+  function _describeFirstCard(card) {
+    if (!card) return '첫 패를 확인하세요';
+    const typeMap = { gwang: '광', yul: '열끗', pi: '피' };
+    const tLabel = typeMap[card.type] || card.name || '';
+    return `${card.month}월 ${tLabel}이에요`;
+  }
+
   function _renderTemplate() {
     if (!_container) return;
 
+    const isSpectator = !_isDevMode && (!!(_context && _context.isSpectator) || !_state.players.some(p => String(p.id) === String(_myId)));
+
     _container.innerHTML = `
-      <div class="seotda-container">
-        <!-- 1. 상단 HUD 바 (단일 턴 인디케이터 & 족보 가이드 버튼 · 통일 규격) -->
-        <div class="seotda-top-bar game-hud-bar">
-          <div class="turn-indicator" id="seotda-turn-indicator">
-            <span class="turn-label" id="seotda-turn-label">
-              <i class="fa-solid fa-scroll"></i>
-              <span id="seotda-turn-text">섯다 시작 준비 중...</span>
-            </span>
-          </div>
-          <div class="seotda-top-actions game-hud-group">
-            <button type="button" class="btn-hud-action" id="btn-seotda-rules">
-              <i class="fa-solid fa-book-open"></i> <span>족보표</span>
-            </button>
-            <button type="button" class="btn-game-resign" id="btn-seotda-quit" title="섯다 그만하기">
-              <i class="fa-regular fa-flag"></i> <span>그만하기</span>
-            </button>
-          </div>
-        </div>
-
-        <!-- 2. 중앙 카지노 그린 모포 테이블 (상단 상대 좌석, 중앙 팟, 하단 내 좌석으로 쾌적하게 3단 분리) -->
-        <div class="seotda-table-mat custom-scroll">
-          <!-- 타 플레이어 좌석 (상단 가로 전개) -->
-          <div class="seotda-opponents-row" id="seotda-opponents-row"></div>
-
-          <!-- 중앙 팟 (Pot) 영역 -->
-          <div class="seotda-center-pot">
-            <div class="seotda-round-pill" id="seotda-round-pill">ROUND 1</div>
-            <div class="seotda-pot-box">
-              <i class="fa-solid fa-coins pot-coin-icon"></i>
-              <div class="pot-info">
-                <span class="pot-label">현재 판돈</span>
-                <strong class="pot-amount" id="seotda-pot-amount">0</strong>
-              </div>
+      <div class="g T seotda" id="seotda-stage">
+        <div class="in">
+          <header class="hd">
+            <h1>섯다<span id="seotda-round-pill">1라운드</span></h1>
+            <button type="button" id="btn-seotda-rules" data-gachi-act="rules">족보표</button>
+            <button type="button" class="m" data-gachi-act="chat">채팅</button>
+            ${isSpectator ? '' : '<button type="button" id="btn-seotda-quit">그만하기</button>'}
+            <button type="button" data-gachi-act="exit">나가기</button>
+          </header>
+          <div class="op" id="seotda-opponents-row"></div>
+          <main class="md">
+            <div class="rug" aria-hidden="true"></div>
+            <div>
+              <p>모인 칩</p>
+              <div class="num" id="seotda-pot-amount">0</div>
             </div>
-            <div class="seotda-status-msg" id="seotda-status-msg"></div>
-          </div>
-
-          <!-- 내 좌석 (하단 중앙) -->
-          <div class="seotda-my-seat" id="seotda-my-seat">
-            <div class="seotda-my-cards-wrap" id="seotda-my-cards-wrap"></div>
-            <div class="seotda-my-hand-badge" id="seotda-my-hand-badge"></div>
-            <div class="seotda-my-info-bar" id="seotda-my-info-bar"></div>
-          </div>
-        </div>
-
-        <!-- 3. 하단 베팅 컨트롤 패널 (실제 섯다 게임 스타일 액션 & 금액 서브텍스트) -->
-        <div class="seotda-bet-controls" id="seotda-bet-controls">
-          <button type="button" class="btn-bet-act btn-bet-fold" data-act="fold">
-            <span class="btn-bet-main"><i class="fa-solid fa-flag"></i> 다이</span>
-            <span class="btn-bet-sub" id="sub-fold">기권</span>
-          </button>
-          <button type="button" class="btn-bet-act btn-bet-check" data-act="check">
-            <span class="btn-bet-main"><i class="fa-solid fa-check"></i> 체크</span>
-            <span class="btn-bet-sub" id="sub-check">통과</span>
-          </button>
-          <button type="button" class="btn-bet-act btn-bet-call" data-act="call">
-            <span class="btn-bet-main"><i class="fa-solid fa-hand-holding-dollar"></i> 콜</span>
-            <span class="btn-bet-sub" id="sub-call">0</span>
-          </button>
-          <button type="button" class="btn-bet-act btn-bet-ping" data-act="ping">
-            <span class="btn-bet-main"><i class="fa-solid fa-arrow-up"></i> 삥</span>
-            <span class="btn-bet-sub" id="sub-ping">+100</span>
-          </button>
-          <button type="button" class="btn-bet-act btn-bet-dadang" data-act="dadang">
-            <span class="btn-bet-main"><i class="fa-solid fa-angles-up"></i> 따당</span>
-            <span class="btn-bet-sub" id="sub-dadang">+200</span>
-          </button>
-          <button type="button" class="btn-bet-act btn-bet-quarter" data-act="quarter">
-            <span class="btn-bet-main"><i class="fa-solid fa-chart-pie"></i> 쿼터</span>
-            <span class="btn-bet-sub" id="sub-quarter">+25%</span>
-          </button>
-          <button type="button" class="btn-bet-act btn-bet-half" data-act="half">
-            <span class="btn-bet-main"><i class="fa-solid fa-circle-half-stroke"></i> 하프</span>
-            <span class="btn-bet-sub" id="sub-half">+50%</span>
-          </button>
-          <button type="button" class="btn-bet-act btn-bet-allin" data-act="allin">
-            <span class="btn-bet-main"><i class="fa-solid fa-fire"></i> 올인</span>
-            <span class="btn-bet-sub" id="sub-allin">전액</span>
-          </button>
-        </div>
-
-        <!-- 4. 족보 가이드 모달 팝업 -->
-        <div class="seotda-rules-modal hidden" id="seotda-rules-modal">
-          <div class="seotda-rules-content card">
-            <div class="rules-header">
-              <h3><i class="fa-solid fa-book-bookmark" style="color:var(--green);"></i> 섯다 족보표</h3>
-              <button type="button" class="btn-icon sm" id="btn-close-seotda-rules"><i class="fa-solid fa-xmark"></i></button>
+            <div class="hand" id="seotda-my-cards-wrap"></div>
+          </main>
+          <div class="me" id="seotda-my-seat"></div>
+          <footer class="ac">
+            <div class="tm"><i id="seotda-timer-fill" style="width:100%"></i></div>
+            <div class="tt">
+              <h2 id="seotda-prompt-title">섯다를 준비하고 있어요</h2>
+              <p id="seotda-turn-text">잠시만 기다려 주세요.</p>
             </div>
-            <div class="rules-body custom-scroll">
-              <div class="rule-tier tier-gold">
-                <strong>1. 광땡</strong>
-                <p>38광땡 &gt; 18광땡 / 13광땡</p>
-              </div>
-              <div class="rule-tier tier-purple">
-                <strong>2. 땡</strong>
-                <p>장땡(10땡) &gt; 9땡 &gt; ... &gt; 1땡</p>
-              </div>
-              <div class="rule-tier tier-blue">
-                <strong>3. 중간 족보</strong>
-                <p>알리(1·2) &gt; 독사(1·4) &gt; 구삥(1·9) &gt; 장삥(1·10) &gt; 장사(4·10) &gt; 세륙(4·6)</p>
-              </div>
-              <div class="rule-tier tier-green">
-                <strong>4. 끗</strong>
-                <p>갑오(9끗) &gt; 8끗 &gt; ... &gt; 1끗 &gt; 망통(0끗)</p>
-              </div>
-              <div class="rule-tier tier-red">
-                <strong>5. 특수패</strong>
-                <p>• <strong>암행어사(4열+7열)</strong>: 13·18광땡 제압 (기본 1끗)</p>
-                <p>• <strong>땡잡이(3광+7열)</strong>: 1~9땡 제압 (기본 망통)</p>
-                <p>• <strong>멍텅구리 구사(4열+9열)</strong>: 광땡 없으면 재경기</p>
-                <p>• <strong>구사(4+9)</strong>: 알리 이하일 때 재경기</p>
-              </div>
-            </div>
-          </div>
+            <div class="bt" id="seotda-bet-controls"></div>
+          </footer>
         </div>
       </div>
     `;
 
-    // 족보표 토글 리스너 (배경 클릭 닫기 포함)
-    const rulesBtn = document.getElementById('btn-seotda-rules');
-    const rulesModal = document.getElementById('seotda-rules-modal');
-    const closeRulesBtn = document.getElementById('btn-close-seotda-rules');
-    if (rulesBtn && rulesModal) {
-      rulesBtn.addEventListener('click', () => rulesModal.classList.remove('hidden'));
-      rulesModal.addEventListener('click', (e) => {
-        if (e.target === rulesModal) rulesModal.classList.add('hidden');
+    const rootEl = _container.querySelector('#seotda-stage');
+    if (window.GachiStage && rootEl) {
+      window.GachiStage.bindHeaderActions(rootEl, {
+        onRules: () => {
+          window.GachiStage.openRulesModal(rootEl, {
+            id: 'seotda-rules-modal',
+            title: '섯다 족보표',
+            sections: [
+              { heading: '1. 광땡', lines: ['38광땡 > 18광땡 · 13광땡'] },
+              { heading: '2. 땡', lines: ['장땡(10땡) > 9땡 > ... > 1땡'] },
+              { heading: '3. 중간 족보', lines: ['알리(1·2) > 독사(1·4) > 구삥(1·9) > 장삥(1·10) > 장사(4·10) > 세륙(4·6)'] },
+              { heading: '4. 끗', lines: ['갑오(9끗) > 8끗 > ... > 1끗 > 망통(0끗)'] },
+              {
+                heading: '5. 특수패',
+                lines: [
+                  '암행어사(4열+7열): 13·18광땡 제압 (기본 1끗)',
+                  '땡잡이(3광+7열): 1~9땡 제압 (기본 망통)',
+                  '멍텅구리 구사(4열+9열): 광땡 없으면 재경기',
+                  '구사(4+9): 알리 이하일 때 재경기'
+                ]
+              }
+            ]
+          });
+        }
       });
     }
-    if (closeRulesBtn && rulesModal) {
-      closeRulesBtn.addEventListener('click', () => rulesModal.classList.add('hidden'));
-    }
 
-    // 그만하기 버튼 리스너 (관전자 숨김)
-    const quitBtn = document.getElementById('btn-seotda-quit');
+    const quitBtn = _container.querySelector('#btn-seotda-quit');
     if (quitBtn) {
-      const isSpectator = !_isDevMode && (!!(_context && _context.isSpectator) || !_state.players.some(p => String(p.id) === String(_myId)));
-      if (isSpectator) {
-        quitBtn.classList.add('hidden');
-      } else {
-        quitBtn.addEventListener('click', async () => {
-          if (_state.isGameOver) return;
-          const ok = window.showConfirmDialog ? await window.showConfirmDialog({
-            title: '섯다 그만하기',
-            message: '지금 섯다를 그만두시겠습니까? 2인 대결에서는 상대방의 승리로 종료됩니다.',
-            confirmText: '그만하기',
-            cancelText: '취소',
-            icon: 'fa-regular fa-flag',
-            isDanger: true
-          }) : confirm('정말로 그만두시겠습니까?');
-          if (!ok || _state.isGameOver) return;
-          if (_isHost) {
-            const actorId = _isDevMode
-              ? (_state.players[_state.currentTurnIdx]?.id || _myId)
-              : _myId;
-            _handlePlayerQuit(actorId);
-          } else if (typeof P2P !== 'undefined' && typeof P2P.send === 'function') {
-            P2P.send({ type: 'seotda_quit', playerId: _myId });
-          }
-        });
-      }
+      quitBtn.addEventListener('click', async () => {
+        if (_state.isGameOver) return;
+        const ok = window.showConfirmDialog ? await window.showConfirmDialog({
+          title: '섯다 그만하기',
+          message: '지금 섯다를 그만둘까요? 2인 대결에서는 상대방의 승리로 끝납니다.',
+          confirmText: '그만하기',
+          cancelText: '취소',
+          icon: 'fa-regular fa-flag',
+          isDanger: true
+        }) : confirm('정말로 그만둘까요?');
+        if (!ok || _state.isGameOver) return;
+        if (_isHost) {
+          const actorId = _isDevMode
+            ? (_state.players[_state.currentTurnIdx]?.id || _myId)
+            : _myId;
+          _handlePlayerQuit(actorId);
+        } else if (typeof P2P !== 'undefined' && typeof P2P.send === 'function') {
+          P2P.send({ type: 'seotda_quit', playerId: _myId });
+        }
+      });
     }
 
-    // 베팅 버튼 리스너 (게스트는 호스트로만 전송해 턴/덱 불일치 방지)
-    _container.querySelectorAll('.btn-bet-act').forEach(btn => {
-      btn.addEventListener('click', () => {
-        if (_pendingActionLock) return;
+    const controlsEl = _container.querySelector('#seotda-bet-controls');
+    if (controlsEl) {
+      controlsEl.addEventListener('click', (e) => {
+        const btn = e.target.closest('button[data-act]');
+        if (!btn || btn.disabled || _pendingActionLock) return;
         const act = btn.dataset.act;
+        if (!act) return;
         if (_isHost) {
           const actorId = _isDevMode
             ? (_state.players[_state.currentTurnIdx]?.id || _myId)
@@ -1118,7 +1051,7 @@ const SeotdaGame = (() => {
           _sendP2PAction(act);
         }
       });
-    });
+    }
   }
 
   function _getViewPlayer() {
@@ -1137,14 +1070,6 @@ const SeotdaGame = (() => {
         playerId: _myId
       });
     }
-  }
-
-  function _safeAvatarIcon(icon) {
-    if (window.ArcadeSanitize && window.ArcadeSanitize.avatarIcon) {
-      return window.ArcadeSanitize.avatarIcon(icon, 'fa-solid fa-user');
-    }
-    const s = String(icon || '').trim();
-    return /^(?:ga-avatar ga-av-[a-z0-9-]{1,24}|fa-(?:solid|regular) fa-[a-z0-9-]{1,24})$/.test(s) ? s : 'fa-solid fa-user';
   }
 
   function _maskStateForPeer(state, viewerPeerId) {
@@ -1169,134 +1094,139 @@ const SeotdaGame = (() => {
   function _syncAndRender() {
     if (!_container) return;
 
-    // 1. 라운드 및 팟 갱신
+    // 1. 라운드 및 모인 칩 갱신
     const roundPill = document.getElementById('seotda-round-pill');
-    if (roundPill) roundPill.textContent = `ROUND ${_state.round}`;
+    if (roundPill) roundPill.textContent = `${_state.round}라운드`;
 
     const potEl = document.getElementById('seotda-pot-amount');
-    if (potEl) potEl.textContent = _state.pot.toLocaleString() + ' 칩';
+    if (potEl) potEl.textContent = _state.pot.toLocaleString();
 
-    const statusMsgEl = document.getElementById('seotda-status-msg');
-    if (statusMsgEl) {
-      if (_state.isNagari) {
-        statusMsgEl.innerHTML = `<span class="status-nagari"><i class="fa-solid fa-rotate-left"></i> ${_escapeHtml(_state.nagariReason || '구사 · 재경기 (판돈 이월)')}</span>`;
-      } else if (_state.bettingStage === 3) {
-        statusMsgEl.innerHTML = `<span class="status-showdown">${_escapeHtml(_state.showdownReason || '패 공개')}</span>`;
-      } else {
-        statusMsgEl.textContent = `${_state.bettingStage}차 베팅`;
-      }
-    }
-
-    // 2. 상대방 좌석 렌더링
+    // 2. 상대방 좌석 렌더링 (위에 패, 아래 사람 줄)
     const viewPlayer = _getViewPlayer();
     const viewId = viewPlayer ? String(viewPlayer.id) : String(_myId);
     const oppRow = document.getElementById('seotda-opponents-row');
-    if (oppRow) {
+    if (oppRow && window.GachiStage) {
       const opps = _state.players.filter(p => String(p.id) !== viewId);
       oppRow.innerHTML = opps.map(p => {
-        const isCur = String(p.id) === String(_state.players[_state.currentTurnIdx]?.id) && _state.bettingStage < 3;
-        const cardHtml = p.cards.map(c => {
-          const isShow = _state.bettingStage === 3 && !p.folded;
-          const imgSrc = isShow ? c.img : CARD_BACK_IMG;
-          return `<div class="seotda-card-mini ${isShow ? 'open' : ''}"><img src="${imgSrc}" alt="card" /></div>`;
+        const isCur = String(p.id) === String(_state.players[_state.currentTurnIdx]?.id) && _state.bettingStage < 3 && !_state.isGameOver;
+        const showCards = _state.bettingStage === 3 && !p.folded;
+        const cardHtml = (p.cards || []).map(c => {
+          if (showCards && c && c.img && c.id !== 'hidden') {
+            return `<img class="hw-mini" src="${c.img}" alt="${_escapeHtml(c.name || '화투패')}">`;
+          }
+          return `<span class="cd bk s" aria-hidden="true"></span>`;
         }).join('');
 
-        let handBadge = '';
-        if (_state.bettingStage === 3 && !p.folded && p.cards.length >= 2) {
-          const evalR = evaluateHand(p.cards[0], p.cards[1]);
-          handBadge = `<div class="opp-hand-badge ${p.isWinner ? 'is-winner' : ''}">${evalR.name}${p.isWinner && p.wonAmount > 0 ? ` +${p.wonAmount.toLocaleString()}` : ''}</div>`;
-        } else if (_state.bettingStage === 3 && p.isWinner) {
-          handBadge = `<div class="opp-hand-badge is-winner">승리 +${(p.wonAmount || 0).toLocaleString()}</div>`;
+        let subText = '대기 중';
+        if (p.leftGame) {
+          subText = '나갔어요';
+        } else if (p.folded) {
+          subText = '포기했어요';
+        } else if (_state.bettingStage === 3) {
+          if (p.cards && p.cards.length >= 2) {
+            const evalR = evaluateHand(p.cards[0], p.cards[1]);
+            subText = p.isWinner && p.wonAmount > 0
+              ? `${evalR.name} · +${p.wonAmount.toLocaleString()}`
+              : evalR.name;
+          } else if (p.isWinner) {
+            subText = `승리 +${(p.wonAmount || 0).toLocaleString()}`;
+          }
+        } else if (p.chips === 0) {
+          subText = '올인했어요';
+        } else if (p.currentBet > 0) {
+          subText = `${p.currentBet.toLocaleString()} 걸었어요`;
         }
 
         return `
-          <div class="seotda-opp-seat ${p.folded ? 'folded' : ''} ${isCur ? 'active-turn' : ''} ${p.isWinner ? 'is-winner' : ''}">
-            <div class="opp-avatar"><i class="${_safeAvatarIcon(p.avatarIcon)}"></i></div>
-            <div class="opp-name">${_escapeHtml(p.name)}</div>
-            <div class="opp-cards">${cardHtml}</div>
-            ${handBadge}
-            <div class="opp-chips"><i class="fa-solid fa-coins"></i> ${p.chips.toLocaleString()}</div>
-            <div class="opp-bet-pill">${p.folded ? '다이' : (p.chips === 0 && _state.bettingStage < 3 ? '올인' : `베팅 ${p.currentBet.toLocaleString()}`)}</div>
+          <div class="seat">
+            <div class="hl">${cardHtml}</div>
+            <div class="pl${isCur ? ' on' : ''}${p.folded || p.leftGame ? ' out' : ''}">
+              ${window.GachiStage.renderAvatar(p)}
+              <div><b>${_escapeHtml(p.name)}</b><span class="i">${_escapeHtml(subText)}</span></div>
+              <span class="big">${p.chips.toLocaleString()}</span>
+            </div>
           </div>
         `;
       }).join('');
     }
 
-    // 3. 내 좌석 렌더링 (관전자면 패를 숨기고 관전 안내 표시)
+    // 3. 내 패 & 내 좌석 렌더링
     const me = viewPlayer;
-    if (!me) {
-      const myCardsWrap = document.getElementById('seotda-my-cards-wrap');
-      if (myCardsWrap) myCardsWrap.innerHTML = '';
-      const handBadgeEl = document.getElementById('seotda-my-hand-badge');
-      if (handBadgeEl) handBadgeEl.innerHTML = '<span class="my-rank-tag"><i class="fa-solid fa-eye"></i> 관전 중 (패 공개 시 확인 가능)</span>';
-      const myInfoBar = document.getElementById('seotda-my-info-bar');
-      if (myInfoBar) myInfoBar.innerHTML = '';
-    }
-    if (me) {
-      const canSeeSecondCard = _localRevealedIds.has(String(me.id)) || _state.bettingStage === 3 || me.folded;
-      const myCardsWrap = document.getElementById('seotda-my-cards-wrap');
-      if (myCardsWrap) {
-        myCardsWrap.innerHTML = me.cards.map((c, idx) => {
-          const isPeek = idx === 1 && !canSeeSecondCard;
-          const imgSrc = isPeek ? CARD_BACK_IMG : c.img;
-          return `
-            <div class="seotda-hwatu-card ${isPeek ? 'card-peeking' : 'card-open'}" data-card-idx="${idx}">
-              <img src="${imgSrc}" alt="${isPeek ? '뒷면' : c.name}" />
-              ${isPeek ? '<span class="peeking-hint">탭하여 확인</span>' : ''}
-            </div>
-          `;
-        }).join('');
+    const myCardsWrap = document.getElementById('seotda-my-cards-wrap');
+    const mySeatEl = document.getElementById('seotda-my-seat');
 
-        // 카드 쪼기/오픈 클릭 이벤트 (로컬 상태만 변경)
-        myCardsWrap.querySelectorAll('.card-peeking').forEach(cardEl => {
-          cardEl.addEventListener('click', () => {
-            _localRevealedIds.add(String(me.id));
-            _localRevealedRound = _state.round;
-            if (window.Sound) Sound.playHwatuSnap();
-            _syncAndRender();
-          });
+    if (!me) {
+      if (myCardsWrap) {
+        myCardsWrap.innerHTML = `<span class="sl">관전 중</span>`;
+      }
+      if (mySeatEl && window.GachiStage) {
+        mySeatEl.innerHTML = window.GachiStage.renderPlayerStrip({
+          player: { name: _context.myNickname || '관전자', avatarIcon: 'ga-avatar ga-av-dog', avatarColor: '#6b6f74' },
+          subText: '관전 중',
+          bigHtml: ''
         });
       }
-
-      // 내 족보 배지 (2번째 패 확인 전 스포일러 방지)
-      const handBadgeEl = document.getElementById('seotda-my-hand-badge');
-      if (handBadgeEl) {
-        if (me.cards.length >= 2) {
-          if (canSeeSecondCard) {
-            const evalR = evaluateHand(me.cards[0], me.cards[1]);
-            const winSuffix = (_state.bettingStage === 3 && me.isWinner && me.wonAmount > 0)
-              ? ` · +${me.wonAmount.toLocaleString()}`
-              : '';
-            handBadgeEl.innerHTML = `<span class="my-rank-tag ${evalR.rank >= 70 || me.isWinner ? 'tag-gold' : ''}">${evalR.name} (${evalR.desc})${winSuffix}</span>`;
+    } else {
+      const canSeeSecondCard = _localRevealedIds.has(String(me.id)) || _state.bettingStage === 3 || me.folded;
+      if (myCardsWrap) {
+        if (me.cards.length === 1) {
+          const c0 = me.cards[0];
+          myCardsWrap.innerHTML = `
+            <img class="hw" src="${c0.img}" alt="${_escapeHtml(c0.name)}">
+            <span class="sl">두 번째 패</span>
+          `;
+        } else if (me.cards.length >= 2) {
+          const c0 = me.cards[0];
+          const c1 = me.cards[1];
+          if (!canSeeSecondCard) {
+            myCardsWrap.innerHTML = `
+              <img class="hw" src="${c0.img}" alt="${_escapeHtml(c0.name)}">
+              <button type="button" class="hw-peek-btn" data-peek="1" aria-label="두 번째 패 확인">
+                <span class="cd bk hw-peek-card">눌러서 보기</span>
+              </button>
+            `;
+            const peekBtn = myCardsWrap.querySelector('[data-peek="1"]');
+            if (peekBtn) {
+              peekBtn.addEventListener('click', () => {
+                _localRevealedIds.add(String(me.id));
+                _localRevealedRound = _state.round;
+                if (window.Sound) Sound.playHwatuSnap();
+                _syncAndRender();
+              });
+            }
           } else {
-            handBadgeEl.innerHTML = `<span class="my-rank-tag">두 번째 패를 눌러 확인하세요</span>`;
+            myCardsWrap.innerHTML = `
+              <img class="hw" src="${c0.img}" alt="${_escapeHtml(c0.name)}">
+              <img class="hw" src="${c1.img}" alt="${_escapeHtml(c1.name)}">
+            `;
           }
-        } else if (me.cards.length === 1) {
-          handBadgeEl.innerHTML = `<span class="my-rank-tag">첫 패: ${me.cards[0].name}</span>`;
         } else {
-          handBadgeEl.innerHTML = '';
+          myCardsWrap.innerHTML = `<span class="sl">첫 번째 패</span><span class="sl">두 번째 패</span>`;
         }
       }
 
-      // 내 정보 바
-      const myInfoBar = document.getElementById('seotda-my-info-bar');
-      if (myInfoBar) {
-        const ownerPill = _isDevMode
-          ? `<div class="my-meta-pill"><i class="${_safeAvatarIcon(me.avatarIcon)}"></i> <strong>${_escapeHtml(me.name)}</strong></div>`
-          : '';
-        myInfoBar.innerHTML = `
-          ${ownerPill}
-          <div class="my-meta-pill"><i class="fa-solid fa-coins"></i> 보유: <strong>${me.chips.toLocaleString()}</strong></div>
-          <div class="my-meta-pill"><i class="fa-solid fa-circle-dollar-to-slot"></i> 총 베팅: <strong>${me.totalBet.toLocaleString()}</strong></div>
-        `;
+      if (mySeatEl && window.GachiStage) {
+        const curPlayer = _state.players[_state.currentTurnIdx];
+        const isMySeatTurn = !_state.isGameOver && _state.bettingStage < 3 && curPlayer && String(curPlayer.id) === String(me.id) && !me.folded;
+        let mySub = '남은 칩';
+        if (me.folded) mySub = '포기했어요';
+        else if (_state.bettingStage === 3 && me.isWinner && me.wonAmount > 0) mySub = `+${me.wonAmount.toLocaleString()} 얻었어요`;
+        mySeatEl.innerHTML = window.GachiStage.renderPlayerStrip({
+          player: me,
+          nameOverride: me.name || '나',
+          subText: mySub,
+          bigHtml: me.chips.toLocaleString(),
+          isTurn: isMySeatTurn,
+          isOut: me.folded
+        });
       }
     }
 
-    // 4. 베팅 버튼 활성화 상태 갱신
+    // 4. 베팅 버튼 및 할 일 문장 갱신
     _updateBetControls();
     _updateTurnLabel();
 
-    // 5. 호스트면 수신자별 비공개 패 마스킹 후 전송 (봇 및 타인 패 유출 방지)
+    // 5. 호스트면 수신자별 비공개 패 마스킹 후 전송
     if (_isHost && !_isDevMode && typeof P2P !== 'undefined' && typeof P2P.send === 'function') {
       const peerIds = typeof P2P.getAuthorizedPeers === 'function'
         ? P2P.getAuthorizedPeers()
@@ -1312,86 +1242,87 @@ const SeotdaGame = (() => {
   }
 
   function _updateBetControls() {
-    const curPlayer = _state.players[_state.currentTurnIdx];
-    const isMyTurn = !_pendingActionLock && curPlayer && (_isDevMode || String(curPlayer.id) === String(_myId)) && !curPlayer.folded && _state.bettingStage < 3;
-
     const controls = document.getElementById('seotda-bet-controls');
     if (!controls) return;
 
+    const curPlayer = _state.players[_state.currentTurnIdx];
+    const isMyTurn = !_pendingActionLock && !_state.isGameOver && curPlayer && (_isDevMode || String(curPlayer.id) === String(_myId)) && !curPlayer.folded && _state.bettingStage < 3;
+
     if (!isMyTurn) {
-      controls.classList.add('controls-disabled');
+      controls.innerHTML = '';
       return;
     }
-    controls.classList.remove('controls-disabled');
 
     const me = curPlayer;
     const needed = Math.max(0, _state.highestBet - me.currentBet);
-
-    // 1. 각 베팅별 필요 금액 산출
     const dadangRaise = Math.max(DEFAULT_ANTE, _state.lastRaiseAmount * 2);
     const dadangPay = needed + dadangRaise;
-
     const quarterRaise = Math.max(DEFAULT_ANTE, Math.floor(_state.pot * 0.25));
     const quarterPay = needed + quarterRaise;
-
     const halfRaise = Math.max(DEFAULT_ANTE, Math.floor(_state.pot * 0.5));
     const halfPay = needed + halfRaise;
 
-    // 2. 버튼 서브텍스트 실시간 갱신
-    const subCheck = document.getElementById('sub-check');
-    if (subCheck) subCheck.textContent = needed === 0 ? '통과' : '불가';
+    // 누를 수 있는 선택지만 표시 + 가장 진한 버튼(.go)은 화면에 하나만
+    const btns = [];
+    btns.push(`<button type="button" class="tx" data-act="fold">다이</button>`);
 
-    const subCall = document.getElementById('sub-call');
-    if (subCall) subCall.textContent = needed > 0 ? `+${needed.toLocaleString()}` : '-';
+    if (needed === 0 && !_state.hasRaiseInStage && me.chips >= DEFAULT_ANTE) {
+      btns.push(`<button type="button" class="al" data-act="ping">삥<small>+${DEFAULT_ANTE.toLocaleString()}</small></button>`);
+    }
+    if (me.chips >= dadangPay) {
+      btns.push(`<button type="button" class="al" data-act="dadang">따당<small>+${dadangPay.toLocaleString()}</small></button>`);
+    }
+    if (me.chips >= quarterPay) {
+      btns.push(`<button type="button" class="al" data-act="quarter">쿼터<small>+${quarterPay.toLocaleString()}</small></button>`);
+    }
+    if (me.chips >= halfPay) {
+      btns.push(`<button type="button" class="al" data-act="half">하프<small>+${halfPay.toLocaleString()}</small></button>`);
+    }
+    if (me.chips > 0 && me.chips > needed) {
+      btns.push(`<button type="button" class="al" data-act="allin">올인<small>${me.chips.toLocaleString()}</small></button>`);
+    }
 
-    const subPing = document.getElementById('sub-ping');
-    if (subPing) subPing.textContent = (!(_state.hasRaiseInStage) && needed === 0) ? `+${DEFAULT_ANTE.toLocaleString()}` : '불가';
+    if (needed > 0) {
+      const callPay = Math.min(me.chips, needed);
+      btns.push(`<button type="button" class="go" data-act="call">콜 ${callPay.toLocaleString()}</button>`);
+    } else {
+      btns.push(`<button type="button" class="go" data-act="check">체크</button>`);
+    }
 
-    const subDadang = document.getElementById('sub-dadang');
-    if (subDadang) subDadang.textContent = `+${dadangPay.toLocaleString()}`;
-
-    const subQuarter = document.getElementById('sub-quarter');
-    if (subQuarter) subQuarter.textContent = `+${quarterPay.toLocaleString()}`;
-
-    const subHalf = document.getElementById('sub-half');
-    if (subHalf) subHalf.textContent = `+${halfPay.toLocaleString()}`;
-
-    const subAllin = document.getElementById('sub-allin');
-    if (subAllin) subAllin.textContent = `${me.chips.toLocaleString()}`;
-
-    // 3. 버튼 활성화 / 비활성화 처리
-    const btnCheck = controls.querySelector('.btn-bet-check');
-    if (btnCheck) btnCheck.disabled = needed > 0;
-
-    const btnCall = controls.querySelector('.btn-bet-call');
-    if (btnCall) btnCall.disabled = needed <= 0;
-
-    const btnPing = controls.querySelector('.btn-bet-ping');
-    if (btnPing) btnPing.disabled = needed > 0 || _state.hasRaiseInStage || me.chips < DEFAULT_ANTE;
-
-    const btnDadang = controls.querySelector('.btn-bet-dadang');
-    if (btnDadang) btnDadang.disabled = me.chips < dadangPay;
-
-    const btnQuarter = controls.querySelector('.btn-bet-quarter');
-    if (btnQuarter) btnQuarter.disabled = me.chips < quarterPay;
-
-    const btnHalf = controls.querySelector('.btn-bet-half');
-    if (btnHalf) btnHalf.disabled = me.chips < halfPay;
-
-    const btnAllin = controls.querySelector('.btn-bet-allin');
-    if (btnAllin) btnAllin.disabled = me.chips <= 0;
+    controls.innerHTML = btns.join('');
   }
 
   function _updateTurnLabel() {
-    const turnLabelEl = document.getElementById('seotda-turn-label');
-    const turnTextEl  = document.getElementById('seotda-turn-text');
+    const titleEl = document.getElementById('seotda-prompt-title');
+    const turnTextEl = document.getElementById('seotda-turn-text');
+    const timerFill = document.getElementById('seotda-timer-fill');
 
-    if (_state.bettingStage === 3 || _state.isGameOver) {
+    const ratio = Math.max(0, Math.min(1, (_turnTimeLeft || 0) / 15));
+    if (timerFill) {
+      timerFill.style.width = (_state.bettingStage >= 3 || _state.isGameOver) ? '0%' : `${(ratio * 100).toFixed(1)}%`;
+    }
+
+    if (_state.isGameOver) {
       if (window.App && typeof window.App.updateInGameTurn === 'function') {
         window.App.updateInGameTurn(null);
       }
-      if (turnLabelEl) turnLabelEl.className = 'turn-label';
-      if (turnTextEl) turnTextEl.textContent = _state.isGameOver ? '경기 종료' : '쇼다운 결과 확인 중';
+      if (titleEl) titleEl.textContent = '경기가 끝났어요';
+      if (turnTextEl) turnTextEl.textContent = '결과를 확인해 주세요.';
+      return;
+    }
+
+    if (_state.bettingStage === 3) {
+      if (window.App && typeof window.App.updateInGameTurn === 'function') {
+        window.App.updateInGameTurn(null);
+      }
+      if (titleEl) {
+        titleEl.textContent = _state.isNagari ? '재경기예요' : (_state.showdownReason || '패를 공개했어요');
+      }
+      if (turnTextEl) {
+        turnTextEl.textContent = _state.isNagari
+          ? (_state.nagariReason || '판돈을 이월하고 다시 시작해요.')
+          : '잠시 후 다음 라운드를 시작해요.';
+      }
       return;
     }
 
@@ -1402,14 +1333,41 @@ const SeotdaGame = (() => {
       window.App.updateInGameTurn(curPlayer.id);
     }
 
-    if (!turnTextEl) return;
-    const isMyTurn = String(curPlayer.id) === String(_myId);
-    if (turnLabelEl) {
-      turnLabelEl.className = 'turn-label ' + ((_isDevMode || isMyTurn) ? 'my-turn' : 'opp-turn');
+    const isMyTurn = _isDevMode || String(curPlayer.id) === String(_myId);
+    const viewPlayer = _getViewPlayer();
+    const needed = Math.max(0, _state.highestBet - curPlayer.currentBet);
+
+    if (titleEl) {
+      if (isMyTurn && viewPlayer && !viewPlayer.folded) {
+        if (viewPlayer.cards.length === 1) {
+          titleEl.textContent = _describeFirstCard(viewPlayer.cards[0]);
+        } else if (viewPlayer.cards.length >= 2) {
+          const canSee = _localRevealedIds.has(String(viewPlayer.id));
+          if (canSee) {
+            const evalR = evaluateHand(viewPlayer.cards[0], viewPlayer.cards[1]);
+            titleEl.textContent = `${evalR.name}이에요`;
+          } else {
+            titleEl.textContent = '두 번째 패를 눌러 확인하세요';
+          }
+        } else {
+          titleEl.textContent = '베팅을 골라 주세요';
+        }
+      } else {
+        titleEl.textContent = `${curPlayer.name}님 차례예요`;
+      }
     }
-    turnTextEl.textContent = isMyTurn
-      ? `내 턴 (${_turnTimeLeft}초)`
-      : (_isDevMode ? `${curPlayer.name} 턴 (${_turnTimeLeft}초)` : `${curPlayer.name} 님의 턴 (${_turnTimeLeft}초)`);
+
+    if (turnTextEl) {
+      if (isMyTurn && viewPlayer && !viewPlayer.folded) {
+        const stageNext = _state.bettingStage === 1 ? '두 번째 패를 받아요.' : '승부를 봐요.';
+        const guide = needed > 0
+          ? `${Math.min(viewPlayer.chips, needed).toLocaleString()}을 더 내면 ${stageNext}`
+          : `체크하거나 더 걸 수 있어요.`;
+        turnTextEl.textContent = `${guide} (${_turnTimeLeft}초)`;
+      } else {
+        turnTextEl.textContent = `${curPlayer.name}님이 생각하는 중이에요. (${_turnTimeLeft}초)`;
+      }
+    }
   }
 
   /* ═══════════════════════════════════════════════════════════════════

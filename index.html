@@ -92,6 +92,8 @@
   <link rel="stylesheet" href="css/game-boards.css?v=5.0.0" />
   <link rel="stylesheet" href="css/cosmetics.css?v=5.4.0" />
   <link rel="stylesheet" href="css/avatars.css?v=5.0.0" />
+  <link rel="stylesheet" href="css/gachi.css?v=6.0.0" />
+  <link rel="stylesheet" href="css/gachi-games.css?v=6.0.0" />
 </head>
 <body>
 
@@ -1111,7 +1113,7 @@
                 <path class="ga-wordmark-stroke-shape" d="M 205 9.2 H 189.5 A 2.2 2.2 0 0 0 187.3 11.4 V 18.6 A 2.2 2.2 0 0 0 189.5 20.8 H 205"/>
                 <path d="M 185.5 28 H 208"/>
               </svg>
-              <span class="version-pill">v5.9.0</span>
+              <span class="version-pill">v6.0.0</span>
             </div>
             <span class="about-copy">© 2026 GachiArcade</span>
           </div>
@@ -1119,6 +1121,9 @@
         <div class="changelog-heading" data-i18n="settings.about.title">업데이트 내역</div>
         <div class="settings-changelog-box custom-scroll" id="settings-changelog-box" style="height: 210px; overflow-y: auto;">
           <div class="changelog-entry current">
+            <span class="changelog-ver">[v6.0.0]</span> 새 인게임 디자인 시스템(gachi.css·gachi-games.css·GachiStage) 및 B·T·W 3종 배치 도입 — 오목(판), 섯다(테이블), 끝말잇기(단어) 전면 리디자인, PC·모바일 5개 뷰포트 무스크롤·44px 터치 보장·다크모드 배경 독립·흑백 대비·상점 프로필 카드 .av 표시·끝말잇기 사전 로드 재시도 적용
+          </div>
+          <div class="changelog-entry">
             <span class="changelog-ver">[v5.9.0]</span> 접속·로비·알림 안정화: Firebase .info/connected 재연결 시 방·접속자 전체 정보 및 onDisconnect 자동 재등록, .info/serverTimeOffset·serverTimestamp 기반 서버 시각 판정, 모든 구독 해제 함수 반환 및 닉네임·로그인 변경 시 초대·친구 리스너 자동 재구독, 접속자 Firebase 단일화(Supabase 6초 중복 하트비트 제거), 설정 내 문의하기 탭(전송 실패 안내 및 다시 보내기)·설정 초기화 UI 추가, 대기실 알림과 선택 게임 카드 분리, 친구 실제 활동 상태(게임 중/대기실/로비) 표시, 모바일 받은 신청 아바타(fromAvatarColor/Icon) 수정, 미사용 DOM ID 49개 정리 및 OAuth 실패 안내 개선
           </div>
           <div class="changelog-entry">
@@ -1224,7 +1229,7 @@
     </div>
 
     <div class="settings-footer">
-      <span class="version-pill">v5.9.0</span>
+      <span class="version-pill">v6.0.0</span>
       <div class="settings-footer-actions">
         <button type="button" class="btn btn-secondary btn-sm" id="btn-reset-settings">설정 초기화</button>
         <button type="button" class="btn btn-primary btn-sm" id="btn-confirm-settings">닫기</button>
@@ -1367,7 +1372,8 @@
 <script defer src="js/core/viewport-mode.js?v=5.0.0"></script>
 <script defer src="js/core/ui-bridge.js?v=5.0.0"></script>
 <script defer src="js/ui/game-catalog.js?v=5.4.0"></script>
-<script defer src="js/app.js?v=5.9.0"></script>
+<script defer src="js/ui/gachi-stage.js?v=6.0.0"></script>
+<script defer src="js/app.js?v=6.0.0"></script>
 <script defer src="js/ui/hub-controller.js?v=5.6.2"></script>
 <script defer src="js/ui/shell-desktop.js?v=5.5.0"></script>
 <script defer src="js/ui/shell-mobile.js?v=5.9.0"></script>

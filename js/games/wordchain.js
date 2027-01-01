@@ -1,16 +1,16 @@
 /**
- * wordchain.js - 끝말잇기
- * - 전체 시간 150초 (기존 150초), 턴 시간은 전체 시간에 비례
- * - 3라운드 제도: 각 라운드 종료(시간 초과) 시 생존자 승리, 3라운드 중 최다 승리가 최종 승리
- * - 단어 제출 성공 시 1초 연출 동안 타이머 일시정지 (억울한 시간초과 방지)
- * - 라운드 전환 시 단어 목록 및 알림판 완벽 초기화
- * P2P: { type:'wc_word', word, nextTurnIndex, totalTimeLeft, whoName }
+ * wordchain.js — 끝말잇기 (배치 W: 왼쪽 사람 줄 + 화면 가득 큰 글자 + 하단 입력)
+ * - 사전(5.6MB)을 받는 동안에는 타이머를 시작하지 않고, 실패 시 다시 받기 버튼 제공
+ * P2P: { type:'wc_word', word, nextTurnIndex, totalTimeLeft, whoName, scoreGain, scorerId }
  *      { type:'wc_invalid_attempt', word, error, playerName }
  *      { type:'wc_timeout', loserName, loserId }
- *      { type:'wc_round_result', winnerId, winnerName, roundWins, nextRound, startWord }
- *      { type:'wc_final', winnerId, winnerName, roundWins }
+ *      { type:'wc_round_result', roundWins, playerScores, nextRound, startWord }
+ *      { type:'wc_turn_sync', removedPlayerId, currentTurnIndex, totalTimeLeft, restartTimer }
+ *      { type:'wc_final', winnerId, winnerName, roundWins, playerScores }
  */
 const WordchainGame = (() => {
+  'use strict';
+
   const DUEUM_MAP = {
     '라': '나', '락': '낙', '란': '난', '랄': '날', '람': '남', '랍': '납', '랑': '낭',
     '래': '내', '랭': '냉', '려': '여', '력': '역', '련': '연', '렬': '열', '렴': '염',
@@ -22,13 +22,18 @@ const WordchainGame = (() => {
     '뉴': '유', '뉵': '육', '니': '이', '닉': '익', '닐': '일', '님': '임', '닙': '입'
   };
 
-  const TOTAL_GAME_TIME = 150.0; // 전체 게임 시간 (150초)
-  let MAX_ROUNDS        = 3;     // 총 라운드 수 (동적 설정)
-  const START_WORDS = ['하늘','바다','산','강','꽃','나무','구름','별','달','해','사과','나비','가방','우주','사랑'];
+  const TOTAL_GAME_TIME = 150.0;
+  let MAX_ROUNDS = 3;
+  const START_WORDS = ['하늘', '바다', '산', '강', '꽃', '나무', '구름', '별', '달', '해', '사과', '나비', '가방', '우주', '사랑'];
 
   let containerEl = null;
+  let rootEl = null;
+  let _chatCleanup = null;
+  let _initSeq = 0;
+
   let words = [];
   let lastWord = '';
+  let lastSubmitterId = '';
   let usedWords = new Set();
   let gameOver = false;
   let currentTurnIndex = 0;
@@ -41,12 +46,12 @@ const WordchainGame = (() => {
   let isValidating = false;
   let isTurnTransitioning = false;
   let isRoundEnding = false;
+  let _dictState = 'ready'; // 'loading' | 'ready' | 'error'
+  let _promptOverride = null; // { title, sub }
 
   let currentRound = 1;
-  let roundWins    = {}; // { [playerId]: winCount }
-  let roundScores  = {}; // { [playerId]: totalScore } — 누적 점수 (글자수 기반)
-  let playerScores = {}; // alias for roundScores (점수제 메인 변수)
-
+  let roundWins = {};
+  let playerScores = {};
   let playersList = [];
   let _onResult = null;
   let _context = null;
@@ -80,19 +85,31 @@ const WordchainGame = (() => {
     return playersList[safeIdx] || null;
   }
 
+  function _escapeHtml(str) {
+    if (window.GachiStage) return window.GachiStage.escapeHtml(str);
+    return String(str || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  }
+
   function init(container, onResult, context) {
-    if (typeof KkutuDict !== 'undefined') { KkutuDict.ensureLoaded(); }
     _stopTimer();
     _clearAllPendingTimers();
+    if (typeof _chatCleanup === 'function') {
+      _chatCleanup();
+      _chatCleanup = null;
+    }
+
+    const mySeq = ++_initSeq;
     containerEl = container;
     _onResult = onResult;
     _context = context || {};
-    MAX_ROUNDS = (_context && typeof _context.targetRounds === 'number') ? Math.max(1, Math.min(20, _context.targetRounds)) : 3;
+    MAX_ROUNDS = (_context && typeof _context.targetRounds === 'number')
+      ? Math.max(1, Math.min(20, _context.targetRounds))
+      : 3;
+
     currentRound = 1;
-    roundWins = {};
-    playerScores = {};
     words = [];
     lastWord = '';
+    lastSubmitterId = '';
     usedWords = new Set();
     gameOver = false;
     currentTurnIndex = 0;
@@ -100,7 +117,7 @@ const WordchainGame = (() => {
     isTurnTransitioning = false;
     isRoundEnding = false;
     totalTimeLeft = TOTAL_GAME_TIME;
-    currentRound = 1;
+    _promptOverride = null;
 
     playersList = (_context.players && _context.players.length > 0)
       ? [..._context.players]
@@ -108,7 +125,10 @@ const WordchainGame = (() => {
 
     roundWins = {};
     playerScores = {};
-    playersList.forEach(p => { roundWins[p.id] = 0; playerScores[p.id] = 0; });
+    playersList.forEach(p => {
+      roundWins[p.id] = 0;
+      playerScores[p.id] = 0;
+    });
 
     const initialWord = _context.startWord || '하늘';
     usedWords.add(initialWord);
@@ -116,91 +136,105 @@ const WordchainGame = (() => {
     words.push({ word: initialWord, playerName: '시작 단어', playerId: '' });
 
     container.innerHTML = `
-      <div class="wordchain-wrap">
-        <!-- 상단 HUD 바: 턴 알림 & 라운드 & 턴 게이지 (통일 규격) -->
-        <div class="wc-header-area game-hud-bar is-stacked">
-          <div class="game-hud-row">
-            <div class="turn-indicator">
-              <span class="turn-label" id="wc-turn-label">
-                <i class="fa-solid fa-comments"></i>
-                <span id="wc-turn-text">턴 준비 중...</span>
-              </span>
+      <div class="g W wordchain" id="wordchain-stage">
+        <div class="in">
+          <header class="hd">
+            <h1>끝말잇기<span id="wc-round-badge">${currentRound}라운드 / ${MAX_ROUNDS}</span></h1>
+            ${_isDevMode() ? '<button type="button" id="wc-dev-timeout-btn">시간초과</button>' : ''}
+            <button type="button" data-gachi-act="rules">규칙</button>
+            <button type="button" class="m" data-gachi-act="chat">채팅</button>
+            <button type="button" data-gachi-act="exit">나가기</button>
+          </header>
+          <div class="op" id="wc-players-list"></div>
+          <main class="md">
+            <div class="ch">
+              <div class="big1" id="wc-focus-char"></div>
+              <p id="wc-chain"></p>
             </div>
-            <div class="game-hud-group">
-              ${_isDevMode() ? `<button type="button" id="wc-dev-timeout-btn" class="wc-dev-btn" title="현재 턴 즉시 시간초과 테스트"><i class="fa-solid fa-hourglass-end"></i> 시간초과</button>` : ''}
-              <span id="wc-round-badge" class="game-hud-pill is-accent"><i class="fa-solid fa-flag"></i> Round ${currentRound} / ${MAX_ROUNDS}</span>
+          </main>
+          <div class="lg" id="wc-chat-log"></div>
+          <footer class="ac">
+            <div class="tm"><i id="wc-turn-bar" style="width:100%"></i></div>
+            <div class="tt">
+              <h2 id="wc-prompt-title">준비하고 있어요</h2>
+              <p id="wc-prompt-sub">잠시만 기다려 주세요.</p>
             </div>
-          </div>
-          <div class="wc-timer-bars">
-            <div class="timer-bar-wrap" title="현재 턴 남은 시간">
-              <div class="timer-bar" id="wc-turn-bar" style="width:100%"></div>
+            <div class="bt" id="wc-bottom-input-bar">
+              <input class="fi" id="wc-input" aria-label="단어" placeholder="단어를 입력하세요" autocomplete="off" spellcheck="false" />
+              <button type="button" class="go" id="wc-submit">내기</button>
             </div>
-          </div>
-        </div>
-
-        <!-- 🌟 상단 메인 스테이지 (제시어 팝업 디스플레이 + 에러 전광판) -->
-        <div class="wordchain-card card wc-stage-card">
-          <div class="wc-stage-content">
-            <div class="wc-target-display">
-              <div class="wc-current-badge">
-                <span class="wc-sub-label" id="wc-stage-sub-label">이어받을 글자</span>
-                <div class="wc-focus-word-box">
-                  <div class="wc-focus-char" id="wc-focus-char">늘</div>
-                </div>
-              </div>
-            </div>
-
-            <!-- 상단 에러 / 실패 메시지 전광판 -->
-            <div class="wc-notice-board" id="wc-notice-board"></div>
-          </div>
-
-          <!-- 이전 단어 기록 칩 목록 -->
-          <div class="wordchain-chain" id="wc-chain"></div>
-        </div>
-
-        <!-- 🌟 하단 입력 텍스트 필드 (내 턴: 단어 제출 / 다른 사람 턴: 미리 입력 & 전송 시 채팅 발송) -->
-        <div class="wc-bottom-input-bar card" id="wc-bottom-input-bar">
-          <div class="wc-input-inner">
-            <input type="text" id="wc-input" class="wc-user-input"
-              placeholder="단어를 입력하세요..."
-              autocomplete="off" spellcheck="false" />
-            <button type="button" class="btn btn-primary" id="wc-submit">
-              <i class="fa-solid fa-paper-plane"></i>
-              <span>전송</span>
-            </button>
-          </div>
+          </footer>
         </div>
       </div>
     `;
 
-    const input = container.querySelector('#wc-input');
-    const submit = container.querySelector('#wc-submit');
-    const devTimeoutBtn = container.querySelector('#wc-dev-timeout-btn');
+    rootEl = container.querySelector('#wordchain-stage');
 
-    submit.addEventListener('click', _handleSubmit);
-    input.addEventListener('keydown', e => {
-      if (e.key === 'Enter' && !e.isComposing) _handleSubmit();
-    });
+    if (window.GachiStage && rootEl) {
+      window.GachiStage.bindHeaderActions(rootEl, {
+        onRules: () => {
+          window.GachiStage.openRulesModal(rootEl, {
+            id: 'wordchain-rules-modal',
+            title: '끝말잇기 규칙',
+            sections: [
+              { heading: '단어 잇기', lines: ['화면에 크게 보이는 글자로 시작하는 2글자 이상 한국어 단어를 입력합니다.', '두음법칙(예: 리→이, 녀→여)도 인정됩니다.'] },
+              { heading: '중복 금지', lines: ['같은 라운드에서 이미 나온 단어는 다시 쓸 수 없습니다.'] },
+              { heading: '승패', lines: ['제한 시간 안에 내지 못하면 라운드가 끝나고, 생존자에게 1승이 주어집니다.'] }
+            ]
+          });
+        }
+      });
+      _chatCleanup = window.GachiStage.mountChatLog(rootEl.querySelector('#wc-chat-log'));
+    }
+
+    const input = rootEl.querySelector('#wc-input');
+    const submit = rootEl.querySelector('#wc-submit');
+    const devTimeoutBtn = rootEl.querySelector('#wc-dev-timeout-btn');
+
+    if (submit) submit.addEventListener('click', _handleSubmit);
+    if (input) {
+      input.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' && !e.isComposing) _handleSubmit();
+      });
+    }
     if (devTimeoutBtn) {
       devTimeoutBtn.addEventListener('click', () => {
-        if (gameOver || isRoundEnding) return;
+        if (gameOver || isRoundEnding || _dictState !== 'ready') return;
         turnTimeLeft = 0;
       });
     }
-
-    _renderChain();
-    _updateStageDisplay();
-    _updateTurnUI();
-    _updateSidebarWins();
 
     if (typeof Sound !== 'undefined') {
       Sound.startBgm('wordchain');
     }
 
-    _startTurnTimer();
-
     P2P.offMessage(_onMessage);
     P2P.onMessage(_onMessage);
+
+    _ensureDictionaryAndStart(mySeq);
+  }
+
+  async function _ensureDictionaryAndStart(seq) {
+    if (typeof KkutuDict === 'undefined' || KkutuDict.isReady()) {
+      _dictState = 'ready';
+      _renderAll();
+      _startTurnTimer();
+      return;
+    }
+
+    _dictState = 'loading';
+    _renderAll();
+    const ok = await KkutuDict.ensureLoaded();
+    if (seq !== _initSeq || gameOver) return;
+
+    if (ok && KkutuDict.isReady()) {
+      _dictState = 'ready';
+      _renderAll();
+      _startTurnTimer();
+    } else {
+      _dictState = 'error';
+      _renderAll();
+    }
   }
 
   function _isActualMyTurn() {
@@ -216,21 +250,61 @@ const WordchainGame = (() => {
     return _isActualMyTurn();
   }
 
-  /* ── 턴 제한시간 계산 ── */
   function _calcTurnLimit() {
     const ratio = Math.max(0.15, totalTimeLeft / TOTAL_GAME_TIME);
     return Math.max(4.0, 20.0 * ratio);
   }
 
+  function _renderAll() {
+    _renderPlayers();
+    _renderChain();
+    _updateStageDisplay();
+    _updateRoundBadge();
+    _updateTurnUI();
+  }
+
+  function _renderPlayers() {
+    const listEl = rootEl && rootEl.querySelector('#wc-players-list');
+    if (!listEl || !window.GachiStage) return;
+
+    const myId = String((_context && _context.myId) || '');
+    const nextIdx = playersList.length > 0 ? ((currentTurnIndex + 1) % playersList.length) : -1;
+
+    listEl.innerHTML = playersList.map((p, idx) => {
+      const isTurn = !gameOver && idx === currentTurnIndex;
+      const isMe = myId && String(p.id) === myId;
+      let sub = '대기 중';
+      if (isTurn) {
+        sub = isMe ? '내 차례' : '생각 중';
+      } else if (lastSubmitterId && String(p.id) === String(lastSubmitterId)) {
+        sub = '방금 냈어요';
+      } else if (idx === nextIdx && playersList.length > 1) {
+        sub = '다음';
+      }
+      const wins = roundWins[p.id] || 0;
+      return window.GachiStage.renderPlayerStrip({
+        player: p,
+        nameOverride: p.name || `플레이어${idx + 1}`,
+        subText: sub,
+        bigHtml: `${wins}<small>승</small>`,
+        isTurn
+      });
+    }).join('');
+  }
+
   async function _handleSubmit() {
-    if (gameOver || isValidating || isTurnTransitioning) return;
+    if (_dictState === 'error') {
+      _ensureDictionaryAndStart(_initSeq);
+      return;
+    }
+    if (_dictState !== 'ready' || gameOver || isValidating || isTurnTransitioning) return;
+
     const input = document.getElementById('wc-input');
     const submit = document.getElementById('wc-submit');
     if (!input) return;
     const rawVal = input.value.trim();
     if (!rawVal) return;
 
-    // 내 턴이 아니거나 라운드 전환 대기 중일 때 전송하면 인게임 채팅으로 발송 (단어 판정 X)
     if (!_isMyTurn() || isRoundEnding) {
       let sent = false;
       if (window.App && typeof window.App.sendGameChatText === 'function') {
@@ -257,7 +331,6 @@ const WordchainGame = (() => {
 
     const lastChar = lastWord[lastWord.length - 1];
     const dueumChar = DUEUM_MAP[lastChar];
-
     let word = rawVal;
     if (!rawVal.startsWith(lastChar) && (!dueumChar || !rawVal.startsWith(dueumChar))) {
       word = lastChar + rawVal;
@@ -291,24 +364,22 @@ const WordchainGame = (() => {
     _triggerWordSuccess(word, actorName, true, actorId);
   }
 
-  /* ── 단어 입력 성공 시: ★ 즉시 타이머 일시정지 ★ 후 1초 팝업 연출 ── */
   function _triggerWordSuccess(word, playerName, isLocal, actorId) {
-    // 🌟 핵심: 단어 제출 성공 즉시 타이머 멈춤 (시간초과 억울한 패배 방지)
     _stopTimer();
     isTurnTransitioning = true;
     const submit = document.getElementById('wc-submit');
     if (submit) submit.disabled = true;
 
     const focusEl = document.getElementById('wc-focus-char');
-    const subLabel = document.getElementById('wc-stage-sub-label');
-
     if (focusEl) {
       focusEl.textContent = word;
-      focusEl.className = 'wc-focus-char bounce-pop';
+      focusEl.className = 'big1 is-word';
     }
-    if (subLabel) {
-      subLabel.textContent = `[${playerName}] 제출 완료!`;
-    }
+    _promptOverride = {
+      title: `${playerName}님이 냈어요`,
+      sub: `"${word}" 다음 차례로 넘어가요.`
+    };
+    _updateTurnUI();
 
     if (typeof Sound !== 'undefined') {
       if (typeof Sound.play === 'function') {
@@ -318,30 +389,23 @@ const WordchainGame = (() => {
       }
     }
 
-    // 1초 동안 완성 단어를 팡! 띄워준 후 다음 단어로 넘어가면서 새 턴 타이머 시작
     _setGameTimeout(() => {
       if (gameOver) return;
+      _promptOverride = null;
       _addWord(word, playerName, isLocal, null, actorId);
     }, 1000);
   }
 
-  /* ── 오답 입력 시 에러 연출 ── */
   function _triggerWordError(word, playerName, isLocal, customErrorMsg) {
-    const focusEl = document.getElementById('wc-focus-char');
-    const subLabel = document.getElementById('wc-stage-sub-label');
     const input = document.getElementById('wc-input');
+    if (isLocal && input) input.value = '';
 
-    if (isLocal && input) {
-      input.value = '';
-    }
-
-    if (focusEl) {
-      focusEl.textContent = word;
-      focusEl.className = 'wc-focus-char error-bounce';
-    }
-    if (subLabel) {
-      subLabel.textContent = customErrorMsg ? `[${playerName}] ${customErrorMsg}` : `[${playerName}] 사전에 없는 단어!`;
-    }
+    const reason = customErrorMsg || '사전에 없는 말이에요.';
+    _promptOverride = {
+      title: `"${word}" 쓸 수 없어요`,
+      sub: `${playerName}: ${reason}`
+    };
+    _updateTurnUI();
 
     if (typeof Sound !== 'undefined') {
       if (typeof Sound.play === 'function') {
@@ -355,15 +419,17 @@ const WordchainGame = (() => {
     if (isLocal && !_isDevMode()) {
       P2P.send({
         type: 'wc_invalid_attempt',
-        word: word,
-        playerName: playerName,
-        error: customErrorMsg || '사전에 없는 단어입니다!'
+        word,
+        playerName,
+        error: reason
       });
     }
 
     _setGameTimeout(() => {
       if (gameOver) return;
+      _promptOverride = null;
       _updateStageDisplay();
+      _updateTurnUI();
       const submit = document.getElementById('wc-submit');
       const curInput = document.getElementById('wc-input');
       if (_isMyTurn()) {
@@ -374,38 +440,23 @@ const WordchainGame = (() => {
   }
 
   function _validateBasicWord(word) {
-    if (word.length < 2) {
-      return '2글자 이상의 단어만 입력할 수 있습니다!';
-    }
-
-    const koreanOnly = /^[\uAC00-\uD7A3]+$/;
-    if (!koreanOnly.test(word)) {
-      return '한글 단어만 입력할 수 있습니다!';
-    }
-
-    if (usedWords.has(word)) {
-      return `"${word}" 은(는) 이미 사용된 단어입니다!`;
-    }
-
+    if (word.length < 2) return '두 글자 이상이어야 해요.';
+    if (!/^[\uAC00-\uD7A3]+$/.test(word)) return '한글 단어만 쓸 수 있어요.';
+    if (usedWords.has(word)) return '이미 나온 말은 못 써요.';
     if (lastWord !== '') {
       const lastChar = lastWord[lastWord.length - 1];
       const dueumChar = DUEUM_MAP[lastChar] || lastChar;
       const firstChar = word[0];
-
       if (firstChar !== lastChar && firstChar !== dueumChar) {
-        if (lastChar !== dueumChar) {
-          return `"${lastChar}" 또는 "${dueumChar}"(으)로 시작해야 합니다!`;
-        } else {
-          return `"${lastChar}"(으)로 시작해야 합니다!`;
-        }
+        return lastChar !== dueumChar
+          ? `"${lastChar}" 또는 "${dueumChar}"(으)로 시작해야 해요.`
+          : `"${lastChar}"(으)로 시작해야 해요.`;
       }
     }
-
     return null;
   }
 
   async function _checkDictionaryWord(word) {
-    // 🌟 끄투코리아 429,580개 단어 데이터베이스에서 0ms 즉시 검색
     if (typeof KkutuDict !== 'undefined') {
       if (!KkutuDict.isReady()) {
         await KkutuDict.ensureLoaded();
@@ -421,16 +472,13 @@ const WordchainGame = (() => {
     lastWord = word;
     const curPlayer = _getCurrentPlayer();
     const scorerId = actorId || (curPlayer ? curPlayer.id : (_context.myId || 'me'));
+    lastSubmitterId = scorerId;
     words.push({ word, playerName, playerId: scorerId });
 
-    // 🌟 글자 수 기반 점수 계산 (글자수 × 1.5점)
     if (isLocal) {
       const wordScore = Math.floor(word.length * 1.5);
       playerScores[scorerId] = (playerScores[scorerId] || 0) + wordScore;
     }
-
-    _renderChain();
-    _updateStageDisplay();
 
     const nextIdx = (forcedNextIdx !== undefined && forcedNextIdx !== null)
       ? forcedNextIdx
@@ -440,70 +488,54 @@ const WordchainGame = (() => {
     if (isLocal && !_isDevMode()) {
       P2P.send({
         type: 'wc_word',
-        word: word,
+        word,
         nextTurnIndex: nextIdx,
-        totalTimeLeft: totalTimeLeft,
+        totalTimeLeft,
         whoName: playerName,
         scoreGain: Math.floor(word.length * 1.5),
-        scorerId: scorerId
+        scorerId
       });
     }
 
-    _updateTurnUI();
-    _updateSidebarWins();
+    _renderAll();
     _startTurnTimer();
   }
 
   function _renderChain() {
     const chain = document.getElementById('wc-chain');
     if (!chain) return;
-    chain.innerHTML = '';
-    const myName = _context.myNickname || '나';
-    const myId = String(_context.myId || 'me');
-
-    for (let idx = words.length - 1; idx >= 0; idx--) {
-      const { word, playerName, playerId } = words[idx];
-      const isStart = playerName === '시작 단어';
-      const isMe = playerId ? (String(playerId) === myId) : (playerName === myName);
-      const isLatest = (idx === words.length - 1 && idx > 0);
-
-      const chip = document.createElement('div');
-      chip.className = 'wc-history-chip ' + (isStart ? 'start-chip' : (isMe ? 'me-chip' : 'opp-chip')) + (isLatest ? ' is-latest' : '');
-      chip.innerHTML = `
-        <span class="wc-chip-num">#${idx + 1}</span>
-        <span class="wc-chip-author">${_escapeHtml(playerName)}</span>
-        <strong class="wc-chip-word">${_escapeHtml(word)}</strong>
-        ${isLatest ? '<span class="wc-chip-badge">최신</span>' : ''}
-      `;
-      chain.appendChild(chip);
+    if (!words.length) {
+      chain.innerHTML = '';
+      return;
     }
-    chain.scrollLeft = 0;
+    const recent = words.slice(-6);
+    const prevWords = recent.slice(0, -1);
+    const latest = recent[recent.length - 1];
+    const prevHtml = prevWords.length > 0
+      ? `<span>${prevWords.map(w => _escapeHtml(w.word)).join('<i>/</i>')}<i>/</i></span>`
+      : '';
+    chain.innerHTML = `${prevHtml}${_escapeHtml(latest.word)}`;
   }
 
   function _updateStageDisplay() {
     const focusCharEl = document.getElementById('wc-focus-char');
-    const subLabel    = document.getElementById('wc-stage-sub-label');
-
-    if (!lastWord) return;
+    if (!focusCharEl || !lastWord) return;
     const lastChar = lastWord[lastWord.length - 1];
     const dueum = DUEUM_MAP[lastChar];
     const hasDueum = Boolean(dueum && dueum !== lastChar);
-
-    if (subLabel) subLabel.textContent = '이어받을 글자';
-    if (focusCharEl) {
-      focusCharEl.textContent = hasDueum ? `${lastChar}(${dueum})` : lastChar;
-      focusCharEl.className = 'wc-focus-char' + (hasDueum ? ' has-dueum' : '');
-    }
+    focusCharEl.textContent = hasDueum ? `${lastChar}(${dueum})` : lastChar;
+    focusCharEl.className = hasDueum ? 'big1 is-dueum' : 'big1';
   }
 
   function _updateTurnUI() {
-    const label    = document.getElementById('wc-turn-label');
-    const text     = document.getElementById('wc-turn-text');
+    const titleEl = document.getElementById('wc-prompt-title');
+    const subEl = document.getElementById('wc-prompt-sub');
     const inputBar = document.getElementById('wc-bottom-input-bar');
-    const input    = document.getElementById('wc-input');
-    const submit   = document.getElementById('wc-submit');
+    const input = document.getElementById('wc-input');
+    const submit = document.getElementById('wc-submit');
+
     const curPlayer = _getCurrentPlayer();
-    const canAct = _isMyTurn();
+    const canAct = _dictState === 'ready' && _isMyTurn();
     const isActualMe = _isActualMyTurn();
     const isDevBotTurn = _isDevMode() && !isActualMe;
 
@@ -511,44 +543,73 @@ const WordchainGame = (() => {
       window.App.updateInGameTurn(currentTurnIndex);
     }
 
-    if (label) label.className = 'turn-label ' + (canAct ? 'my-turn' : 'opp-turn');
-    if (text) {
-      text.textContent = isActualMe
-        ? '내 턴'
-        : (isDevBotTurn ? `[대리] ${curPlayer ? curPlayer.name : '봇'} 턴` : `${curPlayer ? curPlayer.name : '상대'} 턴`);
+    if (_dictState === 'loading') {
+      if (titleEl) titleEl.textContent = '사전을 불러오고 있어요';
+      if (subEl) subEl.textContent = '준비가 끝나면 바로 시작해요.';
+      if (input) { input.disabled = true; input.placeholder = '사전 준비 중...'; }
+      if (submit) { submit.disabled = true; submit.textContent = '준비 중'; }
+      return;
     }
 
-    if (inputBar) {
-      inputBar.classList.toggle('hidden', gameOver);
-      inputBar.classList.toggle('is-chat-mode', !canAct && !gameOver);
+    if (_dictState === 'error') {
+      if (titleEl) titleEl.textContent = '사전을 불러오지 못했어요';
+      if (subEl) subEl.textContent = '네트워크를 확인한 뒤 다시 받아 주세요.';
+      if (input) { input.disabled = true; input.placeholder = '사전 불러오기 실패'; }
+      if (submit) { submit.disabled = false; submit.textContent = '다시 받기'; }
+      return;
     }
 
+    const lastChar = lastWord ? lastWord[lastWord.length - 1] : '';
+    const dueum = DUEUM_MAP[lastChar];
+    const startLabel = (dueum && dueum !== lastChar) ? `${lastChar}(${dueum})` : lastChar;
+
+    if (_promptOverride) {
+      if (titleEl) titleEl.textContent = _promptOverride.title;
+      if (subEl) subEl.textContent = _promptOverride.sub;
+    } else if (gameOver) {
+      if (titleEl) titleEl.textContent = '경기가 끝났어요';
+      if (subEl) subEl.textContent = '결과를 확인해 주세요.';
+    } else if (canAct) {
+      if (titleEl) titleEl.textContent = `${startLabel}로 시작하는 말`;
+      if (subEl) subEl.textContent = isDevBotTurn
+        ? `${curPlayer ? curPlayer.name : '봇'} 차례를 대신 입력해요.`
+        : '이미 나온 말은 못 써요.';
+    } else {
+      if (titleEl) titleEl.textContent = `${curPlayer ? curPlayer.name : '상대'}님 차례예요`;
+      if (subEl) subEl.textContent = '채팅을 보내거나 다음 말을 미리 적어 둘 수 있어요.';
+    }
+
+    if (inputBar) inputBar.classList.toggle('hidden', gameOver);
     if (input) {
       input.disabled = gameOver;
-      input.placeholder = isDevBotTurn
-        ? `[${curPlayer ? curPlayer.name : '봇'}] 단어를 입력하세요...`
-        : (canAct ? '단어를 입력하세요...' : '채팅 입력 또는 다음 단어 미리 입력...');
+      input.placeholder = canAct
+        ? `${startLabel}로 시작하는 단어`
+        : '채팅 또는 다음 단어 미리 입력';
       if (gameOver) {
         input.value = '';
-      } else if (canAct) {
-        // 미리 입력해 둔 텍스트를 유지한 채 포커스만 이동
-        _setGameTimeout(() => input.focus(), 60);
+      } else if (canAct && !isTurnTransitioning && !isRoundEnding && window.innerWidth > 760) {
+        _setGameTimeout(() => {
+          const el = document.getElementById('wc-input');
+          if (el && !el.disabled && document.activeElement !== el) el.focus();
+        }, 60);
       }
     }
-    if (submit) submit.disabled = gameOver || (canAct && (isValidating || isTurnTransitioning));
+    if (submit) {
+      submit.textContent = canAct ? '내기' : '채팅';
+      submit.disabled = gameOver || (canAct && (isValidating || isTurnTransitioning));
+    }
   }
 
-  /* ── 실시간 턴 타이머 ── */
   function _startTurnTimer() {
+    if (_dictState !== 'ready') return;
     _stopTimer();
     currentTurnLimit = _calcTurnLimit();
     turnTimeLeft = currentTurnLimit;
     lastTickTime = Date.now();
-
     _updateTimerBar();
 
     timerInterval = setInterval(() => {
-      if (gameOver) {
+      if (gameOver || _dictState !== 'ready') {
         _stopTimer();
         return;
       }
@@ -559,7 +620,6 @@ const WordchainGame = (() => {
 
       totalTimeLeft = Math.max(0, totalTimeLeft - dt);
       turnTimeLeft = Math.max(0, turnTimeLeft - dt);
-
       _updateTimerBar();
 
       if (typeof Sound !== 'undefined') {
@@ -572,12 +632,12 @@ const WordchainGame = (() => {
         if (!gameOver) {
           const curPlayer = playersList[currentTurnIndex];
           const loserName = curPlayer ? curPlayer.name : (_context.myNickname || '플레이어');
-          const loserId   = curPlayer ? curPlayer.id : (_context.myId || '');
+          const loserId = curPlayer ? curPlayer.id : (_context.myId || '');
 
           if (_isMyTurn()) {
             const myId = _context.myId || 'me';
             const iLost = String(loserId) === String(myId);
-            if (!_isDevMode()) P2P.send({ type: 'wc_timeout', loserName: loserName, loserId: loserId });
+            if (!_isDevMode()) P2P.send({ type: 'wc_timeout', loserName, loserId });
             _handleRoundEnd(!iLost, null, loserName, loserId);
           }
         }
@@ -595,45 +655,17 @@ const WordchainGame = (() => {
   function _updateTimerBar() {
     const tb = document.getElementById('wc-turn-bar');
     if (!tb) return;
-
     const ratio = Math.max(0, Math.min(1, turnTimeLeft / currentTurnLimit));
-    tb.style.width = (ratio * 100) + '%';
-
-    if (ratio <= 0.25) {
-      tb.className = 'timer-bar critical';
-    } else if (ratio <= 0.5) {
-      tb.className = 'timer-bar warning';
-    } else {
-      tb.className = 'timer-bar';
-    }
+    tb.style.width = `${(ratio * 100).toFixed(1)}%`;
   }
 
-  function _showStageNotice(msg, isValidating = false) {
-    const board = document.getElementById('wc-notice-board');
-    if (!board) return;
-    board.innerHTML = msg;
-    board.className = 'wc-notice-board show' + (isValidating ? ' validating' : ' error shake');
-    setTimeout(() => board && board.classList.remove('shake'), 400);
-  }
-
-  function _clearStageNotice() {
-    const board = document.getElementById('wc-notice-board');
-    if (board) {
-      board.textContent = '';
-      board.className = 'wc-notice-board';
-    }
-  }
-
-  /* ── P2P 메시지 수신 ── */
   function _onMessage(data, senderId) {
     if (!data || typeof data !== 'object') return;
 
     if (_isHost() && !_isDevMode() && senderId && senderId !== 'host') {
       if (['wc_word', 'wc_invalid_attempt', 'wc_timeout'].includes(data.type)) {
         const curPlayer = playersList[currentTurnIndex];
-        if (!curPlayer || String(curPlayer.id) !== String(senderId)) {
-          return; // 현재 턴 플레이어가 아닌 발신자의 제출/시간초과 스푸핑 차단
-        }
+        if (!curPlayer || String(curPlayer.id) !== String(senderId)) return;
         if (data.type === 'wc_word') {
           const safeWord = String(data.word || '').trim().slice(0, 32);
           data = {
@@ -658,78 +690,68 @@ const WordchainGame = (() => {
       if (typeof data.currentTurnIndex === 'number') currentTurnIndex = data.currentTurnIndex;
       if (typeof data.totalTimeLeft === 'number') totalTimeLeft = data.totalTimeLeft;
       if (typeof data.gameOver === 'boolean') gameOver = data.gameOver;
-      _renderChain();
-      _updateStageDisplay();
-      _updateTurnUI();
+      _renderAll();
     } else if (data.type === 'wc_word') {
-      // 🌟 상대방이 단어 제출 시 내 로컬 타이머도 즉시 일시정지
       _stopTimer();
-
-      // 🌟 상대방 점수 반영
       if (data.scorerId && typeof data.scoreGain === 'number') {
         playerScores[data.scorerId] = (playerScores[data.scorerId] || 0) + data.scoreGain;
       }
-
       if (typeof data.totalTimeLeft === 'number') totalTimeLeft = data.totalTimeLeft;
-      const focusEl  = document.getElementById('wc-focus-char');
-      const subLabel = document.getElementById('wc-stage-sub-label');
-      if (focusEl)  { focusEl.textContent = data.word; focusEl.className = 'wc-focus-char bounce-pop'; }
-      if (subLabel) subLabel.textContent = `[${data.whoName || '상대방'}] 제출 완료!`;
-      if (typeof Sound !== 'undefined') {
-      if (typeof Sound.play === 'function') {
-        Sound.play(word.length >= 4 ? 'word.long' : 'word.ok');
-      } else {
-        Sound.playWordSubmit();
+      const incomingWord = String(data.word || '');
+      const focusEl = document.getElementById('wc-focus-char');
+      if (focusEl) {
+        focusEl.textContent = incomingWord;
+        focusEl.className = 'big1 is-word';
       }
-    }
+      _promptOverride = {
+        title: `${data.whoName || '상대방'}님이 냈어요`,
+        sub: `"${incomingWord}" 다음 차례로 넘어가요.`
+      };
+      _updateTurnUI();
+      if (typeof Sound !== 'undefined') {
+        if (typeof Sound.play === 'function') {
+          Sound.play(incomingWord.length >= 4 ? 'word.long' : 'word.ok');
+        } else {
+          Sound.playWordSubmit();
+        }
+      }
       _setGameTimeout(() => {
         if (gameOver) return;
-        _addWord(data.word, data.whoName || '상대방', false, data.nextTurnIndex, data.scorerId);
+        _promptOverride = null;
+        _addWord(incomingWord, data.whoName || '상대방', false, data.nextTurnIndex, data.scorerId);
       }, 1000);
-
     } else if (data.type === 'wc_invalid_attempt') {
       _triggerWordError(data.word, data.playerName || '상대방', false, data.error);
-
     } else if (data.type === 'wc_timeout') {
-      const myId    = _context.myId || '';
-      const loserId = data.loserId  || '';
-      let iLost;
-      if (loserId) {
-        iLost = (String(loserId) === String(myId));
-      } else {
-        iLost = (data.loserName === (_context.myNickname || '나'));
-      }
+      const myId = _context.myId || '';
+      const loserId = data.loserId || '';
+      const iLost = loserId
+        ? String(loserId) === String(myId)
+        : data.loserName === (_context.myNickname || '나');
       _stopTimer();
       _handleRoundEnd(!iLost, iLost ? null : myId, data.loserName || '상대방', loserId);
-
     } else if (data.type === 'wc_round_result') {
-      // 호스트가 보내는 라운드 결과 -> 게스트도 새 라운드 시작!
       if (data.roundWins) Object.assign(roundWins, data.roundWins);
       if (data.playerScores) Object.assign(playerScores, data.playerScores);
-      _updateSidebarWins();
+      _renderPlayers();
       _setGameTimeout(() => {
         if (gameOver) return;
         _startNextRound(data.nextRound, data.startWord);
       }, 2500);
-
     } else if (data.type === 'wc_snapshot') {
       words = data.words || words;
       usedWords = new Set(data.usedWords || []);
-      currentTurnIndex = (typeof data.currentTurnIndex === 'number') ? data.currentTurnIndex : currentTurnIndex;
+      currentTurnIndex = typeof data.currentTurnIndex === 'number' ? data.currentTurnIndex : currentTurnIndex;
       lastWord = data.lastWord || lastWord;
       if (typeof data.maxRounds === 'number' && data.maxRounds >= 1) {
         MAX_ROUNDS = Math.max(1, Math.min(20, data.maxRounds));
       }
       currentRound = data.currentRound || currentRound;
       if (data.roundWins) Object.assign(roundWins, data.roundWins);
-      totalTimeLeft = (typeof data.totalTimeLeft === 'number') ? data.totalTimeLeft : totalTimeLeft;
+      totalTimeLeft = typeof data.totalTimeLeft === 'number' ? data.totalTimeLeft : totalTimeLeft;
       gameOver = !!data.gameOver;
-      _renderChain();
-      _updateStageDisplay();
-      _updateTurnUI();
-      _updateRoundBadge();
-      _updateSidebarWins();
-      if (!gameOver) _startTurnTimer();
+      _renderAll();
+      if (!gameOver && _dictState === 'ready') _startTurnTimer();
     } else if (data.type === 'wc_turn_sync') {
       if (gameOver) return;
       if (data.removedPlayerId) {
@@ -744,26 +766,21 @@ const WordchainGame = (() => {
       }
       isValidating = false;
       isTurnTransitioning = false;
-      _updateTurnUI();
-      _updateSidebarWins();
-      if (data.restartTimer) _startTurnTimer();
+      _renderAll();
+      if (data.restartTimer && _dictState === 'ready') _startTurnTimer();
     } else if (data.type === 'wc_final') {
-      // 게임 최종 결과
       if (data.roundWins) Object.assign(roundWins, data.roundWins);
       if (data.playerScores) Object.assign(playerScores, data.playerScores);
       if (!gameOver) {
         gameOver = true;
         const myId = _context.myId || '';
-        const iWon = (String(data.winnerId) === String(myId));
+        const iWon = String(data.winnerId) === String(myId);
         _stopTimer();
-        _updateSidebarWins();
-        _showStageNotice(iWon ? '<i class="fa-solid fa-trophy"></i> 최종 승리!' : `<i class="fa-solid fa-trophy"></i> ${_escapeHtml(data.winnerName)}님 최종 우승!`, false);
-        const inputBar = document.getElementById('wc-bottom-input-bar');
-        const input    = document.getElementById('wc-input');
-        const submit   = document.getElementById('wc-submit');
-        if (inputBar) inputBar.classList.add('hidden');
-        if (input)  input.disabled  = true;
-        if (submit) submit.disabled = true;
+        _promptOverride = {
+          title: iWon ? '최종 승리했어요' : `${data.winnerName}님 최종 우승`,
+          sub: '결과 화면으로 이동해요.'
+        };
+        _renderAll();
         const leaderboard = playersList.map(p => ({
           id: p.id,
           name: p.name,
@@ -776,16 +793,14 @@ const WordchainGame = (() => {
     }
   }
 
-  /* ── 라운드 종료 처리 ── */
   function _handleRoundEnd(iWon, winnerId, loserName, loserIdParam) {
     if (isRoundEnding || gameOver) return;
     _stopTimer();
     isRoundEnding = true;
     isTurnTransitioning = false;
-    const myId     = _context.myId || '';
-    const myName   = _context.myNickname || '나';
+    const myId = _context.myId || '';
+    const myName = _context.myNickname || '나';
 
-    // 🌟 탈락자 식별 및 점수 20% 차감 패널티
     const loserIdActual = loserIdParam
       || (loserName ? (playersList.find(p => p.name === loserName)?.id || '') : '')
       || (iWon ? '' : myId);
@@ -794,36 +809,22 @@ const WordchainGame = (() => {
       playerScores[loserIdActual] = Math.max(0, Math.floor(playerScores[loserIdActual] * 0.8));
     }
 
-    // 생존자 전원에게 라운드 승리 1회 부여
     playersList.forEach(p => {
       if (!loserIdActual || String(p.id) !== String(loserIdActual)) {
         roundWins[p.id] = (roundWins[p.id] || 0) + 1;
       }
     });
 
-    const safeLoserName = _escapeHtml(loserName || (iWon ? '상대방' : myName));
-    _updateSidebarWins();
-    _showStageNotice(
-      _isDevMode()
-        ? `<i class="fa-solid fa-hourglass-end"></i> ${safeLoserName}님 시간 초과 (라운드 ${currentRound})`
-        : (iWon ? `<i class="fa-solid fa-award"></i> 라운드 ${currentRound} 승리!` : `<i class="fa-solid fa-hourglass-end"></i> ${safeLoserName}님 시간 초과 (라운드 ${currentRound})`),
-      false
-    );
+    const displayLoser = loserName || (iWon ? '상대방' : myName);
+    _promptOverride = {
+      title: _isDevMode()
+        ? `${displayLoser}님 시간 초과`
+        : (iWon ? `${currentRound}라운드 승리했어요` : `${displayLoser}님 시간 초과`),
+      sub: currentRound < MAX_ROUNDS ? '잠시 후 다음 라운드를 시작해요.' : '최종 결과를 집계하고 있어요.'
+    };
+    _renderPlayers();
+    _updateTurnUI();
 
-    const inputBar = document.getElementById('wc-bottom-input-bar');
-    const input    = document.getElementById('wc-input');
-    const submit   = document.getElementById('wc-submit');
-    if (inputBar) {
-      inputBar.classList.remove('hidden');
-      inputBar.classList.add('is-chat-mode');
-    }
-    if (input)  {
-      input.disabled = false;
-      input.placeholder = '채팅 입력...';
-    }
-    if (submit) submit.disabled = false;
-
-    // 호스트가 다음 라운드 또는 최종 결과 발행
     if (_isHost()) {
       const snap = JSON.parse(JSON.stringify(roundWins));
       const scoreSnap = JSON.parse(JSON.stringify(playerScores));
@@ -835,7 +836,7 @@ const WordchainGame = (() => {
             type: 'wc_round_result',
             roundWins: snap,
             playerScores: scoreSnap,
-            nextRound: nextRound,
+            nextRound,
             startWord: nextStartWord
           });
         }
@@ -844,8 +845,9 @@ const WordchainGame = (() => {
           _startNextRound(nextRound, nextStartWord);
         }, 2500);
       } else {
-        // 🌟 최종 승자: 점수 기반 (동점이면 라운드 승리 수로 타이브레이크)
-        let maxScore = -1, finalWinnerId = null, finalWinnerName = '';
+        let maxScore = -1;
+        let finalWinnerId = null;
+        let finalWinnerName = '';
         playersList.forEach(p => {
           const s = playerScores[p.id] || 0;
           const w = roundWins[p.id] || 0;
@@ -856,7 +858,7 @@ const WordchainGame = (() => {
           }
         });
         if (!_isDevMode()) {
-          P2P.send({ type:'wc_final', winnerId:finalWinnerId, winnerName:finalWinnerName, roundWins:snap, playerScores:scoreSnap });
+          P2P.send({ type: 'wc_final', winnerId: finalWinnerId, winnerName: finalWinnerName, roundWins: snap, playerScores: scoreSnap });
         }
         gameOver = true;
         const leaderboard = playersList.map(p => ({
@@ -865,61 +867,53 @@ const WordchainGame = (() => {
           score: playerScores[p.id] || 0
         })).sort((a, b) => b.score - a.score);
         _setGameTimeout(() => {
-          const myWon = (String(finalWinnerId) === String(myId));
+          const myWon = String(finalWinnerId) === String(myId);
           _onResult && _onResult(myWon, `${finalWinnerName}님 최종 우승!`, leaderboard);
         }, 2000);
       }
     }
   }
 
-  /* 🌟 다음 라운드 시작 (모든 플레이어 단어 목록 및 알림판 깨끗이 초기화) 🌟 */
   function _startNextRound(nextRound, startWord) {
     currentRound = nextRound || (currentRound + 1);
-    words         = [];
-    usedWords     = new Set();
+    words = [];
+    usedWords = new Set();
     currentTurnIndex = 0;
-    totalTimeLeft    = TOTAL_GAME_TIME;
-    isValidating     = false;
+    lastSubmitterId = '';
+    totalTimeLeft = TOTAL_GAME_TIME;
+    isValidating = false;
     isTurnTransitioning = false;
-    isRoundEnding    = false;
+    isRoundEnding = false;
+    _promptOverride = null;
 
     const initialWord = startWord || START_WORDS[Math.floor(Math.random() * START_WORDS.length)];
     usedWords.add(initialWord);
     lastWord = initialWord;
     words.push({ word: initialWord, playerName: '시작 단어', playerId: '' });
 
-    // 🌟 화면 초기화
-    _renderChain();
-    _updateStageDisplay();
-    _updateTurnUI();
-    _updateRoundBadge();
-    _clearStageNotice(); // 🌟 이전 라운드 알림판 완벽 제거!
-
+    _renderAll();
     if (typeof Sound !== 'undefined') Sound.startBgm('wordchain');
     _startTurnTimer();
   }
 
   function _updateRoundBadge() {
     const badge = document.getElementById('wc-round-badge');
-    if (badge) badge.innerHTML = `<i class="fa-solid fa-flag"></i> Round ${currentRound} / ${MAX_ROUNDS}`;
-  }
-
-  function _updateSidebarWins() {
-    // 프로필 카드 점수 배지 표시 제거
-    playersList.forEach((p, idx) => {
-      const item = document.getElementById(`gsp-item-${idx}`);
-      if (!item) return;
-      const badge = item.querySelector('.gsp-win-count-badge');
-      if (badge) badge.remove();
-    });
+    if (badge) badge.textContent = `${currentRound}라운드 / ${MAX_ROUNDS}`;
   }
 
   function destroy() {
+    _initSeq += 1;
     _stopTimer();
     _clearAllPendingTimers();
+    if (typeof _chatCleanup === 'function') {
+      _chatCleanup();
+      _chatCleanup = null;
+    }
     isTurnTransitioning = false;
     if (typeof Sound !== 'undefined') Sound.startBgm('lobby');
     P2P.offMessage(_onMessage);
+    rootEl = null;
+    containerEl = null;
   }
 
   function rematch() {
@@ -927,29 +921,21 @@ const WordchainGame = (() => {
     if (c) init(c, _onResult, _context);
   }
 
-  function _escapeHtml(str) {
-    if (!str) return '';
-    return String(str).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
-  }
-
-  /* ── 인게임 플레이어 탈주 처리 ── */
   function removePlayer(playerId) {
     if (gameOver) return;
     const idx = playersList.findIndex(p => String(p.id) === String(playerId));
     if (idx === -1) return;
 
-    const wasCurrentTurn = (idx === currentTurnIndex);
+    const wasCurrentTurn = idx === currentTurnIndex;
     playersList.splice(idx, 1);
     if (playersList.length === 0) return;
 
-    // 턴 인덱스 재조정
     if (idx < currentTurnIndex) {
       currentTurnIndex = Math.max(0, currentTurnIndex - 1);
     } else if (currentTurnIndex >= playersList.length) {
       currentTurnIndex = 0;
     }
 
-    // 남은 플레이어가 1명이면 자동 승리
     if (playersList.length === 1) {
       _stopTimer();
       gameOver = true;
@@ -958,18 +944,20 @@ const WordchainGame = (() => {
       const isSpectator = !(_context && _context.isDevMode) && !!(_context && _context.isSpectator);
       const iWon = !isSpectator && ((String(winner.id) === String(myId)) || (winner.isHost && _isHost()));
       const reason = iWon ? '상대방이 나가서 승리했어요!' : `${winner.name}님 자동 승리!`;
-      _showStageNotice(iWon ? '<i class="fa-solid fa-trophy"></i> 상대방이 나가서 승리!' : `<i class="fa-solid fa-trophy"></i> ${_escapeHtml(winner.name)}님 자동 승리!`, false);
+      _promptOverride = {
+        title: iWon ? '상대방이 나가서 승리했어요' : `${winner.name}님 자동 승리`,
+        sub: '결과 화면으로 이동해요.'
+      };
+      _renderAll();
       _setGameTimeout(() => { _onResult && _onResult(iWon, reason); }, 700);
       return;
     }
 
-    // 3인 이상: 차례인 사람이 나간 경우 다음 차례로 자연스럽게 넘기고 타이머 재시작
     if (wasCurrentTurn) {
       isValidating = false;
       isTurnTransitioning = false;
-      _updateTurnUI();
-      _updateSidebarWins();
-      _startTurnTimer();
+      _renderAll();
+      if (_dictState === 'ready') _startTurnTimer();
       if (_isHost() && !_isDevMode()) {
         P2P.send({
           type: 'wc_turn_sync',
@@ -982,23 +970,22 @@ const WordchainGame = (() => {
       return;
     }
 
-    _updateTurnUI();
-    _updateSidebarWins();
+    _renderAll();
   }
 
   function sendSnapshotTo(targetPeerId) {
     if (!_isHost()) return;
     P2P.send({
       type: 'wc_snapshot',
-      words: words,
+      words,
       usedWords: Array.from(usedWords),
-      currentTurnIndex: currentTurnIndex,
-      lastWord: lastWord,
-      currentRound: currentRound,
+      currentTurnIndex,
+      lastWord,
+      currentRound,
       maxRounds: MAX_ROUNDS,
-      roundWins: roundWins,
-      totalTimeLeft: totalTimeLeft,
-      gameOver: gameOver
+      roundWins,
+      totalTimeLeft,
+      gameOver
     }, targetPeerId);
   }
 
