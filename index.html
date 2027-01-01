@@ -83,12 +83,12 @@
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" integrity="sha384-t1nt8BQoYMLFN5p42tRAtuAAFQaCQODekUVeKKZrEnEyp4H2R0RHFz0KWpmj7i8g" crossorigin="anonymous" />
 
   <link rel="stylesheet" href="css/tokens.css?v=5.3.0" />
-  <link rel="stylesheet" href="css/legacy-wrapper.css?v=5.4.2" />
+  <link rel="stylesheet" href="css/legacy-wrapper.css?v=5.7.0" />
   <link rel="stylesheet" href="css/base.css?v=5.0.0" />
-  <link rel="stylesheet" href="css/components.css?v=5.6.2" />
+  <link rel="stylesheet" href="css/components.css?v=5.7.0" />
   <link rel="stylesheet" href="css/modals.css?v=5.2.0" />
   <link rel="stylesheet" href="css/shell-desktop.css?v=5.5.0" />
-  <link rel="stylesheet" href="css/shell-mobile.css?v=5.5.0" />
+  <link rel="stylesheet" href="css/shell-mobile.css?v=5.7.0" />
   <link rel="stylesheet" href="css/game-boards.css?v=5.0.0" />
   <link rel="stylesheet" href="css/cosmetics.css?v=5.4.0" />
   <link rel="stylesheet" href="css/avatars.css?v=5.0.0" />
@@ -735,6 +735,11 @@
           <h3>참가자</h3>
           <span class="seats-badge" id="player-count-badge">1명 접속</span>
         </div>
+        <div class="dev-room-bar hidden" id="dev-room-bar" aria-label="개발자 모드 봇 도구">
+          <button type="button" class="dev-chip-btn is-primary" id="btn-dev-add-bot" title="봇 1명 추가">+1 봇</button>
+          <button type="button" class="dev-chip-btn" id="btn-dev-fill-bots" title="현재 게임 정원에 맞춰 봇 채우기/정리">정원 맞춤</button>
+          <button type="button" class="dev-chip-btn" id="btn-dev-clear-bots" title="봇 모두 제거">비우기</button>
+        </div>
         <div class="table-seats-grid custom-scroll">
           <ul class="player-list" id="player-list"></ul>
           <div class="player-slots" id="player-slots"></div>
@@ -846,6 +851,7 @@
       <span id="current-game-title">게임</span>
     </div>
     <div class="sub-header-actions">
+      <button type="button" class="btn-dev-restart-game hidden" id="btn-dev-restart-game" title="현재 게임 다시 시작"><i class="fa-solid fa-rotate-right"></i><span class="pc-only-inline">다시 시작</span></button>
       <button type="button" class="icon-btn pc-only-flex pc-zen-btn" id="btn-pc-zen-toggle" title="집중 모드 (Z)" aria-label="집중 모드" aria-pressed="false">
         <svg class="ga-lucide" aria-hidden="true"><use href="assets/icons/lucide-sprite.svg#icon-expand"></use></svg>
       </button>
@@ -1059,7 +1065,7 @@
                 <path class="ga-wordmark-stroke-shape" d="M 205 9.2 H 189.5 A 2.2 2.2 0 0 0 187.3 11.4 V 18.6 A 2.2 2.2 0 0 0 189.5 20.8 H 205"/>
                 <path d="M 185.5 28 H 208"/>
               </svg>
-              <span class="version-pill">v5.6.2</span>
+              <span class="version-pill">v5.7.0</span>
             </div>
             <span class="about-copy">© 2026 GachiArcade</span>
           </div>
@@ -1067,6 +1073,9 @@
         <div class="changelog-heading" data-i18n="settings.about.title">업데이트 내역</div>
         <div class="settings-changelog-box custom-scroll" id="settings-changelog-box" style="height: 210px; overflow-y: auto;">
           <div class="changelog-entry current">
+            <span class="changelog-ver">[v5.7.0]</span> 개발자 모드(0000) 개편: 대기 문구 괄호 제거·봇 이름 단축(알파/베타/감마...)·봇 아바타 아이콘 정중앙 정렬 수정·봇 도구 바(+1/정원 맞춤/비우기)·인게임 다시 시작 버튼·나가기 확인 생략·중복 이름 버그 수정
+          </div>
+          <div class="changelog-entry">
             <span class="changelog-ver">[v5.6.2]</span> UI 아이콘을 기존 Lucide·FontAwesome 아이콘 세트(lucide-sprite.svg·음량/유저/빈 상태 나침반)로 롤백
           </div>
           <div class="changelog-entry">
@@ -1157,7 +1166,7 @@
     </div>
 
     <div class="settings-footer">
-      <span class="version-pill">v5.6.2</span>
+      <span class="version-pill">v5.7.0</span>
       <button type="button" class="btn btn-primary btn-sm" id="btn-confirm-settings">닫기</button>
     </div>
   </div>
@@ -1297,7 +1306,7 @@
 <script defer src="js/core/viewport-mode.js?v=5.0.0"></script>
 <script defer src="js/core/ui-bridge.js?v=5.0.0"></script>
 <script defer src="js/ui/game-catalog.js?v=5.4.0"></script>
-<script defer src="js/app.js?v=5.6.2"></script>
+<script defer src="js/app.js?v=5.7.0"></script>
 <script defer src="js/ui/hub-controller.js?v=5.6.2"></script>
 <script defer src="js/ui/shell-desktop.js?v=5.5.0"></script>
 <script defer src="js/ui/shell-mobile.js?v=5.2.0"></script>

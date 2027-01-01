@@ -1088,6 +1088,7 @@
   let isMyReady = false;
   let isMySpectating = false;
   let isDevMode = false;
+  let _devRoundsManual = false;
   let isRoomGameActive = false;
   let _isMigratingHost = false; // 방장 위임/인계 마이그레이션 진행 플래그
 
@@ -7311,6 +7312,7 @@
           return;
         }
         selectedGameRounds = Math.max(1, selectedGameRounds - 1);
+        if (isDevMode) _devRoundsManual = true;
         _updateGameExtraSettingsUI();
         _broadcastRoomState();
       });
@@ -7321,6 +7323,7 @@
           return;
         }
         selectedGameRounds = Math.min(20, selectedGameRounds + 1);
+        if (isDevMode) _devRoundsManual = true;
         _updateGameExtraSettingsUI();
         _broadcastRoomState();
       });
@@ -7522,6 +7525,7 @@
     // 🛠️ 개발자 테스트 모드 (0000 입력 시 1인 게임 테스트 및 봇 생성 모드 활성화)
     if (cleanCode === '0000') {
       isDevMode = true;
+      _devRoundsManual = false;
       currentRoomCode = '0000';
       currentRoomMaxPlayers = 8;
       isMySpectating = false;
@@ -7542,7 +7546,7 @@
 
       _resetChatLogs();
       _enterRoomScreen();
-      showToast('개발자 모드 활성화: 참가자 대기 버튼을 눌러 봇을 추가하고 1인 플레이를 진행하세요!', 'success');
+      showToast('개발자 모드 시작', 'success');
       return;
     }
 
@@ -8584,47 +8588,68 @@
     _scrollRoomChatToBottom();
   }
 
-  /* ── 개발자 모드: 봇 플레이어 추가 ── */
-  function _addDevBotPlayer() {
-    if (!isDevMode) return;
-    if (roomPlayers.length >= 8) {
-      showToast('최대 8명까지만 추가할 수 있습니다.', 'warn');
-      return;
+  /* ── 개발자 모드: 봇 프리셋 & 관리 헬퍼 ── */
+  const DEV_BOT_PRESETS = [
+    { name: '알파', icon: 'fa-solid fa-robot', color: '#3182ce' },
+    { name: '베타', icon: 'fa-solid fa-ghost', color: '#805ad5' },
+    { name: '감마', icon: 'fa-solid fa-cat', color: '#dd6b20' },
+    { name: '델타', icon: 'fa-solid fa-dragon', color: '#38a169' },
+    { name: '엡실론', icon: 'fa-solid fa-bolt', color: '#e53e3e' },
+    { name: '제타', icon: 'fa-solid fa-gamepad', color: '#d69e2e' },
+    { name: '에타', icon: 'fa-solid fa-shield-halved', color: '#319795' },
+    { name: '세타', icon: 'fa-solid fa-wand-magic-sparkles', color: '#b83280' }
+  ];
+
+  function _syncDevRoundsIfAuto() {
+    if (_devRoundsManual) return;
+    selectedGameRounds = Math.max(1, roomPlayers.length);
+    const roundValEl = $('game-round-val');
+    if (roundValEl) roundValEl.textContent = `${selectedGameRounds} 라운드`;
+  }
+
+  function _pickNextDevBotPreset() {
+    const usedNames = new Set(roomPlayers.map(p => p.name));
+    for (let i = 0; i < DEV_BOT_PRESETS.length; i++) {
+      if (!usedNames.has(DEV_BOT_PRESETS[i].name)) {
+        return { ...DEV_BOT_PRESETS[i], idx: i + 1 };
+      }
     }
-    const botIdx = roomPlayers.length; // 1, 2, ...
-    const botNames = ['테스트봇 알파', '테스트봇 베타', '테스트봇 감마', '테스트봇 델타', '테스트봇 엡실론', '테스트봇 제타', '테스트봇 에타', '테스트봇 세타'];
-    const botIcons = ['fa-solid fa-robot', 'fa-solid fa-ghost', 'fa-solid fa-cat', 'fa-solid fa-dragon', 'fa-solid fa-bolt', 'fa-solid fa-gamepad', 'fa-solid fa-shield-halved', 'fa-solid fa-wand-magic-sparkles'];
-    const botColors = ['#3182ce', '#805ad5', '#dd6b20', '#38a169', '#e53e3e', '#d69e2e', '#319795', '#b83280'];
+    const idx = roomPlayers.length;
+    const base = DEV_BOT_PRESETS[(idx - 1) % DEV_BOT_PRESETS.length];
+    return { name: `봇 ${idx}`, icon: base.icon, color: base.color, idx };
+  }
 
-    const botName = botNames[(botIdx - 1) % botNames.length] || `테스트봇 ${botIdx}`;
-    const botIcon = botIcons[(botIdx - 1) % botIcons.length];
-    const botColor = botColors[(botIdx - 1) % botColors.length];
-
+  function _addDevBotPlayer(opts) {
+    if (!isDevMode) return false;
+    const silent = Boolean(opts && opts.silent);
+    if (roomPlayers.length >= 8) {
+      if (!silent) showToast('최대 8명까지만 추가할 수 있어요.', 'warn');
+      return false;
+    }
+    const preset = _pickNextDevBotPreset();
     const newBot = {
-      id: `dev-bot-${Date.now()}-${botIdx}`,
-      name: botName,
-      avatarIcon: botIcon,
-      avatarColor: botColor,
-      level: Math.min(99, botIdx * 5),
+      id: `dev-bot-${Date.now()}-${preset.idx}-${Math.floor(Math.random() * 1000)}`,
+      name: preset.name,
+      avatarIcon: preset.icon,
+      avatarColor: preset.color,
+      level: Math.min(99, preset.idx * 5),
       exp: 100,
       isHost: false,
       isReady: true,
       isBot: true
     };
     roomPlayers.push(newBot);
+    _syncDevRoundsIfAuto();
 
-    // 🌟 플레이어 수 만큼 라운드 자동 연동
-    selectedGameRounds = roomPlayers.length;
-    const roundValEl = $('game-round-val');
-    if (roundValEl) roundValEl.textContent = `${selectedGameRounds} 라운드`;
-
-    // 슬롯 여유 유지
     if (roomPlayers.length >= currentRoomMaxPlayers && currentRoomMaxPlayers < 8) {
       currentRoomMaxPlayers = Math.min(8, roomPlayers.length + 1);
     }
 
-    _updateRoomUI();
-    showToast(`${botName} 참가! (현재 ${roomPlayers.length}명 / 라운드: ${selectedGameRounds}R)`, 'success');
+    if (!silent) {
+      _updateRoomUI();
+      showToast(`${preset.name} 추가`, 'success');
+    }
+    return true;
   }
 
   /* ── 개발자 모드: 봇 플레이어 추방(강퇴) ── */
@@ -8634,14 +8659,51 @@
     if (pIndex === -1) return;
     const removedName = roomPlayers[pIndex].name;
     roomPlayers.splice(pIndex, 1);
-
-    // 🌟 플레이어 수 만큼 라운드 자동 연동
-    selectedGameRounds = Math.max(1, roomPlayers.length);
-    const roundValEl = $('game-round-val');
-    if (roundValEl) roundValEl.textContent = `${selectedGameRounds} 라운드`;
+    _syncDevRoundsIfAuto();
 
     _updateRoomUI();
-    showToast(`${removedName} 추방 완료 (현재 ${roomPlayers.length}명 / 라운드: ${selectedGameRounds}R)`, 'info');
+    showToast(`${removedName} 추방`, 'info');
+  }
+
+  function _fillDevBotsToGameMax() {
+    if (!isDevMode) return;
+    const gDef = GAMES[selectedGameKey];
+    const targetMax = Math.min(8, Math.max(2, (gDef && gDef.maxPlayers) || 8));
+    if (roomPlayers.length > targetMax) {
+      let removed = 0;
+      for (let i = roomPlayers.length - 1; i >= 0 && roomPlayers.length > targetMax; i--) {
+        if (roomPlayers[i].isBot) {
+          roomPlayers.splice(i, 1);
+          removed++;
+        }
+      }
+      _syncDevRoundsIfAuto();
+      _updateRoomUI();
+      showToast(`${(gDef && gDef.title) || '게임'} 정원(${targetMax}명) 맞춤${removed ? ` · 봇 ${removed}명 정리` : ''}`, 'info');
+      return;
+    }
+    let added = 0;
+    while (roomPlayers.length < targetMax) {
+      if (!_addDevBotPlayer({ silent: true })) break;
+      added++;
+    }
+    _updateRoomUI();
+    if (added > 0) {
+      showToast(`${(gDef && gDef.title) || '게임'} 정원(${targetMax}명) 맞춤`, 'success');
+    } else {
+      showToast(`이미 ${targetMax}명이에요.`, 'info');
+    }
+  }
+
+  function _clearAllDevBots() {
+    if (!isDevMode) return;
+    const before = roomPlayers.length;
+    roomPlayers = roomPlayers.filter(p => !p.isBot);
+    const removed = before - roomPlayers.length;
+    if (removed === 0) return;
+    _syncDevRoundsIfAuto();
+    _updateRoomUI();
+    showToast('봇 모두 제거', 'info');
   }
 
   function _updateRoomUI() {
@@ -8720,7 +8782,7 @@
           <div class="player-role"></div>
         </div>
         ${readyBadgeHtml}
-        ${(isDevMode && !isThisHost) ? `<button type="button" class="btn-dev-kick-bot" data-bot-id="${_escapeHtml(p.id)}" title="추방하기" style="border-radius:999px; font-size:0.75rem; font-weight:700; cursor:pointer; padding:4px 10px; margin-left:8px; z-index:2; display:inline-flex; align-items:center; gap:4px;"><i class="fa-solid fa-user-minus"></i> 추방</button>` : ''}
+        ${(isDevMode && !isThisHost) ? `<button type="button" class="btn-dev-kick-bot" data-bot-id="${_escapeHtml(p.id)}" title="추방하기"><i class="fa-solid fa-user-minus"></i><span>추방</span></button>` : ''}
       `;
 
       // 🌟 참가자 클릭 이벤트 (전적 보기 & 방장 관리 메뉴)
@@ -8751,6 +8813,22 @@
       listEl.appendChild(li);
     });
 
+    const devBar = $('dev-room-bar');
+    if (devBar) {
+      devBar.classList.toggle('hidden', !isDevMode);
+      if (isDevMode) {
+        const botCount = roomPlayers.filter(p => p.isBot).length;
+        const gDefCap = GAMES[selectedGameKey];
+        const targetCap = Math.min(8, Math.max(2, (gDefCap && gDefCap.maxPlayers) || 8));
+        const btnAdd = $('btn-dev-add-bot');
+        const btnFill = $('btn-dev-fill-bots');
+        const btnClear = $('btn-dev-clear-bots');
+        if (btnAdd) btnAdd.disabled = roomPlayers.length >= 8;
+        if (btnFill) btnFill.textContent = `${targetCap}명 맞춤`;
+        if (btnClear) btnClear.disabled = botCount === 0;
+      }
+    }
+
     const slotsEl = $('player-slots');
     slotsEl.innerHTML = '';
     let effectiveMaxPlayers = currentRoomMaxPlayers;
@@ -8763,12 +8841,12 @@
       const slot = document.createElement('div');
       slot.className = 'player-slot-empty can-invite';
       if (isDevMode) {
-        slot.title = '클릭하여 테스트 플레이어(봇) 추가';
+        slot.title = '클릭하여 봇 추가';
         slot.style.borderColor = 'var(--green)';
         slot.style.background = 'var(--green-tint)';
         slot.innerHTML = `
           <div class="slot-avatar" style="color:var(--primary);"><i class="fa-solid fa-robot"></i></div>
-          <div class="slot-text" style="color:var(--primary); font-weight:800;">참가자 대기 중... (클릭 시 봇 추가)</div>
+          <div class="slot-text" style="color:var(--primary); font-weight:800;">참가자 대기 중...</div>
         `;
         slot.addEventListener('click', () => {
           _addDevBotPlayer();
@@ -9039,6 +9117,7 @@
 
     // 🎯 진영 및 턴 순서 결정
     if (isDevMode && curGameDef && curGameDef.maxPlayers && finalPlayers.length > curGameDef.maxPlayers) {
+      showToast(`${curGameDef.title}은(는) ${curGameDef.maxPlayers}인까지라 앞 ${curGameDef.maxPlayers}명으로 시작해요.`, 'info');
       finalPlayers = finalPlayers.slice(0, curGameDef.maxPlayers);
     }
     if (finalPlayers.length >= 2) {
@@ -9125,6 +9204,10 @@
 
   // 방 나가기
   $('btn-leave-room').addEventListener('click', async () => {
+    if (isDevMode) {
+      await _leaveRoom();
+      return;
+    }
     const amIHost = P2P.isHost() || isHostPlayer;
     const myPeerId = String(P2P.getMyId() || '');
     const remainingGuests = roomPlayers.filter(p => !p.isHost && (!p.id || String(p.id) !== myPeerId));
@@ -9380,7 +9463,7 @@
     if (isDevMode && currentActivePlayers.length === 1 && !isSinglePlayerGame) {
       currentActivePlayers = [
         currentActivePlayers[0],
-        { id: 'dev-bot-alpha', name: '테스트봇 알파', avatarIcon: 'fa-solid fa-robot', avatarColor: '#3182ce', level: 10, exp: 100, isHost: false, isReady: true, isBot: true }
+        { id: 'dev-bot-alpha', name: '알파', avatarIcon: 'fa-solid fa-robot', avatarColor: '#3182ce', level: 10, exp: 100, isHost: false, isReady: true, isBot: true }
       ];
     }
     if (isDevMode && gameObj.maxPlayers && currentActivePlayers.length > gameObj.maxPlayers) {
@@ -9402,6 +9485,9 @@
 
     // 인게임 좌측 참가자 목록 사이드바 렌더링
     _renderInGamePlayerSidebar(currentActivePlayers, gameKey);
+
+    const devRestartBtn = $('btn-dev-restart-game');
+    if (devRestartBtn) devRestartBtn.classList.toggle('hidden', !isDevMode);
 
     showScreen('game');
     _hideResultOverlay();
@@ -10090,6 +10176,11 @@
 
   // 게임 화면 헤더: 방으로 돌아가기 버튼
   $('btn-back-to-room').addEventListener('click', async () => {
+    if (isDevMode) {
+      _hideResultOverlay();
+      _handleBackToRoomClick();
+      return;
+    }
     const ok = await showConfirmDialog({
       title: '게임 나가기',
       message: '게임을 종료하고 방으로 돌아가시겠습니까?',
@@ -10712,6 +10803,17 @@
 
     showScreen(targetScreen, false);
   });
+
+  if ($('btn-dev-add-bot')) $('btn-dev-add-bot').addEventListener('click', () => _addDevBotPlayer());
+  if ($('btn-dev-fill-bots')) $('btn-dev-fill-bots').addEventListener('click', () => _fillDevBotsToGameMax());
+  if ($('btn-dev-clear-bots')) $('btn-dev-clear-bots').addEventListener('click', () => _clearAllDevBots());
+  if ($('btn-dev-restart-game')) {
+    $('btn-dev-restart-game').addEventListener('click', () => {
+      if (!isDevMode) return;
+      _hideResultOverlay();
+      if ($('btn-start-game')) $('btn-start-game').click();
+    });
+  }
 
   // Push initial state (주소창의 ?room=CODE 등 query를 정리하되, 위에서 확보한 초대 코드는 보존)
   _replaceHistory({ screen: 'home' });

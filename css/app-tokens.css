@@ -729,7 +729,18 @@ ul { list-style: none; }
   width: 38px; height: 38px; border-radius: 50%;
   background: var(--green); color: #fff;
   display: flex; align-items: center; justify-content: center;
-  font-size: 1.05rem; font-weight: 800; position: relative; flex-shrink: 0;
+  font-size: 1.05rem; font-weight: 800; line-height: 1; position: relative; flex-shrink: 0;
+  --fa-display: flex;
+}
+.user-avatar > i:not(.ga-avatar),
+.player-avatar > i:not(.ga-avatar),
+.lrc-host-avatar > i:not(.ga-avatar),
+.profile-preview-avatar > i:not(.ga-avatar),
+.shop-card-preview-avatar > i:not(.ga-avatar),
+.slot-avatar > i:not(.ga-avatar),
+.gsp-avatar > i:not(.ga-avatar) {
+  display: flex; align-items: center; justify-content: center;
+  width: auto; height: auto; line-height: 1; text-align: center;
 }
 .user-avatar.sm { width: 30px; height: 30px; font-size: 0.82rem; }
 .user-level-badge, .player-level-badge, .profile-mini-level, .rip-level {
@@ -984,7 +995,7 @@ ul { list-style: none; }
   color: var(--t3); font-size: 0.82rem; font-weight: 600; cursor: pointer;
 }
 .player-slot-empty:hover { background: var(--surface); border-color: var(--green); color: var(--t1); }
-.slot-avatar { width: 34px; height: 34px; border-radius: 50%; background: var(--surface-2); display: flex; align-items: center; justify-content: center; font-size: 0.8rem; flex-shrink: 0; }
+.slot-avatar { width: 34px; height: 34px; border-radius: 50%; background: var(--surface-2); display: flex; align-items: center; justify-content: center; font-size: 0.85rem; line-height: 1; flex-shrink: 0; --fa-display: flex; }
 
 .room-controls { display: flex; flex-direction: column; gap: 8px; }
 .room-cta-row { display: flex; gap: 10px; align-items: center; }
@@ -1010,11 +1021,11 @@ ul { list-style: none; }
 .gsp-avatar {
   width: 38px; height: 38px; border-radius: 50%;
   display: flex; align-items: center; justify-content: center;
-  color: #fff; font-size: 1rem; flex-shrink: 0;
+  color: #fff; font-size: 1rem; line-height: 1; flex-shrink: 0;
   position: relative;
   overflow: visible;
+  --fa-display: flex;
 }
-.gsp-avatar i { display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px; }
 .gsp-meta { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
 .gsp-name {
   font-size: 0.9rem; font-weight: 800; color: var(--t1);

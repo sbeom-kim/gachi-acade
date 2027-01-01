@@ -774,4 +774,89 @@
     font-size: var(--type-caption-1);
     font-weight: 500;
   }
+
+  /* ── 16. Dev Mode Controls (only shown in room 0000) ── */
+  .dev-room-bar {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin-bottom: 8px;
+    flex-shrink: 0;
+  }
+  .dev-room-bar .dev-chip-btn {
+    flex: 1 1 0%;
+    height: 28px;
+    padding: 0 8px;
+    border-radius: var(--radius-control);
+    border: 1px solid var(--border-subtle);
+    background-color: var(--surface-subtle);
+    color: var(--text-secondary);
+    font-size: var(--type-caption-1);
+    font-weight: 700;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    white-space: nowrap;
+    transition: background-color 0.12s ease, border-color 0.12s ease, color 0.12s ease;
+  }
+  .dev-room-bar .dev-chip-btn:hover:not(:disabled) {
+    background-color: var(--surface-hover);
+    border-color: var(--border-default);
+    color: var(--text-primary);
+  }
+  .dev-room-bar .dev-chip-btn.is-primary {
+    background-color: var(--brand-soft);
+    border-color: var(--brand-soft-hover);
+    color: var(--brand-text);
+  }
+  .dev-room-bar .dev-chip-btn.is-primary:hover:not(:disabled) {
+    background-color: var(--brand-soft-hover);
+  }
+  .dev-room-bar .dev-chip-btn:disabled {
+    opacity: 0.45;
+    cursor: default;
+  }
+  .btn-dev-kick-bot {
+    height: 24px;
+    padding: 0 9px;
+    margin-left: 8px;
+    border-radius: var(--radius-round);
+    border: 1px solid var(--border-subtle);
+    background-color: var(--status-live-soft);
+    color: var(--status-live-text);
+    font-size: var(--type-caption-2);
+    font-weight: 700;
+    cursor: pointer;
+    z-index: 2;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+  .btn-dev-kick-bot:hover {
+    border-color: var(--status-live);
+  }
+  .btn-dev-restart-game {
+    height: 30px;
+    padding: 0 10px;
+    border-radius: var(--radius-control);
+    border: 1px solid var(--border-subtle);
+    background-color: var(--surface-subtle);
+    color: var(--text-primary);
+    font-size: var(--type-caption-1);
+    font-weight: 700;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+  .btn-dev-restart-game:hover {
+    background-color: var(--surface-hover);
+    border-color: var(--border-default);
+  }
 }
