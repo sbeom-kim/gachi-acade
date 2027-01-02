@@ -93,9 +93,9 @@
   <link rel="stylesheet" href="css/game-boards.css?v=5.0.0" />
   <link rel="stylesheet" href="css/cosmetics.css?v=5.4.0" />
   <link rel="stylesheet" href="css/avatars.css?v=5.0.0" />
-  <link rel="stylesheet" href="css/gachi.css?v=6.10.2" />
+  <link rel="stylesheet" href="css/gachi.css?v=6.11.2" />
   <link rel="stylesheet" href="css/gachi-games.css?v=6.10.2" />
-  <link rel="stylesheet" href="css/gachi-lobby.css?v=6.11.1" />
+  <link rel="stylesheet" href="css/gachi-lobby.css?v=6.11.2" />
 </head>
 <body>
 
@@ -142,13 +142,19 @@
       </button>
 
       <nav class="hub-nav" aria-label="주 메뉴">
-        <button type="button" class="hub-nav-btn pc-nav-btn active" data-nav="games">게임</button>
-        <button type="button" class="hub-nav-btn pc-nav-btn" data-nav="shop">상점</button>
-        <button type="button" class="hub-nav-btn pc-nav-btn" data-nav="people">
-          <span>친구</span>
+        <button type="button" class="hub-nav-btn pc-nav-btn active" data-nav="games" title="홈" aria-label="홈">
+          <svg class="ga-lucide" aria-hidden="true"><use href="assets/icons/lucide-sprite.svg#icon-home"></use></svg>
+        </button>
+        <button type="button" class="hub-nav-btn pc-nav-btn" data-nav="shop" title="상점" aria-label="상점">
+          <svg class="ga-lucide" aria-hidden="true"><use href="assets/icons/lucide-sprite.svg#icon-bag"></use></svg>
+        </button>
+        <button type="button" class="hub-nav-btn pc-nav-btn" data-nav="people" title="친구" aria-label="친구">
+          <svg class="ga-lucide" aria-hidden="true"><use href="assets/icons/lucide-sprite.svg#icon-users"></use></svg>
           <span class="lb-count-badge hidden" id="friends-online-count-badge">0</span>
         </button>
-        <button type="button" class="lb-top-btn" id="btn-open-settings" title="설정" aria-label="설정">설정</button>
+        <button type="button" class="lb-top-btn" id="btn-open-settings" title="설정" aria-label="설정">
+          <svg class="ga-lucide" aria-hidden="true"><use href="assets/icons/lucide-sprite.svg#icon-settings"></use></svg>
+        </button>
       </nav>
     </div>
   </header>
@@ -211,12 +217,11 @@
                   </div>
                   <div class="home-profile-meta">
                     <span class="user-name home-profile-name" id="home-user-name">플레이어</span>
-                    <span class="lb-my-card-sub">프로필 · 전적 · 로그인</span>
+                    <div class="user-exp-track" id="home-user-exp-track">
+                      <div class="user-exp-fill" id="home-user-exp-fill" style="width:0%;"></div>
+                    </div>
                   </div>
                   <span class="home-profile-edit-cue" aria-hidden="true"><svg class="ga-lucide" aria-hidden="true"><use href="assets/icons/lucide-sprite.svg#icon-pen"></use></svg></span>
-                </div>
-                <div class="user-exp-track" id="home-user-exp-track">
-                  <div class="user-exp-fill" id="home-user-exp-fill" style="width:0%;"></div>
                 </div>
               </button>
 
@@ -949,7 +954,7 @@
                 <path class="ga-wordmark-stroke-shape" d="M 205 9.2 H 189.5 A 2.2 2.2 0 0 0 187.3 11.4 V 18.6 A 2.2 2.2 0 0 0 189.5 20.8 H 205"/>
                 <path d="M 185.5 28 H 208"/>
               </svg>
-              <span class="version-pill">v6.11.1</span>
+              <span class="version-pill">v6.11.2</span>
             </div>
             <span class="about-copy">© 2026 GachiArcade</span>
           </div>
@@ -957,6 +962,9 @@
         <div class="changelog-heading" data-i18n="settings.about.title">업데이트 내역</div>
         <div class="settings-changelog-box custom-scroll" id="settings-changelog-box" style="height: 210px; overflow-y: auto;">
           <div class="changelog-entry current">
+            <span class="changelog-ver">[v6.11.2]</span> 로비·대기실 완성도 보강: PC 대기실 참가자·방 채팅 상하 100% 원복 및 중앙 선택 게임·게임 변경 확대, 진영 토글 외곽 배경 제거, 모바일 대기실 가로 스크롤 게임 선택 버그 수정. 로비 상단 메뉴를 홈·상점·친구·설정 아이콘으로 변경, 모바일 로비 로고 숨김 및 상단 프로필 카드→방 만들기/코드 입장 순서 재배치, 프로필 카드 '프로필·전적·로그인' 문구 제거(우측 상단 닉네임·하단 경험치), 전 화면 기본 프로필 아바타 원형(50%) 통일
+          </div>
+          <div class="changelog-entry">
             <span class="changelog-ver">[v6.11.1]</span> 로비·대기실 세부 다듬기: 로비 상단 채팅 제거, 우측 방 만들기/코드 입장을 위로 올리고 '지금 접속 중'을 하단으로 이동, 열린 방 수·필터 탭(전체/공개/비밀/모든 게임)·빈 방 안내 박스 제거, 열린 방 가로형 카드(좌 이미지·위 게임명·하단 방장 프로필·우상단 인원 점·우하단 들어가기) 복원. PC 대기실 게임 변경 크기를 중앙 보통 크기(3열·3줄 스크롤, 좌우 여백)로 축소하고 '오목 2명' 한 줄 표기 및 게임 시작 버튼 중앙 정렬 적용
           </div>
           <div class="changelog-entry">
@@ -1110,7 +1118,7 @@
     </div>
 
     <div class="settings-footer">
-      <span class="version-pill">v6.11.1</span>
+      <span class="version-pill">v6.11.2</span>
       <div class="settings-footer-actions">
         <button type="button" class="btn btn-secondary btn-sm" id="btn-reset-settings">설정 초기화</button>
         <button type="button" class="btn btn-primary btn-sm" id="btn-confirm-settings">닫기</button>
