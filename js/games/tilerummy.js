@@ -77,8 +77,10 @@ const TileRummyGame = (() => {
   let _dragGhostEl = null;
   let _tapSelected = null;     // { source: 'rack'|'table', tileIds: [id], originCells: [{r,c,id}] }
 
-  const MIN_TABLE_ZOOM = 1.0;
-  const MAX_TABLE_ZOOM = 2.4;
+  const MIN_TABLE_ZOOM = 0.55;
+  const DEFAULT_TABLE_ZOOM = 1.0;
+  const MAX_TABLE_ZOOM = 2.2;
+  const ZOOM_STEP = 0.2;
 
   let _turnTimer = null;
   let _botTimer = null;
@@ -102,8 +104,8 @@ const TileRummyGame = (() => {
   let _devRacksByPlayer = {};
   let _activeRackPlayerId = null;
 
-  // 모바일 핀치 줌 & 확대 시 빈 공간 드래그 이동 상태
-  let _tableZoom = MIN_TABLE_ZOOM;
+  // 모바일 핀치 줌 & 확대/축소 버튼 & 빈 공간 드래그 이동 상태
+  let _tableZoom = DEFAULT_TABLE_ZOOM;
   let _tablePointers = new Map();
   let _pinchSession = null;
   let _panSession = null;
@@ -1150,7 +1152,7 @@ const TileRummyGame = (() => {
     _remoteHover = null;
     _recentMovedIds = new Set();
     _tapSelected = null;
-    _tableZoom = MIN_TABLE_ZOOM;
+    _tableZoom = DEFAULT_TABLE_ZOOM;
     _tablePointers.clear();
     _pinchSession = null;
     _panSession = null;
@@ -1216,7 +1218,7 @@ const TileRummyGame = (() => {
     _lastNotifiedTurnKey = '';
     _remoteHover = null;
     _tapSelected = null;
-    _tableZoom = MIN_TABLE_ZOOM;
+    _tableZoom = DEFAULT_TABLE_ZOOM;
     _tablePointers.clear();
     _pinchSession = null;
     _panSession = null;
@@ -2049,19 +2051,50 @@ const TileRummyGame = (() => {
   }
 
   function _updateZoomPill() {
-    const pill = document.getElementById('tr-zoom-pill');
+    const bar = document.getElementById('tr-zoom-bar');
     const txt = document.getElementById('tr-zoom-text');
-    if (!pill) return;
-    if (_tableZoom > 1.02) {
-      pill.classList.remove('hidden');
-      if (txt) txt.textContent = `${_tableZoom.toFixed(1)}×`;
-    } else {
-      pill.classList.add('hidden');
+    const btnOut = document.getElementById('btn-tr-zoom-out');
+    const btnIn = document.getElementById('btn-tr-zoom-in');
+    if (txt) txt.textContent = `${Math.round(_tableZoom * 100)}%`;
+    if (btnOut) btnOut.disabled = _tableZoom <= MIN_TABLE_ZOOM + 0.01;
+    if (btnIn) btnIn.disabled = _tableZoom >= MAX_TABLE_ZOOM - 0.01;
+    if (bar) bar.classList.toggle('is-zoomed', Math.abs(_tableZoom - DEFAULT_TABLE_ZOOM) > 0.02);
+  }
+
+  function _setTableZoom(targetZoom, anchorClientX, anchorClientY) {
+    const scrollBox = document.getElementById('tr-table-scroll');
+    const prevZoom = _tableZoom;
+    const nextZoom = Math.max(MIN_TABLE_ZOOM, Math.min(MAX_TABLE_ZOOM, Math.round(targetZoom * 100) / 100));
+    if (Math.abs(nextZoom - prevZoom) < 0.005) {
+      _updateZoomPill();
+      return;
+    }
+
+    let relX = 0;
+    let relY = 0;
+    let contentX = 0;
+    let contentY = 0;
+    if (scrollBox && typeof scrollBox.getBoundingClientRect === 'function') {
+      const rect = scrollBox.getBoundingClientRect();
+      relX = typeof anchorClientX === 'number' ? (anchorClientX - rect.left) : rect.width / 2;
+      relY = typeof anchorClientY === 'number' ? (anchorClientY - rect.top) : rect.height / 2;
+      contentX = relX + (scrollBox.scrollLeft || 0);
+      contentY = relY + (scrollBox.scrollTop || 0);
+    }
+
+    _tableZoom = nextZoom;
+    _updateDynamicTableScale();
+    _updateZoomPill();
+
+    if (scrollBox) {
+      const ratio = nextZoom / Math.max(0.1, prevZoom);
+      scrollBox.scrollLeft = Math.max(0, contentX * ratio - relX);
+      scrollBox.scrollTop = Math.max(0, contentY * ratio - relY);
     }
   }
 
   function _resetTableZoom() {
-    _tableZoom = MIN_TABLE_ZOOM;
+    _tableZoom = DEFAULT_TABLE_ZOOM;
     _pinchSession = null;
     _panSession = null;
     _updateDynamicTableScale();
@@ -2652,9 +2685,11 @@ const TileRummyGame = (() => {
           <div class="op" id="tr-op-slot"></div>
           <main class="md">
             <div class="tr-table-zone" id="tr-table-zone">
-              <button type="button" class="tr-zoom-pill hidden" id="tr-zoom-pill" title="원래 크기로 되돌리기">
-                <span id="tr-zoom-text">1.0×</span>
-              </button>
+              <div class="tr-zoom-bar" id="tr-zoom-bar" role="group" aria-label="보드 확대 축소">
+                <button type="button" class="tr-zoom-btn" id="btn-tr-zoom-out" aria-label="보드 축소" title="축소">−</button>
+                <button type="button" class="tr-zoom-reset" id="tr-zoom-pill" aria-label="원래 크기로 되돌리기" title="원래 크기로 되돌리기"><span id="tr-zoom-text">100%</span></button>
+                <button type="button" class="tr-zoom-btn" id="btn-tr-zoom-in" aria-label="보드 확대" title="확대">+</button>
+              </div>
               <div class="tr-table-scroll" id="tr-table-scroll">
                 <div class="tr-table-grid" id="tr-table-grid"></div>
               </div>
@@ -2662,11 +2697,11 @@ const TileRummyGame = (() => {
           </main>
           <div class="hn">
             <div class="tr-rack-bar" id="tr-rack-bar">
-              <div class="tm tr-bar-tm" id="tr-bar-timer" aria-label="남은 시간"><i id="tr-timer-fill" style="width:100%"></i></div>
               <div class="tr-bar-row">
                 <span class="tr-bar-status" id="tr-score-meter"></span>
                 <div class="tr-bar-right" id="tr-action-row"></div>
               </div>
+              <div class="tm tr-bar-tm" id="tr-bar-timer" aria-label="남은 시간"><i id="tr-timer-fill" style="width:100%"></i></div>
             </div>
             <div class="rk">
               <div class="tr-rack-scroll" id="tr-rack-scroll">
@@ -2716,6 +2751,30 @@ const TileRummyGame = (() => {
     const tScrollEl = document.getElementById('tr-table-scroll');
     if (tScrollEl) {
       tScrollEl.addEventListener('pointerdown', _onTableScrollPointerDownCapture, { capture: true });
+      tScrollEl.addEventListener('wheel', (e) => {
+        if (!e.ctrlKey && !e.metaKey) return;
+        e.preventDefault();
+        const delta = e.deltaY < 0 ? 0.15 : -0.15;
+        _setTableZoom(_tableZoom + delta, e.clientX, e.clientY);
+      }, { passive: false });
+    }
+    const zoomBarEl = document.getElementById('tr-zoom-bar');
+    if (zoomBarEl) {
+      zoomBarEl.addEventListener('pointerdown', (e) => e.stopPropagation());
+    }
+    const zoomOutBtn = document.getElementById('btn-tr-zoom-out');
+    if (zoomOutBtn) {
+      zoomOutBtn.addEventListener('click', () => {
+        if (window.Sound && typeof Sound.playClick === 'function') Sound.playClick();
+        _setTableZoom(_tableZoom - ZOOM_STEP);
+      });
+    }
+    const zoomInBtn = document.getElementById('btn-tr-zoom-in');
+    if (zoomInBtn) {
+      zoomInBtn.addEventListener('click', () => {
+        if (window.Sound && typeof Sound.playClick === 'function') Sound.playClick();
+        _setTableZoom(_tableZoom + ZOOM_STEP);
+      });
     }
     const zoomPillEl = document.getElementById('tr-zoom-pill');
     if (zoomPillEl) {
@@ -2724,6 +2783,7 @@ const TileRummyGame = (() => {
         _resetTableZoom();
       });
     }
+    _updateZoomPill();
 
     if (typeof ResizeObserver !== 'undefined') {
       if (_resizeObserver) {
@@ -2964,55 +3024,34 @@ const TileRummyGame = (() => {
       return tileCount;
     };
 
-    const oppPlayers = _state.players.filter((p) => !meForSeat || String(p.id) !== String(meForSeat.id));
-    opSlot.innerHTML = oppPlayers.map((p) => {
+    opSlot.dataset.playerCount = String(_state.players.length);
+    opSlot.innerHTML = _state.players.map((p) => {
+      const isMe = !!(meForSeat && String(p.id) === String(meForSeat.id));
       const isTurn = _state.phase === 'playing' && curPlayer && String(curPlayer.id) === String(p.id);
       const isWin = _state.phase === 'gameover' && _state.winnerId && String(_state.winnerId) === String(p.id);
-      const tileCount = getTileCount(p, false);
+      const tileCount = getTileCount(p, isMe);
       let subText = '';
       if (p.eliminated) subText = '나갔어요';
       else if (isWin) subText = '이겼어요';
-      else if (isTurn) subText = '고르는 중';
+      else if (isTurn) subText = isMe ? '내 차례' : '고르는 중';
+      else if (isMe && !isSpectator && !_isDevMode) subText = '나';
 
       return window.GachiStage.renderPlayerStrip({
         player: p,
         subText,
         bigHtml: `${tileCount}<small>개</small>`,
         isTurn,
-        isOut: !!p.eliminated
+        isOut: !!p.eliminated,
+        extraClass: isMe ? 'is-me' : ''
       });
     }).join('');
-
-    if (meSlot && meForSeat) {
-      const isMeTurn = _state.phase === 'playing' && curPlayer && String(curPlayer.id) === String(meForSeat.id);
-      const myTileCount = getTileCount(meForSeat, true);
-      let meSub = '';
-      if (_state.phase === 'gameover') {
-        meSub = _state.winnerId && String(_state.winnerId) === String(meForSeat.id) ? '이겼어요' : '경기 종료';
-      } else if (isSpectator) {
-        meSub = '관전 중';
-      } else if (!meForSeat.hasMelded) {
-        const pts = myTurn ? _calcLiveInitialPoints() : 0;
-        meSub = pts > 0 ? `처음 등록 ${pts}/${INITIAL_MELD_MIN_POINTS}점` : '아직 30점 전';
-      } else {
-        meSub = '등록함';
-      }
-
-      meSlot.innerHTML = window.GachiStage.renderPlayerStrip({
-        player: meForSeat,
-        nameOverride: isSpectator ? meForSeat.name : (_isDevMode ? meForSeat.name : '나'),
-        subText: meSub,
-        bigHtml: `${myTileCount}<small>개</small>`,
-        isTurn: isMeTurn,
-        isOut: !!meForSeat.eliminated
-      });
-    }
   }
 
   const _BOARD_SCALE_VARS = [
     '--tr-col-w', '--tr-row-h', '--tr-board-tile-w', '--tr-board-tile-h',
     '--tr-board-tile-fs', '--tr-board-tile-radius', '--tr-board-tile-border',
-    '--tr-grid-col-gap', '--tr-grid-row-gap', '--tr-tile-dot-size', '--tr-tile-depth'
+    '--tr-grid-col-gap', '--tr-grid-row-gap', '--tr-tile-dot-size', '--tr-tile-depth',
+    '--tr-tile-pad-b'
   ];
   const _RACK_SCALE_VARS = [
     '--tr-rack-col-w', '--tr-rack-tile-max-w', '--tr-rack-row-h',
@@ -3058,7 +3097,7 @@ const TileRummyGame = (() => {
     const fitH = Math.floor((availH - (GRID_ROWS - 1) * rowGap) / GRID_ROWS);
     const z = Math.max(MIN_TABLE_ZOOM, Math.min(MAX_TABLE_ZOOM, _tableZoom));
 
-    if (fitW >= baseW && fitH >= baseH && z <= 1.01) {
+    if (fitW >= baseW && fitH >= baseH && Math.abs(z - DEFAULT_TABLE_ZOOM) <= 0.01) {
       _clearStyleVars(gridEl, _BOARD_SCALE_VARS);
       return;
     }
@@ -3069,14 +3108,14 @@ const TileRummyGame = (() => {
     const baseTileH = Math.min(baseCellH, Math.max(minH, Math.round(baseTileW * 1.38)));
     const fitScale = Math.min(baseTileW / baseW, baseTileH / baseH);
 
-    // 축소는 현재 fit(z = 1.0)가 최소치, 손가락 핀치 확대 시 z배 확대
-    const cellW = Math.round(baseCellW * z);
-    const cellH = Math.round(baseCellH * z);
-    const tileW = Math.round(baseTileW * z);
-    const tileH = Math.round(baseTileH * z);
-    const fs = Math.max(0.66, +(baseFs * fitScale * (1 + (z - 1) * 0.72)).toFixed(2));
-    const effColGap = Math.max(cellW < 25 ? 1 : colGap, Math.round(colGap * (1 + (z - 1) * 0.6)));
-    const effRowGap = Math.max(cellH < 34 ? 2 : rowGap, Math.round(rowGap * (1 + (z - 1) * 0.6)));
+    // 0.55× 축소(전체 조망) ~ 2.2× 확대 지원
+    const cellW = Math.max(16, Math.round(baseCellW * z));
+    const cellH = Math.max(22, Math.round(baseCellH * z));
+    const tileW = Math.max(15, Math.round(baseTileW * z));
+    const tileH = Math.max(21, Math.round(baseTileH * z));
+    const fs = Math.max(0.56, +(baseFs * fitScale * (1 + (z - 1) * 0.78)).toFixed(2));
+    const effColGap = Math.max(cellW < 24 ? 1 : colGap, Math.round(colGap * z));
+    const effRowGap = Math.max(cellH < 32 ? 1 : rowGap, Math.round(rowGap * z));
 
     gridEl.style.setProperty('--tr-col-w', `${cellW}px`);
     gridEl.style.setProperty('--tr-row-h', `${cellH}px`);
@@ -3087,8 +3126,9 @@ const TileRummyGame = (() => {
     gridEl.style.setProperty('--tr-board-tile-border', tileW < 25 ? '1.5px' : '2px');
     gridEl.style.setProperty('--tr-grid-col-gap', `${effColGap}px`);
     gridEl.style.setProperty('--tr-grid-row-gap', `${effRowGap}px`);
-    gridEl.style.setProperty('--tr-tile-dot-size', tileW < 25 ? '3px' : '4px');
+    gridEl.style.setProperty('--tr-tile-dot-size', `${Math.max(3, Math.round(tileW * 0.16))}px`);
     gridEl.style.setProperty('--tr-tile-depth', tileW < 25 ? '2px' : '3px');
+    gridEl.style.setProperty('--tr-tile-pad-b', `${Math.max(4, Math.round(tileH * 0.17))}px`);
   }
 
   /**

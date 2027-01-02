@@ -912,12 +912,12 @@ const CodeBreakerGame = (() => {
           <div class="hn" id="cb-hn-slot"></div>
           <div class="me" id="cb-me-slot"></div>
           <footer class="ac">
-            <div class="tm"><i id="cb-timer-fill" style="width:100%"></i></div>
             <div class="tt">
               <h2 id="cb-prompt-title">준비 중이에요</h2>
               <p id="cb-prompt-sub">타일을 오름차순으로 추리하세요.</p>
             </div>
             <div class="bt" id="cb-action-btns"></div>
+            <div class="tm"><i id="cb-timer-fill" style="width:100%"></i></div>
           </footer>
         </div>
       </div>
@@ -1148,10 +1148,34 @@ const CodeBreakerGame = (() => {
       });
     }
 
-    // 2. 상대 프로필 아래 인라인 번호판 (.md) — 팝업/추리 기록 제거, 타일 선택 시 바로 아래에 표시
+    // 2. 중앙 영역 (.md) — 뽑기 색 선택(흑/백 버튼), 상대 프로필 아래 인라인 번호판, 일시적 적중/오답 배너
     const mdSlot = document.getElementById('cb-md-slot');
     if (mdSlot) {
-      if (isGuessingPhase && aimedInfo) {
+      if (isMyTurn && _state.phase === 'draw') {
+        const bCnt = _state.deckBlack.length;
+        const wCnt = _state.deckWhite.length;
+        const fxHtml = _activeGuessFx
+          ? `<div class="cb-fx-banner ${_activeGuessFx.correct ? 'is-hit' : 'is-miss'}">${_escapeHtml(_activeGuessFx.actorName)} · [${_escapeHtml(_activeGuessFx.guessLabel)}] ${_activeGuessFx.correct ? '적중!' : '틀렸어요'}</div>`
+          : '';
+        const drawBtns = [];
+        if (bCnt > 0) {
+          drawBtns.push(`<button type="button" class="cb-draw-btn is-black" id="btn-cb-draw-black" aria-label="검정 타일 뽑기 (${bCnt}개 남음)"><span class="cb-draw-label">검정 뽑기</span><span class="cb-draw-cnt">${bCnt}개</span></button>`);
+        }
+        if (wCnt > 0) {
+          drawBtns.push(`<button type="button" class="cb-draw-btn is-white" id="btn-cb-draw-white" aria-label="흰색 타일 뽑기 (${wCnt}개 남음)"><span class="cb-draw-label">흰색 뽑기</span><span class="cb-draw-cnt">${wCnt}개</span></button>`);
+        }
+        mdSlot.innerHTML = `
+          <div class="cb-draw-panel" id="cb-draw-panel" role="region" aria-label="뽑을 타일 색상 선택">
+            ${fxHtml}
+            <div class="cb-draw-title">뽑을 타일 색을 고르세요</div>
+            <div class="cb-draw-btns">${drawBtns.join('')}</div>
+          </div>
+        `;
+        const bBtn = document.getElementById('btn-cb-draw-black');
+        const wBtn = document.getElementById('btn-cb-draw-white');
+        if (bBtn) bBtn.addEventListener('click', () => _dispatchAction({ action: 'draw', color: 'black' }));
+        if (wBtn) wBtn.addEventListener('click', () => _dispatchAction({ action: 'draw', color: 'white' }));
+      } else if (isGuessingPhase && aimedInfo) {
         const meta = _state.allTilesMap[aimedInfo.tile.id] || {};
         const cKr = meta.color === 'white' ? '흰' : '검정';
         const items = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 'joker'];
@@ -1302,21 +1326,8 @@ const CodeBreakerGame = (() => {
       const bCnt = _state.deckBlack.length;
       const wCnt = _state.deckWhite.length;
       titleEl.textContent = '타일을 한 장 뽑으세요';
-      subEl.textContent = `검정 ${bCnt}개, 흰색 ${wCnt}개가 남아 있어요.`;
-      const parts = [];
-      if (bCnt > 0 && wCnt > 0) {
-        parts.push(`<button type="button" class="al" id="btn-cb-draw-black">검정 뽑기 (${bCnt})</button>`);
-        parts.push(`<button type="button" class="go" id="btn-cb-draw-white">흰색 뽑기 (${wCnt})</button>`);
-      } else if (bCnt > 0) {
-        parts.push(`<button type="button" class="go" id="btn-cb-draw-black">검정 뽑기 (${bCnt})</button>`);
-      } else if (wCnt > 0) {
-        parts.push(`<button type="button" class="go" id="btn-cb-draw-white">흰색 뽑기 (${wCnt})</button>`);
-      }
-      btnsEl.innerHTML = parts.join('');
-      const bBtn = document.getElementById('btn-cb-draw-black');
-      const wBtn = document.getElementById('btn-cb-draw-white');
-      if (bBtn) bBtn.addEventListener('click', () => _dispatchAction({ action: 'draw', color: 'black' }));
-      if (wBtn) wBtn.addEventListener('click', () => _dispatchAction({ action: 'draw', color: 'white' }));
+      subEl.textContent = `가운데에서 색을 선택하세요 · 검정 ${bCnt}개, 흰색 ${wCnt}개`;
+      btnsEl.innerHTML = '';
       return;
     }
 
@@ -1355,27 +1366,12 @@ const CodeBreakerGame = (() => {
     if (_state.phase === 'continue_or_stop') {
       parts.push('<button type="button" class="al" id="btn-cb-stop">차례 넘기기</button>');
     }
-    if (!aimedInfo && targetables.length > 0) {
-      parts.push('<button type="button" class="go" id="btn-cb-open-pad">번호판 열기</button>');
-    }
 
     btnsEl.innerHTML = parts.join('');
 
     const stopBtn = document.getElementById('btn-cb-stop');
     if (stopBtn) {
       stopBtn.addEventListener('click', () => _dispatchAction({ action: 'stop' }));
-    }
-
-    const openBtn = document.getElementById('btn-cb-open-pad');
-    if (openBtn) {
-      openBtn.addEventListener('click', () => {
-        if (targetables.length === 0) return;
-        const first = targetables[0];
-        _aimTarget = { playerId: first.opp.id, tileId: first.tile.id };
-        _selectedVal = null;
-        if (window.Sound && typeof Sound.playClick === 'function') Sound.playClick();
-        _renderStage();
-      });
     }
   }
 
