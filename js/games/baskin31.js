@@ -1,92 +1,32 @@
 /**
- * baskin31.js - 베스킨라빈스 31 (2~5인 다인원 턴 순환 대결)
- * P2P: { type:'br31_pick', count, nextTurnIndex, whoName } | { type:'br31_rematch' }
+ * baskin31.js — 베스킨라빈스 31 (배치 W: PC 좌 참가자·정중앙 큰 숫자/31칸 줄·우 무경계 채팅 / 모바일 7열 31칸 버튼)
+ * - 현재 숫자를 화면 가득 크게 보여주고, 31칸 숫자 줄에서 다음 1~3개 숫자를 직접 눌러 부를 수 있음
+ * - P2P: { type:'br31_pick', count, nextTurnIndex, whoName } | { type:'br31_snapshot' } | { type:'br31_rematch' }
  */
 const Baskin31Game = (() => {
+  'use strict';
+
   const MAX_NUM = 31;
 
+  let _container = null;
+  let _rootEl = null;
   let currentNum = 0;
   let currentTurnIndex = 0;
   let playersList = [];
   let gameOver = false;
   let calledNums = [];
+  let lastCalledByPlayer = {}; // playerId -> "17, 18"
+  let loserPlayerId = null;
   let _onResult = null;
   let _context = null;
   let _resultTimer = null;
-
-  const PLAYER_COLORS = ['#48bb78', '#3182ce', '#805ad5', '#dd6b20', '#d69e2e'];
 
   function _isDevMode() {
     return Boolean(_context && _context.isDevMode);
   }
 
   function _isHost() {
-    return Boolean((_context && (_context.isHost || _context.isDevMode)) || P2P.isHost());
-  }
-
-  function init(container, onResult, context) {
-    if (_resultTimer) {
-      clearTimeout(_resultTimer);
-      _resultTimer = null;
-    }
-    _onResult = onResult;
-    _context = context || {};
-    currentNum = 0;
-    currentTurnIndex = 0;
-    gameOver = false;
-    calledNums = [];
-
-    playersList = (_context.players && _context.players.length > 0)
-      ? [..._context.players]
-      : [{ id: 'host', name: '호스트', isHost: true }];
-
-    let rows = '';
-    for (let i = 1; i <= MAX_NUM; i++) {
-      rows += `<div class="baskin-num" id="bn-${i}">${i}</div>`;
-    }
-
-    container.innerHTML = `
-      <div class="baskin-wrap">
-        <!-- 상단 HUD 바 (통일 규격) -->
-        <div class="baskin-header-bar game-hud-bar">
-          <div class="turn-indicator">
-            <span class="turn-label" id="br-turn-label">
-              <i class="fa-solid fa-crown"></i>
-              <span id="br-turn-text">턴 로딩 중...</span>
-            </span>
-          </div>
-          <div class="game-hud-group">
-            <span class="game-hud-pill is-warn">
-              <i class="fa-solid fa-triangle-exclamation"></i> 31을 부르면 패배
-            </span>
-          </div>
-        </div>
-        <div class="baskin-card card">
-          <div class="baskin-counter">
-            <span id="br-current">0</span>
-            <small style="font-size:1.4rem;color:var(--t3)"> / 31</small>
-          </div>
-          <div class="baskin-current-label" id="br-label">게임 시작! 1~3개의 숫자를 선택하세요.</div>
-          <div class="baskin-progress" id="br-progress">${rows}</div>
-          <div class="baskin-pick-buttons">
-            <button class="baskin-pick-btn" data-count="1" id="br-btn-1">+1</button>
-            <button class="baskin-pick-btn" data-count="2" id="br-btn-2">+2</button>
-            <button class="baskin-pick-btn" data-count="3" id="br-btn-3">+3</button>
-          </div>
-        </div>
-      </div>
-    `;
-
-    container.querySelectorAll('.baskin-pick-btn').forEach(btn => {
-      btn.addEventListener('click', () => {
-        if (!_isMyTurn() || gameOver) return;
-        _pick(parseInt(btn.dataset.count), true);
-      });
-    });
-
-    _updateUI();
-    P2P.offMessage(_onMessage);
-    P2P.onMessage(_onMessage);
+    return Boolean((_context && (_context.isHost || _context.isDevMode)) || (typeof P2P !== 'undefined' && typeof P2P.isHost === 'function' && P2P.isHost()));
   }
 
   function _isActualMyTurn() {
@@ -95,13 +35,105 @@ const Baskin31Game = (() => {
     const safeIdx = ((currentTurnIndex % playersList.length) + playersList.length) % playersList.length;
     const curPlayer = playersList[safeIdx];
     if (!curPlayer) return false;
-    const myId = _context.myId || 'me';
+    const myId = (_context && _context.myId) || 'me';
     return String(curPlayer.id) === String(myId) || (curPlayer.isHost && _isHost());
   }
 
   function _isMyTurn() {
     if (_isDevMode()) return true;
     return _isActualMyTurn();
+  }
+
+  function init(container, onResult, context) {
+    if (_resultTimer) {
+      clearTimeout(_resultTimer);
+      _resultTimer = null;
+    }
+    _container = container;
+    _onResult = onResult;
+    _context = context || {};
+    currentNum = 0;
+    currentTurnIndex = 0;
+    gameOver = false;
+    calledNums = [];
+    lastCalledByPlayer = {};
+    loserPlayerId = null;
+
+    playersList = (_context.players && _context.players.length > 0)
+      ? _context.players.map((p) => ({
+          id: String(p.id),
+          name: p.name || '플레이어',
+          isHost: !!p.isHost,
+          avatarIcon: p.avatarIcon || 'ga-avatar ga-av-dog',
+          avatarColor: p.avatarColor || '#38a169',
+          profileCard: p.profileCard || 'default',
+          avatarFrame: p.avatarFrame || 'default'
+        }))
+      : [{ id: 'host', name: '나', isHost: true, avatarIcon: 'ga-avatar ga-av-cat', avatarColor: '#1560a0' }];
+
+    _renderShell();
+    _renderStage();
+
+    if (typeof P2P !== 'undefined' && typeof P2P.onMessage === 'function') {
+      P2P.offMessage(_onMessage);
+      P2P.onMessage(_onMessage);
+    }
+  }
+
+  function _renderShell() {
+    if (!_container) return;
+
+    _container.innerHTML = `
+      <div class="g W baskin31" id="baskin31-stage">
+        <div class="in">
+          <header class="hd">
+            <h1>베스킨라빈스 31<span>31을 부르면 져요</span></h1>
+            <button type="button" data-gachi-act="rules">규칙</button>
+            <button type="button" class="m" data-gachi-act="chat">채팅</button>
+            <button type="button" data-gachi-act="exit">나가기</button>
+          </header>
+          <div class="op" id="br-op-slot"></div>
+          <main class="md">
+            <div class="n31">
+              <div class="num" id="br-current">0</div>
+              <ol id="br-progress"></ol>
+            </div>
+          </main>
+          <footer class="ac">
+            <div class="tt">
+              <h2 id="br-prompt-title">어디까지 부를까요?</h2>
+              <p id="br-prompt-sub">세 개까지 이어서 부를 수 있어요.</p>
+            </div>
+            <div class="bt" id="br-action-btns"></div>
+          </footer>
+        </div>
+      </div>
+    `;
+
+    _rootEl = document.getElementById('baskin31-stage');
+    if (window.GachiStage && _rootEl) {
+      window.GachiStage.bindHeaderActions(_rootEl, {
+        onRules: () => {
+          window.GachiStage.openRulesModal(_rootEl, {
+            id: 'baskin31-rules-modal',
+            title: '베스킨라빈스 31 규칙',
+            sections: [
+              {
+                heading: '진행',
+                lines: ['1부터 시작해 차례대로 1개, 2개, 또는 3개까지 연속된 숫자를 이어서 부릅니다.']
+              },
+              {
+                heading: '조작과 승패',
+                lines: [
+                  '가운데 31칸 숫자 줄에서 부를 끝 숫자를 직접 누르거나 아래 버튼을 눌러 부를 수 있습니다.',
+                  '마지막 숫자 31을 부른 사람이 지고, 나머지 참가자들이 이깁니다.'
+                ]
+              }
+            ]
+          });
+        }
+      });
+    }
   }
 
   function _pick(count, isInitiator) {
@@ -111,137 +143,198 @@ const Baskin31Game = (() => {
     if (newNum > MAX_NUM) return;
 
     const curPlayer = playersList[currentTurnIndex];
-    const colorIdx = currentTurnIndex % PLAYER_COLORS.length;
-
+    const pickedRange = [];
     for (let n = currentNum + 1; n <= newNum; n++) {
-      calledNums.push({ num: n, playerIndex: currentTurnIndex });
-      _markNum(n, colorIdx, false);
+      calledNums.push({ num: n, playerIndex: currentTurnIndex, playerId: curPlayer ? curPlayer.id : '' });
+      pickedRange.push(n);
+    }
+    if (curPlayer) {
+      lastCalledByPlayer[String(curPlayer.id)] = pickedRange.join(', ');
     }
     currentNum = newNum;
+
     if (typeof Sound !== 'undefined') {
       if (typeof Sound.play === 'function') {
         if (currentNum === MAX_NUM) Sound.play('count.end');
         else if (currentNum >= 27) Sound.play('count.risk');
         else Sound.play('count.select');
-      } else {
+      } else if (typeof Sound.playBaskinPick === 'function') {
         Sound.playBaskinPick();
       }
     }
 
-    // 31 도달 확인
     if (currentNum === MAX_NUM) {
       gameOver = true;
-      _markNum(MAX_NUM, colorIdx, true);
-      _updateUI();
+      loserPlayerId = curPlayer ? String(curPlayer.id) : null;
+      _renderStage();
 
-      if (isInitiator && !_isDevMode()) {
+      if (isInitiator && !_isDevMode() && typeof P2P !== 'undefined' && typeof P2P.send === 'function') {
         P2P.send({
           type: 'br31_pick',
-          count: count,
+          count,
           nextTurnIndex: currentTurnIndex,
           whoName: curPlayer ? curPlayer.name : '플레이어'
         });
       }
 
       const loserName = curPlayer ? curPlayer.name : '플레이어';
-      const myId = _context.myId || 'me';
+      const myId = (_context && _context.myId) || 'me';
       const iLost = curPlayer
         ? (String(curPlayer.id) === String(myId) || (curPlayer.isHost && _isHost()))
-        : (loserName === (_context.myNickname || '나'));
+        : (loserName === ((_context && _context.myNickname) || '나'));
 
       if (_resultTimer) clearTimeout(_resultTimer);
       _resultTimer = setTimeout(() => {
         _resultTimer = null;
-        _onResult && _onResult(!iLost, `${loserName}님이 31을 선언하여 패배했습니다!`);
+        if (_onResult) _onResult(!iLost, `${loserName}이 31을 불러서 패배했어요.`);
       }, 800);
       return;
     }
 
-    // 다음 턴 순환
     const nextIdx = (currentTurnIndex + 1) % playersList.length;
     currentTurnIndex = nextIdx;
 
-    if (isInitiator && !_isDevMode()) {
+    if (isInitiator && !_isDevMode() && typeof P2P !== 'undefined' && typeof P2P.send === 'function') {
       P2P.send({
         type: 'br31_pick',
-        count: count,
+        count,
         nextTurnIndex: nextIdx,
         whoName: curPlayer ? curPlayer.name : '플레이어'
       });
     }
 
-    _updateUI();
+    _renderStage();
   }
 
-  function _markNum(n, colorIdx, is31) {
-    const el = document.getElementById('bn-' + n);
-    if (!el) return;
-    el.className = 'baskin-num';
-    if (is31) {
-      el.classList.add('called-31');
-    } else {
-      el.classList.add('called-num');
-      el.classList.add('called-p' + (colorIdx % 5));
-    }
-  }
+  function _renderStage() {
+    if (!_container || !window.GachiStage) return;
 
-  function _updateUI() {
-    const currentEl = document.getElementById('br-current');
-    const labelEl   = document.getElementById('br-label');
-    const turnLabel = document.getElementById('br-turn-label');
-    const turnText  = document.getElementById('br-turn-text');
-
-    const curPlayer = playersList[currentTurnIndex];
-    const canAct = _isMyTurn();
-    const isActualMe = _isActualMyTurn();
-    const isDevBotTurn = _isDevMode() && !isActualMe;
+    const myId = String((_context && _context.myId) || 'me');
+    const isSpectator = Boolean(_context && _context.isSpectator && !_isDevMode());
+    const curPlayer = playersList[currentTurnIndex] || playersList[0];
+    const canAct = _isMyTurn() && !gameOver;
+    const rem = MAX_NUM - currentNum;
 
     if (window.App && typeof window.App.updateInGameTurn === 'function') {
       window.App.updateInGameTurn(currentTurnIndex);
     }
 
-    if (currentEl) {
-      currentEl.textContent = currentNum;
-      if (currentNum >= 28)      currentEl.style.color = 'var(--coral)';
-      else if (currentNum >= 24) currentEl.style.color = 'var(--yellow)';
-      else                       currentEl.style.color = 'var(--green-deep)';
-    }
+    // 1. 참가자 레일 (.op: PC 좌측 레일 / 모바일 상단 줄)
+    const opSlot = document.getElementById('br-op-slot');
+    if (opSlot) {
+      const len = playersList.length;
+      opSlot.innerHTML = playersList.map((p, idx) => {
+        const isMe = !isSpectator && !_isDevMode() && (String(p.id) === myId || (p.isHost && _isHost()));
+        const isTurn = !gameOver && idx === currentTurnIndex;
+        const isLoser = gameOver && loserPlayerId && String(p.id) === String(loserPlayerId);
+        const rel = len > 0 ? ((idx - currentTurnIndex + len) % len) : 0;
 
-    if (labelEl) {
-      if (gameOver) {
-        labelEl.textContent = (currentNum === MAX_NUM) ? `${curPlayer ? curPlayer.name : '플레이어'}님이 31을 선언하여 패배했습니다!` : '';
-      } else {
-        const rem  = MAX_NUM - currentNum;
-        const maxP = Math.min(3, rem);
-        if (canAct) {
-          const prefix = isDevBotTurn && curPlayer ? `[${curPlayer.name} 차례] ` : '';
-          labelEl.textContent = `${prefix}남은 숫자: ${rem} | 최대 ${maxP}개까지 선택 가능`;
-        } else {
-          labelEl.textContent = `${curPlayer ? curPlayer.name : '상대방'}님이 숫자를 선택 중입니다...`;
+        let subText = lastCalledByPlayer[String(p.id)] || '';
+        if (isLoser) subText = '31 선언!';
+        else if (isTurn) subText = isMe ? '내 차례' : '부르는 중';
+        else if (!subText) {
+          if (rel === 1) subText = '다음';
+          else if (rel === 2) subText = '그다음';
+          else subText = '대기 중';
         }
+
+        return window.GachiStage.renderPlayerStrip({
+          player: p,
+          nameOverride: isMe ? '나' : p.name,
+          subText,
+          isTurn,
+          isOut: isLoser
+        });
+      }).join('');
+    }
+
+    // 2. 큰 현재 숫자 & 31칸 인터랙티브 숫자 줄
+    const curEl = document.getElementById('br-current');
+    if (curEl) {
+      curEl.textContent = String(currentNum);
+    }
+
+    const listEl = document.getElementById('br-progress');
+    if (listEl) {
+      let rows = '';
+      for (let n = 1; n <= MAX_NUM; n++) {
+        const isPassed = n <= currentNum;
+        const isSelectable = canAct && n > currentNum && n <= Math.min(MAX_NUM, currentNum + 3);
+        const isEnd = n === MAX_NUM;
+        const cls = [
+          isPassed ? 'x' : '',
+          isSelectable ? 'can' : '',
+          isEnd ? 'end' : ''
+        ].filter(Boolean).join(' ');
+
+        const ariaLabel = isSelectable
+          ? `${n}까지 부르기`
+          : (isEnd ? '31 (부르면 패배)' : (isPassed ? `${n} (지남)` : String(n)));
+
+        rows += `<li class="${cls}"><button type="button" data-to="${n}" aria-label="${ariaLabel}"${isSelectable ? '' : ' disabled'}>${n}</button></li>`;
       }
+      listEl.innerHTML = rows;
+
+      listEl.querySelectorAll('li.can button[data-to]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          if (!_isMyTurn() || gameOver) return;
+          const target = Number(btn.dataset.to);
+          const count = target - currentNum;
+          if (count >= 1 && count <= 3) _pick(count, true);
+        });
+      });
     }
 
-    if (turnLabel) {
-      turnLabel.className = 'turn-label ' + (canAct ? 'my-turn' : 'opp-turn');
-    }
-    if (turnText) {
-      turnText.textContent = isActualMe
-        ? '내 턴'
-        : (isDevBotTurn ? `[대리] ${curPlayer ? curPlayer.name : '봇'} 턴` : `${curPlayer ? curPlayer.name : '상대'} 턴`);
-    }
+    // 3. 하단 행동 막대 (.ac)
+    const titleEl = document.getElementById('br-prompt-title');
+    const subEl = document.getElementById('br-prompt-sub');
+    const btnsEl = document.getElementById('br-action-btns');
+    if (titleEl && subEl && btnsEl) {
+      if (gameOver) {
+        const loser = playersList.find((p) => String(p.id) === String(loserPlayerId));
+        titleEl.textContent = loser ? `${loser.name} 31 선언!` : '경기가 끝났어요';
+        subEl.textContent = '잠시 후 결과 화면으로 넘어갑니다.';
+        btnsEl.innerHTML = '';
+      } else if (canAct) {
+        const maxPick = Math.min(3, rem);
+        if (rem === 1) {
+          titleEl.textContent = '31만 남았어요';
+          subEl.textContent = '이번 차례에 31을 불러야 해요.';
+        } else {
+          titleEl.textContent = _isDevMode() && !_isActualMyTurn() && curPlayer
+            ? `${curPlayer.name} 차례 · 어디까지 부를까요?`
+            : '어디까지 부를까요?';
+          subEl.textContent = maxPick === 3
+            ? '세 개까지 이어서 부를 수 있어요. 위 숫자 줄을 눌러도 돼요.'
+            : `${maxPick}개까지 이어서 부를 수 있어요.`;
+        }
 
-    const rem2 = MAX_NUM - currentNum;
-    for (let i = 1; i <= 3; i++) {
-      const btn = document.getElementById('br-btn-' + i);
-      if (btn) btn.disabled = !(canAct && !gameOver && i <= rem2);
+        const parts = [];
+        for (let c = 1; c <= maxPick; c++) {
+          const target = currentNum + c;
+          const isPrimary = c === maxPick;
+          const label = c === 1 ? String(target) : `${target}까지`;
+          parts.push(`<button type="button" class="${isPrimary ? 'go' : 'al'}" data-count="${c}">${label}</button>`);
+        }
+        btnsEl.innerHTML = parts.join('');
+
+        btnsEl.querySelectorAll('button[data-count]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            if (!_isMyTurn() || gameOver) return;
+            _pick(Number(btn.dataset.count), true);
+          });
+        });
+      } else {
+        titleEl.textContent = curPlayer ? `${curPlayer.name} 차례예요` : '차례를 기다리고 있어요';
+        subEl.textContent = `지금 ${currentNum}까지 불렀어요. 다음 차례를 기다려 주세요.`;
+        btnsEl.innerHTML = '';
+      }
     }
   }
 
   function _onMessage(data, senderId) {
     if (!data || typeof data !== 'object') return;
-    // 3인 이상: 호스트가 현재 턴 플레이어 패킷만 검증 후 다른 게스트들에게 릴레이
-    if (P2P.isHost() && senderId && senderId !== 'host') {
+    if (typeof P2P !== 'undefined' && typeof P2P.isHost === 'function' && P2P.isHost() && senderId && senderId !== 'host') {
       if (data.type === 'br31_pick') {
         const curPlayer = playersList[currentTurnIndex];
         if (!curPlayer || String(curPlayer.id) !== String(senderId)) return;
@@ -249,7 +342,7 @@ const Baskin31Game = (() => {
         if (!Number.isInteger(cnt) || cnt < 1 || cnt > 3) return;
         P2P.send(data, null, senderId);
       } else if (data.type === 'br31_rematch') {
-        const isActive = playersList.some(p => String(p.id) === String(senderId));
+        const isActive = playersList.some((p) => String(p.id) === String(senderId));
         if (!isActive) return;
         P2P.send(data, null, senderId);
       }
@@ -263,30 +356,32 @@ const Baskin31Game = (() => {
       currentNum = data.currentNum || 0;
       currentTurnIndex = data.currentTurnIndex || 0;
       gameOver = !!data.gameOver;
-      calledNums = data.calledNums || [];
-      calledNums.forEach(item => {
-        const colorIdx = (item.playerIndex || 0) % PLAYER_COLORS.length;
-        _markNum(item.num, colorIdx, item.num === MAX_NUM);
-      });
-      _updateUI();
+      calledNums = Array.isArray(data.calledNums) ? data.calledNums : [];
+      lastCalledByPlayer = (data.lastCalledByPlayer && typeof data.lastCalledByPlayer === 'object')
+        ? { ...data.lastCalledByPlayer }
+        : {};
+      _renderStage();
     } else if (data.type === 'br31_rematch') {
       _doRematch();
     }
   }
 
   function sendSnapshotTo(targetPeerId) {
-    if (!P2P.isHost()) return;
+    if (typeof P2P === 'undefined' || typeof P2P.isHost !== 'function' || !P2P.isHost()) return;
     P2P.send({
       type: 'br31_snapshot',
-      currentNum: currentNum,
-      currentTurnIndex: currentTurnIndex,
-      gameOver: gameOver,
-      calledNums: calledNums
+      currentNum,
+      currentTurnIndex,
+      gameOver,
+      calledNums,
+      lastCalledByPlayer
     }, targetPeerId);
   }
 
   function rematch() {
-    P2P.send({ type: 'br31_rematch' });
+    if (typeof P2P !== 'undefined' && typeof P2P.send === 'function') {
+      P2P.send({ type: 'br31_rematch' });
+    }
     _doRematch();
   }
 
@@ -300,13 +395,19 @@ const Baskin31Game = (() => {
       clearTimeout(_resultTimer);
       _resultTimer = null;
     }
-    P2P.offMessage(_onMessage);
+    if (typeof P2P !== 'undefined' && typeof P2P.offMessage === 'function') {
+      P2P.offMessage(_onMessage);
+    }
+    _rootEl = null;
+    if (_container) {
+      _container.innerHTML = '';
+      _container = null;
+    }
   }
 
-  /* ── 인게임 탈주 처리 ── */
   function removePlayer(playerId) {
     if (gameOver) return;
-    const idx = playersList.findIndex(p => String(p.id) === String(playerId));
+    const idx = playersList.findIndex((p) => String(p.id) === String(playerId));
     if (idx === -1) return;
     playersList.splice(idx, 1);
     if (playersList.length === 0) return;
@@ -317,19 +418,36 @@ const Baskin31Game = (() => {
     }
     if (playersList.length === 1) {
       gameOver = true;
-      _updateUI();
+      _renderStage();
       const winner = playersList[0];
       const myId = (_context && _context.myId) || '';
       const iWon = String(winner.id) === String(myId) || (winner.isHost && _isHost());
       if (_resultTimer) clearTimeout(_resultTimer);
       _resultTimer = setTimeout(() => {
         _resultTimer = null;
-        _onResult && _onResult(iWon);
+        if (_onResult) _onResult(iWon);
       }, 1500);
       return;
     }
-    _updateUI();
+    _renderStage();
   }
 
-  return { init, rematch, destroy, sendSnapshotTo, removePlayer };
+  return {
+    init,
+    rematch,
+    destroy,
+    sendSnapshotTo,
+    removePlayer,
+    _debug: {
+      getState: () => ({ currentNum, currentTurnIndex, gameOver, playersList, lastCalledByPlayer }),
+      setDemoState: (patch) => {
+        if (typeof patch.currentNum === 'number') currentNum = patch.currentNum;
+        if (typeof patch.currentTurnIndex === 'number') currentTurnIndex = patch.currentTurnIndex;
+        if (typeof patch.gameOver === 'boolean') gameOver = patch.gameOver;
+        if (patch.lastCalledByPlayer) lastCalledByPlayer = { ...patch.lastCalledByPlayer };
+        _renderStage();
+      }
+    }
+  };
 })();
+if (typeof window !== 'undefined') window.Baskin31Game = Baskin31Game;

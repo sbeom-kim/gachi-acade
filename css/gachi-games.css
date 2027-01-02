@@ -921,8 +921,391 @@
   display: none;
 }
 
-/* ── 좁은 PC (1024×768 등) 섯다 · 블랙잭 · 컬러원 스케일 ── */
+/* ── 코드 브레이커 타일 · 상시 숫자판(불가능 숫자 소거) ── */
+.g.codebreaker .op .hl {
+  height: 88px;
+  gap: 6px;
+  align-items: center;
+}
+.g.codebreaker .k {
+  width: 58px;
+  height: 82px;
+  border-radius: 5px;
+  display: grid;
+  place-items: center;
+  font-size: 36px;
+  font-weight: 700;
+  letter-spacing: -0.05em;
+  flex: none;
+  padding: 0;
+  border: 0;
+  position: relative;
+  transition: transform 0.12s ease;
+}
+.g.codebreaker .k.d {
+  background: #16181b;
+  color: #ffffff;
+}
+.g.codebreaker .k.w {
+  background: #ffffff;
+  color: #16181b;
+}
+.g.codebreaker .k.l {
+  width: 100px;
+  height: 140px;
+  font-size: 62px;
+}
+.g.codebreaker .hand.cb-many .k.l {
+  width: 78px;
+  height: 110px;
+  font-size: 48px;
+}
+.g.codebreaker .hand.cb-crowded .k.l {
+  width: 62px;
+  height: 88px;
+  font-size: 38px;
+}
+.g.codebreaker .k.op1 {
+  opacity: 1;
+  box-shadow: inset 0 0 0 3px #8e9498;
+}
+.g.codebreaker .k.aim {
+  outline: 4px solid #16181b;
+  outline-offset: 4px;
+}
+.g.codebreaker button.k:not(:disabled):hover {
+  transform: translateY(-3px);
+}
+.g.codebreaker .k.is-new::after {
+  content: "";
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: currentColor;
+  opacity: 0.7;
+}
+.g.codebreaker .k.cb-joker-slot {
+  width: 50px;
+  height: 140px;
+  background: rgba(255, 255, 255, 0.45);
+  color: #16181b;
+  border: 2px dashed #16181b;
+  font-size: 28px;
+}
+.g.codebreaker .k.cb-joker-slot:hover {
+  background: #16181b;
+  color: #ffffff;
+}
+.g.codebreaker .hn {
+  width: 100%;
+  padding: 8px 12px 10px;
+  overflow-x: auto;
+  justify-content: safe center;
+}
+.g.codebreaker .pad {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  justify-content: center;
+  max-width: 920px;
+}
+.g.codebreaker .pad button {
+  width: 62px;
+  height: 62px;
+  border-radius: 5px;
+  font-size: 26px;
+  font-weight: 700;
+  background: rgba(255, 255, 255, 0.44);
+  color: #16181b;
+}
+.g.codebreaker .pad button:hover:not(:disabled):not([aria-pressed="true"]) {
+  background: rgba(255, 255, 255, 0.72);
+}
+.g.codebreaker .pad button[disabled] {
+  background: none;
+  opacity: 0.34;
+  text-decoration: line-through;
+  font-weight: 400;
+  cursor: default;
+}
+.g.codebreaker .pad button[aria-pressed="true"] {
+  background: #16181b;
+  color: #ffffff;
+}
+
+/* ── 요트 다이스 깔끔한 주사위 & 한국어 2단 점수표 ── */
+.g.yacht .md {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 64px;
+  width: 100%;
+  height: 100%;
+  padding: 8px 0;
+}
+.g.yacht .dc {
+  display: grid;
+  gap: 40px;
+  justify-items: center;
+}
+.g.yacht .dr {
+  display: flex;
+  gap: 18px;
+  align-items: center;
+  justify-content: center;
+  min-height: 112px;
+}
+.g.yacht .dr.sm {
+  min-height: 84px;
+  gap: 14px;
+}
+.g.yacht .die-btn {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  border-radius: 12px;
+  display: block;
+  transition: transform 0.14s ease;
+}
+.g.yacht .die-btn:hover:not(:disabled) {
+  transform: translateY(-4px);
+}
+.g.yacht .die-btn:disabled {
+  cursor: default;
+}
+.g.yacht .die-btn.is-rolling .die {
+  animation: yh-die-tumble 0.18s ease-in-out infinite alternate;
+}
+@keyframes yh-die-tumble {
+  from { transform: translateY(-4px) rotate(-14deg); }
+  to { transform: translateY(3px) rotate(14deg); }
+}
+.g.yacht .die {
+  width: 108px;
+  height: auto;
+  display: block;
+}
+.g.yacht .dr.sm .die,
+.g.yacht .hole {
+  width: 80px;
+}
+.g.yacht .hole {
+  aspect-ratio: 1;
+  border: 1.5px solid var(--line);
+  border-radius: 12px;
+  display: block;
+}
+.g.yacht .sh {
+  background: #fbfaf6;
+  color: #16181b;
+  width: 400px;
+  max-width: 100%;
+  padding: 16px 20px 14px;
+  border-radius: 4px;
+  --mute: #52565a;
+}
+.g.yacht .sh.is-multi {
+  width: 460px;
+}
+.g.yacht .sh table {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+}
+.g.yacht .sh table + table {
+  margin-top: 10px;
+}
+.g.yacht .sh th {
+  text-align: left;
+  font-weight: 500;
+  font-size: 15px;
+  white-space: nowrap;
+  color: #16181b;
+}
+.g.yacht .sh thead th {
+  font-size: 13px;
+  color: #52565a;
+  padding-bottom: 4px;
+  border-bottom: 2px solid #16181b;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.g.yacht .sh td,
+.g.yacht .sh thead th + th {
+  text-align: center;
+  width: 76px;
+}
+.g.yacht .sh.is-multi td,
+.g.yacht .sh.is-multi thead th + th {
+  width: 62px;
+}
+.g.yacht .sh td {
+  font-size: 18px;
+  font-weight: 600;
+  padding: 0;
+  color: #16181b;
+}
+.g.yacht .sh tbody tr > * {
+  height: 33px;
+  border-bottom: 1px solid #d8d5cc;
+}
+.g.yacht .sh tr.s > * {
+  font-weight: 700;
+  border-bottom: 2px solid #16181b;
+}
+.g.yacht .sh td button.yh-pick {
+  width: 100%;
+  height: 100%;
+  background: #ffe27a;
+  color: #16181b;
+  border-radius: 0;
+  font-size: 18px;
+  font-weight: 700;
+  display: grid;
+  place-items: center;
+}
+.g.yacht .sh td button.yh-pick:hover {
+  background: #ffd44d;
+}
+.g.yacht .sh td button.yh-pick.is-zero {
+  background: rgba(22, 24, 27, 0.05);
+  color: #52565a;
+  font-weight: 500;
+}
+.g.yacht .sh td button.yh-pick.is-zero:hover {
+  background: #ffe27a;
+  color: #16181b;
+}
+.g.yacht .sh .z {
+  color: #595d62;
+  font-weight: 400;
+}
+
+/* ── 베스킨라빈스 31 큰 숫자 & 31칸 인터랙티브 줄 ── */
+.g.baskin31 .n31 {
+  display: grid;
+  justify-items: center;
+  gap: 26px;
+  width: 100%;
+  padding: 0 8px;
+}
+.g.baskin31 .n31 .num {
+  font-size: min(44cqh, 340px);
+  font-weight: 800;
+  color: #16181b;
+}
+.g.baskin31 .n31 ol {
+  display: grid;
+  grid-template-columns: repeat(31, minmax(0, 1fr));
+  width: 100%;
+  gap: 3px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.g.baskin31 .n31 li button {
+  width: 100%;
+  height: 44px;
+  padding: 0;
+  border-radius: 3px;
+  font-size: 13px;
+  font-weight: 700;
+  background: rgba(255, 255, 255, 0.26);
+  color: #16181b;
+  transition: transform 0.1s ease;
+}
+.g.baskin31 .n31 li.x button {
+  background: none;
+  opacity: 0.45;
+  text-decoration: line-through;
+  font-weight: 400;
+  cursor: default;
+}
+.g.baskin31 .n31 li.can button {
+  background: #16181b;
+  color: #ffffff;
+  font-size: 16px;
+  font-weight: 800;
+}
+.g.baskin31 .n31 li.can button:hover {
+  transform: translateY(-2px);
+}
+.g.baskin31 .n31 li.end button {
+  background: #16181b;
+  color: #ffffff;
+  outline: 2px solid #ffffff;
+  outline-offset: -4px;
+}
+.g.baskin31 .n31 li.end.x button {
+  opacity: 0.65;
+  outline: 0;
+}
+
+/* ── 좁은 PC (1024×768 등) 테이블·단어 게임 스케일 ── */
 @container (min-width: 761px) and (max-width: 1180px) {
+  .g.codebreaker .pad button {
+    width: 50px;
+    height: 50px;
+    font-size: 21px;
+  }
+  .g.codebreaker .op .k {
+    width: 44px;
+    height: 64px;
+    font-size: 26px;
+  }
+  .g.codebreaker .op .hl {
+    height: 70px;
+  }
+  .g.codebreaker .k.l {
+    width: 82px;
+    height: 114px;
+    font-size: 50px;
+  }
+  .g.yacht .md {
+    gap: 24px;
+  }
+  .g.yacht .dc {
+    gap: 24px;
+  }
+  .g.yacht .die {
+    width: 80px;
+  }
+  .g.yacht .dr {
+    min-height: 84px;
+    gap: 12px;
+  }
+  .g.yacht .dr.sm {
+    min-height: 64px;
+    gap: 10px;
+  }
+  .g.yacht .dr.sm .die,
+  .g.yacht .hole {
+    width: 60px;
+  }
+  .g.yacht .sh {
+    width: 332px;
+    padding: 12px 14px;
+  }
+  .g.yacht .sh tbody tr > * {
+    height: 28px;
+  }
+  .g.yacht .sh td,
+  .g.yacht .sh td button.yh-pick {
+    font-size: 16px;
+  }
+  .g.baskin31 .n31 .num {
+    font-size: min(34cqh, 240px);
+  }
+  .g.baskin31 .n31 ol {
+    grid-template-columns: repeat(11, minmax(0, 1fr));
+    gap: 5px;
+  }
+  .g.baskin31 .n31 li button {
+    font-size: 15px;
+  }
   .g.blackjack .md {
     gap: 32px;
   }
@@ -1314,6 +1697,134 @@
     margin-top: 8px;
     gap: 6px;
   }
+  /* 코드 브레이커 모바일 */
+  .g.codebreaker .op .hl {
+    height: 46px;
+    gap: 3px;
+  }
+  .g.codebreaker .op .k {
+    width: 24px;
+    height: 38px;
+    font-size: 15px;
+    border-radius: 3px;
+  }
+  .g.codebreaker .op[data-opp-count="1"] .k {
+    width: 44px;
+    height: 58px;
+    font-size: 26px;
+  }
+  .g.codebreaker .op[data-opp-count="1"] .hl {
+    height: 64px;
+    gap: 6px;
+  }
+  .g.codebreaker .k.aim {
+    outline-width: 3px;
+    outline-offset: 2px;
+  }
+  .g.codebreaker .k.l {
+    width: 64px;
+    height: 90px;
+    font-size: 40px;
+  }
+  .g.codebreaker .hand.cb-many .k.l {
+    width: 50px;
+    height: 70px;
+    font-size: 32px;
+  }
+  .g.codebreaker .hand.cb-crowded .k.l {
+    width: 40px;
+    height: 58px;
+    font-size: 24px;
+  }
+  .g.codebreaker .k.cb-joker-slot {
+    width: 44px;
+    height: 90px;
+    font-size: 22px;
+  }
+  .g.codebreaker .hn {
+    padding: 6px 8px 6px;
+  }
+  .g.codebreaker .pad {
+    gap: 6px;
+    padding: 0 12px;
+  }
+  .g.codebreaker .pad button {
+    width: 46px;
+    height: 46px;
+    font-size: 20px;
+  }
+  /* 요트 다이스 모바일: 주사위 + 2묶음 점수표 나란히 한 화면 */
+  .g.yacht .md {
+    flex-direction: column;
+    gap: 12px;
+    padding: 4px 12px;
+  }
+  .g.yacht .dc {
+    gap: 10px;
+  }
+  .g.yacht .dr {
+    gap: 10px;
+    min-height: 68px;
+  }
+  .g.yacht .dr.sm {
+    min-height: 52px;
+    gap: 10px;
+  }
+  .g.yacht .die {
+    width: 66px;
+  }
+  .g.yacht .dr.sm .die,
+  .g.yacht .hole {
+    width: 50px;
+  }
+  .g.yacht .hole {
+    border-radius: 8px;
+  }
+  .g.yacht .sh,
+  .g.yacht .sh.is-multi {
+    width: 100%;
+    padding: 8px 10px;
+    display: flex;
+    gap: 12px;
+  }
+  .g.yacht .sh table + table {
+    margin-top: 0;
+  }
+  .g.yacht .sh th {
+    font-size: 13px;
+  }
+  .g.yacht .sh thead th {
+    font-size: 12px;
+  }
+  .g.yacht .sh td,
+  .g.yacht .sh thead th + th,
+  .g.yacht .sh.is-multi td,
+  .g.yacht .sh.is-multi thead th + th {
+    width: 44px;
+  }
+  .g.yacht .sh tbody tr > * {
+    height: 45px;
+  }
+  .g.yacht .sh td,
+  .g.yacht .sh td button.yh-pick {
+    font-size: 15px;
+  }
+  /* 베스킨라빈스 31 모바일 */
+  .g.baskin31 .n31 {
+    gap: 12px;
+    padding: 0 12px;
+  }
+  .g.baskin31 .n31 .num {
+    font-size: 148px;
+  }
+  .g.baskin31 .n31 ol {
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    gap: 4px;
+  }
+  .g.baskin31 .n31 li button {
+    height: 44px;
+    font-size: 15px;
+  }
 }
 
 /* ── 소형 모바일 세로 압축 (360×640 등) ── */
@@ -1527,6 +2038,120 @@
     width: 22px;
     height: 22px;
   }
+  /* 소형 모바일 (360×640) 코드 브레이커 · 요트 · 베스킨라빈스31 세로 압축 */
+  .g.codebreaker .k.l {
+    width: 54px;
+    height: 76px;
+    font-size: 34px;
+  }
+  .g.codebreaker .pad {
+    gap: 4px;
+    padding: 0 8px;
+  }
+  .g.codebreaker .pad button {
+    width: 44px;
+    height: 44px;
+    font-size: 18px;
+  }
+  .g.codebreaker .ac,
+  .g.yacht .ac,
+  .g.baskin31 .ac {
+    padding: 6px 12px 0;
+  }
+  .g.codebreaker .bt,
+  .g.yacht .bt,
+  .g.baskin31 .bt {
+    margin-top: 6px;
+    gap: 6px;
+  }
+  .g.codebreaker .go,
+  .g.codebreaker .al,
+  .g.yacht .go,
+  .g.yacht .al,
+  .g.baskin31 .go,
+  .g.baskin31 .al {
+    height: 46px;
+    font-size: 15px;
+    padding: 0 10px;
+  }
+  .g.yacht .in {
+    padding: 0 0 6px;
+  }
+  .g.yacht .md {
+    gap: 4px;
+    padding: 2px 8px;
+  }
+  .g.yacht .dc {
+    gap: 4px;
+  }
+  .g.yacht .dr {
+    min-height: 46px;
+    gap: 8px;
+  }
+  .g.yacht .dr.sm {
+    min-height: 44px;
+    gap: 8px;
+  }
+  .g.yacht .die {
+    width: 44px;
+  }
+  .g.yacht .dr.sm .die,
+  .g.yacht .hole {
+    width: 44px;
+  }
+  .g.yacht .sh,
+  .g.yacht .sh.is-multi {
+    padding: 3px 8px 4px;
+    gap: 8px;
+  }
+  .g.yacht .sh tbody tr > * {
+    height: 45px;
+  }
+  .g.yacht .me .pl {
+    padding: 4px 10px;
+  }
+  .g.yacht .me .av {
+    width: 30px;
+    height: 30px;
+  }
+  .g.yacht .me .av i.ga-avatar {
+    width: 19px;
+    height: 19px;
+  }
+  .g.yacht .ac {
+    padding: 4px 12px 0;
+  }
+  .g.yacht .bt {
+    margin-top: 4px;
+  }
+  .g.yacht .go,
+  .g.yacht .al {
+    height: 44px;
+  }
+  .g.yacht .ac h2 {
+    font-size: 16px;
+  }
+  .g.yacht .ac p {
+    font-size: 12px;
+  }
+  .g.baskin31 .in {
+    padding: 0 0 10px;
+  }
+  .g.baskin31 .op .pl {
+    padding: 4px 8px;
+    gap: 6px;
+  }
+  .g.baskin31 .n31 {
+    gap: 6px;
+    padding: 0 10px;
+  }
+  .g.baskin31 .n31 .num {
+    font-size: 80px;
+  }
+  .g.baskin31 .n31 li button {
+    height: 44px;
+    font-size: 14px;
+  }
 }
 
 /* ── 게임별 바탕색 (다크 모드에도 불변) ── */
@@ -1570,7 +2195,7 @@
 }
 .g.codebreaker {
   --bg: #979ea3;
-  --mute: #2f3437;
+  --mute: #252a2d;
 }
 .g.catchmind {
   --bg: #c8c5bd;
@@ -1586,7 +2211,8 @@
 .g.baskin31 {
   --bg: #df5b45;
   --fg: #16181b;
-  --mute: #2c0f0b;
+  --mute: #200a07;
+  --soft: rgba(255, 255, 255, 0.28);
 }
 .g.apple {
   --bg: #e9e6dc;

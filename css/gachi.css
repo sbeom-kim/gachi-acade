@@ -86,6 +86,30 @@
   --g-bg: #f0c62f;
   --g-mute: #594a10;
 }
+#screen-game.is-gachi-stage[data-gachi-game="codebreaker"] {
+  --g-bg: #979ea3;
+  --g-fg: #16181b;
+  --g-mute: #252a2d;
+  --g-line: rgba(22, 24, 27, 0.16);
+  --g-soft: rgba(255, 255, 255, 0.28);
+}
+#screen-game.is-gachi-stage[data-gachi-game="yacht"] {
+  --g-bg: #1f4a5b;
+  --g-fg: #f4f4f2;
+  --g-mute: #c2d4dc;
+  --g-line: rgba(255, 255, 255, 0.16);
+  --g-soft: rgba(255, 255, 255, 0.11);
+}
+#screen-game.is-gachi-stage[data-gachi-game="baskin31"] {
+  --g-bg: #df5b45;
+  --g-fg: #16181b;
+  --g-mute: #200a07;
+  --g-line: rgba(22, 24, 27, 0.18);
+  --g-soft: rgba(255, 255, 255, 0.30);
+}
+#screen-game.is-gachi-stage[data-gachi-game="baskin31"] .game-chat-panel .chat-msg.other .chat-bubble {
+  background: rgba(255, 255, 255, 0.30);
+}
 @media (min-width: 761px) and (max-width: 1380px) {
   #screen-game.is-gachi-stage {
     --g-rail: 224px;
