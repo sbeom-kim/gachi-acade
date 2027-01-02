@@ -116,12 +116,9 @@
   }
 
   /* ── Lobby Room Count Sync ── */
-  function _syncRoomCount(rooms) {
+  function _syncRoomCount() {
     const el = $('pc-rooms-count');
-    if (!el) return;
-    const n = Array.isArray(rooms) ? rooms.length : 0;
-    el.textContent = n > 0 ? `${n}개` : '';
-    el.classList.toggle('is-zero', n === 0);
+    if (el) el.textContent = '';
   }
 
   /* ── Chat Button State (채팅은 기본 닫힘!) ── */
@@ -174,9 +171,7 @@
       }
 
       if (e.key === 'c' || e.key === 'C') {
-        if (homeActive && window.AppRouter && typeof window.AppRouter.toggleChatDrawer === 'function') {
-          window.AppRouter.toggleChatDrawer();
-        } else if (gameActive) {
+        if (gameActive) {
           const gScreen = $('screen-game');
           if (gScreen && gScreen.classList.contains('is-gachi-stage')) {
             if (window.App && typeof window.App.openGachiChat === 'function') window.App.openGachiChat();

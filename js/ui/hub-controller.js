@@ -406,30 +406,8 @@
     }
   }
 
-  function toggleChatDrawer(open) {
-    const chatDrawer = $('lobby-chat-card');
-    const chatBackdrop = $('lobby-mobile-chat-backdrop');
-    const chatBtn = $('btn-toggle-chat-drawer');
-    if (!chatDrawer) return;
-    const next = typeof open === 'boolean' ? open : !chatDrawer.classList.contains('is-open');
-    chatDrawer.classList.toggle('is-open', next);
-    chatDrawer.classList.toggle('mobile-open', next && _isMobile());
-    if (chatBtn) {
-      chatBtn.classList.toggle('active', next);
-      chatBtn.setAttribute('aria-pressed', next ? 'true' : 'false');
-    }
-    if (chatBackdrop) {
-      chatBackdrop.classList.toggle('hidden', !(next && _isMobile()));
-    }
-    if (next) {
-      _lobbyUnreadCount = 0;
-      _renderUnreadBadge();
-      const msg = $('lobby-chat-messages');
-      if (msg) requestAnimationFrame(() => { msg.scrollTop = msg.scrollHeight; });
-    }
-    if (window.ShellDesktop && typeof window.ShellDesktop.syncChatButtonState === 'function') {
-      window.ShellDesktop.syncChatButtonState();
-    }
+  function toggleChatDrawer() {
+    // 로비 채팅은 제거됨 (방 채팅·인게임 채팅만 유지)
   }
 
   function initDrawersAndModals() {

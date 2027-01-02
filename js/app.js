@@ -3737,52 +3737,38 @@
     const filterRowEl = $('lobby-room-card');
     const mobRoomsEl = $('mob-open-rooms-list');
 
+    // 열린 방이 없을 때는 안내 박스나 필터 없이 깔끔하게 비워 둔다
     if (!roomsData || typeof roomsData !== 'object' || Object.keys(roomsData).length === 0) {
       if (filterRowEl) filterRowEl.classList.add('hidden');
       listEl.classList.add('is-empty');
-      listEl.innerHTML = `<div class="lobby-empty"><span>${getEmptyText()}</span></div>`;
+      listEl.innerHTML = '';
       if (mobRoomsEl) {
         mobRoomsEl.classList.add('is-empty');
-        mobRoomsEl.innerHTML = `<div class="lobby-empty"><span>열린 방이 없어요.</span></div>`;
+        mobRoomsEl.innerHTML = '';
       }
       if (_bridge) _bridge.emit('rooms:updated', []);
       return;
     }
 
     const now = Date.now();
-    const allEntries = Object.entries(roomsData)
+    const roomEntries = Object.entries(roomsData)
       .filter(([code, room]) => {
         if (!room || typeof room !== 'object') return false;
-        // 1. 호스트 정보(Peer ID 또는 호스트 닉네임)가 전혀 없는 유령 방 제외
         if (!room.hostPeerId && !room.hostName) return false;
-        // 2. 45초 이상 무응답 하트비트 또는 6시간 이상 경과한 방 제외
         if (room.lastSeen && (now - room.lastSeen > 45000)) return false;
         if (room.createdAt && (now - room.createdAt > 6 * 60 * 60 * 1000)) return false;
         return true;
       })
       .sort((a, b) => (b[1].createdAt || 0) - (a[1].createdAt || 0));
 
-    // 열린 방이 없으면 탭과 필터를 숨긴다
-    if (filterRowEl) filterRowEl.classList.toggle('hidden', allEntries.length === 0);
-
-    // 🌟 탭에 따라 전체 / 공개방 / 비밀방 필터링 및 게임별 필터링
-    const roomEntries = allEntries.filter(([code, room]) => {
-      const lock = isLockRoom(room);
-      if (_currentLobbyTab === 'public' && lock) return false;
-      if (_currentLobbyTab === 'private' && !lock) return false;
-      if (_selectedLobbyGameFilter && _selectedLobbyGameFilter !== 'all') {
-        const rGame = (room.game || room.selectedGame || 'gomoku').toLowerCase();
-        if (rGame !== _selectedLobbyGameFilter.toLowerCase()) return false;
-      }
-      return true;
-    });
+    if (filterRowEl) filterRowEl.classList.add('hidden');
 
     if (roomEntries.length === 0) {
       listEl.classList.add('is-empty');
-      listEl.innerHTML = `<div class="lobby-empty"><span>${getEmptyText()}</span></div>`;
-      if (mobRoomsEl && allEntries.length === 0) {
+      listEl.innerHTML = '';
+      if (mobRoomsEl) {
         mobRoomsEl.classList.add('is-empty');
-        mobRoomsEl.innerHTML = `<div class="lobby-empty"><span>열린 방이 없어요.</span></div>`;
+        mobRoomsEl.innerHTML = '';
       }
       if (_bridge) _bridge.emit('rooms:updated', []);
       return;
@@ -3830,28 +3816,39 @@
         card.style.setProperty('--room-accent', gMeta.accent);
         card.style.setProperty('--room-bg', gMeta.bg);
       }
+      const dotCap = Math.max(1, Math.min(8, safeMaxP));
+      const dotFilled = Math.max(0, Math.min(dotCap, safePCount));
+      let dotsHtml = '';
+      for (let di = 0; di < dotCap; di++) {
+        dotsHtml += `<span class="sdot${di < dotFilled ? ' filled' : ''}" aria-hidden="true"></span>`;
+      }
+      const coverHtml = gMeta
+        ? `<div class="lrc-cover-strip" style="background:${_escapeHtml(gMeta.bg)};">${catalog.renderImg(roomGameKey)}</div>`
+        : '<div class="lrc-cover-strip"></div>';
+
       card.innerHTML = `
+        ${coverHtml}
         <div class="lrc-top">
           <div class="lrc-badge-group">
             <span class="lrc-game-badge">${_escapeHtml(gameTitle)}</span>
-            <span class="lrc-code-badge">${safePCount}/${safeMaxP}명</span>
             ${isLock ? '<span class="lrc-lock-badge">비밀</span>' : ''}
           </div>
         </div>
-        <div class="lrc-row-bottom">
-          <div class="lrc-host-info ${hostCardThemeClass}" data-card-tone="${_getProfileCardTone(hostCardTheme)}">
-            <div class="user-avatar-wrap">
-              <div class="lrc-host-avatar ${hostFrameClass}" style="background:${safeHostColor};"><i class="${safeHostIcon}"></i></div>
-              <span class="user-level-badge sm ${hostTierClass}">${hostLevel}</span>
-            </div>
-            <div class="lrc-host-meta">
-              <strong class="lrc-host-name ${hostNameColor === 'rainbow' ? 'nickname-rainbow' : ''}" style="${hostNameColor && hostNameColor !== 'rainbow' ? `color:${hostNameColor}; font-weight:800;` : ''}">${_escapeHtml(_sanitizeNickname(room.hostName, '익명'))}</strong>
-            </div>
-          </div>
-          <button type="button" class="btn btn-sm lrc-join-btn ${isFull ? 'disabled' : ''}">
-            <span>${isPlaying ? '관전' : (isFull ? '마감' : (isLock ? '비밀번호' : '들어가기'))}</span>
-          </button>
+        <div class="lrc-count-badge" aria-label="${safePCount}/${safeMaxP}명">
+          <span class="seat-dots">${dotsHtml}</span>
         </div>
+        <div class="lrc-host-info ${hostCardThemeClass}" data-card-tone="${_getProfileCardTone(hostCardTheme)}">
+          <div class="user-avatar-wrap">
+            <div class="lrc-host-avatar ${hostFrameClass}" style="background:${safeHostColor};"><i class="${safeHostIcon}"></i></div>
+            <span class="user-level-badge sm ${hostTierClass}">${hostLevel}</span>
+          </div>
+          <div class="lrc-host-meta">
+            <strong class="lrc-host-name ${hostNameColor === 'rainbow' ? 'nickname-rainbow' : ''}" style="${hostNameColor && hostNameColor !== 'rainbow' ? `color:${hostNameColor}; font-weight:800;` : ''}">${_escapeHtml(_sanitizeNickname(room.hostName, '익명'))}</strong>
+          </div>
+        </div>
+        <button type="button" class="btn btn-sm lrc-join-btn ${isFull ? 'disabled' : ''}">
+          <span>${isPlaying ? '관전' : (isFull ? '마감' : (isLock ? '비밀번호' : '들어가기'))}</span>
+        </button>
       `;
 
       card.addEventListener('click', () => {

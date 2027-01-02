@@ -95,7 +95,7 @@
   <link rel="stylesheet" href="css/avatars.css?v=5.0.0" />
   <link rel="stylesheet" href="css/gachi.css?v=6.10.2" />
   <link rel="stylesheet" href="css/gachi-games.css?v=6.10.2" />
-  <link rel="stylesheet" href="css/gachi-lobby.css?v=6.11.0" />
+  <link rel="stylesheet" href="css/gachi-lobby.css?v=6.11.1" />
 </head>
 <body>
 
@@ -148,10 +148,6 @@
           <span>친구</span>
           <span class="lb-count-badge hidden" id="friends-online-count-badge">0</span>
         </button>
-        <button type="button" class="lb-top-btn" id="btn-toggle-chat-drawer" title="전체 채팅 (C)" aria-label="전체 채팅" aria-pressed="false">
-          <span>채팅</span>
-          <span class="lb-count-badge hidden" id="lobby-chat-unread-badge">0</span>
-        </button>
         <button type="button" class="lb-top-btn" id="btn-open-settings" title="설정" aria-label="설정">설정</button>
       </nav>
     </div>
@@ -193,24 +189,9 @@
             <div class="lb-main-col">
               <section class="lb-rooms-section" aria-labelledby="lobby-rooms-heading">
                 <div class="lb-sec-head">
-                  <div class="lb-sec-title-wrap">
-                    <h2 id="lobby-rooms-heading">열린 방</h2>
-                    <span class="lb-aside-count" id="pc-rooms-count"></span>
-                  </div>
+                  <h2 id="lobby-rooms-heading">열린 방</h2>
                 </div>
-                <div class="lb-room-filters filter-row hidden" id="lobby-room-card">
-                  <div class="genre-tabs" id="lobby-filter-tabs">
-                    <button type="button" class="genre-tab active" data-lobby-tab="all" id="tab-lobby-all">전체</button>
-                    <button type="button" class="genre-tab" data-lobby-tab="public" id="tab-lobby-public">공개</button>
-                    <button type="button" class="genre-tab" data-lobby-tab="private" id="tab-lobby-private">비밀</button>
-                  </div>
-                  <select id="lobby-game-filter" class="filter-select" aria-label="게임별 필터">
-                    <option value="all">모든 게임</option>
-                  </select>
-                </div>
-                <div class="lobby-list is-empty" id="lobby-room-list">
-                  <div class="lobby-empty"><span>열린 방이 없어요.</span></div>
-                </div>
+                <div class="lobby-list is-empty" id="lobby-room-list"></div>
               </section>
 
               <section class="lb-games-section" aria-labelledby="lobby-games-heading">
@@ -239,14 +220,6 @@
                 </div>
               </button>
 
-              <div class="lb-aside-block" id="online-users-card">
-                <div class="lb-aside-head">
-                  <h2>지금 접속 중</h2>
-                  <span class="lb-aside-count" id="online-users-count">1명</span>
-                </div>
-                <div class="online-users-list" id="online-users-list"></div>
-              </div>
-
               <div class="lb-join-panel" aria-label="방 만들기 및 코드 입장">
                 <button type="button" class="lb-create-btn" id="btn-hub-create">
                   <svg class="ga-lucide" aria-hidden="true"><use href="assets/icons/lucide-sprite.svg#icon-plus"></use></svg>
@@ -256,6 +229,14 @@
                   <input type="text" id="pc-quick-join-input" placeholder="방 코드 네 자리" maxlength="4" inputmode="numeric" aria-label="방 코드 네 자리" />
                   <button type="submit">들어가기</button>
                 </form>
+              </div>
+
+              <div class="lb-aside-block" id="online-users-card">
+                <div class="lb-aside-head">
+                  <h2>지금 접속 중</h2>
+                  <span class="lb-aside-count" id="online-users-count">1명</span>
+                </div>
+                <div class="online-users-list" id="online-users-list"></div>
               </div>
             </aside>
           </div>
@@ -968,7 +949,7 @@
                 <path class="ga-wordmark-stroke-shape" d="M 205 9.2 H 189.5 A 2.2 2.2 0 0 0 187.3 11.4 V 18.6 A 2.2 2.2 0 0 0 189.5 20.8 H 205"/>
                 <path d="M 185.5 28 H 208"/>
               </svg>
-              <span class="version-pill">v6.11.0</span>
+              <span class="version-pill">v6.11.1</span>
             </div>
             <span class="about-copy">© 2026 GachiArcade</span>
           </div>
@@ -976,6 +957,9 @@
         <div class="changelog-heading" data-i18n="settings.about.title">업데이트 내역</div>
         <div class="settings-changelog-box custom-scroll" id="settings-changelog-box" style="height: 210px; overflow-y: auto;">
           <div class="changelog-entry current">
+            <span class="changelog-ver">[v6.11.1]</span> 로비·대기실 세부 다듬기: 로비 상단 채팅 제거, 우측 방 만들기/코드 입장을 위로 올리고 '지금 접속 중'을 하단으로 이동, 열린 방 수·필터 탭(전체/공개/비밀/모든 게임)·빈 방 안내 박스 제거, 열린 방 가로형 카드(좌 이미지·위 게임명·하단 방장 프로필·우상단 인원 점·우하단 들어가기) 복원. PC 대기실 게임 변경 크기를 중앙 보통 크기(3열·3줄 스크롤, 좌우 여백)로 축소하고 '오목 2명' 한 줄 표기 및 게임 시작 버튼 중앙 정렬 적용
+          </div>
+          <div class="changelog-entry">
             <span class="changelog-ver">[v6.11.0]</span> 로비·대기실 전면 개편: 로비 '몇 명이서 해요?' 제거 및 대형 로고·워드마크 적용, 열린 방을 메인 자리로 상향하고 하단에 20종 전체 게임 배치, 방 만들기·방 코드 입장을 우측 하단(모바일 하단 고정 바)으로 이동. PC 대기실 좌측 선택 게임(+넓은 시작 버튼)·우측 무분류 스크롤 게임 변경 UI 배치, 진영 라벨 제거(셔플·방장 흑·방장 백 토글만 표시). 모바일 대기실 무배경 큰 커버·우측 상단 소형 진영 토글·하단 가로 스크롤 게임 선택+전체보기·상단 방 코드 정중앙 정렬. PC/모바일 공통 참가자 '1/4명' 제거 및 상단 소형 관전 버튼 이동
           </div>
           <div class="changelog-entry">
@@ -1126,7 +1110,7 @@
     </div>
 
     <div class="settings-footer">
-      <span class="version-pill">v6.11.0</span>
+      <span class="version-pill">v6.11.1</span>
       <div class="settings-footer-actions">
         <button type="button" class="btn btn-secondary btn-sm" id="btn-reset-settings">설정 초기화</button>
         <button type="button" class="btn btn-primary btn-sm" id="btn-confirm-settings">닫기</button>
@@ -1300,9 +1284,9 @@
 <script defer src="js/core/ui-bridge.js?v=5.0.0"></script>
 <script defer src="js/ui/game-catalog.js?v=6.8.0"></script>
 <script defer src="js/ui/gachi-stage.js?v=6.9.0"></script>
-<script defer src="js/app.js?v=6.11.0"></script>
-<script defer src="js/ui/hub-controller.js?v=6.11.0"></script>
-<script defer src="js/ui/shell-desktop.js?v=6.8.0"></script>
+<script defer src="js/app.js?v=6.11.1"></script>
+<script defer src="js/ui/hub-controller.js?v=6.11.1"></script>
+<script defer src="js/ui/shell-desktop.js?v=6.11.1"></script>
 <script defer src="js/ui/shell-mobile.js?v=6.1.0"></script>
 </body>
 </html>

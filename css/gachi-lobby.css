@@ -316,24 +316,15 @@ html[data-theme="dark"] #overlay-invite-nickname {
   background: var(--lb-surface);
 }
 #screen-home .lb-rooms-section .lobby-list.is-empty {
-  min-height: 112px;
-  padding: 20px;
-  border: 1.5px dashed var(--lb-line);
-  border-radius: 8px;
-  background: var(--lb-surface);
-  display: grid;
-  place-items: center;
+  display: none;
 }
-#screen-home .lb-rooms-section .lobby-empty {
-  text-align: center;
-  color: var(--lb-mute);
-  font-size: 14px;
-  font-weight: 500;
+#screen-home .lb-rooms-section:has(.lobby-list.is-empty) {
+  display: none;
 }
 #screen-home .lb-rooms-section .lobby-list:not(.is-empty) {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
 }
 
 /* 게임 타일 그리드 */
@@ -610,46 +601,70 @@ html[data-theme="dark"] #overlay-invite-nickname {
 #screen-home .lobby-list {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 10px;
 }
 #screen-home .lobby-list.is-empty {
-  padding: 12px 0;
-  border-top: 1px solid var(--lb-line);
-}
-#screen-home .lobby-empty {
-  color: var(--lb-mute);
-  font-size: 14px;
-  padding: 4px 0;
-  text-align: left;
+  display: none;
 }
 #screen-home .lobby-room-card {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
+  display: grid;
+  grid-template-columns: 144px minmax(0, 1fr) auto;
+  grid-template-rows: auto auto;
+  column-gap: 14px;
+  row-gap: 8px;
+  align-items: center;
   padding: 12px;
-  border-radius: 6px;
+  border-radius: 8px;
   border: 1px solid var(--lb-line);
   background: var(--lb-surface);
   color: var(--lb-fg);
   cursor: pointer;
 }
+#screen-home .lobby-room-card:hover {
+  border-color: var(--lb-fg);
+}
 #screen-home .lobby-room-card .lrc-cover-strip {
-  display: none;
+  grid-column: 1;
+  grid-row: 1 / 3;
+  display: block;
+  width: 144px;
+  height: 90px;
+  border-radius: 6px;
+  overflow: hidden;
+  border: 0;
+  box-shadow: inset 0 0 0 1px rgba(22, 24, 27, 0.08);
+}
+#screen-home .lobby-room-card .lrc-cover-strip img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
 }
 #screen-home .lobby-room-card .lrc-top {
+  grid-column: 2;
+  grid-row: 1;
+  align-self: end;
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 8px;
+  gap: 6px;
+  min-width: 0;
+}
+#screen-home .lobby-room-card .lrc-badge-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
 }
 #screen-home .lobby-room-card .lrc-game-badge {
   font-size: 16px;
-  font-weight: 700;
+  font-weight: 800;
   color: var(--lb-fg);
   background: none;
   padding: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
-#screen-home .lobby-room-card .lrc-code-badge,
 #screen-home .lobby-room-card .lrc-lock-badge {
   font-size: 12px;
   font-weight: 600;
@@ -657,36 +672,59 @@ html[data-theme="dark"] #overlay-invite-nickname {
   background: var(--lb-soft);
   padding: 2px 6px;
   border-radius: 4px;
+  flex: none;
 }
-#screen-home .lobby-room-card .lrc-row-bottom {
-  display: flex;
+#screen-home .lobby-room-card .lrc-count-badge {
+  grid-column: 3;
+  grid-row: 1;
+  justify-self: end;
+  align-self: end;
+  display: inline-flex;
   align-items: center;
-  justify-content: space-between;
-  width: 100%;
-  gap: 8px;
+  padding-bottom: 4px;
+}
+#screen-home .lobby-room-card .seat-dots {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+#screen-home .lobby-room-card .seat-dots .sdot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--lb-soft);
+  box-shadow: inset 0 0 0 1px var(--lb-line);
+  display: inline-block;
+}
+#screen-home .lobby-room-card .seat-dots .sdot.filled {
+  background: var(--lb-fg);
+  box-shadow: none;
 }
 #screen-home .lobby-room-card .lrc-host-info {
-  flex: 1 1 0%;
+  grid-column: 2;
+  grid-row: 2;
+  align-self: start;
+  justify-self: start;
   min-width: 0;
-  width: auto;
-  max-width: none;
-  grid-column: auto;
-  grid-row: auto;
+  max-width: 220px;
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 6px 10px;
+  padding: 5px 10px 5px 6px;
   border-radius: 6px;
 }
+#screen-home .lobby-room-card .lrc-host-info:not([class*="pcard-theme-"]) {
+  background: var(--lb-bg);
+}
 #screen-home .lobby-room-card .lrc-host-info .user-avatar-wrap {
-  width: 34px;
-  height: 34px;
+  width: 30px;
+  height: 30px;
   flex: none;
 }
 #screen-home .lobby-room-card .lrc-host-info .user-level-badge {
-  min-width: 18px;
-  height: 18px;
-  padding: 0 4px;
+  min-width: 16px;
+  height: 16px;
+  padding: 0 3px;
   font-size: 12px;
   line-height: 16px;
   display: inline-flex;
@@ -694,8 +732,8 @@ html[data-theme="dark"] #overlay-invite-nickname {
   justify-content: center;
 }
 #screen-home .lobby-room-card .lrc-host-avatar {
-  width: 34px;
-  height: 34px;
+  width: 30px;
+  height: 30px;
   border-radius: 6px;
   display: flex;
   align-items: center;
@@ -705,18 +743,30 @@ html[data-theme="dark"] #overlay-invite-nickname {
 #screen-home .lobby-room-card .lrc-host-name {
   font-size: 13px;
   font-weight: 700;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 #screen-home .lobby-room-card .lrc-join-btn {
-  height: 44px;
-  min-width: 68px;
-  padding: 0 12px;
-  border-radius: 4px;
+  grid-column: 3;
+  grid-row: 2;
+  justify-self: end;
+  align-self: center;
+  height: 40px;
+  min-width: 78px;
+  padding: 0 14px;
+  border-radius: 6px;
   background: var(--lb-inv-bg);
   color: var(--lb-inv-fg);
   border: 0;
   font-size: 13px;
   font-weight: 700;
   flex: none;
+  cursor: pointer;
+}
+#screen-home .lobby-room-card .lrc-join-btn.disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
 }
 
 /* 로비 채팅 서랍 (기본 닫힘, 열 때만 우측 오버레이 / 모바일 하단 시트) */
@@ -734,9 +784,10 @@ html[data-theme="dark"] #overlay-invite-nickname {
   padding: 14px 16px;
   flex-direction: column;
 }
+#screen-home .lobby-chat-card,
 #screen-home .lobby-chat-card.is-open,
 #screen-home .lobby-chat-card.mobile-open {
-  display: flex;
+  display: none;
 }
 #screen-home .lobby-chat-card .lobby-chat-text {
   display: inline-block;
@@ -936,7 +987,7 @@ html[data-theme="dark"] #screen-room {
   background: var(--rm-line);
 }
 
-/* PC 4열: 좌 참가자 · 중앙 좌 선택 게임(+넓은 시작) · 중앙 우 게임 변경(무분류 스크롤) · 우 무경계 채팅 */
+/* PC 대기실: 좌 참가자 · 중앙 좌우 여백 있는 보통 크기 [선택 게임 + 3열·3줄 게임 변경] / 하단 중앙 [게임 시작] · 우 무경계 채팅 */
 #screen-room .room-table-shell {
   flex: 1 1 0%;
   min-height: 0;
@@ -946,21 +997,27 @@ html[data-theme="dark"] #screen-room {
   padding: 12px 24px 24px;
   display: grid;
   grid-template:
-    "players hero picker chat" minmax(0, 1fr)
-    "players controls picker chat" auto
-    "players tip picker chat" auto / var(--rm-rail) minmax(300px, 410px) minmax(280px, 1fr) var(--rm-rail);
-  column-gap: 24px;
-  row-gap: 0;
+    "players . hero picker . chat" auto
+    "players . controls controls . chat" auto
+    "players . tip tip . chat" auto /
+    var(--rm-rail) minmax(24px, 1fr) 330px 396px minmax(24px, 1fr) var(--rm-rail);
+  column-gap: 20px;
+  row-gap: 14px;
+  align-content: center;
   overflow: hidden;
 }
-@media (min-width: 761px) and (max-width: 1180px) {
+@media (min-width: 761px) and (max-width: 1260px) {
   #screen-room .room-table-shell {
     padding: 10px 16px 18px;
-    column-gap: 16px;
-    grid-template-columns: var(--rm-rail) minmax(236px, 286px) minmax(224px, 1fr) var(--rm-rail);
+    column-gap: 12px;
+    grid-template-columns: var(--rm-rail) minmax(0, 1fr) 244px 264px minmax(0, 1fr) var(--rm-rail);
+  }
+  #screen-room .room-inline-games {
+    padding-left: 12px;
   }
   #screen-room .room-inline-games .rig-list {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+    max-height: 296px;
   }
 }
 #screen-room .table-stage {
@@ -1266,9 +1323,10 @@ html[data-theme="dark"] #screen-room {
   color: var(--rm-inv-fg);
 }
 
-/* PC 인라인 게임 변경 UI (우측, 무분류 자연 스크롤) */
+/* PC 인라인 게임 변경 UI (우측, 보통 크기 3열·3줄 정도 스크롤) */
 #screen-room .room-inline-games {
   grid-area: picker;
+  align-self: center;
   display: flex;
   flex-direction: column;
   min-height: 0;
@@ -1310,15 +1368,16 @@ html[data-theme="dark"] #screen-room {
   background: var(--rm-line);
 }
 #screen-room .rig-list {
-  flex: 1 1 0%;
+  flex: 0 1 auto;
   min-height: 0;
+  max-height: 334px;
   overflow-y: auto;
   overflow-x: hidden;
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(118px, 1fr));
-  gap: 14px 10px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px 9px;
   align-content: start;
-  padding: 2px 4px 14px 2px;
+  padding: 2px 4px 8px 2px;
 }
 #screen-room .rig-card {
   display: flex;
@@ -1341,7 +1400,7 @@ html[data-theme="dark"] #screen-room {
   display: block;
   width: 100%;
   aspect-ratio: 16 / 10;
-  border-radius: 8px;
+  border-radius: 7px;
   overflow: hidden;
   box-shadow: inset 0 0 0 1px rgba(22, 24, 27, 0.08);
 }
@@ -1359,33 +1418,39 @@ html[data-theme="dark"] #screen-room {
 }
 #screen-room .rig-info {
   display: flex;
-  flex-direction: column;
-  gap: 1px;
-  padding: 0 2px;
+  flex-direction: row;
+  align-items: baseline;
+  gap: 4px;
+  padding: 0 1px;
   min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
 }
 #screen-room .rig-info strong {
-  font-size: 13px;
+  font-size: 12px;
   font-weight: 700;
   color: var(--rm-fg);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+  min-width: 0;
+  flex: 0 1 auto;
 }
 #screen-room .rig-info span {
   font-size: 12px;
   color: var(--rm-mute);
+  flex: none;
 }
 
-/* 선택된 게임 하단 넓은 시작 버튼 */
+/* 중앙 하단 넓은 시작 버튼 (hero + picker 정중앙 정렬) */
 #screen-room .room-controls {
   grid-area: controls;
   position: static;
   width: 100%;
-  max-width: none;
-  justify-self: stretch;
+  max-width: 440px;
+  justify-self: center;
   margin: 0;
-  padding: 14px 0 0;
+  padding: 8px 0 0;
   background: transparent;
   border-top: 0;
   display: flex;
@@ -2065,7 +2130,25 @@ html[data-theme="dark"] .overlay :focus-visible {
     gap: 26px;
   }
   #screen-home .lb-rooms-section .lobby-list:not(.is-empty) {
-    grid-template-columns: 1fr;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  #screen-home .lobby-room-card {
+    grid-template-columns: 100px minmax(0, 1fr) auto;
+    column-gap: 10px;
+    row-gap: 6px;
+    padding: 10px;
+  }
+  #screen-home .lobby-room-card .lrc-cover-strip {
+    width: 100px;
+    height: 64px;
+  }
+  #screen-home .lobby-room-card .lrc-join-btn {
+    height: 36px;
+    min-width: 66px;
+    padding: 0 10px;
+    font-size: 12px;
   }
   #screen-home .lb-tiles {
     grid-template-columns: repeat(2, minmax(0, 1fr));
