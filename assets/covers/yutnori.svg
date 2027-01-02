@@ -1,25 +1,79 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 300" width="960" height="600">
-  <rect width="480" height="300" fill="#1f3350"/>
-  <g transform="translate(88 154) rotate(-8)">
-    <rect x="-24" y="-118" width="54" height="248" rx="22" fill="#000" opacity=".28"/>
-    <rect x="-30" y="-124" width="54" height="248" rx="22" fill="#8d6231"/>
-    <rect x="-30" y="-128" width="54" height="248" rx="22" fill="#ecd2a0"/>
+  <defs>
+    <filter id="yut-sh" x="-25%" y="-15%" width="150%" height="140%">
+      <feDropShadow dx="2" dy="7" stdDeviation="5" flood-color="#141008" flood-opacity="0.34"/>
+    </filter>
+    <linearGradient id="yut-flat" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#f6e3ba"/>
+      <stop offset=".5" stop-color="#ecd2a0"/>
+      <stop offset="1" stop-color="#d5b47a"/>
+    </linearGradient>
+    <linearGradient id="yut-round" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#bd894e"/>
+      <stop offset=".45" stop-color="#9c6c38"/>
+      <stop offset="1" stop-color="#6d461d"/>
+    </linearGradient>
+  </defs>
+  <!-- 인게임 전통 한지 윷판 배경 -->
+  <rect width="480" height="300" fill="#6b4a2b"/>
+  <rect x="12" y="12" width="456" height="276" rx="12" fill="#f4ebd4"/>
+  <!-- 은은한 한지 원형 문양 -->
+  <g opacity=".15" fill="none" stroke="#8a6234" stroke-width="2">
+    <circle cx="172" cy="150" r="106"/>
+    <circle cx="172" cy="150" r="146"/>
   </g>
-  <g transform="translate(190 150) rotate(4)">
-    <rect x="-24" y="-118" width="54" height="248" rx="22" fill="#000" opacity=".28"/>
-    <rect x="-30" y="-124" width="54" height="248" rx="22" fill="#8d6231"/>
-    <rect x="-30" y="-128" width="54" height="248" rx="22" fill="#a87740"/>
-    <path d="M-13 -76l20 20m0-20l-20 20M-13 -14l20 20m0-20l-20 20M-13 48l20 20m0-20l-20 20" stroke="#2b1a06" stroke-width="4.5" stroke-linecap="round"/>
+  <!-- 윷판 궤적선 (좌측 보드 영역) -->
+  <g stroke="#221d18" stroke-width="3.5" fill="none" opacity=".82">
+    <rect x="46" y="34" width="252" height="232" rx="4"/>
+    <line x1="46" y1="34" x2="298" y2="266"/>
+    <line x1="298" y1="34" x2="46" y2="266"/>
   </g>
-  <g transform="translate(292 148) rotate(-4)">
-    <rect x="-24" y="-118" width="54" height="248" rx="22" fill="#000" opacity=".28"/>
-    <rect x="-30" y="-124" width="54" height="248" rx="22" fill="#8d6231"/>
-    <rect x="-30" y="-128" width="54" height="248" rx="22" fill="#ecd2a0"/>
+  <!-- 일반 칸 원 -->
+  <g fill="#fbf6e9" stroke="#221d18" stroke-width="2.6">
+    <circle cx="109" cy="34" r="11"/><circle cx="172" cy="34" r="11"/><circle cx="235" cy="34" r="11"/>
+    <circle cx="109" cy="266" r="11"/><circle cx="172" cy="266" r="11"/><circle cx="235" cy="266" r="11"/>
+    <circle cx="46" cy="92" r="11"/><circle cx="46" cy="150" r="11"/><circle cx="46" cy="208" r="11"/>
+    <circle cx="298" cy="92" r="11"/><circle cx="298" cy="150" r="11"/><circle cx="298" cy="208" r="11"/>
+    <circle cx="109" cy="92" r="11"/><circle cx="235" cy="92" r="11"/>
+    <circle cx="109" cy="208" r="11"/><circle cx="235" cy="208" r="11"/>
   </g>
-  <g transform="translate(394 154) rotate(8)">
-    <rect x="-24" y="-118" width="54" height="248" rx="22" fill="#000" opacity=".28"/>
-    <rect x="-30" y="-124" width="54" height="248" rx="22" fill="#8d6231"/>
-    <rect x="-30" y="-128" width="54" height="248" rx="22" fill="#a87740"/>
-    <path d="M-13 -76l20 20m0-20l-20 20M-13 -14l20 20m0-20l-20 20M-13 48l20 20m0-20l-20 20" stroke="#2b1a06" stroke-width="4.5" stroke-linecap="round"/>
+  <!-- 네 모서리 큰 칸 -->
+  <g fill="#fbf6e9" stroke="#221d18" stroke-width="3.4">
+    <circle cx="46" cy="34" r="19"/><circle cx="46" cy="34" r="12" fill="none" stroke="#8a6234" stroke-width="1.6"/>
+    <circle cx="298" cy="34" r="19"/><circle cx="298" cy="34" r="12" fill="none" stroke="#8a6234" stroke-width="1.6"/>
+    <circle cx="46" cy="266" r="19"/><circle cx="46" cy="266" r="12" fill="none" stroke="#8a6234" stroke-width="1.6"/>
+  </g>
+  <!-- 출발 칸 -->
+  <circle cx="298" cy="266" r="20" fill="#2b241d" stroke="#221d18" stroke-width="3"/>
+  <text x="298" y="272" text-anchor="middle" font-size="15" font-weight="800" fill="#fbf6e9" font-family="'Pretendard',sans-serif">출발</text>
+  <!-- 중앙 태극문양 방 칸 (인게임 SVG 그대로) -->
+  <circle cx="172" cy="150" r="34" fill="#fbf6e9" stroke="#221d18" stroke-width="3.6"/>
+  <g transform="translate(143 121) scale(0.58)">
+    <circle cx="50" cy="50" r="50" fill="#1646c4"/>
+    <path d="M 0,50 A 50,50 0 0,1 100,50 A 25,25 0 0,0 50,50 A 25,25 0 0,1 0,50 Z" fill="#e12d2d"/>
+  </g>
+  <circle cx="172" cy="150" r="29" fill="none" stroke="#221d18" stroke-width="2"/>
+  <!-- 인게임 플레이어 말 (파랑·빨강) -->
+  <g>
+    <circle cx="109" cy="95" r="15" fill="#141008" opacity=".24"/>
+    <circle cx="109" cy="92" r="15" fill="#1c62b0" stroke="#ffffff" stroke-width="3"/>
+    <circle cx="235" cy="211" r="15" fill="#141008" opacity=".24"/>
+    <circle cx="235" cy="208" r="15" fill="#c8372d" stroke="#ffffff" stroke-width="3"/>
+  </g>
+  <!-- 우측 공중 3D 나무 윷 4가락 (배 2 + 등 2, 빽도 표시) -->
+  <g transform="translate(332 152) rotate(-13)" filter="url(#yut-sh)">
+    <rect x="-15" y="-92" width="30" height="184" rx="13" fill="url(#yut-flat)" stroke="#7c552b" stroke-width="2.2"/>
+    <path d="M-7 -6 L7 8 M7 -6 L-7 8" stroke="#c8372d" stroke-width="3.6" stroke-linecap="round"/>
+  </g>
+  <g transform="translate(370 144) rotate(5)" filter="url(#yut-sh)">
+    <rect x="-15" y="-92" width="30" height="184" rx="13" fill="url(#yut-round)" stroke="#4f3112" stroke-width="2.2"/>
+    <path d="M-7 -56 L7 -42 M7 -56 L-7 -42 M-7 -7 L7 7 M7 -7 L-7 7 M-7 42 L7 56 M7 42 L-7 56" stroke="#3a220a" stroke-width="3.2" stroke-linecap="round" opacity=".82"/>
+  </g>
+  <g transform="translate(408 156) rotate(-5)" filter="url(#yut-sh)">
+    <rect x="-15" y="-92" width="30" height="184" rx="13" fill="url(#yut-flat)" stroke="#7c552b" stroke-width="2.2"/>
+  </g>
+  <g transform="translate(442 146) rotate(12)" filter="url(#yut-sh)">
+    <rect x="-15" y="-92" width="30" height="184" rx="13" fill="url(#yut-round)" stroke="#4f3112" stroke-width="2.2"/>
+    <path d="M-7 -56 L7 -42 M7 -56 L-7 -42 M-7 -7 L7 7 M7 -7 L-7 7 M-7 42 L7 56 M7 42 L-7 56" stroke="#3a220a" stroke-width="3.2" stroke-linecap="round" opacity=".82"/>
   </g>
 </svg>

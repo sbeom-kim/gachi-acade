@@ -17,7 +17,7 @@
 })(typeof globalThis !== 'undefined' ? globalThis : window, function () {
   'use strict';
 
-  const ASSET_VERSION = '6.7.0'; // Unified 20-cover SVG version (close-cropped GachiStage covers)
+  const ASSET_VERSION = '6.18.0'; // v6.18.0: 10종 인게임 에셋 기반 커버 이미지 재제작 반영
 
   const FEATURED_KEYS = Object.freeze([
     'gomoku', 'yutnori', 'catchmind', 'chess',
@@ -34,8 +34,8 @@
     { key: 'quoridor',    title: '쿼리도',          desc: '벽을 세우며 먼저 건너편에 닿으세요.',    players: '2인',   min: 2, max: 2, isTurnBased: true,  cats: ['2p', 'card'],    bg: '#dcd7cd', accent: '#8c5338', cover: `assets/covers/quoridor.svg?v=${ASSET_VERSION}` },
 
     { key: 'yutnori',     title: '윷놀이',          desc: '말 4개를 먼저 완주시키세요.',            players: '2~4인', min: 2, max: 4, isTurnBased: true,  cats: ['card', 'party'], bg: '#1f3350', accent: '#a67c46', cover: `assets/covers/yutnori.svg?v=${ASSET_VERSION}` },
-    { key: 'yacht',       title: '요트 다이스',     desc: '주사위로 12칸 최고점을 얻으세요.',      players: '2~4인', min: 2, max: 4, isTurnBased: true,  cats: ['card', 'party'], bg: '#1f4a5b', accent: '#1b64da', cover: `assets/covers/yacht.svg?v=${ASSET_VERSION}` },
-    { key: 'seotda',      title: '섯다',            desc: '패 두 장의 족보로 겨뤄요.',              players: '2~5인', min: 2, max: 5, isTurnBased: true,  cats: ['card', 'party'], bg: '#6a674a', accent: '#cc2929', cover: `assets/covers/seotda.svg?v=${ASSET_VERSION}` },
+    { key: 'yacht',       title: '요트 다이스',     desc: '주사위로 12칸 최고점을 얻으세요.',      players: '2~4인', min: 2, max: 4, isTurnBased: true,  cats: ['card', 'party'], bg: '#dbe6ea', accent: '#1b64da', cover: `assets/covers/yacht.svg?v=${ASSET_VERSION}` },
+    { key: 'seotda',      title: '섯다',            desc: '패 두 장의 족보로 겨뤄요.',              players: '2~5인', min: 2, max: 5, isTurnBased: true,  cats: ['card', 'party'], bg: '#d9c9a3', accent: '#cc2929', cover: `assets/covers/seotda.svg?v=${ASSET_VERSION}` },
     { key: 'blackjack',   title: '블랙잭',          desc: '21에 가장 가깝게 패를 맞추세요.',        players: '2~5인', min: 2, max: 5, isTurnBased: true,  cats: ['card', 'party'], bg: '#2a3547', accent: '#1f7a53', cover: `assets/covers/blackjack.svg?v=${ASSET_VERSION}` },
     { key: 'colorone',    title: '컬러원',          desc: '같은 색·숫자로 패를 먼저 비우세요.',     players: '2~6인', min: 2, max: 6, isTurnBased: true,  cats: ['card', 'party'], bg: '#202226', accent: '#d9383c', cover: `assets/covers/colorone.svg?v=${ASSET_VERSION}` },
     { key: 'tilerummy',   title: '타일 러미',       desc: '숫자 묶음으로 패를 먼저 비우세요.',      players: '2~4인', min: 2, max: 4, isTurnBased: true,  cats: ['card', 'party'], bg: '#b4c0c6', accent: '#1b64da', cover: `assets/covers/tilerummy.svg?v=${ASSET_VERSION}` },
@@ -45,7 +45,7 @@
     { key: 'twentyq',     title: '스무고개',        desc: 'O·X 질문으로 정답을 맞히세요.',          players: '2~8인', min: 2, max: 8, isTurnBased: true,  cats: ['party'],         bg: '#f1efe9', accent: '#4f46e5', cover: `assets/covers/twentyq.svg?v=${ASSET_VERSION}` },
     { key: 'baskin31',    title: '베스킨라빈스 31', desc: '1~3개씩 불러 31을 피하세요.',            players: '2~8인', min: 2, max: 8, isTurnBased: true,  cats: ['party'],         bg: '#df5b45', accent: '#1b64da', cover: `assets/covers/baskin31.svg?v=${ASSET_VERSION}` },
 
-    { key: 'wordchain',   title: '끝말잇기',        desc: '끝 글자로 단어를 이어 나가세요.',        players: '2~8인', min: 2, max: 8, isTurnBased: true,  cats: ['party', 'speed'], bg: '#f0c62f', accent: '#1b64da', cover: `assets/covers/wordchain.svg?v=${ASSET_VERSION}` },
+    { key: 'wordchain',   title: '끝말잇기',        desc: '끝 글자로 단어를 이어 나가세요.',        players: '2~8인', min: 2, max: 8, isTurnBased: true,  cats: ['party', 'speed'], bg: '#e7e2d5', accent: '#1b64da', cover: `assets/covers/wordchain.svg?v=${ASSET_VERSION}` },
     { key: 'apple',       title: '사과게임',        desc: '합이 10인 사과를 많이 없애세요.',        players: '2~8인', min: 2, max: 8, isTurnBased: false, cats: ['speed'],          bg: '#e9e6dc', accent: '#d9383c', cover: `assets/covers/apple.svg?v=${ASSET_VERSION}` },
     { key: 'typing',      title: '타자연습 대결',   desc: '문장을 빠르고 정확하게 입력하세요.',     players: '2~8인', min: 2, max: 8, isTurnBased: false, cats: ['speed'],          bg: '#1e2227', accent: '#1b64da', cover: `assets/covers/typing.svg?v=${ASSET_VERSION}` },
     { key: 'minesweeper', title: '지뢰찾기',        desc: '지뢰를 피해 칸을 먼저 다 여세요.',       players: '2~8인', min: 2, max: 8, isTurnBased: false, cats: ['speed'],          bg: '#cdd2d6', accent: '#475569', cover: `assets/covers/minesweeper.svg?v=${ASSET_VERSION}` }

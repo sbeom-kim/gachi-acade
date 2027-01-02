@@ -1158,7 +1158,7 @@ const Sound = (() => {
   const playCardPlay = (value = '', isRemote = false) => {
     const g = isRemote ? 0.65 : 1.0;
     if (value === 'wild4' || value === 'draw2') return play('color.attack', { gain: g });
-    if (value === 'wild') return play('color.change', { gain: g });
+    if (value === 'wild') return play('color.play', { gain: g * 0.85 });
     if (value === 'reverse') return play('color.reverse', { gain: g });
     if (value === 'skip') return play('color.skip', { gain: g });
     return play('color.play', { gain: g });
@@ -1169,7 +1169,7 @@ const Sound = (() => {
   const playCardSort = () => playEvent('ui.tab'); // null -> 무음
   const playCardSelect = () => play('color.play', { gain: 0.55 });
   const playCardPass = () => playEvent('ui.cancel'); // null -> 무음
-  const playColorPick = () => play('color.change');
+  const playColorPick = () => play('tile.pick', { gain: 0.65 });
   const playUnoDanger = () => play('color.last');
   const playUnoCatch = () => play('color.attack');
   const playUnoShout = () => play('color.last');

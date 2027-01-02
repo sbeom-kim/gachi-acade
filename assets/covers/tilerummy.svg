@@ -1,25 +1,80 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 300" width="960" height="600" font-family="'Pretendard',sans-serif">
+  <defs>
+    <linearGradient id="tr-iv" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#fffdf8"/>
+      <stop offset="1" stop-color="#f3eee1"/>
+    </linearGradient>
+    <filter id="tr-sh" x="-14%" y="-12%" width="132%" height="132%">
+      <feDropShadow dx="0" dy="4" stdDeviation="3" flood-color="#16181b" flood-opacity="0.18"/>
+    </filter>
+  </defs>
+  <!-- 인게임 슬레이트 배경 (#b4c0c6) + 반투명 라운드 보드 매트 -->
   <rect width="480" height="300" fill="#b4c0c6"/>
-  <rect x="0" y="218" width="480" height="82" fill="#9c6f3d"/>
-  <rect x="0" y="286" width="480" height="14" fill="#7c552b"/>
-  <g transform="translate(64 72)">
-    <rect width="80" height="148" rx="9" fill="#fbfaf6" stroke="#b9b5aa" stroke-width="2"/>
-    <text x="40" y="84" text-anchor="middle" font-size="62" font-weight="800" fill="#c3281f">7</text>
-    <rect x="26" y="116" width="28" height="7" fill="#c3281f"/>
+  <rect x="20" y="16" width="440" height="156" rx="16" fill="rgba(255,255,255,0.28)" stroke="rgba(22,24,27,0.08)" stroke-width="1.5"/>
+
+  <!-- 상단 보드 유효 그룹 세트: 10 (빨강·파랑·주황·검정 + 인게임 도형 마크) -->
+  <g transform="translate(88 38)" filter="url(#tr-sh)">
+    <!-- Red 10 (가로 막대) -->
+    <g transform="translate(0 0)">
+      <rect y="5" width="70" height="106" rx="10" fill="#c7c1b4"/>
+      <rect width="70" height="106" rx="10" fill="url(#tr-iv)" stroke="rgba(22,24,27,0.12)" stroke-width="1.2"/>
+      <text x="35" y="64" text-anchor="middle" font-size="42" font-weight="800" letter-spacing="-2" fill="#c3281f">10</text>
+      <rect x="22" y="83" width="26" height="6" fill="#c3281f"/>
+    </g>
+    <!-- Blue 10 (네모) -->
+    <g transform="translate(78 0)">
+      <rect y="5" width="70" height="106" rx="10" fill="#c7c1b4"/>
+      <rect width="70" height="106" rx="10" fill="url(#tr-iv)" stroke="rgba(22,24,27,0.12)" stroke-width="1.2"/>
+      <text x="35" y="64" text-anchor="middle" font-size="42" font-weight="800" letter-spacing="-2" fill="#1759a6">10</text>
+      <rect x="28" y="79" width="14" height="14" fill="#1759a6"/>
+    </g>
+    <!-- Amber 10 (마름모) -->
+    <g transform="translate(156 0)">
+      <rect y="5" width="70" height="106" rx="10" fill="#c7c1b4"/>
+      <rect width="70" height="106" rx="10" fill="url(#tr-iv)" stroke="rgba(22,24,27,0.12)" stroke-width="1.2"/>
+      <text x="35" y="64" text-anchor="middle" font-size="42" font-weight="800" letter-spacing="-2" fill="#a35a00">10</text>
+      <polygon points="35,77 44,86 35,95 26,86" fill="#a35a00"/>
+    </g>
+    <!-- Black 10 (동그라미) -->
+    <g transform="translate(234 0)">
+      <rect y="5" width="70" height="106" rx="10" fill="#c7c1b4"/>
+      <rect width="70" height="106" rx="10" fill="url(#tr-iv)" stroke="rgba(22,24,27,0.12)" stroke-width="1.2"/>
+      <text x="35" y="64" text-anchor="middle" font-size="42" font-weight="800" letter-spacing="-2" fill="#16181b">10</text>
+      <circle cx="35" cy="86" r="7" fill="#16181b"/>
+    </g>
   </g>
-  <g transform="translate(154 72)">
-    <rect width="80" height="148" rx="9" fill="#fbfaf6" stroke="#b9b5aa" stroke-width="2"/>
-    <text x="40" y="84" text-anchor="middle" font-size="62" font-weight="800" fill="#1759a6">8</text>
-    <rect x="31" y="110" width="18" height="18" fill="#1759a6"/>
-  </g>
-  <g transform="translate(244 72)">
-    <rect width="80" height="148" rx="9" fill="#fbfaf6" stroke="#b9b5aa" stroke-width="2"/>
-    <text x="40" y="84" text-anchor="middle" font-size="62" font-weight="800" fill="#16181b">9</text>
-    <circle cx="40" cy="119" r="9" fill="#16181b"/>
-  </g>
-  <g transform="translate(334 72)">
-    <rect width="80" height="148" rx="9" fill="#fbfaf6" stroke="#b9b5aa" stroke-width="2"/>
-    <text x="40" y="84" text-anchor="middle" font-size="52" font-weight="800" fill="#a35a00">10</text>
-    <polygon points="40,108 51,119 40,130 29,119" fill="#a35a00"/>
+
+  <!-- 하단 원목 거치대 (.rk: #9c6f3d / #7c552b) -->
+  <rect x="20" y="188" width="440" height="98" rx="10" fill="#7c552b"/>
+  <rect x="20" y="188" width="440" height="90" rx="10" fill="#9c6f3d"/>
+  <!-- 빈 슬롯 음영 -->
+  <rect x="36" y="200" width="58" height="68" rx="6" fill="rgba(0,0,0,0.16)"/>
+  <rect x="386" y="200" width="58" height="68" rx="6" fill="rgba(0,0,0,0.16)"/>
+
+  <!-- 거치대 위 유효 런 세트: 파랑 7 · 8 · 9 + 빨강 조커(★) -->
+  <g transform="translate(106 196)" filter="url(#tr-sh)">
+    <g transform="translate(0 0)">
+      <rect y="4" width="60" height="72" rx="8" fill="#c7c1b4"/>
+      <rect width="60" height="72" rx="8" fill="url(#tr-iv)"/>
+      <text x="30" y="45" text-anchor="middle" font-size="34" font-weight="800" fill="#1759a6">7</text>
+      <rect x="24" y="54" width="12" height="12" fill="#1759a6"/>
+    </g>
+    <g transform="translate(68 0)">
+      <rect y="4" width="60" height="72" rx="8" fill="#c7c1b4"/>
+      <rect width="60" height="72" rx="8" fill="url(#tr-iv)"/>
+      <text x="30" y="45" text-anchor="middle" font-size="34" font-weight="800" fill="#1759a6">8</text>
+      <rect x="24" y="54" width="12" height="12" fill="#1759a6"/>
+    </g>
+    <g transform="translate(136 0)">
+      <rect y="4" width="60" height="72" rx="8" fill="#c7c1b4"/>
+      <rect width="60" height="72" rx="8" fill="url(#tr-iv)"/>
+      <text x="30" y="45" text-anchor="middle" font-size="34" font-weight="800" fill="#1759a6">9</text>
+      <rect x="24" y="54" width="12" height="12" fill="#1759a6"/>
+    </g>
+    <g transform="translate(204 0)">
+      <rect y="4" width="60" height="72" rx="8" fill="#c7c1b4"/>
+      <rect width="60" height="72" rx="8" fill="url(#tr-iv)"/>
+      <path d="M30 16 L34.8 28.2 L48 29.2 L37.8 37.8 L41 50.8 L30 43.8 L19 50.8 L22.2 37.8 L12 29.2 L25.2 28.2 Z" fill="#c3281f"/>
+    </g>
   </g>
 </svg>

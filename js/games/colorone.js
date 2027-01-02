@@ -950,8 +950,6 @@ const ColorOneGame = (() => {
         btn.addEventListener('click', () => {
           const chosenColor = btn.dataset.color;
           if (!COLORS.includes(chosenColor) || _pendingActionLock) return;
-          if (window.Sound && typeof Sound.playColorPick === 'function') Sound.playColorPick(chosenColor);
-          else if (window.Sound && typeof Sound.playPop === 'function') Sound.playPop();
 
           if (_state.phase === 'choose_start_color' && _isMyTurn()) {
             _closeColorModal();
@@ -1565,27 +1563,49 @@ const ColorOneGame = (() => {
       ? `${COLOR_NAMES[activeColor]} · +${drawStack}장 쌓임`
       : `${COLOR_NAMES[activeColor]} 차례`;
 
+    const canShoutUno = Boolean(
+      _state.phase !== 'gameover' && viewPlayer && !viewPlayer.eliminated && (
+        (viewPlayer.hand.length === 1 && !viewPlayer.unoSafe) ||
+        (viewPlayer.hand.length === 2 && myTurn && hasPlayable && !viewPlayer.unoSafe)
+      )
+    );
+
     const dirIconSvg = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 0 0-15.36-6.36L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 15.36 6.36L21 16"/><path d="M21 21v-5h-5"/></svg>`;
+    const unoCenterHtml = canShoutUno
+      ? '<button type="button" class="co-uno-btn" id="btn-co-shout-uno" aria-label="원! 외치기"><span>원!</span><small>외치기</small></button>'
+      : '';
 
     mdSlot.innerHTML = `
-      <div class="co-center-wrap">
-        <div class="co-dir-indicator ${isCw ? 'is-cw' : 'is-ccw'} is-${activeColor}" id="co-dir-indicator" role="img" aria-label="진행 방향: ${dirLabel}" title="${dirLabel}">
-          ${dirIconSvg}
-        </div>
-        <div class="piles">
-          <div>
-            <button type="button" class="co-pile-btn${needsDraw ? ' needs-draw' : ''}" id="btn-co-draw" aria-label="${drawStack > 0 ? `+${drawStack}장 받기` : '한 장 뽑기'}"${canDraw ? '' : ' disabled'}>
-              <span class="cd bk"></span>
-            </button>
-            <p>${_state.deck.length}장</p>
+      <div class="co-center-stage">
+        <div class="co-center-wrap">
+          <div class="co-dir-indicator ${isCw ? 'is-cw' : 'is-ccw'} is-${activeColor}" id="co-dir-indicator" role="img" aria-label="진행 방향: ${dirLabel}" title="${dirLabel}">
+            ${dirIconSvg}
           </div>
-          <div id="co-discard-slot">
-            ${_renderCardFace(top)}
-            <p>${colorCaption}</p>
+          <div class="piles">
+            <div>
+              <button type="button" class="co-pile-btn${needsDraw ? ' needs-draw' : ''}" id="btn-co-draw" aria-label="${drawStack > 0 ? `+${drawStack}장 받기` : '한 장 뽑기'}"${canDraw ? '' : ' disabled'}>
+                <span class="cd bk"></span>
+              </button>
+              <p>${_state.deck.length}장</p>
+            </div>
+            <div id="co-discard-slot">
+              ${_renderCardFace(top)}
+              <p>${colorCaption}</p>
+            </div>
           </div>
         </div>
+        ${unoCenterHtml}
       </div>
     `;
+
+    const unoCenterBtn = document.getElementById('btn-co-shout-uno');
+    if (unoCenterBtn) {
+      unoCenterBtn.addEventListener('click', () => {
+        if (window.Sound && typeof Sound.playUnoShout === 'function') Sound.playUnoShout();
+        else if (window.Sound && typeof Sound.playComboAnnouncement === 'function') Sound.playComboAnnouncement(2);
+        _dispatchAction({ action: 'call_uno' });
+      });
+    }
 
     const drawBtn = document.getElementById('btn-co-draw');
     if (drawBtn) {
@@ -1778,16 +1798,7 @@ const ColorOneGame = (() => {
 
     const parts = [];
 
-    // 1) 원! 외치기 버튼
-    if (viewPlayer && !viewPlayer.eliminated) {
-      const canShoutUno = (viewPlayer.hand.length === 1 && !viewPlayer.unoSafe) ||
-        (viewPlayer.hand.length === 2 && myTurn && myHasPlayable && !viewPlayer.unoSafe);
-      if (canShoutUno) {
-        parts.push('<button type="button" class="al" id="btn-co-shout-uno">원! 외치기</button>');
-      }
-    }
-
-    // 2) 다른 사람 원! 미선언 잡기 (+2)
+    // 1) 다른 사람 원! 미선언 잡기 (+2) — 내 '원! 외치기'는 중앙 우측(.co-uno-btn)에 배치
     const catchTarget = viewPlayer
       ? _state.players.find((p) => String(p.id) !== String(viewPlayer.id) && !p.eliminated && p.hand.length === 1 && !p.unoSafe)
       : null;
@@ -1862,15 +1873,6 @@ const ColorOneGame = (() => {
       });
     }
 
-    const unoBtn = document.getElementById('btn-co-shout-uno');
-    if (unoBtn) {
-      unoBtn.addEventListener('click', () => {
-        if (window.Sound && typeof Sound.playUnoShout === 'function') Sound.playUnoShout();
-        else if (window.Sound && typeof Sound.playComboAnnouncement === 'function') Sound.playComboAnnouncement(2);
-        _dispatchAction({ action: 'call_uno' });
-      });
-    }
-
     const catchBtn = document.getElementById('btn-co-catch-uno');
     if (catchBtn) {
       catchBtn.addEventListener('click', () => {
@@ -1924,9 +1926,6 @@ const ColorOneGame = (() => {
 
       if ((ev.value === 'draw2' || ev.value === 'wild4') && typeof Sound.playStackBuild === 'function') {
         _scheduleSfxTimeout(() => Sound.playStackBuild(ev.stackCount || 2), 95);
-      }
-      if (ev.color && typeof Sound.playColorPick === 'function') {
-        _scheduleSfxTimeout(() => Sound.playColorPick(ev.color), 140);
       }
       if (ev.dangerId && (_isDevMode || String(ev.dangerId) !== _myId) && typeof Sound.playUnoDanger === 'function') {
         _scheduleSfxTimeout(() => Sound.playUnoDanger(), 240);

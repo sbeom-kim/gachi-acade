@@ -1,13 +1,45 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 300" width="960" height="600" font-family="'Pretendard',sans-serif">
-  <rect width="480" height="300" fill="#2a3547"/>
-  <g transform="translate(178 166) rotate(-8)">
-    <rect x="-82" y="-116" width="164" height="232" rx="12" fill="#ffffff"/>
-    <text x="-60" y="-62" font-size="48" font-weight="800" fill="#16181b">A</text>
-    <path d="M10 -12 C10 -12 -32 26 -32 54 C-32 72 -18 82 -2 72 L-10 92 H30 L22 72 C38 82 52 72 52 54 C52 26 10 -12 10 -12 Z" fill="#16181b"/>
+  <defs>
+    <radialGradient id="bj-bg" cx=".5" cy=".35" r=".75">
+      <stop offset="0" stop-color="#35455d"/>
+      <stop offset="1" stop-color="#202a38"/>
+    </radialGradient>
+    <filter id="bj-sh" x="-18%" y="-14%" width="140%" height="140%">
+      <feDropShadow dx="0" dy="8" stdDeviation="6" flood-color="#0b1018" flood-opacity="0.44"/>
+    </filter>
+  </defs>
+  <!-- 인게임 다크 슬레이트 블랙잭 테이블 (#2a3547) -->
+  <rect width="480" height="300" fill="url(#bj-bg)"/>
+  <!-- 테이블 아크 라인 -->
+  <path d="M 30 30 C 30 225, 450 225, 450 30" fill="none" stroke="rgba(255,255,255,0.14)" stroke-width="2.5"/>
+  <path d="M 62 30 C 62 195, 418 195, 418 30" fill="none" stroke="rgba(255,255,255,0.08)" stroke-width="1.5" stroke-dasharray="6 6"/>
+  <!-- 칩 스택 (좌하단) -->
+  <g transform="translate(82 222)" filter="url(#bj-sh)">
+    <ellipse cx="0" cy="18" rx="34" ry="12" fill="#9a1e18"/>
+    <ellipse cx="0" cy="11" rx="34" ry="12" fill="#d1372c" stroke="#ffffff" stroke-width="2.4" stroke-dasharray="9 6"/>
+    <ellipse cx="0" cy="2" rx="34" ry="12" fill="#14447a"/>
+    <ellipse cx="0" cy="-5" rx="34" ry="12" fill="#1c62b0" stroke="#ffffff" stroke-width="2.4" stroke-dasharray="9 6"/>
+    <ellipse cx="0" cy="-14" rx="34" ry="12" fill="#b78810"/>
+    <ellipse cx="0" cy="-21" rx="34" ry="12" fill="#edb41c" stroke="#ffffff" stroke-width="2.4" stroke-dasharray="9 6"/>
+    <ellipse cx="0" cy="-21" rx="18" ry="6.5" fill="none" stroke="#16181b" stroke-width="1.5" opacity=".45"/>
   </g>
-  <g transform="translate(308 160) rotate(7)">
-    <rect x="-82" y="-116" width="164" height="232" rx="12" fill="#ffffff" stroke="#2a3547" stroke-width="3"/>
-    <text x="-60" y="-62" font-size="48" font-weight="800" fill="#c3281f">K</text>
-    <path d="M10 86 C10 86 -34 52 -34 26 C-34 8 -20 -4 -4 -4 C4 -4 10 2 10 10 C10 2 16 -4 24 -4 C40 -4 54 8 54 26 C54 52 10 86 10 86 Z" fill="#c3281f"/>
+  <!-- A♠ 카드 -->
+  <g transform="translate(208 158) rotate(-9)" filter="url(#bj-sh)">
+    <rect x="-66" y="-96" width="132" height="192" rx="11" fill="#ffffff"/>
+    <text x="-50" y="-56" font-size="36" font-weight="800" fill="#16181b">A</text>
+    <path d="M-38 -44 C-38 -44 -48 -33 -48 -26 C-48 -22 -44 -19 -40 -22 L-42 -16 H-34 L-36 -22 C-32 -19 -28 -22 -28 -26 C-28 -33 -38 -44 -38 -44 Z" fill="#16181b"/>
+    <path d="M4 -24 C4 -24 -32 8 -32 32 C-32 47 -20 56 -6 47 L-13 65 H21 L14 47 C28 56 40 47 40 32 C40 8 4 -24 4 -24 Z" fill="#16181b"/>
+  </g>
+  <!-- K♥ 카드 -->
+  <g transform="translate(310 154) rotate(8)" filter="url(#bj-sh)">
+    <rect x="-66" y="-96" width="132" height="192" rx="11" fill="#ffffff" stroke="rgba(22,24,27,0.12)" stroke-width="1.5"/>
+    <text x="-50" y="-56" font-size="36" font-weight="800" fill="#c3281f">K</text>
+    <path d="M-38 -18 C-38 -18 -49 -27 -49 -34 C-49 -39 -45 -42 -41 -42 C-39 -42 -38 -40 -38 -38 C-38 -40 -37 -42 -35 -42 C-31 -42 -27 -39 -27 -34 C-27 -27 -38 -18 -38 -18 Z" fill="#c3281f"/>
+    <path d="M4 62 C4 62 -34 32 -34 9 C-34 -7 -21 -18 -7 -18 C0 -18 4 -12 4 -5 C4 -12 8 -18 15 -18 C29 -18 42 -7 42 9 C42 32 4 62 4 62 Z" fill="#c3281f"/>
+  </g>
+  <!-- 21 블랙잭 배지 -->
+  <g transform="translate(392 70)" filter="url(#bj-sh)">
+    <rect x="-46" y="-24" width="92" height="48" rx="24" fill="#facc15"/>
+    <text x="0" y="9" text-anchor="middle" font-size="26" font-weight="900" fill="#16181b">21</text>
   </g>
 </svg>

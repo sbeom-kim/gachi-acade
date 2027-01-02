@@ -104,11 +104,12 @@ const TileRummyGame = (() => {
   let _devRacksByPlayer = {};
   let _activeRackPlayerId = null;
 
-  // 모바일 핀치 줌 & 확대/축소 버튼 & 빈 공간 드래그 이동 상태
+  // 모바일 핀치 줌 & 빈 공간 드래그 이동 상태
   let _tableZoom = DEFAULT_TABLE_ZOOM;
   let _tablePointers = new Map();
   let _pinchSession = null;
   let _panSession = null;
+  let _lastEmptyTapTs = 0;
   let _suppressTableEmptyClickUntil = 0;
 
   function _bumpTurnTimerFields(sec = TURN_SECONDS) {
@@ -2051,24 +2052,44 @@ const TileRummyGame = (() => {
   }
 
   function _updateZoomPill() {
-    const bar = document.getElementById('tr-zoom-bar');
-    const txt = document.getElementById('tr-zoom-text');
-    const btnOut = document.getElementById('btn-tr-zoom-out');
-    const btnIn = document.getElementById('btn-tr-zoom-in');
-    if (txt) txt.textContent = `${Math.round(_tableZoom * 100)}%`;
-    if (btnOut) btnOut.disabled = _tableZoom <= MIN_TABLE_ZOOM + 0.01;
-    if (btnIn) btnIn.disabled = _tableZoom >= MAX_TABLE_ZOOM - 0.01;
-    if (bar) bar.classList.toggle('is-zoomed', Math.abs(_tableZoom - DEFAULT_TABLE_ZOOM) > 0.02);
+    // 확대/축소 버튼 제거됨 (모바일 2손가락 핀치 줌 + 더블탭 + Ctrl+휠 사용)
+  }
+
+  function _clearPinchTransform() {
+    const gridEl = document.getElementById('tr-table-grid');
+    if (gridEl) {
+      gridEl.style.transform = '';
+      gridEl.style.transformOrigin = '';
+      gridEl.style.willChange = '';
+    }
+  }
+
+  function _commitPinchSession() {
+    if (!_pinchSession) return;
+    const ps = _pinchSession;
+    _pinchSession = null;
+    _clearPinchTransform();
+
+    const scrollBox = document.getElementById('tr-table-scroll');
+    const nextZoom = Math.max(MIN_TABLE_ZOOM, Math.min(MAX_TABLE_ZOOM, Math.round((ps.liveZoom || ps.startZoom) * 100) / 100));
+    _tableZoom = nextZoom;
+    _updateDynamicTableScale();
+
+    if (scrollBox) {
+      const rect = typeof scrollBox.getBoundingClientRect === 'function'
+        ? scrollBox.getBoundingClientRect()
+        : { left: 0, top: 0 };
+      const ratio = nextZoom / Math.max(0.1, ps.startZoom);
+      scrollBox.scrollLeft = Math.max(0, ps.contentX * ratio - (ps.lastMidX - rect.left));
+      scrollBox.scrollTop = Math.max(0, ps.contentY * ratio - (ps.lastMidY - rect.top));
+    }
   }
 
   function _setTableZoom(targetZoom, anchorClientX, anchorClientY) {
     const scrollBox = document.getElementById('tr-table-scroll');
     const prevZoom = _tableZoom;
     const nextZoom = Math.max(MIN_TABLE_ZOOM, Math.min(MAX_TABLE_ZOOM, Math.round(targetZoom * 100) / 100));
-    if (Math.abs(nextZoom - prevZoom) < 0.005) {
-      _updateZoomPill();
-      return;
-    }
+    if (Math.abs(nextZoom - prevZoom) < 0.005) return;
 
     let relX = 0;
     let relY = 0;
@@ -2084,7 +2105,6 @@ const TileRummyGame = (() => {
 
     _tableZoom = nextZoom;
     _updateDynamicTableScale();
-    _updateZoomPill();
 
     if (scrollBox) {
       const ratio = nextZoom / Math.max(0.1, prevZoom);
@@ -2097,8 +2117,8 @@ const TileRummyGame = (() => {
     _tableZoom = DEFAULT_TABLE_ZOOM;
     _pinchSession = null;
     _panSession = null;
+    _clearPinchTransform();
     _updateDynamicTableScale();
-    _updateZoomPill();
     const scrollBox = document.getElementById('tr-table-scroll');
     if (scrollBox) {
       scrollBox.scrollLeft = 0;
@@ -2111,6 +2131,7 @@ const TileRummyGame = (() => {
     if (e.button !== undefined && e.button !== 0 && e.pointerType === 'mouse') return;
 
     const scrollBox = document.getElementById('tr-table-scroll');
+    const gridEl = document.getElementById('tr-table-grid');
     if (!scrollBox) return;
 
     _tablePointers.set(e.pointerId, {
@@ -2122,7 +2143,7 @@ const TileRummyGame = (() => {
     if (_tablePointers.size >= 2) {
       _abortTilePointerForPinch();
       _panSession = null;
-      _suppressTableEmptyClickUntil = Date.now() + 300;
+      _suppressTableEmptyClickUntil = Date.now() + 340;
 
       const pts = Array.from(_tablePointers.values()).slice(0, 2);
       const startDist = Math.max(12, Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y));
@@ -2131,12 +2152,25 @@ const TileRummyGame = (() => {
       const rect = typeof scrollBox.getBoundingClientRect === 'function'
         ? scrollBox.getBoundingClientRect()
         : { left: 0, top: 0 };
+      const gridRect = (gridEl && typeof gridEl.getBoundingClientRect === 'function')
+        ? gridEl.getBoundingClientRect()
+        : rect;
+
+      if (gridEl) {
+        gridEl.style.transformOrigin = '0 0';
+        gridEl.style.willChange = 'transform';
+      }
 
       _pinchSession = {
         startDist,
         startZoom: _tableZoom,
+        liveZoom: _tableZoom,
         midX,
         midY,
+        lastMidX: midX,
+        lastMidY: midY,
+        ox: midX - gridRect.left,
+        oy: midY - gridRect.top,
         contentX: (midX - rect.left) + (scrollBox.scrollLeft || 0),
         contentY: (midY - rect.top) + (scrollBox.scrollTop || 0)
       };
@@ -2397,26 +2431,25 @@ const TileRummyGame = (() => {
 
     if (_pinchSession && _tablePointers.size >= 2) {
       if (typeof e.preventDefault === 'function') e.preventDefault();
-      const scrollBox = document.getElementById('tr-table-scroll');
+      const gridEl = document.getElementById('tr-table-grid');
       const pts = Array.from(_tablePointers.values()).slice(0, 2);
       const curDist = Math.max(12, Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y));
       const curMidX = (pts[0].x + pts[1].x) / 2;
       const curMidY = (pts[0].y + pts[1].y) / 2;
 
       const rawZoom = _pinchSession.startZoom * (curDist / _pinchSession.startDist);
-      const nextZoom = Math.max(MIN_TABLE_ZOOM, Math.min(MAX_TABLE_ZOOM, Math.round(rawZoom * 100) / 100));
-      if (Math.abs(nextZoom - _tableZoom) >= 0.01) {
-        _tableZoom = nextZoom;
-        _updateDynamicTableScale();
-        _updateZoomPill();
-      }
-      if (scrollBox) {
-        const rect = typeof scrollBox.getBoundingClientRect === 'function'
-          ? scrollBox.getBoundingClientRect()
-          : { left: 0, top: 0 };
-        const ratio = _tableZoom / Math.max(0.1, _pinchSession.startZoom);
-        scrollBox.scrollLeft = Math.max(0, _pinchSession.contentX * ratio - (curMidX - rect.left));
-        scrollBox.scrollTop = Math.max(0, _pinchSession.contentY * ratio - (curMidY - rect.top));
+      const nextZoom = Math.max(MIN_TABLE_ZOOM, Math.min(MAX_TABLE_ZOOM, rawZoom));
+      _pinchSession.liveZoom = nextZoom;
+      _pinchSession.lastMidX = curMidX;
+      _pinchSession.lastMidY = curMidY;
+
+      if (gridEl) {
+        const ratio = nextZoom / Math.max(0.1, _pinchSession.startZoom);
+        const dx = curMidX - _pinchSession.midX;
+        const dy = curMidY - _pinchSession.midY;
+        const tx = _pinchSession.ox * (1 - ratio) + dx;
+        const ty = _pinchSession.oy * (1 - ratio) + dy;
+        gridEl.style.transform = `translate3d(${tx.toFixed(1)}px, ${ty.toFixed(1)}px, 0) scale(${ratio.toFixed(4)})`;
       }
       return;
     }
@@ -2497,11 +2530,23 @@ const TileRummyGame = (() => {
       _tablePointers.delete(e.pointerId);
     }
     if (_pinchSession) {
-      _suppressTableEmptyClickUntil = Date.now() + 280;
-      if (_tablePointers.size < 2) _pinchSession = null;
+      _suppressTableEmptyClickUntil = Date.now() + 300;
+      if (_tablePointers.size < 2) _commitPinchSession();
     }
     if (_panSession && e && _panSession.pointerId === e.pointerId) {
-      if (_panSession.moved) _suppressTableEmptyClickUntil = Date.now() + 260;
+      if (_panSession.moved) {
+        _suppressTableEmptyClickUntil = Date.now() + 260;
+      } else if (!_tapSelected && e.pointerType === 'touch') {
+        const now = Date.now();
+        if (now - _lastEmptyTapTs < 300) {
+          _lastEmptyTapTs = 0;
+          _suppressTableEmptyClickUntil = now + 260;
+          const targetZ = Math.abs(_tableZoom - DEFAULT_TABLE_ZOOM) > 0.08 ? DEFAULT_TABLE_ZOOM : 0.65;
+          _setTableZoom(targetZ, e.clientX, e.clientY);
+        } else {
+          _lastEmptyTapTs = now;
+        }
+      }
       _panSession = null;
     }
 
@@ -2564,7 +2609,7 @@ const TileRummyGame = (() => {
     } else {
       _tablePointers.clear();
     }
-    if (_pinchSession && _tablePointers.size < 2) _pinchSession = null;
+    if (_pinchSession && _tablePointers.size < 2) _commitPinchSession();
     _panSession = null;
 
     const ps = _pointerState;
@@ -2685,25 +2730,20 @@ const TileRummyGame = (() => {
           <div class="op" id="tr-op-slot"></div>
           <main class="md">
             <div class="tr-table-zone" id="tr-table-zone">
-              <div class="tr-zoom-bar" id="tr-zoom-bar" role="group" aria-label="보드 확대 축소">
-                <button type="button" class="tr-zoom-btn" id="btn-tr-zoom-out" aria-label="보드 축소" title="축소">−</button>
-                <button type="button" class="tr-zoom-reset" id="tr-zoom-pill" aria-label="원래 크기로 되돌리기" title="원래 크기로 되돌리기"><span id="tr-zoom-text">100%</span></button>
-                <button type="button" class="tr-zoom-btn" id="btn-tr-zoom-in" aria-label="보드 확대" title="확대">+</button>
-              </div>
               <div class="tr-table-scroll" id="tr-table-scroll">
                 <div class="tr-table-grid" id="tr-table-grid"></div>
               </div>
             </div>
           </main>
           <div class="hn">
-            <div class="tr-rack-bar" id="tr-rack-bar">
-              <div class="tr-bar-row">
-                <span class="tr-bar-status" id="tr-score-meter"></span>
+            <div class="rk">
+              <div class="tr-rk-head" id="tr-rack-bar">
+                <div class="tr-rk-tm-wrap">
+                  <span class="tr-bar-status" id="tr-score-meter"></span>
+                  <div class="tm tr-bar-tm" id="tr-bar-timer" aria-label="남은 시간"><i id="tr-timer-fill" style="width:100%"></i></div>
+                </div>
                 <div class="tr-bar-right" id="tr-action-row"></div>
               </div>
-              <div class="tm tr-bar-tm" id="tr-bar-timer" aria-label="남은 시간"><i id="tr-timer-fill" style="width:100%"></i></div>
-            </div>
-            <div class="rk">
               <div class="tr-rack-scroll" id="tr-rack-scroll">
                 <div class="tr-rack-grid" id="tr-rack-grid"></div>
               </div>
@@ -2751,6 +2791,14 @@ const TileRummyGame = (() => {
     const tScrollEl = document.getElementById('tr-table-scroll');
     if (tScrollEl) {
       tScrollEl.addEventListener('pointerdown', _onTableScrollPointerDownCapture, { capture: true });
+      tScrollEl.addEventListener('touchstart', (e) => {
+        if (e.touches && e.touches.length >= 2) e.preventDefault();
+      }, { passive: false });
+      tScrollEl.addEventListener('touchmove', (e) => {
+        if (e.touches && e.touches.length >= 2) e.preventDefault();
+      }, { passive: false });
+      tScrollEl.addEventListener('gesturestart', (e) => e.preventDefault(), { passive: false });
+      tScrollEl.addEventListener('gesturechange', (e) => e.preventDefault(), { passive: false });
       tScrollEl.addEventListener('wheel', (e) => {
         if (!e.ctrlKey && !e.metaKey) return;
         e.preventDefault();
@@ -2758,32 +2806,6 @@ const TileRummyGame = (() => {
         _setTableZoom(_tableZoom + delta, e.clientX, e.clientY);
       }, { passive: false });
     }
-    const zoomBarEl = document.getElementById('tr-zoom-bar');
-    if (zoomBarEl) {
-      zoomBarEl.addEventListener('pointerdown', (e) => e.stopPropagation());
-    }
-    const zoomOutBtn = document.getElementById('btn-tr-zoom-out');
-    if (zoomOutBtn) {
-      zoomOutBtn.addEventListener('click', () => {
-        if (window.Sound && typeof Sound.playClick === 'function') Sound.playClick();
-        _setTableZoom(_tableZoom - ZOOM_STEP);
-      });
-    }
-    const zoomInBtn = document.getElementById('btn-tr-zoom-in');
-    if (zoomInBtn) {
-      zoomInBtn.addEventListener('click', () => {
-        if (window.Sound && typeof Sound.playClick === 'function') Sound.playClick();
-        _setTableZoom(_tableZoom + ZOOM_STEP);
-      });
-    }
-    const zoomPillEl = document.getElementById('tr-zoom-pill');
-    if (zoomPillEl) {
-      zoomPillEl.addEventListener('click', () => {
-        if (window.Sound && typeof Sound.playClick === 'function') Sound.playClick();
-        _resetTableZoom();
-      });
-    }
-    _updateZoomPill();
 
     if (typeof ResizeObserver !== 'undefined') {
       if (_resizeObserver) {

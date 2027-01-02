@@ -1179,19 +1179,25 @@ const CodeBreakerGame = (() => {
         const meta = _state.allTilesMap[aimedInfo.tile.id] || {};
         const cKr = meta.color === 'white' ? '흰' : '검정';
         const items = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 'joker'];
+        const stopBtnHtml = (_state.phase === 'continue_or_stop')
+          ? '<button type="button" class="cb-stop-btn" id="btn-cb-stop">차례 넘기기</button>'
+          : '';
         mdSlot.innerHTML = `
-          <div class="cb-inline-pad" id="cb-inline-pad" role="region" aria-label="숫자 선택 번호판">
-            <div class="cb-pad-head">
-              <span>${_escapeHtml(aimedInfo.opp.name)}의 ${aimedInfo.idx + 1}번째 ${cKr} 타일</span>
-              <button type="button" class="cb-pad-close" id="btn-close-cb-pad" aria-label="번호판 닫기">×</button>
+          <div class="cb-md-stack">
+            <div class="cb-inline-pad" id="cb-inline-pad" role="region" aria-label="숫자 선택 번호판">
+              <div class="cb-pad-head">
+                <span>${_escapeHtml(aimedInfo.opp.name)}의 ${aimedInfo.idx + 1}번째 ${cKr} 타일</span>
+                <button type="button" class="cb-pad-close" id="btn-close-cb-pad" aria-label="번호판 닫기">×</button>
+              </div>
+              <div class="cb-keypad-grid" id="cb-inline-keypad">
+                ${items.map((v) => {
+                  const label = v === 'joker' ? '-' : String(v);
+                  const ariaLabel = v === 'joker' ? '와일드(-)' : `${v}`;
+                  return `<button type="button" class="cb-key-btn" data-val="${v}" aria-label="${ariaLabel}">${label}</button>`;
+                }).join('')}
+              </div>
             </div>
-            <div class="cb-keypad-grid" id="cb-inline-keypad">
-              ${items.map((v) => {
-                const label = v === 'joker' ? '-' : String(v);
-                const ariaLabel = v === 'joker' ? '와일드(-)' : `${v}`;
-                return `<button type="button" class="cb-key-btn" data-val="${v}" aria-label="${ariaLabel}">${label}</button>`;
-              }).join('')}
-            </div>
+            ${stopBtnHtml}
           </div>
         `;
         mdSlot.querySelectorAll('.cb-key-btn').forEach((btn) => {
@@ -1215,6 +1221,24 @@ const CodeBreakerGame = (() => {
             _selectedVal = null;
             _renderStage();
           });
+        }
+        const stopBtn = document.getElementById('btn-cb-stop');
+        if (stopBtn) {
+          stopBtn.addEventListener('click', () => _dispatchAction({ action: 'stop' }));
+        }
+      } else if (isMyTurn && _state.phase === 'continue_or_stop') {
+        const fxHtml = _activeGuessFx
+          ? `<div class="cb-fx-banner ${_activeGuessFx.correct ? 'is-hit' : 'is-miss'}">${_escapeHtml(_activeGuessFx.actorName)} · [${_escapeHtml(_activeGuessFx.guessLabel)}] ${_activeGuessFx.correct ? '적중!' : '틀렸어요'}</div>`
+          : '';
+        mdSlot.innerHTML = `
+          <div class="cb-stop-panel" id="cb-stop-panel">
+            ${fxHtml}
+            <button type="button" class="cb-stop-btn" id="btn-cb-stop">차례 넘기기</button>
+          </div>
+        `;
+        const stopBtn = document.getElementById('btn-cb-stop');
+        if (stopBtn) {
+          stopBtn.addEventListener('click', () => _dispatchAction({ action: 'stop' }));
         }
       } else if (_activeGuessFx) {
         mdSlot.innerHTML = `
@@ -1362,17 +1386,7 @@ const CodeBreakerGame = (() => {
       subEl.textContent = '상대의 숨긴 타일을 누르면 0~11, - 번호판이 열려요.';
     }
 
-    const parts = [];
-    if (_state.phase === 'continue_or_stop') {
-      parts.push('<button type="button" class="al" id="btn-cb-stop">차례 넘기기</button>');
-    }
-
-    btnsEl.innerHTML = parts.join('');
-
-    const stopBtn = document.getElementById('btn-cb-stop');
-    if (stopBtn) {
-      stopBtn.addEventListener('click', () => _dispatchAction({ action: 'stop' }));
-    }
+    btnsEl.innerHTML = '';
   }
 
   function _updateTimerBar(remMsOverride) {

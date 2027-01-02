@@ -1,4 +1,39 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 300" width="960" height="600" font-family="'Pretendard',sans-serif">
-  <rect width="480" height="300" fill="#f0c62f"/>
-  <text x="240" y="242" text-anchor="middle" font-size="248" font-weight="800" fill="#16181b">기</text>
+  <defs>
+    <filter id="wc-sh" x="-12%" y="-12%" width="128%" height="132%">
+      <feDropShadow dx="0" dy="5" stdDeviation="4" flood-color="#16181b" flood-opacity="0.12"/>
+    </filter>
+  </defs>
+  <!-- 인게임 끝말잇기 따뜻한 크림 배경 (#e7e2d5) -->
+  <rect width="480" height="300" fill="#e7e2d5"/>
+
+  <!-- 상단 메인 제시어 + 끝 글자 강조 연결 -->
+  <g transform="translate(240 108)" text-anchor="middle">
+    <!-- '사' -->
+    <text x="-84" y="24" font-size="78" font-weight="800" fill="#16181b">사</text>
+    <!-- 끝 글자 '과' 강조 박스 -->
+    <rect x="-40" y="-44" width="84" height="86" rx="16" fill="#16181b" filter="url(#wc-sh)"/>
+    <text x="2" y="24" font-size="72" font-weight="800" fill="#f5e6b8">과</text>
+    <!-- 연결 화살표 -->
+    <path d="M58 0 H88 M78 -11 L90 0 L78 11" fill="none" stroke="#16181b" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round"/>
+    <!-- 다음 글자 빈칸 '?' -->
+    <rect x="104" y="-40" width="76" height="78" rx="16" fill="#ffffff" stroke="#16181b" stroke-width="3.5" stroke-dasharray="7 6"/>
+    <text x="142" y="22" font-size="52" font-weight="800" fill="#4c5056">?</text>
+  </g>
+
+  <!-- 하단: 인게임처럼 이어져 흘러가는 단어 카드 목록 -->
+  <g transform="translate(36 202)" filter="url(#wc-sh)">
+    <rect x="0" y="0" width="118" height="58" rx="12" fill="rgba(255,255,255,0.68)"/>
+    <text x="59" y="38" text-anchor="middle" font-size="24" font-weight="700" fill="#4c5056">고구마</text>
+
+    <path d="M126 29 H142" stroke="#4c5056" stroke-width="3" stroke-linecap="round" opacity=".55"/>
+
+    <rect x="148" y="0" width="118" height="58" rx="12" fill="rgba(255,255,255,0.88)"/>
+    <text x="207" y="38" text-anchor="middle" font-size="24" font-weight="700" fill="#2a2d31">마법사</text>
+
+    <path d="M274 29 H290" stroke="#4c5056" stroke-width="3" stroke-linecap="round" opacity=".55"/>
+
+    <rect x="296" y="0" width="118" height="58" rx="12" fill="#ffffff" stroke="#16181b" stroke-width="2.5"/>
+    <text x="355" y="38" text-anchor="middle" font-size="25" font-weight="800" fill="#16181b">사<tspan fill="#c8372d">과</tspan></text>
+  </g>
 </svg>

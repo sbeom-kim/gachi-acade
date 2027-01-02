@@ -941,6 +941,10 @@ const CatchmindGame = (() => {
   let canvas = null;
   let ctx = null;
   let brushCursorEl = null;
+  let remoteCursorEl = null;
+  let wrongBubbles = new Map(); // playerId -> { text, seq, timerId }
+  let wrongBubbleSeq = 0;
+  let _demoForceRole = null; // null | 'drawer' | 'guesser'
 
   let isHost = false;
   let myId = '';
@@ -997,6 +1001,8 @@ const CatchmindGame = (() => {
     if (choiceCountdownInterval) { clearInterval(choiceCountdownInterval); choiceCountdownInterval = null; }
     if (_wordChoiceAutoTimer) { clearTimeout(_wordChoiceAutoTimer); _wordChoiceAutoTimer = null; }
     if (_feedbackTimer) { clearTimeout(_feedbackTimer); _feedbackTimer = null; }
+    wrongBubbles.forEach((b) => { if (b && b.timerId) clearTimeout(b.timerId); });
+    wrongBubbles.clear();
     _pendingTimers.forEach((id) => clearTimeout(id));
     _pendingTimers.clear();
   }
@@ -1023,11 +1029,14 @@ const CatchmindGame = (() => {
   }
 
   function _isDrawer() {
+    if (_demoForceRole === 'guesser') return false;
+    if (_demoForceRole === 'drawer') return true;
     if (_isDevMode()) return true;
     return _isActualDrawer();
   }
 
   function _canGuess() {
+    if (_demoForceRole === 'guesser') return !solvedPlayers.has(String(myId)) && !isWaitingWordChoice && !isTransitioningRound && !isGameOver;
     if (_isSpectator()) return false;
     if (_isDevMode()) return false;
     return !_isActualDrawer() && !solvedPlayers.has(String(myId)) && !isWaitingWordChoice && !isTransitioningRound && !isGameOver;
@@ -1082,6 +1091,8 @@ const CatchmindGame = (() => {
     isPointerDown = false;
     activePointerId = null;
     _lastActionModeKey = '';
+    _demoForceRole = null;
+    wrongBubbles.clear();
 
     _buildLayout();
     if (typeof P2P !== 'undefined' && typeof P2P.onMessage === 'function') {
@@ -1116,6 +1127,8 @@ const CatchmindGame = (() => {
     canvas = null;
     ctx = null;
     brushCursorEl = null;
+    remoteCursorEl = null;
+    _demoForceRole = null;
   }
 
   /* ═══════════════════════════════════════════════════════════════
@@ -1145,13 +1158,31 @@ const CatchmindGame = (() => {
           <div class="op" id="cm-op-rail"></div>
 
           <main class="md" id="cm-md">
+            <div class="cm-top-bar" id="cm-top-bar">
+              <div class="cm-word-row">
+                <span class="cm-word-label" id="cm-word-label">주제어</span>
+                <strong class="cm-word-text" id="cm-word-text">라운드 준비 중</strong>
+                <span class="cm-word-meta" id="cm-word-meta"></span>
+              </div>
+              <div class="tm cm-top-tm" aria-label="남은 시간"><i id="cm-timer-fill" style="width:100%"></i></div>
+            </div>
             <div class="cv-slot">
               <div class="cv" id="cm-cv">
                 <canvas id="cm-canvas" width="${CANVAS_W}" height="${CANVAS_H}" aria-label="그림판"></canvas>
                 <div class="cm-brush-cursor hidden" id="cm-brush-cursor" aria-hidden="true"></div>
+                <div class="cm-remote-cursor hidden" id="cm-remote-cursor" aria-hidden="true">
+                  <svg viewBox="0 0 28 28" fill="none" aria-hidden="true">
+                    <path d="M5 23c1.6-.4 3.4-.9 4.5-2 1.2-1.2 1.4-3 .3-4.1-1.1-1.1-2.9-.9-4.1.3-1.1 1.1-.6 3.5-1.9 4.7-.5.5-.1 1.4 1.2 1.1z" class="cm-rc-tip" fill="#16181b" stroke="#ffffff" stroke-width="1.6" stroke-linejoin="round"/>
+                    <path d="M11.6 15.1L22.2 4.5c.9-.9 2.3-.9 3.1 0 .9.9.9 2.3 0 3.1L14.7 18.2z" fill="#2c3036" stroke="#ffffff" stroke-width="1.6" stroke-linejoin="round"/>
+                    <path d="M9.8 16.9l1.8-1.8 3.1 3.1-1.8 1.8z" fill="#d9a156" stroke="#ffffff" stroke-width="1.3"/>
+                  </svg>
+                </div>
                 <div class="cm-feedback hidden" id="cm-feedback" role="status" aria-live="polite"></div>
               </div>
             </div>
+          </main>
+
+          <footer class="ac" id="cm-ac">
             <div class="cm-toolbar" id="cm-toolbar">
               <div class="cm-tool-icons" role="group" aria-label="도구 선택">
                 <button type="button" class="cm-icon-btn" id="btn-cm-brush" aria-label="붓" title="붓" aria-pressed="true">
@@ -1177,15 +1208,13 @@ const CatchmindGame = (() => {
                 <span class="cm-size-val" id="cm-size-val">${currentBrushSize}</span>
               </label>
             </div>
-          </main>
-
-          <footer class="ac" id="cm-ac">
-            <div class="tm"><i id="cm-timer-fill" style="width:100%"></i></div>
-            <div class="tt">
-              <h2 id="cm-ac-title">라운드 준비 중</h2>
-              <p id="cm-ac-sub">잠시만 기다려 주세요.</p>
+            <div class="cm-ac-body" id="cm-ac-body">
+              <div class="tt">
+                <h2 id="cm-ac-title">라운드 준비 중</h2>
+                <p id="cm-ac-sub">잠시만 기다려 주세요.</p>
+              </div>
+              <div class="bt" id="cm-ac-bt"></div>
             </div>
-            <div class="bt" id="cm-ac-bt"></div>
           </footer>
 
           <div class="cm-stage-overlay hidden" id="cm-stage-overlay" role="dialog" aria-modal="false" aria-label="진행 안내">
@@ -1199,6 +1228,7 @@ const CatchmindGame = (() => {
     canvas = _stageEl ? _stageEl.querySelector('#cm-canvas') : null;
     ctx = canvas ? canvas.getContext('2d', { willReadFrequently: true }) : null;
     brushCursorEl = _stageEl ? _stageEl.querySelector('#cm-brush-cursor') : null;
+    remoteCursorEl = _stageEl ? _stageEl.querySelector('#cm-remote-cursor') : null;
 
     if (window.GachiStage && _stageEl) {
       window.GachiStage.bindHeaderActions(_stageEl, { onRules: _openRules });
@@ -1331,35 +1361,35 @@ const CatchmindGame = (() => {
   }
 
   function _handleRemoteDrawerCursor(data) {
-    if (!brushCursorEl || !canvas) return;
-    if (!data || !data.visible) {
-      brushCursorEl.classList.add('hidden');
+    if (!remoteCursorEl || !canvas) return;
+    if (_isDrawer() || !data || !data.visible) {
+      remoteCursorEl.classList.add('hidden');
       return;
     }
     const pt = _safeCanvasPoint(data.point);
     if (!pt) return;
-    const rect = canvas.getBoundingClientRect();
-    const scale = (rect.width / CANVAS_W) * CANVAS_SCALE;
-    const size = Math.max(2, Math.min(48, Number(data.size) || 9));
-    const d = Math.max(8, Math.round(size * scale));
-    brushCursorEl.style.width = `${d}px`;
-    brushCursorEl.style.height = `${d}px`;
-    brushCursorEl.style.left = `${pt.x * 100}%`;
-    brushCursorEl.style.top = `${pt.y * 100}%`;
-    brushCursorEl.style.borderColor = '#16181b';
-    brushCursorEl.classList.remove('hidden');
+    remoteCursorEl.style.left = `${pt.x * 100}%`;
+    remoteCursorEl.style.top = `${pt.y * 100}%`;
+    const tip = remoteCursorEl.querySelector('.cm-rc-tip');
+    if (tip) {
+      const col = data.tool === 'eraser' ? '#e2e8f0' : _safeStrokeColor(data.color || '#16181b');
+      tip.setAttribute('fill', col);
+    }
+    remoteCursorEl.classList.remove('hidden');
   }
 
   function _broadcastCursor(normPt, visible) {
     if (_isDevMode() || typeof P2P === 'undefined') return;
     const now = Date.now();
-    if (visible && now - lastCursorBroadcastAt < 45) return;
+    if (visible && now - lastCursorBroadcastAt < 35) return;
     lastCursorBroadcastAt = now;
     P2P.send({
       type: 'DRAWER_CURSOR',
       visible: Boolean(visible),
       point: normPt,
-      size: _currentBrushPx()
+      size: _currentBrushPx(),
+      color: currentColor,
+      tool: currentTool
     });
   }
 
@@ -1820,6 +1850,7 @@ const CatchmindGame = (() => {
     activeStroke = null;
     _lastActionModeKey = '';
 
+    if (remoteCursorEl) remoteCursorEl.classList.add('hidden');
     _hideStageOverlay();
     _redrawCanvas();
     _updateAllUI();
@@ -1839,10 +1870,29 @@ const CatchmindGame = (() => {
     _updateAllUI();
   }
 
+  function _showWrongBubble(playerId, guessText) {
+    const pid = String(playerId || '');
+    const text = String(guessText || '').trim();
+    if (!pid || !text) return;
+    const prev = wrongBubbles.get(pid);
+    if (prev && prev.timerId) clearTimeout(prev.timerId);
+    const seq = ++wrongBubbleSeq;
+    const timerId = setTimeout(() => {
+      const cur = wrongBubbles.get(pid);
+      if (cur && cur.seq === seq) {
+        wrongBubbles.delete(pid);
+        _renderPlayersRail();
+      }
+    }, 2800);
+    wrongBubbles.set(pid, { text, seq, timerId });
+    _renderPlayersRail();
+  }
+
   function _handleWrongGuess(data) {
+    if (!data) return;
+    _showWrongBubble(data.guesserId, data.guessText);
     if (String(data.guesserId) === String(myId)) {
       _playSfx('playWrong');
-      _showFeedback(`"${data.guessText}" — 아쉬워요, 다시 생각해 보세요!`);
     }
   }
 
@@ -1998,10 +2048,10 @@ const CatchmindGame = (() => {
      ═══════════════════════════════════════════════════════════════ */
   function _buildHintString() {
     const len = wordLength || wordChosungArr.length;
-    if (!len) return '그림을 기다리는 중';
+    if (!len) return '__';
     const chars = [];
     for (let i = 0; i < len; i++) {
-      const ch = wordChosungArr[i] || '＿';
+      const ch = wordChosungArr[i] || '_';
       if (ch === ' ') {
         chars.push(' ');
       } else if (timeLeft <= 15) {
@@ -2011,10 +2061,41 @@ const CatchmindGame = (() => {
       } else if (timeLeft <= 60 && i === len - 1) {
         chars.push(ch);
       } else {
-        chars.push('＿');
+        chars.push('_');
       }
     }
     return chars.join(' ');
+  }
+
+  function _updateTopWordBar() {
+    if (!_stageEl) return;
+    const labelEl = _stageEl.querySelector('#cm-word-label');
+    const textEl = _stageEl.querySelector('#cm-word-text');
+    const metaEl = _stageEl.querySelector('#cm-word-meta');
+    if (!labelEl || !textEl) return;
+
+    const isDr = _isDrawer();
+    if (isWaitingWordChoice) {
+      labelEl.textContent = '주제어';
+      textEl.textContent = '고르는 중';
+      textEl.classList.remove('cm-hint-letters');
+      if (metaEl) metaEl.textContent = '';
+    } else if (isDr) {
+      labelEl.textContent = '주제어';
+      textEl.textContent = currentWord || '준비 중';
+      textEl.classList.remove('cm-hint-letters');
+      if (metaEl) metaEl.textContent = currentWord ? `${currentWord.length}글자` : '';
+    } else if (solvedPlayers.has(String(myId))) {
+      labelEl.textContent = '정답';
+      textEl.textContent = currentWord || '맞혔어요!';
+      textEl.classList.remove('cm-hint-letters');
+      if (metaEl) metaEl.textContent = '';
+    } else {
+      labelEl.textContent = '주제어';
+      textEl.textContent = _buildHintString();
+      textEl.classList.add('cm-hint-letters');
+      if (metaEl) metaEl.textContent = wordLength > 0 ? `${wordLength}글자` : '';
+    }
   }
 
   function _updateAllUI() {
@@ -2026,12 +2107,14 @@ const CatchmindGame = (() => {
     if (sub) sub.textContent = `${round}라운드 / ${totalRounds}`;
 
     const toolbar = _stageEl.querySelector('#cm-toolbar');
-    if (toolbar) toolbar.classList.toggle('hidden', !isDr);
+    if (toolbar) toolbar.classList.toggle('hidden', !isDr || isWaitingWordChoice);
     const pal = _stageEl.querySelector('#cm-palette');
-    if (pal) pal.classList.toggle('hidden', !isDr);
+    if (pal) pal.classList.toggle('hidden', !isDr || isWaitingWordChoice);
+    if (isDr && remoteCursorEl) remoteCursorEl.classList.add('hidden');
 
     _syncPaletteUI();
     _renderPlayersRail();
+    _updateTopWordBar();
     _renderActionBar();
     _updateTimerBar();
   }
@@ -2058,12 +2141,13 @@ const CatchmindGame = (() => {
       const isMe = pid === String(myId);
       const isDr = pid === drawerId;
       const isSolved = solvedPlayers.has(pid);
+      const wb = wrongBubbles.get(pid);
 
       let subText = '생각 중';
       if (isDr) subText = isWaitingWordChoice ? '제시어 고르는 중' : '그리는 중';
       else if (isSolved) subText = '맞혔어요';
 
-      return window.GachiStage.renderPlayerStrip({
+      const strip = window.GachiStage.renderPlayerStrip({
         player: p,
         nameOverride: isMe ? '나' : p.name,
         subText,
@@ -2071,6 +2155,12 @@ const CatchmindGame = (() => {
         isTurn: isDr,
         isOut: false
       });
+      const bubbleHtml = wb
+        ? `<span class="cm-wrong-bubble" role="status">${_escapeHtml(wb.text)}</span>`
+        : '';
+      return strip
+        .replace('<div class="seat">', `<div class="seat cm-seat" data-pid="${_escapeHtml(pid)}">`)
+        .replace(/<\/div>$/, `${bubbleHtml}</div>`);
     }).join('');
   }
 
@@ -2098,6 +2188,7 @@ const CatchmindGame = (() => {
 
   function _renderActionBar() {
     if (!_stageEl) return;
+    const bodyEl = _stageEl.querySelector('#cm-ac-body');
     const titleEl = _stageEl.querySelector('#cm-ac-title');
     const subEl = _stageEl.querySelector('#cm-ac-sub');
     const btEl = _stageEl.querySelector('#cm-ac-bt');
@@ -2115,34 +2206,27 @@ const CatchmindGame = (() => {
     if (isWaitingWordChoice) {
       titleEl.textContent = isDr ? '제시어를 골라 주세요' : `${curDrawer ? curDrawer.name : '출제자'}님이 제시어를 고르는 중`;
       subEl.textContent = '잠시 후 그림 그리기가 시작돼요.';
-      titleEl.classList.remove('cm-hint-letters');
       modeKey = 'waiting';
       if (_lastActionModeKey !== modeKey) btEl.innerHTML = '';
     } else if (isDr) {
-      titleEl.textContent = currentWord ? `${_withEulReul(currentWord)} 그리세요` : '그림을 그리세요';
-      subEl.textContent = remainGuessers > 0
-        ? `${remainGuessers}명이 더 맞히면 끝나요.`
-        : '모두 정답을 맞혔어요.';
-      titleEl.classList.remove('cm-hint-letters');
+      titleEl.textContent = '';
+      subEl.textContent = '';
       modeKey = 'drawer';
       if (_lastActionModeKey !== modeKey) btEl.innerHTML = '';
       _syncActionToolsUI();
     } else if (solvedPlayers.has(String(myId))) {
       titleEl.textContent = '정답을 맞혔어요!';
       subEl.textContent = `${remainGuessers}명이 더 맞히면 라운드가 끝나요.`;
-      titleEl.classList.remove('cm-hint-letters');
       modeKey = 'solved';
       if (_lastActionModeKey !== modeKey) btEl.innerHTML = '';
     } else if (_isSpectator()) {
-      titleEl.textContent = _buildHintString();
-      subEl.textContent = `${curDrawer ? curDrawer.name : '출제자'}님이 그리고 있어요.`;
-      titleEl.classList.add('cm-hint-letters');
+      titleEl.textContent = `${curDrawer ? curDrawer.name : '출제자'}님이 그리고 있어요`;
+      subEl.textContent = '관전 중이에요.';
       modeKey = 'spectator';
       if (_lastActionModeKey !== modeKey) btEl.innerHTML = '';
     } else {
-      titleEl.textContent = _buildHintString();
-      subEl.textContent = `${wordLength}글자 · 그림을 보고 정답을 입력해 보세요.`;
-      titleEl.classList.add('cm-hint-letters');
+      titleEl.textContent = '';
+      subEl.textContent = '';
       modeKey = 'guesser';
       if (_lastActionModeKey !== modeKey) {
         btEl.innerHTML = `
@@ -2162,6 +2246,7 @@ const CatchmindGame = (() => {
       }
     }
 
+    if (bodyEl) bodyEl.classList.toggle('hidden', modeKey === 'drawer');
     if (acEl) {
       acEl.classList.toggle('is-guesser-bar', modeKey === 'guesser');
       acEl.classList.toggle('is-drawer-bar', modeKey === 'drawer');
@@ -2198,12 +2283,9 @@ const CatchmindGame = (() => {
     const prev = timeLeft;
     timeLeft = Math.max(0, Number(sec) || 0);
     _updateTimerBar();
-    // 60초 / 30초 / 15초 힌트 전환 시 추측자 제목 갱신
+    // 60초 / 30초 / 15초 힌트 전환 시 상단 주제어 갱신
     if (!_isDrawer() && ((prev > 60 && timeLeft <= 60) || (prev > 30 && timeLeft <= 30) || (prev > 15 && timeLeft <= 15))) {
-      const titleEl = _stageEl && _stageEl.querySelector('#cm-ac-title');
-      if (titleEl && !solvedPlayers.has(String(myId)) && !isWaitingWordChoice) {
-        titleEl.textContent = _buildHintString();
-      }
+      _updateTopWordBar();
     }
   }
 
@@ -2291,6 +2373,7 @@ const CatchmindGame = (() => {
           points: [pt]
         };
         _redrawCanvas();
+        _handleRemoteDrawerCursor({ visible: true, point: pt, color: activeStroke.color, tool: activeStroke.isEraser ? 'eraser' : 'brush' });
         break;
       }
 
@@ -2300,6 +2383,7 @@ const CatchmindGame = (() => {
         if (!pt) break;
         activeStroke.points.push(pt);
         _redrawCanvas();
+        _handleRemoteDrawerCursor({ visible: true, point: pt, color: activeStroke.color, tool: activeStroke.isEraser ? 'eraser' : 'brush' });
         break;
       }
 
@@ -2494,6 +2578,7 @@ const CatchmindGame = (() => {
       if (typeof demo.drawerIdx === 'number') drawerIdx = demo.drawerIdx;
       if (demo.scores) scores = { ...demo.scores };
       if (Array.isArray(demo.solvedPlayers)) solvedPlayers = new Set(demo.solvedPlayers.map(String));
+      if (typeof demo.forceRole === 'string' || demo.forceRole === null) _demoForceRole = demo.forceRole;
       if (typeof demo.timeLeft === 'number') timeLeft = demo.timeLeft;
       currentWord = demo.word || '';
       wordLength = demo.wordLength || currentWord.length;
@@ -2555,7 +2640,9 @@ const CatchmindGame = (() => {
       const inp = _stageEl && _stageEl.querySelector('#cm-guess-input');
       if (inp) inp.value = text;
       _submitGuess();
-    }
+    },
+    triggerWrongGuess: (playerId, text) => _showWrongBubble(playerId, text),
+    showRemoteCursor: (point, color = '#d1372c', tool = 'brush') => _handleRemoteDrawerCursor({ visible: true, point, color, tool })
   };
 
   return { init, destroy, sendSnapshotTo, onSidebarRedrawn, isPlayerSolved, removePlayer, _debug };

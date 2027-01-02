@@ -1,17 +1,74 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 300" width="960" height="600">
-  <rect width="480" height="300" fill="#1f4a5b"/>
-  <g transform="translate(154 152) rotate(-10)">
-    <rect x="-66" y="-60" width="132" height="132" rx="22" fill="#0c1a20" opacity=".4"/>
-    <rect x="-66" y="-66" width="132" height="132" rx="22" fill="#fbfaf6"/>
-    <circle cx="-32" cy="-32" r="13" fill="#16181b"/><circle cx="32" cy="-32" r="13" fill="#16181b"/>
-    <circle cx="-32" cy="0" r="13" fill="#16181b"/><circle cx="32" cy="0" r="13" fill="#16181b"/>
-    <circle cx="-32" cy="32" r="13" fill="#16181b"/><circle cx="32" cy="32" r="13" fill="#16181b"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 300" width="960" height="600" font-family="'Pretendard',sans-serif">
+  <defs>
+    <radialGradient id="yh-felt" cx=".45" cy=".38" r=".72">
+      <stop offset="0" stop-color="#247a4c"/>
+      <stop offset="1" stop-color="#144b2d"/>
+    </radialGradient>
+    <linearGradient id="yh-die" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffffff"/>
+      <stop offset="1" stop-color="#ece8dc"/>
+    </linearGradient>
+    <filter id="yh-sh" x="-20%" y="-20%" width="145%" height="145%">
+      <feDropShadow dx="1" dy="5" stdDeviation="3.5" flood-color="#082414" flood-opacity="0.42"/>
+    </filter>
+  </defs>
+  <!-- 인게임 연한 청회색 배경 (#dbe6ea) -->
+  <rect width="480" height="300" fill="#dbe6ea"/>
+  <!-- 좌측: 인게임 원목 테두리 + 초록 펠트 3D 주사위 트레이 -->
+  <rect x="20" y="24" width="262" height="252" rx="22" fill="#6b4523"/>
+  <rect x="30" y="34" width="242" height="232" rx="14" fill="url(#yh-felt)" stroke="#3e2611" stroke-width="3"/>
+  <!-- 5개 주사위 (요트 50점 조합: 6·6·6·6 + 빨강 1 포인트) -->
+  <!-- Die 1 (6) -->
+  <g transform="translate(86 92) rotate(-11)" filter="url(#yh-sh)">
+    <rect x="-28" y="-28" width="56" height="56" rx="11" fill="url(#yh-die)" stroke="#d6d1c4" stroke-width="1.5"/>
+    <circle cx="-13" cy="-14" r="5" fill="#16181b"/><circle cx="13" cy="-14" r="5" fill="#16181b"/>
+    <circle cx="-13" cy="0" r="5" fill="#16181b"/><circle cx="13" cy="0" r="5" fill="#16181b"/>
+    <circle cx="-13" cy="14" r="5" fill="#16181b"/><circle cx="13" cy="14" r="5" fill="#16181b"/>
   </g>
-  <g transform="translate(328 152) rotate(9)">
-    <rect x="-66" y="-60" width="132" height="132" rx="22" fill="#0c1a20" opacity=".4"/>
-    <rect x="-66" y="-66" width="132" height="132" rx="22" fill="#fbfaf6"/>
-    <circle cx="-32" cy="-32" r="13" fill="#16181b"/><circle cx="32" cy="-32" r="13" fill="#16181b"/>
-    <circle cx="0" cy="0" r="14" fill="#c3281f"/>
-    <circle cx="-32" cy="32" r="13" fill="#16181b"/><circle cx="32" cy="32" r="13" fill="#16181b"/>
+  <!-- Die 2 (5) -->
+  <g transform="translate(174 86) rotate(8)" filter="url(#yh-sh)">
+    <rect x="-28" y="-28" width="56" height="56" rx="11" fill="url(#yh-die)" stroke="#d6d1c4" stroke-width="1.5"/>
+    <circle cx="-13" cy="-13" r="5" fill="#16181b"/><circle cx="13" cy="-13" r="5" fill="#16181b"/>
+    <circle cx="0" cy="0" r="5.5" fill="#c3281f"/>
+    <circle cx="-13" cy="13" r="5" fill="#16181b"/><circle cx="13" cy="13" r="5" fill="#16181b"/>
   </g>
+  <!-- Die 3 (1 - 빨강) -->
+  <g transform="translate(222 158) rotate(-6)" filter="url(#yh-sh)">
+    <rect x="-28" y="-28" width="56" height="56" rx="11" fill="url(#yh-die)" stroke="#d6d1c4" stroke-width="1.5"/>
+    <circle cx="0" cy="0" r="9" fill="#c3281f"/>
+  </g>
+  <!-- Die 4 (4) -->
+  <g transform="translate(96 204) rotate(12)" filter="url(#yh-sh)">
+    <rect x="-28" y="-28" width="56" height="56" rx="11" fill="url(#yh-die)" stroke="#d6d1c4" stroke-width="1.5"/>
+    <circle cx="-13" cy="-13" r="5" fill="#16181b"/><circle cx="13" cy="-13" r="5" fill="#16181b"/>
+    <circle cx="-13" cy="13" r="5" fill="#16181b"/><circle cx="13" cy="13" r="5" fill="#16181b"/>
+  </g>
+  <!-- Die 5 (6) -->
+  <g transform="translate(178 214) rotate(-8)" filter="url(#yh-sh)">
+    <rect x="-28" y="-28" width="56" height="56" rx="11" fill="url(#yh-die)" stroke="#d6d1c4" stroke-width="1.5"/>
+    <circle cx="-13" cy="-14" r="5" fill="#16181b"/><circle cx="13" cy="-14" r="5" fill="#16181b"/>
+    <circle cx="-13" cy="0" r="5" fill="#16181b"/><circle cx="13" cy="0" r="5" fill="#16181b"/>
+    <circle cx="-13" cy="14" r="5" fill="#16181b"/><circle cx="13" cy="14" r="5" fill="#16181b"/>
+  </g>
+  <!-- 우측: 인게임 클래식 점수표 (연두 예상점수 #dcfce7 포함) -->
+  <rect x="298" y="24" width="162" height="252" rx="14" fill="#ffffff" stroke="rgba(22,24,27,0.12)" stroke-width="1.5"/>
+  <text x="314" y="54" font-size="14" font-weight="800" fill="#5e6a70">SCOREBOARD</text>
+  <line x1="312" y1="66" x2="446" y2="66" stroke="rgba(22,24,27,0.12)" stroke-width="1.5"/>
+  <!-- Rows -->
+  <g font-size="14" font-weight="700" fill="#16181b">
+    <text x="314" y="94">Full House</text><text x="444" y="94" text-anchor="end">28</text>
+    <line x1="312" y1="106" x2="446" y2="106" stroke="rgba(22,24,27,0.08)" stroke-width="1.2"/>
+    <text x="314" y="132">S. Straight</text><text x="444" y="132" text-anchor="end">15</text>
+    <line x1="312" y1="144" x2="446" y2="144" stroke="rgba(22,24,27,0.08)" stroke-width="1.2"/>
+    <text x="314" y="170">L. Straight</text><text x="444" y="170" text-anchor="end">30</text>
+    <line x1="312" y1="182" x2="446" y2="182" stroke="rgba(22,24,27,0.08)" stroke-width="1.2"/>
+  </g>
+  <!-- Yacht 50 연두 하이라이트 행 -->
+  <rect x="308" y="189" width="142" height="36" rx="7" fill="#dcfce7"/>
+  <text x="316" y="213" font-size="15" font-weight="800" fill="#166534">Yacht</text>
+  <text x="442" y="213" text-anchor="end" font-size="18" font-weight="900" fill="#166534">50</text>
+  <!-- Total -->
+  <line x1="312" y1="234" x2="446" y2="234" stroke="#16181b" stroke-width="2"/>
+  <text x="314" y="260" font-size="15" font-weight="800" fill="#16181b">Total</text>
+  <text x="444" y="260" text-anchor="end" font-size="18" font-weight="900" fill="#16181b">186</text>
 </svg>
