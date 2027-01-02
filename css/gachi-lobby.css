@@ -2148,6 +2148,26 @@ html[data-theme="dark"] .overlay :focus-visible {
 
 /* ── 모바일 반응형 (≤760px) ── */
 @media (max-width: 760px) {
+  /* 모바일 로비·대기실·게임화면 상하/가로 스크롤바 숨김 (터치 스크롤 유지) */
+  #screen-home,
+  #screen-home *,
+  #screen-room,
+  #screen-room *,
+  #screen-game,
+  #screen-game * {
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+  }
+  #screen-home::-webkit-scrollbar,
+  #screen-home *::-webkit-scrollbar,
+  #screen-room::-webkit-scrollbar,
+  #screen-room *::-webkit-scrollbar,
+  #screen-game::-webkit-scrollbar,
+  #screen-game *::-webkit-scrollbar {
+    display: none;
+    width: 0;
+    height: 0;
+  }
   #screen-home .hub-topbar {
     min-height: 56px;
   }
@@ -2348,12 +2368,13 @@ html[data-theme="dark"] .overlay :focus-visible {
   #screen-room .sub-header {
     position: relative;
     height: 52px;
-    padding: 0 8px;
+    padding: 0 calc(16px + env(safe-area-inset-right, 0px)) 0 calc(16px + env(safe-area-inset-left, 0px));
   }
   #screen-room .sub-header .btn-header-back {
     width: 44px;
     height: 44px;
     min-width: 44px;
+    margin-left: -11px;
     padding: 0;
     display: inline-flex;
     align-items: center;
@@ -2368,6 +2389,7 @@ html[data-theme="dark"] .overlay :focus-visible {
   }
   #screen-room .sub-header-actions {
     z-index: 1;
+    margin-right: -11px;
   }
   #screen-room .sub-header .room-code-pill {
     position: absolute;
@@ -2398,7 +2420,7 @@ html[data-theme="dark"] .overlay :focus-visible {
     display: flex;
     flex-direction: column;
     width: 100%;
-    padding: 6px 14px 0;
+    padding: 6px calc(16px + env(safe-area-inset-right, 0px)) 0 calc(16px + env(safe-area-inset-left, 0px));
     gap: 10px;
     overflow: hidden;
   }
