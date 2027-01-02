@@ -1614,31 +1614,32 @@ const YachtGame = (() => {
     const isSpectator = _isSpectator();
     const isMine = _isMyTurn();
 
+    const countBadge = `<span class="yh-left-badge rolls-${rollsLeft}">남은 횟수 ${rollsLeft}회</span>`;
     if (isGameOver) {
       const top = [...players].sort((a, b) => _calculateTotalScore(b.id) - _calculateTotalScore(a.id))[0];
       titleEl.textContent = top ? `${top.name} 승리!` : '경기가 끝났어요';
       subEl.textContent = '잠시 후 결과 화면으로 넘어가요.';
     } else if (isSpectator) {
       titleEl.textContent = `${curPlayer ? curPlayer.name : '플레이어'} 차례예요`;
-      subEl.textContent = `남은 굴림 ${rollsLeft}회 · 실시간 관전 중이에요.`;
+      subEl.innerHTML = `${countBadge} 실시간 관전 중이에요.`;
     } else if (!isMine) {
       titleEl.textContent = `${curPlayer ? curPlayer.name : '상대방'} 차례예요`;
-      subEl.textContent = `남은 굴림 ${rollsLeft}회 · 상대가 결정하고 있어요.`;
+      subEl.innerHTML = `${countBadge} 상대가 결정하고 있어요.`;
     } else if (isShaking) {
       titleEl.textContent = '손을 떼면 주사위가 쏟아져요';
-      subEl.textContent = '흔드는 방향으로 주사위가 굴러가요.';
+      subEl.innerHTML = `${countBadge} 흔드는 방향으로 주사위가 굴러가요.`;
     } else if (isRolling) {
       titleEl.textContent = '주사위가 굴러가고 있어요';
-      subEl.textContent = '잠시만 기다려 주세요.';
+      subEl.innerHTML = `${countBadge} 잠시만 기다려 주세요.`;
     } else if (rollsLeft === 3) {
       titleEl.textContent = _isDevMode() && curPlayer ? `${curPlayer.name} · 트레이를 잡고 흔드세요` : '트레이를 잡고 흔들어 굴리세요';
-      subEl.textContent = '남은 굴림 3회 · 누르거나 스페이스바로도 굴릴 수 있어요.';
+      subEl.innerHTML = `${countBadge} 누르거나 스페이스바로도 굴릴 수 있어요.`;
     } else if (rollsLeft > 0) {
       titleEl.textContent = '주사위를 보관하거나 다시 흔드세요';
-      subEl.textContent = `남은 굴림 ${rollsLeft}회 · 점수표 항목을 누르면 설명이 떠요.`;
+      subEl.innerHTML = `${countBadge} 점수표 항목을 누르면 설명이 떠요.`;
     } else {
       titleEl.textContent = '점수표에서 한 칸을 고르세요';
-      subEl.textContent = '항목 이름을 누르면 규칙 설명 말풍선이 떠요.';
+      subEl.innerHTML = `${countBadge} 항목 이름을 누르면 규칙 설명 말풍선이 떠요.`;
     }
   }
 

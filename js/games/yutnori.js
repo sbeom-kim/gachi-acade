@@ -94,6 +94,8 @@ const YutnoriGame = (() => {
   let _rollAnimTimer = null;
   let _yutHideTimer = null;
   let _yutFadeTimer = null;
+  let _pendingRollQueueHide = false;
+  let _yutSimRaf = null;
   let _yut3D = null;
   let _gameOverReported = false;
   let _lastPointerRollTime = 0;
@@ -201,6 +203,8 @@ const YutnoriGame = (() => {
     if (_rollAnimTimer) { clearTimeout(_rollAnimTimer); _rollAnimTimer = null; }
     if (_yutHideTimer) { clearTimeout(_yutHideTimer); _yutHideTimer = null; }
     if (_yutFadeTimer) { clearTimeout(_yutFadeTimer); _yutFadeTimer = null; }
+    if (_yutSimRaf) { cancelAnimationFrame(_yutSimRaf); _yutSimRaf = null; }
+    _pendingRollQueueHide = false;
 
     _lastPlayedMoveTime = 0;
     _lastHandledRollId = 0;
@@ -243,6 +247,8 @@ const YutnoriGame = (() => {
     if (_rollAnimTimer) { clearTimeout(_rollAnimTimer); _rollAnimTimer = null; }
     if (_yutHideTimer) { clearTimeout(_yutHideTimer); _yutHideTimer = null; }
     if (_yutFadeTimer) { clearTimeout(_yutFadeTimer); _yutFadeTimer = null; }
+    if (_yutSimRaf) { cancelAnimationFrame(_yutSimRaf); _yutSimRaf = null; }
+    _pendingRollQueueHide = false;
     if (_yut3D) {
       try { _yut3D.destroy(); } catch (_) {}
       _yut3D = null;
@@ -989,17 +995,39 @@ const YutnoriGame = (() => {
   function _clearYutOverlayTimers() {
     if (_yutHideTimer) { clearTimeout(_yutHideTimer); _yutHideTimer = null; }
     if (_yutFadeTimer) { clearTimeout(_yutFadeTimer); _yutFadeTimer = null; }
+    if (_yutSimRaf) { cancelAnimationFrame(_yutSimRaf); _yutSimRaf = null; }
   }
 
   function _show3DResultPill(lastRoll) {
     const pill = document.getElementById('yut-3d-result-pill');
     if (!pill || !lastRoll || !lastRoll.key) return;
     const text = lastRoll.name || '';
+    pill.style.transition = '';
+    pill.style.transform = '';
+    pill.style.opacity = '';
     pill.textContent = text;
-    pill.className = 'yut-3d-result-pill' +
+    pill.className = 'yut-3d-result-pill is-popping' +
       (text.length >= 2 ? ' is-two' : '') +
       (lastRoll.key === 'nak' ? ' is-nak' : '') +
       ((lastRoll.key === 'yut' || lastRoll.key === 'mo') ? ' is-bonus' : '');
+  }
+
+  function _renderQueueChips(state) {
+    const lgQueueEl = document.getElementById('yut-lg-queue');
+    if (!lgQueueEl || !state) return;
+    const rawQ = Array.isArray(state.yutQueue) ? state.yutQueue : [];
+    const shownQ = (_pendingRollQueueHide && rawQ.length > 0 && !(state.lastRoll && state.lastRoll.key === 'nak'))
+      ? rawQ.slice(0, -1)
+      : rawQ;
+    if (shownQ.length > 0) {
+      lgQueueEl.innerHTML = shownQ.map((k, idx) => {
+        const d = YUT_DEFINITIONS[k];
+        const isLastNew = (!_pendingRollQueueHide && idx === shownQ.length - 1);
+        return `<span class="yut-q-chip${d && d.isBonus ? ' is-bonus' : ''}${isLastNew ? ' is-enter' : ''}">${_escapeHtml(d ? d.name : k)}</span>`;
+      }).join('');
+    } else {
+      lgQueueEl.innerHTML = '';
+    }
   }
 
   function _scheduleHideYutOverlay() {
@@ -1008,8 +1036,24 @@ const YutnoriGame = (() => {
       _yutFadeTimer = null;
       const canvas = document.getElementById('yut-3d-canvas');
       const pill = document.getElementById('yut-3d-result-pill');
+      const queueEl = document.getElementById('yut-lg-queue');
+      const dockEl = document.getElementById('yut-tokens-row');
+
       if (canvas) canvas.classList.add('is-fading');
-      if (pill) pill.classList.add('is-fading');
+      if (pill && !pill.classList.contains('hidden')) {
+        const pR = pill.getBoundingClientRect();
+        const targetRef = (queueEl && queueEl.getBoundingClientRect().width > 0)
+          ? queueEl.getBoundingClientRect()
+          : (dockEl ? dockEl.getBoundingClientRect() : null);
+        const dx = targetRef ? Math.round((targetRef.right + 14) - (pR.left + pR.width * 0.5)) : 0;
+        const dy = targetRef ? Math.round((targetRef.top + targetRef.height * 0.5) - (pR.top + pR.height * 0.5)) : 180;
+        pill.classList.remove('is-popping');
+        void pill.offsetWidth;
+        pill.style.transition = 'transform 420ms cubic-bezier(0.22, 1, 0.36, 1), opacity 400ms ease';
+        pill.style.transform = `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px)) scale(0.36)`;
+        pill.style.opacity = '0';
+      }
+
       _yutHideTimer = setTimeout(() => {
         _yutHideTimer = null;
         if (canvas) {
@@ -1018,15 +1062,21 @@ const YutnoriGame = (() => {
         }
         if (pill) {
           pill.classList.add('hidden');
-          pill.classList.remove('is-fading');
+          pill.classList.remove('is-popping', 'is-fading');
+          pill.style.transition = '';
+          pill.style.transform = '';
+          pill.style.opacity = '';
         }
         if (_yut3D) _yut3D.clearSticks();
-      }, 360);
-    }, 900);
+        _pendingRollQueueHide = false;
+        if (_clientState) _renderQueueChips(_clientState);
+      }, 420);
+    }, 760);
   }
 
   function _triggerRollAnimation(lastRoll) {
     _isRollingAnim = true;
+    _pendingRollQueueHide = true;
     _clearYutOverlayTimers();
     if (_rollAnimTimer) { clearTimeout(_rollAnimTimer); _rollAnimTimer = null; }
 
@@ -1034,7 +1084,10 @@ const YutnoriGame = (() => {
     const pill = document.getElementById('yut-3d-result-pill');
     if (pill) {
       pill.classList.add('hidden');
-      pill.classList.remove('is-fading');
+      pill.classList.remove('is-popping', 'is-fading');
+      pill.style.transition = '';
+      pill.style.transform = '';
+      pill.style.opacity = '';
     }
 
     if (!_yut3D) {
@@ -1056,16 +1109,19 @@ const YutnoriGame = (() => {
         _onThrowVisualFinished();
       };
       _renderGameUI();
-      try {
-        if (roll && Array.isArray(roll.throwFrames) && roll.throwFrames.length > 1) {
-          _yut3D.playRemoteThrow(targetSticks, power, roll, done);
-        } else {
-          _yut3D.simulateThrow(targetSticks, power, done, nakSticks);
+      _yutSimRaf = requestAnimationFrame(() => {
+        _yutSimRaf = null;
+        if (!_yut3D) { done(); return; }
+        try {
+          if (roll && Array.isArray(roll.throwFrames) && roll.throwFrames.length > 1) {
+            _yut3D.playRemoteThrow(targetSticks, power, roll, done);
+          } else {
+            _yut3D.simulateThrow(targetSticks, power, done, nakSticks);
+          }
+        } catch (_) {
+          done();
         }
-      } catch (_) {
-        done();
-      }
-      // 백그라운드 탭 rAF 지연 시 안전 종료 타이머
+      });
       _rollAnimTimer = setTimeout(done, 2800);
       return;
     }
@@ -1389,16 +1445,7 @@ const YutnoriGame = (() => {
         lgNoteEl.innerHTML = '윷을 던져 시작하세요';
       }
     }
-    if (lgQueueEl) {
-      if (state.yutQueue && state.yutQueue.length > 0) {
-        lgQueueEl.innerHTML = state.yutQueue.map((k) => {
-          const d = YUT_DEFINITIONS[k];
-          return `<span class="yut-q-chip${d && d.isBonus ? ' is-bonus' : ''}">${_escapeHtml(d ? d.name : k)}</span>`;
-        }).join('');
-      } else {
-        lgQueueEl.innerHTML = '';
-      }
-    }
+    _renderQueueChips(state);
 
     // 3. 윷판 SVG 렌더링 (태극문양 전통 한지 윷판)
     _renderBoardSvg(state, isMyTurn, myPlayerData);
@@ -1421,31 +1468,29 @@ const YutnoriGame = (() => {
     dockEl.innerHTML = myPlayerData.pieces.map((p, idx) => {
       const isWaiting = p.node === null && !p.isFinished;
       const isFinished = Boolean(p.isFinished);
-      const isSelected = !isFinished && _selectedPieceId === p.id;
-      const canMove = isMovePhase && !isFinished && (isWaiting || state.yutQueue.some((yKey) => {
-        const yDef = YUT_DEFINITIONS[yKey];
-        return yDef && _calcDestination(p.node, yDef.steps, p.route, p.hasMoved) !== 'INVALID';
-      }));
+      const isOnBoard = !isWaiting && !isFinished;
+      const isSelected = isWaiting && _selectedPieceId === p.id;
+      const canSelect = isMovePhase && isWaiting;
       const statusLabel = isFinished ? '완주' : (isWaiting ? '대기' : (p.stacked > 1 ? `업힘 ${p.stacked}` : '판 위'));
       const cls = ['yut-token-slot'];
       if (isWaiting) cls.push('is-waiting');
-      if (!isWaiting && !isFinished) cls.push('is-onboard');
-      if (isFinished) cls.push('is-done');
-      if (canMove) cls.push('is-selectable');
+      if (isOnBoard) cls.push('is-onboard', 'is-gray-disabled');
+      if (isFinished) cls.push('is-done', 'is-gray-disabled');
+      if (canSelect) cls.push('is-selectable');
       if (isSelected) cls.push('is-selected');
 
-      const badgeStyle = isFinished ? '' : ` style="background:${fillCol}"`;
+      const badgeStyle = isWaiting ? ` style="background:${fillCol}"` : '';
       const iconHtml = isFinished
         ? '<span class="yut-tok-check" aria-hidden="true">✓</span>'
         : `<i class="${_escapeHtml(avatarIcon)}" aria-hidden="true"></i>`;
-      const stackBadge = (!isFinished && p.stacked > 1)
+      const stackBadge = (isOnBoard && p.stacked > 1)
         ? `<span class="yut-tok-stack">${p.stacked}</span>`
         : '';
 
-      return `<button type="button" class="${cls.join(' ')}" data-piece-id="${p.id}" aria-label="말 ${idx + 1} (${statusLabel})"${canMove ? '' : ' disabled'}><span class="yut-tok-disc"${badgeStyle}>${iconHtml}</span>${stackBadge}</button>`;
+      return `<button type="button" class="${cls.join(' ')}" data-piece-id="${p.id}" aria-label="말 ${idx + 1} (${statusLabel})"${canSelect ? '' : ' disabled'}><span class="yut-tok-disc"${badgeStyle}>${iconHtml}</span>${stackBadge}</button>`;
     }).join('');
 
-    dockEl.querySelectorAll('.yut-token-slot').forEach((btn) => {
+    dockEl.querySelectorAll('.yut-token-slot.is-selectable').forEach((btn) => {
       btn.addEventListener('click', (e) => {
         e.stopPropagation();
         const pid = Number(btn.getAttribute('data-piece-id'));

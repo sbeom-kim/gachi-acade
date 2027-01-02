@@ -440,7 +440,7 @@ const YutNori3D = (() => {
     G: 20.0,
     DT: 1 / 120,
     REC_EVERY: 4,            // 120Hz -> 30fps 기록
-    MAX_T: 4.4,
+    MAX_T: 3.6,
     COM_Y: 0.06,             // 무게중심: 둥근 쪽(+Y)으로 치우침 (둥근 면이 아래여도 안정)
     I_TRANS: 0.31,
     I_AXIAL: 0.021,
@@ -461,9 +461,9 @@ const YutNori3D = (() => {
     E_FLOOR: 0.32,
     E_WOOD: 0.4,
     E_WALL: 0.2,
-    GATHER_FRAMES: 6,
-    MAX_ATTEMPTS: 56,
-    MAX_COMPUTE_MS: 380,
+    GATHER_FRAMES: 5,
+    MAX_ATTEMPTS: 6,
+    MAX_COMPUTE_MS: 45,
     OVERLAP_DIST: 0.42       // 위에서 본 두 윷가락 중심선 최소 간격 (미만이면 겹침으로 판정)
   };
 
