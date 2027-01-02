@@ -95,7 +95,7 @@
   <link rel="stylesheet" href="css/avatars.css?v=5.0.0" />
   <link rel="stylesheet" href="css/gachi.css?v=6.10.2" />
   <link rel="stylesheet" href="css/gachi-games.css?v=6.10.2" />
-  <link rel="stylesheet" href="css/gachi-lobby.css?v=6.8.0" />
+  <link rel="stylesheet" href="css/gachi-lobby.css?v=6.11.0" />
 </head>
 <body>
 
@@ -161,39 +161,67 @@
   <div class="hub-body">
     <main class="hub-stage">
 
-      <!-- ═══ TAB 1: 로비 ("몇 명이서 해요?" + 숫자 2~8 + 게임 타일 + 우측 접속자/열린 방) ═══ -->
+      <!-- ═══ TAB 1: 로비 (대형 로고 + 열린 방(메인) + 모든 게임 20개(하단) + 우측 프로필/접속자/방 만들기·코드 입장) ═══ -->
       <section class="page-view active" id="page-rooms" data-page-view="rooms">
         <div class="hub-container">
-          <div class="lb-ask">
-            <h1>몇 명이서 해요?</h1>
-            <form class="lb-code" id="pc-quick-join-form" autocomplete="off">
-              <input type="text" id="pc-quick-join-input" placeholder="방 코드 네 자리" maxlength="4" inputmode="numeric" aria-label="방 코드 네 자리" />
-              <button type="submit">들어가기</button>
-            </form>
-            <div class="lb-nums" id="lobby-player-count-bar" role="group" aria-label="함께할 인원 선택">
-              <button type="button" data-pcount="2" aria-pressed="true">2</button>
-              <button type="button" data-pcount="3" aria-pressed="false">3</button>
-              <button type="button" data-pcount="4" aria-pressed="false">4</button>
-              <button type="button" data-pcount="5" aria-pressed="false">5</button>
-              <button type="button" data-pcount="6" aria-pressed="false">6</button>
-              <button type="button" data-pcount="7" aria-pressed="false">7</button>
-              <button type="button" data-pcount="8" aria-pressed="false">8</button>
-            </div>
+          <div class="lb-hero" aria-label="가치아케이드">
+            <img src="favicon.svg?v=5.0.0" alt="" class="lb-hero-logo" aria-hidden="true" />
+            <svg class="ga-wordmark lb-hero-wordmark" viewBox="0 0 214 36" fill="none" stroke="currentColor" stroke-width="5.1" stroke-linecap="round" stroke-linejoin="round" role="img" aria-label="가치아케이드">
+              <path d="M 5 9.2 H 17.5 Q 20 9.2 20 11.7 V 17 Q 20 26 7 27.6"/>
+              <path d="M 27.5 7.2 V 28.8"/>
+              <path d="M 27.5 18 H 32.5"/>
+              <path d="M 48 6.5 H 55"/>
+              <path d="M 41.5 12.6 H 61.5"/>
+              <path class="ga-wordmark-shape" d="M 50 17.8 Q 51.5 15.2 53 17.8 L 59.5 27.2 Q 60.8 29.2 58.3 29.2 H 44.7 Q 42.2 29.2 43.5 27.2 Z"/>
+              <path d="M 68.5 7.2 V 28.8"/>
+              <circle class="ga-wordmark-shape" cx="87.5" cy="18" r="8.8"/>
+              <path d="M 102.5 7.2 V 28.8"/>
+              <path d="M 102.5 18 H 107.5"/>
+              <path d="M 116 9.2 H 125.8 Q 127.8 9.2 127.8 11.7 V 17 Q 127.8 26 117 27.6"/>
+              <path d="M 116 17.5 H 126"/>
+              <path d="M 131.5 18 H 135.8"/>
+              <path d="M 136.5 7.6 V 28.4"/>
+              <path d="M 144 7.2 V 28.8"/>
+              <circle class="ga-wordmark-shape" cx="162" cy="18" r="8.8"/>
+              <path d="M 177 7.2 V 28.8"/>
+              <path class="ga-wordmark-stroke-shape" d="M 205 9.2 H 189.5 A 2.2 2.2 0 0 0 187.3 11.4 V 18.6 A 2.2 2.2 0 0 0 189.5 20.8 H 205"/>
+              <path d="M 185.5 28 H 208"/>
+            </svg>
           </div>
 
           <div class="lb-two">
-            <section aria-labelledby="lobby-games-heading">
-              <div class="lb-sec-head">
-                <h2 id="lobby-games-heading">둘이서 되는 게임 20개</h2>
-                <button type="button" class="lb-create-btn" id="btn-hub-create">
-                  <svg class="ga-lucide" aria-hidden="true"><use href="assets/icons/lucide-sprite.svg#icon-plus"></use></svg>
-                  <span>방 만들기</span>
-                </button>
-              </div>
-              <div class="lb-tiles" id="hub-games-grid"></div>
-            </section>
+            <div class="lb-main-col">
+              <section class="lb-rooms-section" aria-labelledby="lobby-rooms-heading">
+                <div class="lb-sec-head">
+                  <div class="lb-sec-title-wrap">
+                    <h2 id="lobby-rooms-heading">열린 방</h2>
+                    <span class="lb-aside-count" id="pc-rooms-count"></span>
+                  </div>
+                </div>
+                <div class="lb-room-filters filter-row hidden" id="lobby-room-card">
+                  <div class="genre-tabs" id="lobby-filter-tabs">
+                    <button type="button" class="genre-tab active" data-lobby-tab="all" id="tab-lobby-all">전체</button>
+                    <button type="button" class="genre-tab" data-lobby-tab="public" id="tab-lobby-public">공개</button>
+                    <button type="button" class="genre-tab" data-lobby-tab="private" id="tab-lobby-private">비밀</button>
+                  </div>
+                  <select id="lobby-game-filter" class="filter-select" aria-label="게임별 필터">
+                    <option value="all">모든 게임</option>
+                  </select>
+                </div>
+                <div class="lobby-list is-empty" id="lobby-room-list">
+                  <div class="lobby-empty"><span>열린 방이 없어요.</span></div>
+                </div>
+              </section>
 
-            <aside class="lb-aside" aria-label="내 프로필 · 지금 접속 중 · 열린 방">
+              <section class="lb-games-section" aria-labelledby="lobby-games-heading">
+                <div class="lb-sec-head">
+                  <h2 id="lobby-games-heading">모든 게임 20개</h2>
+                </div>
+                <div class="lb-tiles" id="hub-games-grid"></div>
+              </section>
+            </div>
+
+            <aside class="lb-aside" aria-label="내 프로필 · 지금 접속 중 · 방 만들기">
               <button type="button" class="lb-my-card home-profile-card home-user-bar" id="hub-user-chip" title="내 프로필 편집">
                 <div class="home-profile-top">
                   <div class="user-avatar-wrap lg">
@@ -219,24 +247,15 @@
                 <div class="online-users-list" id="online-users-list"></div>
               </div>
 
-              <div class="lb-aside-block">
-                <div class="lb-aside-head">
-                  <h2>열린 방</h2>
-                  <span class="lb-aside-count" id="pc-rooms-count"></span>
-                </div>
-                <div class="lb-room-filters filter-row hidden" id="lobby-room-card">
-                  <div class="genre-tabs" id="lobby-filter-tabs">
-                    <button type="button" class="genre-tab active" data-lobby-tab="all" id="tab-lobby-all">전체</button>
-                    <button type="button" class="genre-tab" data-lobby-tab="public" id="tab-lobby-public">공개</button>
-                    <button type="button" class="genre-tab" data-lobby-tab="private" id="tab-lobby-private">비밀</button>
-                  </div>
-                  <select id="lobby-game-filter" class="filter-select" aria-label="게임별 필터">
-                    <option value="all">모든 게임</option>
-                  </select>
-                </div>
-                <div class="lobby-list is-empty" id="lobby-room-list">
-                  <div class="lobby-empty"><span>열린 방이 없어요.</span></div>
-                </div>
+              <div class="lb-join-panel" aria-label="방 만들기 및 코드 입장">
+                <button type="button" class="lb-create-btn" id="btn-hub-create">
+                  <svg class="ga-lucide" aria-hidden="true"><use href="assets/icons/lucide-sprite.svg#icon-plus"></use></svg>
+                  <span>방 만들기</span>
+                </button>
+                <form class="lb-code" id="pc-quick-join-form" autocomplete="off">
+                  <input type="text" id="pc-quick-join-input" placeholder="방 코드 네 자리" maxlength="4" inputmode="numeric" aria-label="방 코드 네 자리" />
+                  <button type="submit">들어가기</button>
+                </form>
               </div>
             </aside>
           </div>
@@ -533,7 +552,7 @@
       <div class="table-seats-section" id="room-players-card">
         <div class="seats-head">
           <h3>참가자</h3>
-          <span class="seats-badge" id="player-count-badge">1명 접속</span>
+          <button type="button" class="btn-spectate-pill" id="btn-spectate"><i class="fa-regular fa-eye"></i><span>관전</span></button>
         </div>
         <div class="dev-room-bar hidden" id="dev-room-bar" aria-label="개발자 모드 봇 도구">
           <button type="button" class="dev-chip-btn is-primary" id="btn-dev-add-bot" title="봇 1명 추가">+1 봇</button>
@@ -555,21 +574,9 @@
       </div>
 
       <div class="table-game-hero" id="room-selected-game-banner">
-        <div class="tgh-cover" id="tgh-cover-art">
-          <div class="tgh-icon-fallback" id="rsgb-icon-wrap"><i class="fa-solid fa-chess-board" id="rsgb-icon"></i></div>
-        </div>
-        <div class="tgh-body">
-          <div class="tgh-meta">
-            <span class="sgc-tag" id="rsgb-tag">2명</span>
-            <span class="sgc-role-hint" id="game-select-role-hint">방장만 변경 가능</span>
-          </div>
-          <h2 class="tgh-title" id="rsgb-title">오목</h2>
-          <p class="tgh-desc" id="rsgb-desc">15×15 판에 흑과 백이 번갈아 돌을 놓아 가로·세로·대각선으로 5줄을 먼저 만들면 이겨요.</p>
-        </div>
-        <div class="tgh-actions">
-          <button type="button" class="btn btn-secondary btn-sm" id="btn-open-game-picker">
-            <span>다른 게임</span>
-          </button>
+        <div class="tgh-top-bar">
+          <span class="sgc-tag" id="rsgb-tag">2명</span>
+          <span class="sgc-role-hint" id="game-select-role-hint">방장만 변경 가능</span>
           <div class="game-extra-settings-bar hidden" id="game-extra-settings-bar">
             <div class="extra-setting-item hidden" id="game-rounds-setting">
               <span class="esi-cap">라운드</span>
@@ -580,8 +587,7 @@
               </div>
             </div>
             <div class="extra-setting-item hidden" id="game-side-setting">
-              <span class="esi-cap">진영</span>
-              <div class="side-select-toggle" id="side-select-toggle">
+              <div class="side-select-toggle" id="side-select-toggle" role="group" aria-label="선공 및 진영 선택">
                 <button type="button" class="side-btn active" data-side="shuffle" id="btn-side-shuffle">셔플</button>
                 <button type="button" class="side-btn" data-side="host_black" id="btn-side-black"><span id="side-label-black">방장 흑</span></button>
                 <button type="button" class="side-btn" data-side="host_white" id="btn-side-white"><span id="side-label-white">방장 백</span></button>
@@ -589,14 +595,28 @@
             </div>
           </div>
         </div>
+        <div class="tgh-cover" id="tgh-cover-art">
+          <div class="tgh-icon-fallback" id="rsgb-icon-wrap"><i class="fa-solid fa-chess-board" id="rsgb-icon"></i></div>
+        </div>
+        <div class="tgh-body">
+          <h2 class="tgh-title" id="rsgb-title">오목</h2>
+          <p class="tgh-desc" id="rsgb-desc">15×15 판에 흑과 백이 번갈아 돌을 놓아 가로·세로·대각선으로 5줄을 먼저 만들면 이겨요.</p>
+        </div>
       </div>
+
+      <section class="room-inline-games" id="room-inline-games" aria-label="게임 변경">
+        <div class="rig-head">
+          <h3>게임 변경</h3>
+          <button type="button" class="rig-all-btn" id="btn-open-game-picker">전체보기</button>
+        </div>
+        <div class="rig-list custom-scroll" id="room-inline-game-list" role="listbox" aria-label="게임 목록"></div>
+      </section>
 
       <div class="room-controls">
         <div class="guest-hint hidden" id="guest-wait-hint">방장이 시작하면 바로 들어가요.</div>
         <div class="room-cta-row">
           <button type="button" class="btn-primary-xl" id="btn-ready"><i class="fa-regular fa-circle"></i><span>준비하기</span></button>
           <button type="button" class="btn-primary-xl hidden" id="btn-start-game" disabled><span>게임 시작</span></button>
-          <button type="button" class="btn-spectate-pill" id="btn-spectate"><i class="fa-regular fa-eye"></i><span>관전</span></button>
         </div>
         <p class="ready-hint" id="ready-hint">모두 준비되면 시작할 수 있어요.</p>
       </div>
@@ -948,7 +968,7 @@
                 <path class="ga-wordmark-stroke-shape" d="M 205 9.2 H 189.5 A 2.2 2.2 0 0 0 187.3 11.4 V 18.6 A 2.2 2.2 0 0 0 189.5 20.8 H 205"/>
                 <path d="M 185.5 28 H 208"/>
               </svg>
-              <span class="version-pill">v6.10.2</span>
+              <span class="version-pill">v6.11.0</span>
             </div>
             <span class="about-copy">© 2026 GachiArcade</span>
           </div>
@@ -956,6 +976,9 @@
         <div class="changelog-heading" data-i18n="settings.about.title">업데이트 내역</div>
         <div class="settings-changelog-box custom-scroll" id="settings-changelog-box" style="height: 210px; overflow-y: auto;">
           <div class="changelog-entry current">
+            <span class="changelog-ver">[v6.11.0]</span> 로비·대기실 전면 개편: 로비 '몇 명이서 해요?' 제거 및 대형 로고·워드마크 적용, 열린 방을 메인 자리로 상향하고 하단에 20종 전체 게임 배치, 방 만들기·방 코드 입장을 우측 하단(모바일 하단 고정 바)으로 이동. PC 대기실 좌측 선택 게임(+넓은 시작 버튼)·우측 무분류 스크롤 게임 변경 UI 배치, 진영 라벨 제거(셔플·방장 흑·방장 백 토글만 표시). 모바일 대기실 무배경 큰 커버·우측 상단 소형 진영 토글·하단 가로 스크롤 게임 선택+전체보기·상단 방 코드 정중앙 정렬. PC/모바일 공통 참가자 '1/4명' 제거 및 상단 소형 관전 버튼 이동
+          </div>
+          <div class="changelog-entry">
             <span class="changelog-ver">[v6.10.2]</span> 원 체스 카드 뽑기 시 하단 행동바·모바일 카드 레일 높이 고정으로 체스판 크기 흔들림(0px) 해결, 전 20종 인게임 상단 바 게임 이름·라운드 수 정중앙 배치(모바일 겹침 방지 유지)
           </div>
           <div class="changelog-entry">
@@ -1103,7 +1126,7 @@
     </div>
 
     <div class="settings-footer">
-      <span class="version-pill">v6.10.2</span>
+      <span class="version-pill">v6.11.0</span>
       <div class="settings-footer-actions">
         <button type="button" class="btn btn-secondary btn-sm" id="btn-reset-settings">설정 초기화</button>
         <button type="button" class="btn btn-primary btn-sm" id="btn-confirm-settings">닫기</button>
@@ -1277,8 +1300,8 @@
 <script defer src="js/core/ui-bridge.js?v=5.0.0"></script>
 <script defer src="js/ui/game-catalog.js?v=6.8.0"></script>
 <script defer src="js/ui/gachi-stage.js?v=6.9.0"></script>
-<script defer src="js/app.js?v=6.10.1"></script>
-<script defer src="js/ui/hub-controller.js?v=6.8.0"></script>
+<script defer src="js/app.js?v=6.11.0"></script>
+<script defer src="js/ui/hub-controller.js?v=6.11.0"></script>
 <script defer src="js/ui/shell-desktop.js?v=6.8.0"></script>
 <script defer src="js/ui/shell-mobile.js?v=6.1.0"></script>
 </body>

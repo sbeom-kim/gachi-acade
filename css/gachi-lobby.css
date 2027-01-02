@@ -190,89 +190,82 @@ html[data-theme="dark"] #overlay-invite-nickname {
   padding: 0;
 }
 
-/* ── 로비 첫 화면: "몇 명이서 해요?" + 숫자 2~8 + 코드 입장 ── */
-.lb-ask {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: end;
-  gap: 20px 32px;
-  padding: 36px 0 32px;
+/* ── 로비 첫 화면: 대형 로고 + 가치아케이드 워드마크 ── */
+.lb-hero {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 18px;
+  padding: 36px 0 30px;
 }
-.lb-ask h1 {
-  margin: 0;
-  font-size: 68px;
-  font-weight: 800;
-  line-height: 1.02;
-  letter-spacing: -0.06em;
+.lb-hero-logo {
+  width: 58px;
+  height: 58px;
+  border-radius: 14px;
+  display: block;
+  flex: none;
+  box-shadow: 0 6px 18px rgba(22, 24, 27, 0.14);
+}
+.lb-hero-wordmark {
+  height: 44px;
+  width: auto;
+  display: block;
   color: var(--lb-fg);
+  flex: none;
 }
 .lb-code {
   display: flex;
   align-items: center;
   gap: 0;
+  width: 100%;
 }
 .lb-code input {
-  width: 176px;
-  height: 48px;
-  padding: 0 14px;
+  flex: 1 1 0%;
+  min-width: 0;
+  width: 0;
+  height: 46px;
+  padding: 0 12px;
   border: 0;
-  border-radius: 4px 0 0 4px;
+  border-radius: 6px 0 0 6px;
   background: var(--lb-soft);
   color: var(--lb-fg);
-  font-size: 15px;
-  font-weight: 500;
+  font-size: 14px;
+  font-weight: 600;
 }
 .lb-code input::placeholder {
   color: var(--lb-mute);
   opacity: 1;
 }
 .lb-code button {
-  height: 48px;
-  min-width: 84px;
-  padding: 0 18px;
-  border: 0;
-  border-radius: 0 4px 4px 0;
-  background: var(--lb-inv-bg);
-  color: var(--lb-inv-fg);
-  font-size: 15px;
-  font-weight: 700;
-  cursor: pointer;
-}
-.lb-nums {
-  grid-column: 1 / -1;
-  display: flex;
-  gap: 0;
-  border-top: 3px solid var(--lb-fg);
-}
-.lb-nums button {
-  flex: 1 1 0%;
-  height: 72px;
-  min-width: 44px;
+  height: 46px;
+  min-width: 78px;
   padding: 0 14px;
   border: 0;
-  border-radius: 0;
-  background: transparent;
-  color: var(--lb-mute);
-  font-size: 34px;
-  font-weight: 700;
-  letter-spacing: -0.04em;
-  text-align: left;
-  cursor: pointer;
-}
-.lb-nums button:hover {
-  color: var(--lb-fg);
-}
-.lb-nums button[aria-pressed="true"] {
+  border-radius: 0 6px 6px 0;
   background: var(--lb-inv-bg);
   color: var(--lb-inv-fg);
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+  flex: none;
 }
 
-/* ── 로비 2열 본문 (좌 게임 타일 / 우 내 카드·접속자·열린 방) ── */
+/* ── 로비 2열 본문 (좌: 열린 방 메인 + 하단 모든 게임 20개 / 우: 내 카드·접속자·방 만들기·코드 입장) ── */
 .lb-two {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 292px;
-  gap: 44px;
+  grid-template-columns: minmax(0, 1fr) 300px;
+  gap: 40px;
   align-items: start;
+}
+.lb-main-col {
+  display: flex;
+  flex-direction: column;
+  gap: 34px;
+  min-width: 0;
+}
+.lb-rooms-section,
+.lb-games-section {
+  min-width: 0;
 }
 .lb-sec-head {
   display: flex;
@@ -280,6 +273,11 @@ html[data-theme="dark"] #overlay-invite-nickname {
   justify-content: space-between;
   gap: 12px;
   margin-bottom: 14px;
+}
+.lb-sec-title-wrap {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 8px;
 }
 .lb-sec-head h2,
 .lb-aside h2 {
@@ -290,23 +288,52 @@ html[data-theme="dark"] #overlay-invite-nickname {
   color: var(--lb-fg);
 }
 .lb-create-btn {
-  height: 44px;
-  padding: 0 14px;
-  border: 1px solid var(--lb-line);
-  border-radius: 4px;
-  background: var(--lb-surface);
-  color: var(--lb-fg);
-  font-size: 14px;
+  width: 100%;
+  height: 48px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 6px;
+  background: var(--lb-inv-bg);
+  color: var(--lb-inv-fg);
+  font-size: 15px;
   font-weight: 700;
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  justify-content: center;
+  gap: 7px;
   cursor: pointer;
 }
 .lb-create-btn:hover {
-  background: var(--lb-inv-bg);
-  color: var(--lb-inv-fg);
-  border-color: var(--lb-inv-bg);
+  opacity: 0.9;
+}
+.lb-join-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px;
+  border-radius: 8px;
+  border: 1px solid var(--lb-line);
+  background: var(--lb-surface);
+}
+#screen-home .lb-rooms-section .lobby-list.is-empty {
+  min-height: 112px;
+  padding: 20px;
+  border: 1.5px dashed var(--lb-line);
+  border-radius: 8px;
+  background: var(--lb-surface);
+  display: grid;
+  place-items: center;
+}
+#screen-home .lb-rooms-section .lobby-empty {
+  text-align: center;
+  color: var(--lb-mute);
+  font-size: 14px;
+  font-weight: 500;
+}
+#screen-home .lb-rooms-section .lobby-list:not(.is-empty) {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
 }
 
 /* 게임 타일 그리드 */
@@ -363,12 +390,18 @@ html[data-theme="dark"] #overlay-invite-nickname {
   white-space: nowrap;
 }
 
-/* 우측 사이드: 내 프로필 카드 + 지금 접속 중 + 열린 방 */
+/* 우측 사이드: 내 프로필 카드 + 지금 접속 중 + 방 만들기/코드 입장 (하단 고정형) */
 .lb-aside {
+  position: sticky;
+  top: 20px;
   display: flex;
   flex-direction: column;
-  gap: 24px;
+  gap: 20px;
   min-width: 0;
+}
+#screen-home .online-users-list {
+  max-height: 300px;
+  overflow-y: auto;
 }
 #screen-home .lb-my-card {
   width: 100%;
@@ -903,7 +936,7 @@ html[data-theme="dark"] #screen-room {
   background: var(--rm-line);
 }
 
-/* PC 3열 대칭: 좌 참가자(--rm-rail) · 정중앙 게임 스테이지(1fr, 50%) · 우 무경계 채팅(--rm-rail) */
+/* PC 4열: 좌 참가자 · 중앙 좌 선택 게임(+넓은 시작) · 중앙 우 게임 변경(무분류 스크롤) · 우 무경계 채팅 */
 #screen-room .room-table-shell {
   flex: 1 1 0%;
   min-height: 0;
@@ -913,12 +946,22 @@ html[data-theme="dark"] #screen-room {
   padding: 12px 24px 24px;
   display: grid;
   grid-template:
-    "players hero chat" minmax(0, 1fr)
-    "players controls chat" auto
-    "players tip chat" auto / var(--rm-rail) minmax(0, 1fr) var(--rm-rail);
+    "players hero picker chat" minmax(0, 1fr)
+    "players controls picker chat" auto
+    "players tip picker chat" auto / var(--rm-rail) minmax(300px, 410px) minmax(280px, 1fr) var(--rm-rail);
   column-gap: 24px;
   row-gap: 0;
   overflow: hidden;
+}
+@media (min-width: 761px) and (max-width: 1180px) {
+  #screen-room .room-table-shell {
+    padding: 10px 16px 18px;
+    column-gap: 16px;
+    grid-template-columns: var(--rm-rail) minmax(236px, 286px) minmax(224px, 1fr) var(--rm-rail);
+  }
+  #screen-room .room-inline-games .rig-list {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 #screen-room .table-stage {
   display: contents;
@@ -941,9 +984,10 @@ html[data-theme="dark"] #screen-room {
 }
 #screen-room #room-players-card .seats-head {
   display: flex;
-  align-items: baseline;
+  align-items: center;
   justify-content: space-between;
-  padding: 4px 0 8px;
+  gap: 8px;
+  padding: 0 0 8px;
   margin: 0;
   border-bottom: 1px solid var(--rm-line);
   flex-shrink: 0;
@@ -954,12 +998,32 @@ html[data-theme="dark"] #screen-room {
   font-weight: 700;
   color: var(--rm-fg);
 }
-#screen-room #room-players-card .seats-badge {
-  font-size: 13px;
-  font-weight: 600;
-  color: var(--rm-mute);
-  background: transparent;
-  padding: 0;
+#screen-room #btn-spectate {
+  height: 30px;
+  min-height: 30px;
+  min-width: 56px;
+  padding: 0 10px;
+  border-radius: 6px;
+  background: var(--rm-soft);
+  color: var(--rm-fg);
+  border: 0;
+  font-size: 12px;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  cursor: pointer;
+}
+#screen-room #btn-spectate:hover {
+  background: var(--rm-line);
+}
+#screen-room #btn-spectate.is-spectating {
+  background: var(--rm-inv-bg);
+  color: var(--rm-inv-fg);
+}
+#screen-room #btn-spectate.hidden {
+  display: none;
 }
 #screen-room #room-players-card .table-seats-grid {
   display: flex;
@@ -1050,36 +1114,57 @@ html[data-theme="dark"] #screen-room {
   height: 22px;
 }
 
-/* 정중앙 선택 게임 쇼케이스 (인게임 .md 중앙 보드와 동일 시선) */
+/* 선택된 게임 쇼케이스 (PC: 중앙 좌측 배치, 무배경 자연 레이아웃) */
 #screen-room .table-game-hero {
   grid-area: hero;
   display: flex;
   flex-direction: column;
-  align-items: center;
+  align-items: stretch;
   justify-content: center;
-  gap: 16px;
+  gap: 12px;
   width: 100%;
-  max-width: 560px;
-  justify-self: center;
+  max-width: none;
+  justify-self: stretch;
   align-self: center;
   margin: 0;
-  padding: 8px 0;
+  padding: 0;
   background: transparent;
   border: 0;
   border-radius: 0;
   box-shadow: none;
-  text-align: center;
+  text-align: left;
+  min-width: 0;
+}
+#screen-room .table-game-hero .tgh-top-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 34px;
+  width: 100%;
+}
+#screen-room .table-game-hero .sgc-tag {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--rm-mute);
+  background: var(--rm-soft);
+  padding: 3px 9px;
+  border-radius: 5px;
+  flex: none;
+}
+#screen-room .table-game-hero .sgc-role-hint {
+  display: none;
 }
 #screen-room .table-game-hero .tgh-cover {
   grid-column: auto;
   grid-row: auto;
-  width: min(440px, 100%);
+  width: 100%;
   height: auto;
   aspect-ratio: 16 / 10;
   border-radius: 12px;
   overflow: hidden;
   flex: none;
-  box-shadow: 0 10px 28px rgba(22, 24, 27, 0.14);
+  box-shadow: 0 10px 26px rgba(22, 24, 27, 0.14);
 }
 #screen-room .table-game-hero .tgh-cover img {
   width: 100%;
@@ -1095,29 +1180,12 @@ html[data-theme="dark"] #screen-room {
   width: 100%;
   display: flex;
   flex-direction: column;
-  align-items: center;
-  gap: 4px;
-}
-#screen-room .table-game-hero .tgh-meta {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-}
-#screen-room .table-game-hero .sgc-tag {
-  font-size: 13px;
-  font-weight: 700;
-  color: var(--rm-mute);
-  background: var(--rm-soft);
-  padding: 2px 8px;
-  border-radius: 4px;
-}
-#screen-room .table-game-hero .sgc-role-hint {
-  display: none;
+  align-items: flex-start;
+  gap: 5px;
 }
 #screen-room .table-game-hero .tgh-title {
-  margin: 2px 0 0;
-  font-size: 28px;
+  margin: 0;
+  font-size: 26px;
   font-weight: 800;
   line-height: 1.15;
   letter-spacing: -0.04em;
@@ -1125,51 +1193,19 @@ html[data-theme="dark"] #screen-room {
 }
 #screen-room .table-game-hero .tgh-desc {
   margin: 0;
-  font-size: 15px;
-  line-height: 1.45;
-  color: var(--rm-mute);
-  max-width: 420px;
-}
-#screen-room .table-game-hero .tgh-actions,
-#screen-room .table-game-hero .tgh-actions:has(#game-extra-settings-bar.hidden) {
-  grid-column: auto;
-  grid-row: auto;
-  align-self: auto;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: center;
-  gap: 10px;
-  width: 100%;
-  margin: 0;
-  padding: 0;
-  border-top: 0;
-}
-#screen-room .table-game-hero #btn-open-game-picker {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  height: 44px;
-  min-width: 96px;
-  padding: 0 16px;
-  border-radius: 4px;
-  background: var(--rm-soft);
-  color: var(--rm-fg);
-  border: 0;
-  font-weight: 700;
   font-size: 14px;
-  cursor: pointer;
-}
-#screen-room .table-game-hero #btn-open-game-picker:hover {
-  background: var(--rm-line);
+  line-height: 1.48;
+  color: var(--rm-mute);
+  max-width: none;
 }
 #screen-room .game-extra-settings-bar {
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   align-items: center;
-  justify-content: center;
-  gap: 12px;
+  justify-content: flex-end;
+  gap: 6px;
   width: auto;
+  margin-left: auto;
 }
 #screen-room .game-extra-settings-bar.hidden {
   display: none;
@@ -1178,63 +1214,178 @@ html[data-theme="dark"] #screen-room {
   width: auto;
   display: inline-flex;
   align-items: center;
-  gap: 8px;
-  padding: 4px 10px;
-  border-radius: 4px;
+  gap: 4px;
+  padding: 2px 4px;
+  border-radius: 6px;
   background: var(--rm-soft);
 }
 #screen-room .extra-setting-item.hidden {
   display: none;
 }
 #screen-room .extra-setting-item .esi-cap {
-  font-size: 13px;
+  font-size: 12px;
   font-weight: 600;
   color: var(--rm-mute);
+  padding-left: 4px;
 }
 #screen-room .extra-setting-item .esi-val {
-  font-size: 14px;
+  font-size: 13px;
   font-weight: 700;
   color: var(--rm-fg);
-  min-width: 56px;
+  min-width: 52px;
   text-align: center;
 }
 #screen-room .extra-setting-item .btn-step {
-  width: 36px;
-  height: 36px;
-  min-width: 36px;
-  min-height: 36px;
+  width: 30px;
+  height: 30px;
+  min-width: 30px;
+  min-height: 30px;
   border-radius: 4px;
   background: transparent;
   color: var(--rm-fg);
 }
 #screen-room .side-select-toggle {
   display: inline-flex;
-  gap: 4px;
+  gap: 2px;
 }
 #screen-room .side-select-toggle .side-btn {
-  height: 36px;
-  padding: 0 10px;
+  height: 30px;
+  min-height: 30px;
+  padding: 0 9px;
   border-radius: 4px;
-  font-size: 13px;
-  font-weight: 600;
+  font-size: 12px;
+  font-weight: 700;
   color: var(--rm-mute);
   background: transparent;
   border: 0;
+  white-space: nowrap;
+  cursor: pointer;
 }
 #screen-room .side-select-toggle .side-btn.active {
   background: var(--rm-inv-bg);
   color: var(--rm-inv-fg);
 }
 
-/* 중앙 하단 행동 막대 (인게임 .g.B .ac 와 동일한 먹색·종이 톤) */
+/* PC 인라인 게임 변경 UI (우측, 무분류 자연 스크롤) */
+#screen-room .room-inline-games {
+  grid-area: picker;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  min-width: 0;
+  overflow: hidden;
+  padding-left: 18px;
+  border-left: 1px solid var(--rm-line);
+}
+#screen-room .rig-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 0 0 8px;
+  margin-bottom: 10px;
+  border-bottom: 1px solid var(--rm-line);
+  flex-shrink: 0;
+}
+#screen-room .rig-head h3 {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--rm-fg);
+}
+#screen-room .rig-all-btn {
+  display: none;
+  height: 30px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 5px;
+  background: var(--rm-soft);
+  color: var(--rm-fg);
+  font-size: 12px;
+  font-weight: 700;
+  align-items: center;
+  cursor: pointer;
+}
+#screen-room .rig-all-btn:hover {
+  background: var(--rm-line);
+}
+#screen-room .rig-list {
+  flex: 1 1 0%;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(118px, 1fr));
+  gap: 14px 10px;
+  align-content: start;
+  padding: 2px 4px 14px 2px;
+}
+#screen-room .rig-card {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 0;
+  margin: 0;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--rm-fg);
+  text-align: left;
+  cursor: pointer;
+  min-width: 0;
+}
+#screen-room .rig-card:hover .rig-thumb {
+  filter: brightness(0.95);
+}
+#screen-room .rig-thumb {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 10;
+  border-radius: 8px;
+  overflow: hidden;
+  box-shadow: inset 0 0 0 1px rgba(22, 24, 27, 0.08);
+}
+#screen-room .rig-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+#screen-room .rig-card.selected .rig-thumb {
+  box-shadow: 0 0 0 2.5px var(--rm-fg);
+}
+#screen-room .rig-card.disabled-3p {
+  opacity: 0.36;
+}
+#screen-room .rig-info {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  padding: 0 2px;
+  min-width: 0;
+}
+#screen-room .rig-info strong {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--rm-fg);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#screen-room .rig-info span {
+  font-size: 12px;
+  color: var(--rm-mute);
+}
+
+/* 선택된 게임 하단 넓은 시작 버튼 */
 #screen-room .room-controls {
   grid-area: controls;
   position: static;
   width: 100%;
-  max-width: 560px;
-  justify-self: center;
+  max-width: none;
+  justify-self: stretch;
   margin: 0;
-  padding: 12px 0 0;
+  padding: 14px 0 0;
   background: transparent;
   border-top: 0;
   display: flex;
@@ -1247,14 +1398,15 @@ html[data-theme="dark"] #screen-room {
   gap: 10px;
   align-items: center;
   width: 100%;
-  max-width: 440px;
-  margin: 0 auto;
+  max-width: none;
+  margin: 0;
 }
 #screen-room #btn-ready,
 #screen-room #btn-start-game {
   flex: 1 1 0%;
+  width: 100%;
   height: 52px;
-  border-radius: 4px;
+  border-radius: 6px;
   background: var(--rm-inv-bg);
   color: var(--rm-inv-fg);
   border: 0;
@@ -1265,33 +1417,19 @@ html[data-theme="dark"] #screen-room {
 #screen-room #btn-start-game:disabled {
   opacity: 0.42;
 }
-#screen-room #btn-spectate {
-  height: 52px;
-  min-width: 92px;
-  padding: 0 16px;
-  border-radius: 4px;
-  background: var(--rm-soft);
-  color: var(--rm-fg);
-  border: 0;
-  font-size: 15px;
-  font-weight: 600;
-}
-#screen-room #btn-spectate:hover {
-  background: var(--rm-line);
-}
 #screen-room .guest-hint,
 #screen-room .ready-hint {
   margin: 0;
-  font-size: 14px;
+  font-size: 13px;
   color: var(--rm-mute);
   text-align: center;
 }
 #screen-room .room-tip-bar {
   grid-area: tip;
-  max-width: 560px;
+  max-width: none;
   justify-self: center;
   padding-top: 6px;
-  font-size: 13px;
+  font-size: 12px;
   color: var(--rm-mute);
   text-align: center;
   background: transparent;
@@ -1904,30 +2042,30 @@ html[data-theme="dark"] .overlay :focus-visible {
   #screen-home .hub-container {
     width: calc(100% - 32px);
   }
-  .lb-ask {
-    grid-template-columns: minmax(0, 1fr);
-    padding: 20px 0 22px;
-    gap: 14px;
+  #screen-home .page-view {
+    padding-bottom: 126px;
   }
-  .lb-ask h1 {
-    font-size: 44px;
+  .lb-hero {
+    gap: 12px;
+    padding: 20px 0 18px;
   }
-  .lb-nums button {
-    height: 56px;
-    font-size: 25px;
-    padding: 0;
-    text-align: center;
+  .lb-hero-logo {
+    width: 42px;
+    height: 42px;
+    border-radius: 10px;
   }
-  .lb-code {
-    order: 3;
-  }
-  .lb-code input {
-    flex: 1;
-    width: 0;
+  .lb-hero-wordmark {
+    height: 30px;
   }
   .lb-two {
     grid-template-columns: minmax(0, 1fr);
+    gap: 24px;
+  }
+  .lb-main-col {
     gap: 26px;
+  }
+  #screen-home .lb-rooms-section .lobby-list:not(.is-empty) {
+    grid-template-columns: 1fr;
   }
   #screen-home .lb-tiles {
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -1936,9 +2074,40 @@ html[data-theme="dark"] .overlay :focus-visible {
   #screen-home .lb-tiles .game-cover-tile .gc-art {
     height: 126px;
   }
-  /* 모바일 로비에서는 내 프로필 카드를 위쪽으로, 접속 중/열린 방은 친구 탭에도 동일 노출 */
   .lb-aside {
+    position: static;
     gap: 20px;
+  }
+  .lb-join-panel {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 30;
+    display: grid;
+    grid-template-columns: 112px minmax(0, 1fr);
+    align-items: center;
+    gap: 8px;
+    padding: 10px 12px calc(10px + var(--sab, 0px));
+    border-radius: 0;
+    border: 0;
+    border-top: 1px solid var(--lb-line);
+    background: var(--lb-bg);
+    box-shadow: 0 -6px 20px rgba(22, 24, 27, 0.08);
+  }
+  .lb-join-panel .lb-create-btn {
+    height: 44px;
+    padding: 0 10px;
+    font-size: 13px;
+  }
+  .lb-join-panel .lb-code input,
+  .lb-join-panel .lb-code button {
+    height: 44px;
+    font-size: 13px;
+  }
+  .lb-join-panel .lb-code button {
+    min-width: 64px;
+    padding: 0 10px;
   }
   #screen-home .lobby-chat-card.is-open,
   #screen-home .lobby-chat-card.mobile-open {
@@ -1953,20 +2122,34 @@ html[data-theme="dark"] .overlay :focus-visible {
     border-radius: 8px 8px 0 0;
   }
   #screen-room .sub-header {
-    height: 48px;
-    padding: 0 8px 0 12px;
+    position: relative;
+    height: 50px;
+    padding: 0 6px;
+  }
+  #screen-room .sub-header .btn-header-back {
+    padding: 0 6px 0 2px;
+    font-size: 14px;
+    z-index: 1;
+  }
+  #screen-room .sub-header-actions {
+    z-index: 1;
   }
   #screen-room .sub-header .room-code-pill {
-    position: static;
-    transform: none;
-    height: 44px;
-    min-height: 44px;
-    padding: 0 12px;
-    font-size: 14px;
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    transform: translate(-50%, -50%);
+    height: 36px;
+    min-height: 36px;
+    padding: 0 10px;
+    font-size: 13px;
+    letter-spacing: 0.04em;
+    white-space: nowrap;
+    max-width: calc(100% - 178px);
   }
   #screen-room .sub-header .room-code-pill::before {
     font-size: 12px;
-    margin-right: 6px;
+    margin-right: 5px;
   }
   #screen-home .lb-room-filters .genre-tab {
     height: 44px;
@@ -1980,7 +2163,7 @@ html[data-theme="dark"] .overlay :focus-visible {
     display: flex;
     flex-direction: column;
     width: 100%;
-    padding: 4px 14px calc(14px + var(--sab, 0px));
+    padding: 6px 14px 0;
     gap: 10px;
     overflow: hidden;
   }
@@ -1989,8 +2172,9 @@ html[data-theme="dark"] .overlay :focus-visible {
     flex-direction: column;
     flex: 1 1 0%;
     min-height: 0;
-    gap: 12px;
+    gap: 14px;
     overflow-y: auto;
+    padding-bottom: 0;
   }
   #screen-room #room-players-card {
     height: auto;
@@ -2015,90 +2199,117 @@ html[data-theme="dark"] .overlay :focus-visible {
   }
   #screen-room .table-game-hero {
     order: 2;
+    flex: 0 0 auto;
     max-width: none;
-    display: grid;
-    grid-template-columns: 64px minmax(0, 1fr) auto;
-    grid-template-rows: auto;
+    height: auto;
     min-height: 0;
-    align-items: center;
-    gap: 10px;
-    padding: 10px 12px;
-    background: var(--rm-soft);
-    border-radius: 8px;
+    max-height: none;
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+    padding: 0;
+    background: transparent;
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
     text-align: left;
+    overflow: visible;
+  }
+  #screen-room .table-game-hero .tgh-top-bar {
+    flex: 0 0 auto;
+    min-height: 30px;
   }
   #screen-room .table-game-hero .tgh-cover {
-    width: 64px;
-    height: 44px;
-    aspect-ratio: auto;
-    border-radius: 6px;
-    box-shadow: none;
+    flex: 0 0 auto;
+    width: 100%;
+    height: auto;
+    max-height: 204px;
+    aspect-ratio: 16 / 10;
+    border-radius: 12px;
+    overflow: hidden;
+    box-shadow: 0 6px 18px rgba(22, 24, 27, 0.12);
   }
   #screen-room .table-game-hero .tgh-body {
+    flex: 0 0 auto;
     align-items: flex-start;
-    gap: 2px;
+    gap: 3px;
     min-width: 0;
   }
-  #screen-room .table-game-hero .tgh-meta {
-    justify-content: flex-start;
-  }
   #screen-room .table-game-hero .tgh-title {
-    font-size: 16px;
+    font-size: 20px;
     margin: 0;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    max-width: 100%;
   }
   #screen-room .table-game-hero .tgh-desc {
-    font-size: 12px;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    max-width: 100%;
-  }
-  #screen-room .table-game-hero .tgh-actions,
-  #screen-room .table-game-hero .tgh-actions:has(#game-extra-settings-bar.hidden) {
-    width: auto;
-    justify-content: flex-end;
-    flex-wrap: nowrap;
-  }
-  #screen-room .table-game-hero:has(#game-extra-settings-bar:not(.hidden)) .tgh-actions {
-    grid-column: 1 / -1;
-    width: 100%;
-    justify-content: space-between;
-    flex-wrap: wrap;
-    padding-top: 8px;
-    border-top: 1px solid var(--rm-line);
-  }
-  #screen-room .table-game-hero #btn-open-game-picker {
-    min-width: 78px;
-    padding: 0 12px;
-    height: 44px;
     font-size: 13px;
+    line-height: 1.42;
+    white-space: normal;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
   }
   #screen-room .extra-setting-item .btn-step,
   #screen-room .side-select-toggle .side-btn {
-    min-width: 44px;
-    min-height: 44px;
-    height: 44px;
+    min-width: 36px;
+    min-height: 30px;
+    height: 30px;
+    padding: 0 8px;
+    font-size: 12px;
+  }
+  /* 모바일 하단 가로 스크롤 게임 변경 UI + 전체보기 */
+  #screen-room .room-inline-games {
+    order: 3;
+    flex: 0 0 auto;
+    overflow: visible;
+    padding-left: 0;
+    border-left: 0;
+  }
+  #screen-room .rig-head {
+    margin-bottom: 8px;
+    padding-bottom: 6px;
+  }
+  #screen-room .rig-all-btn {
+    display: inline-flex;
+  }
+  #screen-room .rig-list {
+    display: flex;
+    flex-direction: row;
+    overflow-x: auto;
+    overflow-y: hidden;
+    scroll-snap-type: x proximity;
+    gap: 10px;
+    padding: 4px 2px 6px;
+    scrollbar-width: none;
+  }
+  #screen-room .rig-list::-webkit-scrollbar {
+    display: none;
+  }
+  #screen-room .rig-card {
+    flex: 0 0 112px;
+    scroll-snap-align: start;
   }
   #screen-room .room-controls {
-    order: 3;
+    order: 4;
+    flex: 0 0 auto;
+    position: sticky;
+    bottom: 0;
+    z-index: 10;
     margin-top: auto;
-    padding: 8px 0 0;
+    padding: 10px 0 calc(14px + var(--sab, 0px));
+    background: var(--rm-bg);
+    border-top: 1px solid var(--rm-line);
     max-width: none;
   }
   #screen-room .room-cta-row {
     max-width: none;
   }
   #screen-room #btn-ready,
-  #screen-room #btn-start-game,
-  #screen-room #btn-spectate {
+  #screen-room #btn-start-game {
     height: 50px;
   }
   #screen-room .room-tip-bar {
-    order: 4;
+    order: 5;
     padding-top: 0;
     font-size: 12px;
   }

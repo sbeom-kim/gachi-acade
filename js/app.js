@@ -8986,7 +8986,7 @@
     const activeCandidateCount = activeCandidatePlayers.length;
 
     if ($('player-count-badge')) {
-      $('player-count-badge').textContent = `${playerCount} / ${currentRoomMaxPlayers}명`;
+      $('player-count-badge').textContent = '';
     }
 
     // 🎮 게임 진행 중 알림 배너 토글
@@ -9193,6 +9193,7 @@
     if (btnSpectate) {
       btnSpectate.classList.toggle('hidden', !!isDevMode);
       btnSpectate.classList.toggle('is-spectating', !!isMySpectating);
+      btnSpectate.setAttribute('aria-pressed', isMySpectating ? 'true' : 'false');
       btnSpectate.innerHTML = isMySpectating
         ? '<i class="fa-solid fa-eye"></i><span>관전 중</span>'
         : '<i class="fa-regular fa-eye"></i><span>관전</span>';

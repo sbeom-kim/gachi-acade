@@ -95,28 +95,15 @@
     `;
   }
 
-  function filterGamesByPlayerCount(count) {
+  function filterGamesByPlayerCount() {
     const gc = GC();
     const grid = $('hub-games-grid');
     const heading = $('lobby-games-heading');
-    const bar = $('lobby-player-count-bar');
     if (!gc || !grid) return;
 
-    const n = Math.max(2, Math.min(8, parseInt(count, 10) || 2));
-    _selectedPlayerCount = n;
-
-    if (bar) {
-      bar.querySelectorAll('button[data-pcount]').forEach((btn) => {
-        const val = parseInt(btn.getAttribute('data-pcount'), 10);
-        btn.setAttribute('aria-pressed', val === n ? 'true' : 'false');
-      });
-    }
-
-    const matched = gc.list.filter((g) => g.min <= n && n <= g.max);
-    grid.innerHTML = matched.map(buildCoverTile).join('');
-
+    grid.innerHTML = gc.list.map(buildCoverTile).join('');
     if (heading) {
-      heading.textContent = _formatHeadingForCount(n, matched.length);
+      heading.textContent = `모든 게임 ${gc.list.length}개`;
     }
   }
 
@@ -132,7 +119,7 @@
         if (!tile) return;
         const gKey = tile.getAttribute('data-game');
         const g = gc.get(gKey);
-        const cap = Math.max(2, Math.min(g.max, _selectedPlayerCount));
+        const cap = Math.max(2, Math.min(g.max, Math.min(4, g.max)));
         if (typeof window.__GA_setSetupCapacity === 'function') {
           window.__GA_setSetupCapacity(cap);
         }
@@ -140,17 +127,7 @@
       });
     }
 
-    const bar = $('lobby-player-count-bar');
-    if (bar && !bar.dataset.bound) {
-      bar.dataset.bound = '1';
-      bar.addEventListener('click', (e) => {
-        const btn = e.target.closest('button[data-pcount]');
-        if (!btn) return;
-        filterGamesByPlayerCount(btn.getAttribute('data-pcount'));
-      });
-    }
-
-    filterGamesByPlayerCount(_selectedPlayerCount);
+    filterGamesByPlayerCount();
   }
 
   /* ── Setup Modal (게임 · 공개 여부 · 인원만 깔끔하게) ── */
@@ -281,6 +258,57 @@
     coverBox.innerHTML = gc.renderImg(g.key);
   }
 
+  function _syncInlineRoomGames(state) {
+    const listEl = $('room-inline-game-list');
+    const gc = GC();
+    if (!listEl || !gc) return;
+    const selectedKey = (state && state.gameKey) || 'gomoku';
+    const isHost = Boolean(state && (state.isHost || state.isDevMode));
+    const isDev = Boolean(state && state.isDevMode);
+    const activeCount = (state && Array.isArray(state.players))
+      ? state.players.filter((p) => !p.isSpectator).length
+      : 1;
+
+    listEl.querySelectorAll('.rig-card').forEach((btn) => {
+      const gKey = btn.getAttribute('data-game');
+      const g = gc.get(gKey);
+      const isOverCap = !isDev && g && g.max && activeCount > g.max;
+      const isSelected = gKey === selectedKey;
+      btn.classList.toggle('selected', isSelected);
+      btn.setAttribute('aria-selected', isSelected ? 'true' : 'false');
+      btn.classList.toggle('disabled-3p', isOverCap);
+      btn.classList.toggle('disabled-game', !isHost || isOverCap);
+      if (isOverCap) {
+        btn.title = `${g.title}은(는) ${g.max}명까지 할 수 있어요`;
+      } else {
+        btn.title = g.title;
+      }
+    });
+  }
+
+  function _initInlineRoomGames() {
+    const listEl = $('room-inline-game-list');
+    const gc = GC();
+    if (!listEl || !gc || listEl.dataset.ready) return;
+    listEl.dataset.ready = '1';
+    listEl.innerHTML = gc.list.map((g) => `
+      <button type="button" class="rig-card" role="option" aria-selected="false" data-game="${_escapeHtml(g.key)}">
+        <span class="rig-thumb" style="background:${_escapeHtml(g.bg)};">${gc.renderImg(g.key)}</span>
+        <span class="rig-info">
+          <strong>${_escapeHtml(g.title)}</strong>
+          <span>${_escapeHtml(_formatPlayersLabel(g))}</span>
+        </span>
+      </button>
+    `).join('');
+    listEl.addEventListener('click', (e) => {
+      const card = e.target.closest('.rig-card');
+      if (!card) return;
+      const gKey = card.getAttribute('data-game');
+      const srcBtn = document.querySelector(`#room-game-grid .room-game-btn[data-game="${gKey}"]`);
+      if (srcBtn) srcBtn.click();
+    });
+  }
+
   function hydratePickerAndRoomCover() {
     const gc = GC();
     if (!gc) return;
@@ -296,6 +324,7 @@
       }
     });
 
+    _initInlineRoomGames();
     syncRoomCoverByKey('gomoku');
   }
 
@@ -496,6 +525,7 @@
     b.on('room:stateChanged', (state) => {
       if (!state) return;
       syncRoomCoverByKey(state.gameKey);
+      _syncInlineRoomGames(state);
     });
     b.on('chat:message', (msg) => {
       if (!msg || msg.scope !== 'lobby' || msg.isMe) return;
@@ -508,6 +538,7 @@
     const initRoom = b.getState('room');
     if (initRoom) {
       syncRoomCoverByKey(initRoom.gameKey);
+      _syncInlineRoomGames(initRoom);
     }
   }
 
