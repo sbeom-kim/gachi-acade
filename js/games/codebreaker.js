@@ -39,6 +39,8 @@ const CodeBreakerGame = (() => {
 
   let _aimTarget = null;      // { playerId, tileId }
   let _selectedVal = null;    // 0..11 | 'joker' | null
+  let _activeGuessFx = null;  // { targetPlayerId, tileId, actorName, guessLabel, correct }
+  let _guessFxTimer = null;
   let _turnTimer = null;
   let _botTimer = null;
   let _endTimer = null;
@@ -180,6 +182,9 @@ const CodeBreakerGame = (() => {
 
     _aimTarget = null;
     _selectedVal = null;
+    _activeGuessFx = null;
+    clearTimeout(_guessFxTimer);
+    _guessFxTimer = null;
     _pendingActionLock = false;
     _playedEventSeq = 0;
     _lastReportedTurnId = null;
@@ -231,6 +236,9 @@ const CodeBreakerGame = (() => {
     _endResultScheduled = false;
     _aimTarget = null;
     _selectedVal = null;
+    _activeGuessFx = null;
+    clearTimeout(_guessFxTimer);
+    _guessFxTimer = null;
     _playedEventSeq = 0;
     _lastReportedTurnId = null;
     _lastNotifiedTurnKey = '';
@@ -526,9 +534,6 @@ const CodeBreakerGame = (() => {
         });
         if (_state.guessHistory.length > 24) _state.guessHistory = _state.guessHistory.slice(-24);
 
-        if (window.Sound && typeof Sound.playDing === 'function') Sound.playDing();
-        else if (window.Sound && typeof Sound.playReady === 'function') Sound.playReady();
-
         const alive = _state.players.filter((p) => !p.eliminated);
         if (alive.length <= 1) {
           _finishGame(alive[0] || curPlayer);
@@ -593,7 +598,6 @@ const CodeBreakerGame = (() => {
                 correct: false
               });
               if (_state.guessHistory.length > 24) _state.guessHistory = _state.guessHistory.slice(-24);
-              if (window.Sound && typeof Sound.playError === 'function') Sound.playError();
               _bumpTurnTimerFields(TURN_SECONDS);
               _syncAndRender();
               _startTurnTimer(TURN_SECONDS);
@@ -601,8 +605,6 @@ const CodeBreakerGame = (() => {
             }
           }
         }
-
-        if (window.Sound && typeof Sound.playError === 'function') Sound.playError();
 
         const revStr = revealedNow
           ? `${revealedNow.color === 'black' ? '검정' : '흰'} ${revealedNow.isJoker ? '-' : revealedNow.num} 공개`
@@ -918,16 +920,6 @@ const CodeBreakerGame = (() => {
             <div class="bt" id="cb-action-btns"></div>
           </footer>
         </div>
-
-        <div class="cb-guess-modal hidden" id="cb-guess-modal">
-          <div class="cb-guess-card" role="dialog" aria-modal="true" aria-labelledby="cb-guess-modal-title">
-            <div class="cb-guess-head">
-              <h3 id="cb-guess-modal-title">숫자 선택</h3>
-              <button type="button" class="cb-guess-close" id="btn-close-cb-guess" aria-label="닫기">×</button>
-            </div>
-            <div class="cb-keypad-grid" id="cb-modal-keypad"></div>
-          </div>
-        </div>
       </div>
     `;
 
@@ -1015,6 +1007,21 @@ const CodeBreakerGame = (() => {
     _renderStage();
 
     if (isNewEv) {
+      if (ev.type === 'guess') {
+        _activeGuessFx = {
+          targetPlayerId: ev.targetPlayerId,
+          tileId: ev.tileId,
+          actorName: ev.actorName || '누군가',
+          guessLabel: ev.guessLabel != null ? String(ev.guessLabel) : '?',
+          correct: Boolean(ev.correct)
+        };
+        clearTimeout(_guessFxTimer);
+        _guessFxTimer = setTimeout(() => {
+          _activeGuessFx = null;
+          _guessFxTimer = null;
+          if (_container) _renderStage();
+        }, 2200);
+      }
       _playCbEventSfx(ev);
       _playedEventSeq = ev.seq;
     }
@@ -1081,16 +1088,7 @@ const CodeBreakerGame = (() => {
       _selectedVal = null;
     }
 
-    const history = Array.isArray(_state.guessHistory) ? _state.guessHistory : [];
-    const missedByTile = new Map();
-    history.forEach((h) => {
-      if (!h || h.correct || !h.tileId) return;
-      if (!missedByTile.has(h.tileId)) missedByTile.set(h.tileId, []);
-      const arr = missedByTile.get(h.tileId);
-      if (!arr.includes(h.guessLabel)) arr.push(h.guessLabel);
-    });
-
-    // 1. 상단 상대 타일 좌석 (.op)
+    // 1. 상단 상대 타일 좌석 (.op): 개수 숨김 + 프로필/닉네임 중앙 정렬 + 일시적 적중/오답 애니메이션
     const opSlot = document.getElementById('cb-op-slot');
     if (opSlot) {
       const opps = _state.players.filter((p) => String(p.id) !== viewId);
@@ -1099,31 +1097,33 @@ const CodeBreakerGame = (() => {
       opSlot.innerHTML = opps.map((opp) => {
         const isTurn = curPlayer && String(curPlayer.id) === String(opp.id) && _state.phase !== 'gameover';
         const isWin = _state.winnerId && String(_state.winnerId) === String(opp.id);
-        const hiddenCnt = opp.tiles.filter((t) => !t.revealed).length;
-        const oppTileCls = opp.tiles.length >= 9 ? ' cb-opp-crowded' : (opp.tiles.length >= 6 ? ' cb-opp-many' : '');
+        const oppCount = opp.tiles.length;
+        const oppSizeCls = oppCount >= 10 ? ' cb-row-two cb-row-tight' : (oppCount >= 6 ? ' cb-row-two' : '');
 
         const tilesHtml = opp.tiles.map((t, idx) => {
           const meta = _state.allTilesMap[t.id] || { color: 'black', num: null, isJoker: false };
           const cCls = meta.color === 'white' ? 'w' : 'd';
           const colorKr = meta.color === 'white' ? '흰' : '검정';
           const isOpen = !!t.revealed || _state.phase === 'gameover';
-          const missed = missedByTile.get(t.id) || [];
-          const missChip = (!isOpen && missed.length > 0)
-            ? `<span class="cb-tile-miss" aria-label="틀린 추리 ${missed.join(', ')}">×${_escapeHtml(missed.slice(-2).join('·'))}</span>`
+          const fxMatch = _activeGuessFx && String(_activeGuessFx.targetPlayerId) === String(opp.id) && _activeGuessFx.tileId === t.id;
+          const fxCls = fxMatch ? (_activeGuessFx.correct ? ' is-fx-hit' : ' is-fx-miss') : '';
+          const fxBadge = fxMatch
+            ? `<span class="cb-fx-toast ${_activeGuessFx.correct ? 'is-hit' : 'is-miss'}">[${_escapeHtml(_activeGuessFx.guessLabel)}] ${_activeGuessFx.correct ? '적중!' : '틀림'}</span>`
             : '';
+
           if (isOpen) {
             const label = meta.isJoker ? '-' : String(meta.num);
-            return `<div class="cb-tile-slot"><span class="k ${cCls} op1" aria-label="${_escapeHtml(opp.name)} 공개 ${colorKr} ${label}">${label}</span></div>`;
+            return `<div class="cb-tile-slot"><span class="k ${cCls} op1${fxCls}" aria-label="${_escapeHtml(opp.name)} 공개 ${colorKr} ${label}">${label}</span>${fxBadge}</div>`;
           }
           const isAim = !!(aimedInfo && String(aimedInfo.opp.id) === String(opp.id) && aimedInfo.tile.id === t.id);
           const isNew = _state.drawnTileId === t.id;
           if (isGuessingPhase && !opp.eliminated) {
-            return `<div class="cb-tile-slot"><button type="button" class="k ${cCls}${isAim ? ' aim' : ''}${isNew ? ' is-new' : ''}" data-pid="${_escapeHtml(opp.id)}" data-tid="${_escapeHtml(t.id)}" aria-label="${_escapeHtml(opp.name)} ${idx + 1}번째 ${colorKr} 타일${isAim ? ' 선택됨' : ''}">${isAim ? '?' : ''}</button>${missChip}</div>`;
+            return `<div class="cb-tile-slot"><button type="button" class="k ${cCls}${isAim ? ' aim' : ''}${isNew ? ' is-new' : ''}${fxCls}" data-pid="${_escapeHtml(opp.id)}" data-tid="${_escapeHtml(t.id)}" aria-label="${_escapeHtml(opp.name)} ${idx + 1}번째 ${colorKr} 타일${isAim ? ' 선택됨' : ''}">${isAim ? '?' : ''}</button>${fxBadge}</div>`;
           }
-          return `<div class="cb-tile-slot"><span class="k ${cCls}${isNew ? ' is-new' : ''}" aria-label="${_escapeHtml(opp.name)} ${colorKr} 숨긴 타일"></span>${missChip}</div>`;
+          return `<div class="cb-tile-slot"><span class="k ${cCls}${isNew ? ' is-new' : ''}${fxCls}" aria-label="${_escapeHtml(opp.name)} ${colorKr} 숨긴 타일"></span>${fxBadge}</div>`;
         }).join('');
 
-        let subText = '숨긴 타일';
+        let subText = '';
         if (opp.eliminated) subText = '탈락';
         else if (isWin) subText = '이겼어요';
         else if (isTurn) subText = '생각 중';
@@ -1131,11 +1131,11 @@ const CodeBreakerGame = (() => {
         const strip = window.GachiStage.renderPlayerStrip({
           player: opp,
           subText,
-          bigHtml: `${hiddenCnt}<small>개</small>`,
+          bigHtml: '',
           isTurn,
           isOut: !!opp.eliminated
         });
-        return strip.replace('<div class="seat">', `<div class="seat"><div class="hl${oppTileCls}">${tilesHtml}</div>`);
+        return strip.replace('<div class="seat">', `<div class="seat cb-opp-seat"><div class="hl${oppSizeCls}">${tilesHtml}</div>`);
       }).join('');
 
       opSlot.querySelectorAll('button.k[data-pid][data-tid]').forEach((btn) => {
@@ -1148,50 +1148,29 @@ const CodeBreakerGame = (() => {
       });
     }
 
-    // 2. 중앙 추리 기록 보드 (.md) + 선택 시 0~11/- 전체 선택 번호판 팝업(#cb-guess-modal)
+    // 2. 상대 프로필 아래 인라인 번호판 (.md) — 팝업/추리 기록 제거, 타일 선택 시 바로 아래에 표시
     const mdSlot = document.getElementById('cb-md-slot');
     if (mdSlot) {
-      const recent = history.slice(-6).reverse();
-      const histHtml = recent.length > 0
-        ? `<div class="cb-history-list">${recent.map((h) => {
-            const cKr = h.targetColor === 'white' ? '흰' : '검정';
-            return `<div class="cb-hist-row ${h.correct ? 'is-hit' : 'is-miss'}">
-              <span class="cb-hist-actor">${_escapeHtml(h.actorName)}</span>
-              <span class="cb-hist-arrow">→</span>
-              <span class="cb-hist-target">${_escapeHtml(h.targetName || '상대')} ${cKr}</span>
-              <span class="cb-hist-val">[${_escapeHtml(h.guessLabel)}]</span>
-              <span class="cb-hist-res">${h.correct ? '적중' : '틀림'}</span>
-            </div>`;
-          }).join('')}</div>`
-        : `<div class="cb-history-empty">${isGuessingPhase ? '상대의 숨긴 타일을 누르면 번호판이 열려요.' : '아직 추리 기록이 없어요.'}</div>`;
-
-      mdSlot.innerHTML = `
-        <div class="cb-history-panel">
-          <div class="cb-history-head">추리 기록</div>
-          ${histHtml}
-        </div>
-      `;
-    }
-
-    const modal = document.getElementById('cb-guess-modal');
-    const modalTitle = document.getElementById('cb-guess-modal-title');
-    const modalKeypad = document.getElementById('cb-modal-keypad');
-    const closeBtn = document.getElementById('btn-close-cb-guess');
-    if (modal && modalKeypad) {
       if (isGuessingPhase && aimedInfo) {
         const meta = _state.allTilesMap[aimedInfo.tile.id] || {};
         const cKr = meta.color === 'white' ? '흰' : '검정';
-        if (modalTitle) {
-          modalTitle.textContent = `${aimedInfo.opp.name}의 ${aimedInfo.idx + 1}번째 ${cKr} 타일`;
-        }
         const items = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 'joker'];
-        modalKeypad.innerHTML = items.map((v) => {
-          const label = v === 'joker' ? '-' : String(v);
-          const ariaLabel = v === 'joker' ? '와일드(-)' : `${v}`;
-          const pressed = _selectedVal === v;
-          return `<button type="button" class="cb-key-btn" data-val="${v}" aria-label="${ariaLabel}" aria-pressed="${pressed ? 'true' : 'false'}">${label}</button>`;
-        }).join('');
-        modalKeypad.querySelectorAll('.cb-key-btn').forEach((btn) => {
+        mdSlot.innerHTML = `
+          <div class="cb-inline-pad" id="cb-inline-pad" role="region" aria-label="숫자 선택 번호판">
+            <div class="cb-pad-head">
+              <span>${_escapeHtml(aimedInfo.opp.name)}의 ${aimedInfo.idx + 1}번째 ${cKr} 타일</span>
+              <button type="button" class="cb-pad-close" id="btn-close-cb-pad" aria-label="번호판 닫기">×</button>
+            </div>
+            <div class="cb-keypad-grid" id="cb-inline-keypad">
+              ${items.map((v) => {
+                const label = v === 'joker' ? '-' : String(v);
+                const ariaLabel = v === 'joker' ? '와일드(-)' : `${v}`;
+                return `<button type="button" class="cb-key-btn" data-val="${v}" aria-label="${ariaLabel}">${label}</button>`;
+              }).join('')}
+            </div>
+          </div>
+        `;
+        mdSlot.querySelectorAll('.cb-key-btn').forEach((btn) => {
           btn.addEventListener('click', () => {
             const raw = btn.dataset.val;
             const val = raw === 'joker' ? 'joker' : Number(raw);
@@ -1205,23 +1184,22 @@ const CodeBreakerGame = (() => {
             });
           });
         });
-        if (closeBtn) {
-          closeBtn.onclick = () => {
+        const closePadBtn = document.getElementById('btn-close-cb-pad');
+        if (closePadBtn) {
+          closePadBtn.addEventListener('click', () => {
             _aimTarget = null;
             _selectedVal = null;
             _renderStage();
-          };
+          });
         }
-        modal.onclick = (e) => {
-          if (e.target === modal) {
-            _aimTarget = null;
-            _selectedVal = null;
-            _renderStage();
-          }
-        };
-        modal.classList.remove('hidden');
+      } else if (_activeGuessFx) {
+        mdSlot.innerHTML = `
+          <div class="cb-fx-banner ${_activeGuessFx.correct ? 'is-hit' : 'is-miss'}">
+            ${_escapeHtml(_activeGuessFx.actorName)} · [${_escapeHtml(_activeGuessFx.guessLabel)}] ${_activeGuessFx.correct ? '적중!' : '틀렸어요'}
+          </div>
+        `;
       } else {
-        modal.classList.add('hidden');
+        mdSlot.innerHTML = '';
       }
     }
 
@@ -1231,7 +1209,7 @@ const CodeBreakerGame = (() => {
       const isPlacingJoker = isMyTurn && _state.phase === 'place_joker';
       const isPickingOwn = isMyTurn && _state.phase === 'pick_own_reveal';
       const tileCount = viewPlayer.tiles.length + (isPlacingJoker ? viewPlayer.tiles.length + 1 : 0);
-      const densityCls = tileCount >= 9 ? ' cb-crowded' : (tileCount >= 6 ? ' cb-many' : '');
+      const densityCls = tileCount >= 10 ? ' cb-crowded cb-row-two cb-row-tight' : (tileCount >= 6 ? ' cb-many cb-row-two' : '');
 
       if (isPlacingJoker) {
         let html = '<button type="button" class="k cb-joker-slot" data-pos="0" aria-label="맨 왼쪽에 와일드 넣기">↓</button>';
@@ -1523,27 +1501,28 @@ const CodeBreakerGame = (() => {
 
   function _playCbEventSfx(ev) {
     if (!ev || !window.Sound) return;
-    const playId = (id, fb) => {
-      if (typeof Sound.play === 'function') Sound.play(id);
-      else if (typeof fb === 'function') fb();
-    };
-    if (ev.type === 'deal') playId('deal', Sound.playHwatuDeal);
-    else if (ev.type === 'draw') playId('code.pick', Sound.playTileDraw);
-    else if (ev.type === 'place_joker') {
-      if (_isDevMode || String(ev.playerId) === _myId) {
-        playId('code.input', () => Sound.playTileDrop && Sound.playTileDrop(1, false));
-      }
+    if (ev.type === 'deal') {
+      if (typeof Sound.playCardDeal === 'function') Sound.playCardDeal();
+    } else if (ev.type === 'draw') {
+      if (typeof Sound.playTilePickup === 'function') Sound.playTilePickup();
+      else if (typeof Sound.playClick === 'function') Sound.playClick();
+    } else if (ev.type === 'place_joker') {
+      if ((_isDevMode || String(ev.playerId) === _myId) && typeof Sound.playTileDrop === 'function') Sound.playTileDrop();
     } else if (ev.type === 'guess') {
-      if (ev.correct) playId('code.hit', Sound.playDing);
-      else playId('code.miss', Sound.playError);
-    } else if (ev.type === 'reveal_self') {
-      playId('code.lock', () => Sound.playTileDrop && Sound.playTileDrop(1, !_isDevMode && String(ev.playerId) !== _myId));
-    } else if (ev.type === 'stop') {
-      playId('code.lock', Sound.playPieceMove);
+      if (ev.correct) {
+        if (typeof Sound.playStone === 'function') Sound.playStone();
+        else if (typeof Sound.playClick === 'function') Sound.playClick();
+      } else {
+        if (typeof Sound.playTileReset === 'function') Sound.playTileReset();
+        else if (typeof Sound.playClick === 'function') Sound.playClick();
+      }
+    } else if (ev.type === 'reveal_self' || ev.type === 'stop') {
+      if (typeof Sound.playTileDrop === 'function') Sound.playTileDrop();
+      else if (typeof Sound.playClick === 'function') Sound.playClick();
     } else if (ev.type === 'gameover') {
       const iWon = ev.winnerId && String(ev.winnerId) === _myId;
-      if (iWon) playId('code.solve', Sound.playWin);
-      else if (typeof Sound.playLose === 'function') Sound.playLose();
+      if (iWon && typeof Sound.playWin === 'function') Sound.playWin();
+      else if (!iWon && typeof Sound.playLose === 'function') Sound.playLose();
     }
   }
 

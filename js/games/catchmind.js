@@ -1163,10 +1163,16 @@ const CatchmindGame = (() => {
                 <button type="button" class="cm-icon-btn" id="btn-cm-eraser" aria-label="지우개" title="지우개" aria-pressed="false">
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 20H7L3 16c-.8-.8-.8-2 0-2.8L13.5 2.7c.8-.8 2-.8 2.8 0l5 5c.8.8.8 2 0 2.8L12 20"/></svg>
                 </button>
+                <button type="button" class="cm-icon-btn" id="btn-cm-undo" aria-label="취소" title="취소">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 14L4 9l5-5"/><path d="M20 20v-7a4 4 0 0 0-4-4H4"/></svg>
+                </button>
+                <button type="button" class="cm-icon-btn" id="btn-cm-clear" aria-label="전체 지우기" title="전체 지우기">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/><path d="M10 11v6M14 11v6"/></svg>
+                </button>
               </div>
               <div class="pal" id="cm-palette" role="group" aria-label="색 고르기">${paletteHtml}</div>
               <label class="cm-size-control" title="붓 크기 조절">
-                <span class="cm-size-dot" id="cm-size-dot" style="width:${Math.min(20, currentBrushSize)}px;height:${Math.min(20, currentBrushSize)}px;background:${currentColor}"></span>
+                <span class="cm-size-dot-wrap"><span class="cm-size-dot" id="cm-size-dot" style="width:${Math.min(20, currentBrushSize)}px;height:${Math.min(20, currentBrushSize)}px;background:${currentColor}"></span></span>
                 <input type="range" id="cm-size-slider" min="2" max="40" step="1" value="${currentBrushSize}" aria-label="붓 크기" />
                 <span class="cm-size-val" id="cm-size-val">${currentBrushSize}</span>
               </label>
@@ -1246,6 +1252,8 @@ const CatchmindGame = (() => {
     bindTool('#btn-cm-brush', 'brush');
     bindTool('#btn-cm-fill', 'fill');
     bindTool('#btn-cm-eraser', 'eraser');
+    _stageEl?.querySelector('#btn-cm-undo')?.addEventListener('click', _undoStroke);
+    _stageEl?.querySelector('#btn-cm-clear')?.addEventListener('click', () => _clearCanvas(true));
 
     if (canvas) {
       canvas.addEventListener('pointerdown', _onPointerDown);
@@ -2103,6 +2111,7 @@ const CatchmindGame = (() => {
 
     let modeKey = '';
 
+    const acEl = _stageEl.querySelector('#cm-ac');
     if (isWaitingWordChoice) {
       titleEl.textContent = isDr ? '제시어를 골라 주세요' : `${curDrawer ? curDrawer.name : '출제자'}님이 제시어를 고르는 중`;
       subEl.textContent = '잠시 후 그림 그리기가 시작돼요.';
@@ -2112,18 +2121,11 @@ const CatchmindGame = (() => {
     } else if (isDr) {
       titleEl.textContent = currentWord ? `${_withEulReul(currentWord)} 그리세요` : '그림을 그리세요';
       subEl.textContent = remainGuessers > 0
-        ? `${remainGuessers}명이 더 맞히면 끝나요. 위 도구와 슬라이더로 조절하세요.`
+        ? `${remainGuessers}명이 더 맞히면 끝나요.`
         : '모두 정답을 맞혔어요.';
       titleEl.classList.remove('cm-hint-letters');
       modeKey = 'drawer';
-      if (_lastActionModeKey !== modeKey) {
-        btEl.innerHTML = `
-          <button type="button" class="al" id="btn-cm-undo">취소</button>
-          <button type="button" class="tx" id="btn-cm-clear">전체 지우기</button>
-        `;
-        btEl.querySelector('#btn-cm-undo')?.addEventListener('click', _undoStroke);
-        btEl.querySelector('#btn-cm-clear')?.addEventListener('click', () => _clearCanvas(true));
-      }
+      if (_lastActionModeKey !== modeKey) btEl.innerHTML = '';
       _syncActionToolsUI();
     } else if (solvedPlayers.has(String(myId))) {
       titleEl.textContent = '정답을 맞혔어요!';
@@ -2160,6 +2162,10 @@ const CatchmindGame = (() => {
       }
     }
 
+    if (acEl) {
+      acEl.classList.toggle('is-guesser-bar', modeKey === 'guesser');
+      acEl.classList.toggle('is-drawer-bar', modeKey === 'drawer');
+    }
     _lastActionModeKey = modeKey;
   }
 

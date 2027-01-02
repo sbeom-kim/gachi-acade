@@ -2662,14 +2662,11 @@ const TileRummyGame = (() => {
           </main>
           <div class="hn">
             <div class="tr-rack-bar" id="tr-rack-bar">
-              <div class="tr-bar-left">
-                <div class="tr-bar-timer" id="tr-bar-timer" aria-label="남은 시간">
-                  <span class="tr-timer-sec" id="tr-timer-sec">${TURN_SECONDS}초</span>
-                  <div class="tm tr-bar-tm"><i id="tr-timer-fill" style="width:100%"></i></div>
-                </div>
+              <div class="tm tr-bar-tm" id="tr-bar-timer" aria-label="남은 시간"><i id="tr-timer-fill" style="width:100%"></i></div>
+              <div class="tr-bar-row">
                 <span class="tr-bar-status" id="tr-score-meter"></span>
+                <div class="tr-bar-right" id="tr-action-row"></div>
               </div>
-              <div class="tr-bar-right" id="tr-action-row"></div>
             </div>
             <div class="rk">
               <div class="tr-rack-scroll" id="tr-rack-scroll">
@@ -2972,9 +2969,10 @@ const TileRummyGame = (() => {
       const isTurn = _state.phase === 'playing' && curPlayer && String(curPlayer.id) === String(p.id);
       const isWin = _state.phase === 'gameover' && _state.winnerId && String(_state.winnerId) === String(p.id);
       const tileCount = getTileCount(p, false);
-      let subText = p.hasMelded ? '등록함' : '아직 30점 전';
+      let subText = '';
       if (p.eliminated) subText = '나갔어요';
       else if (isWin) subText = '이겼어요';
+      else if (isTurn) subText = '고르는 중';
 
       return window.GachiStage.renderPlayerStrip({
         player: p,
@@ -3047,11 +3045,11 @@ const TileRummyGame = (() => {
     if (!boxW || !boxH) return;
 
     const winW = (typeof window !== 'undefined' && window.innerWidth) ? window.innerWidth : 1200;
-    let baseW = 48, baseH = 62, baseFs = 1.24, colGap = 2, rowGap = 2, minW = 16, minH = 22;
+    let baseW = 48, baseH = 62, baseFs = 1.24, colGap = 2, rowGap = 2, minW = 24, minH = 33;
     if (winW <= 375) {
-      baseW = 28; baseH = 38; baseFs = 0.88; colGap = 1; rowGap = 2; minW = 15; minH = 21;
-    } else if (winW <= 640) {
-      baseW = 32; baseH = 44; baseFs = 0.94; colGap = 1; rowGap = 2; minW = 16; minH = 22;
+      baseW = 34; baseH = 46; baseFs = 1.0; colGap = 2; rowGap = 3; minW = 30; minH = 41;
+    } else if (winW <= 760) {
+      baseW = 38; baseH = 51; baseFs = 1.06; colGap = 2; rowGap = 3; minW = 32; minH = 44;
     }
 
     const availW = Math.max(120, boxW - 6);
@@ -3333,18 +3331,15 @@ const TileRummyGame = (() => {
         statusEl.textContent = w ? `${w.name} 승리!` : '경기 종료';
         statusEl.classList.add('is-ok');
       } else if (!myTurn) {
-        statusEl.textContent = curPlayer ? `${curPlayer.name} 차례` : '대기 중';
+        statusEl.textContent = curPlayer ? `${curPlayer.name} 차례` : '';
       } else if (commitCheck.ok) {
-        statusEl.textContent = (me && !me.hasMelded) ? `제출 가능 (${pts}점)` : '제출 가능';
+        statusEl.textContent = '제출 가능';
         statusEl.classList.add('is-ok');
-      } else if (hasUndo && me && !me.hasMelded) {
-        statusEl.textContent = `${pts} / ${INITIAL_MELD_MIN_POINTS}점`;
-        statusEl.classList.add('is-warn');
-      } else if (hasUndo) {
+      } else if (hasUndo && !commitCheck.ok && me && me.hasMelded) {
         statusEl.textContent = '세트 확인 필요';
         statusEl.classList.add('is-warn');
       } else {
-        statusEl.textContent = (me && !me.hasMelded) ? `첫 등록 ${INITIAL_MELD_MIN_POINTS}점+` : '내 차례';
+        statusEl.textContent = '';
       }
     }
 
@@ -3413,15 +3408,15 @@ const TileRummyGame = (() => {
   function _updateTurnHud(remMsOverride) {
     const deckMeta = document.getElementById('tr-deck-meta');
     const timerFill = document.getElementById('tr-timer-fill');
-    const timerSec = document.getElementById('tr-timer-sec');
 
     if (deckMeta) {
       deckMeta.textContent = `남은 타일 ${_state.deck.length}개`;
     }
 
+    if (!timerFill) return;
     if (_state.phase === 'gameover') {
-      if (timerFill) timerFill.style.width = '0%';
-      if (timerSec) { timerSec.textContent = '0초'; timerSec.classList.remove('is-urgent'); }
+      timerFill.style.width = '0%';
+      timerFill.classList.remove('is-urgent');
       return;
     }
 
@@ -3431,11 +3426,8 @@ const TileRummyGame = (() => {
       : (_turnDeadlineMs > 0 ? Math.max(0, _turnDeadlineMs - Date.now()) : _turnTimeLeft * 1000);
     const pct = Math.max(0, Math.min(100, (remMs / totalMs) * 100));
     const secVal = Math.max(0, Math.ceil(remMs / 1000));
-    if (timerFill) timerFill.style.width = `${pct.toFixed(1)}%`;
-    if (timerSec) {
-      timerSec.textContent = `${secVal}초`;
-      timerSec.classList.toggle('is-urgent', secVal <= 10);
-    }
+    timerFill.style.width = `${pct.toFixed(1)}%`;
+    timerFill.classList.toggle('is-urgent', secVal <= 5);
   }
 
   function _dispatchAction(payload) {
