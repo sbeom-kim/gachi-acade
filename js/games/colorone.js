@@ -77,7 +77,13 @@ const ColorOneGame = (() => {
   const _handDragState = {
     cleanup: null,
     dragged: false,
-    lastDragMs: 0
+    lastDragMs: 0,
+    inertiaRaf: 0,
+    snapRaf: 0,
+    snapTimer: null,
+    centerIdx: 0,
+    hasInitCentered: false,
+    cachedLayout: null
   };
   let _pendingWildCardId = null;
   let _selectedCardId = null;
@@ -330,8 +336,14 @@ const ColorOneGame = (() => {
       try { _handDragState.cleanup(); } catch (_) {}
       _handDragState.cleanup = null;
     }
+    if (_handDragState.inertiaRaf) { cancelAnimationFrame(_handDragState.inertiaRaf); _handDragState.inertiaRaf = 0; }
+    if (_handDragState.snapRaf) { cancelAnimationFrame(_handDragState.snapRaf); _handDragState.snapRaf = 0; }
+    clearTimeout(_handDragState.snapTimer);
     _handDragState.dragged = false;
     _handDragState.lastDragMs = 0;
+    _handDragState.hasInitCentered = false;
+    _handDragState.centerIdx = 0;
+    _handDragState.cachedLayout = null;
     if (typeof P2P !== 'undefined' && typeof P2P.offMessage === 'function') {
       P2P.offMessage(_onP2PMessage);
     }
@@ -967,6 +979,111 @@ const ColorOneGame = (() => {
     _bindHandDragScroll(document.getElementById('co-hn-slot'));
   }
 
+  function _getHandLayout() {
+    const handRow = document.getElementById('co-hand-row');
+    const handScroll = document.getElementById('co-hn-slot');
+    if (!handRow || !handScroll) return _handDragState.cachedLayout;
+    const viewPlayer = _getMyPlayer();
+    const count = viewPlayer ? viewPlayer.hand.length : 0;
+    const boxW = handScroll.clientWidth || 320;
+    const isMob = window.innerWidth <= 760;
+    const firstCard = handRow.querySelector('.co-hand-btn');
+    const measuredW = firstCard && firstCard.offsetWidth > 0 ? firstCard.offsetWidth : 0;
+    const cardW = measuredW || (isMob ? (window.innerWidth <= 375 ? 62 : 64) : 116);
+    const overlap = count <= 1 ? 0 : (isMob ? -20 : -28);
+    const padX = Math.max(16, Math.floor(boxW / 2 - cardW / 2));
+    const step = cardW + overlap;
+    handRow.style.setProperty('--co-pad-x', `${padX}px`);
+    handRow.style.setProperty('--co-card-overlap', `${overlap}px`);
+    const lay = { cardW, overlap, padX, boxW, step, count };
+    _handDragState.cachedLayout = lay;
+    return lay;
+  }
+
+  function _getCardCenterScrollLeft(idx, layout) {
+    const handScroll = document.getElementById('co-hn-slot');
+    const handRow = document.getElementById('co-hand-row');
+    const btn = handRow && handRow.querySelectorAll('.co-hand-btn')[idx];
+    if (btn && handScroll && btn.offsetWidth > 0) {
+      return Math.max(0, Math.round((btn.offsetLeft + btn.offsetWidth / 2) - handScroll.clientWidth / 2));
+    }
+    if (!layout) return 0;
+    const cardCenter = layout.padX + idx * layout.step + layout.cardW / 2;
+    return Math.max(0, Math.round(cardCenter - layout.boxW / 2));
+  }
+
+  function _applyHandCoverFlow(layoutOverride = null) {
+    const handScroll = document.getElementById('co-hn-slot');
+    const handRow = document.getElementById('co-hand-row');
+    if (!handScroll || !handRow) return;
+    const cards = handRow.querySelectorAll('.co-hand-btn');
+    if (!cards.length) return;
+    const layout = layoutOverride || _handDragState.cachedLayout || _getHandLayout();
+    if (!layout) return;
+
+    const boxW = handScroll.clientWidth || layout.boxW || 320;
+    const centerX = handScroll.scrollLeft + boxW / 2;
+    const maxRange = Math.max(layout.cardW * 2.2, 150);
+
+    let closestIdx = 0;
+    let closestAbsDx = Infinity;
+    cards.forEach((cardEl, idx) => {
+      const cardCenter = (cardEl.offsetParent === handRow && cardEl.offsetWidth > 0)
+        ? (cardEl.offsetLeft + cardEl.offsetWidth / 2)
+        : (layout.padX + idx * layout.step + layout.cardW / 2);
+      const dx = cardCenter - centerX;
+      const absDx = Math.abs(dx);
+      if (absDx < closestAbsDx) {
+        closestAbsDx = absDx;
+        closestIdx = idx;
+      }
+      const norm = Math.min(1, absDx / maxRange);
+      const focus = Math.pow(Math.cos((norm * Math.PI) / 2), 1.5);
+      const playable = !cardEl.classList.contains('no');
+      const scale = 0.84 + 0.28 * focus;
+      const liftY = 4 - 16 * focus + (playable ? -4 : 0);
+      const rot = Math.max(-7, Math.min(7, (dx / Math.max(36, layout.cardW)) * 2.8));
+      cardEl.style.setProperty('--cf-scale', scale.toFixed(3));
+      cardEl.style.setProperty('--cf-y', `${liftY.toFixed(1)}px`);
+      cardEl.style.setProperty('--cf-rot', `${rot.toFixed(2)}deg`);
+      cardEl.style.zIndex = String(Math.round(10 + 40 * focus));
+      cardEl.classList.toggle('is-center-card', focus > 0.72);
+    });
+    _handDragState.centerIdx = closestIdx;
+  }
+
+  function _scrollCardToCenter(idx, smooth = true) {
+    const handScroll = document.getElementById('co-hn-slot');
+    const layout = _getHandLayout();
+    if (!handScroll || !layout) return;
+    const clampedIdx = Math.max(0, Math.min(Math.max(0, layout.count - 1), idx));
+    _handDragState.centerIdx = clampedIdx;
+    const maxS = Math.max(0, handScroll.scrollWidth - handScroll.clientWidth);
+    const targetLeft = Math.max(0, Math.min(maxS, _getCardCenterScrollLeft(clampedIdx, layout)));
+    if (!smooth) {
+      handScroll.scrollLeft = targetLeft;
+      _applyHandCoverFlow(layout);
+      return;
+    }
+    if (_handDragState.snapRaf) cancelAnimationFrame(_handDragState.snapRaf);
+    const startLeft = handScroll.scrollLeft;
+    const startTs = Date.now();
+    const step = () => {
+      if (!_container) { _handDragState.snapRaf = 0; return; }
+      const p = Math.min(1, (Date.now() - startTs) / 210);
+      const ease = 1 - Math.pow(1 - p, 3);
+      handScroll.scrollLeft = startLeft + (targetLeft - startLeft) * ease;
+      _applyHandCoverFlow(layout);
+      _handDragState.snapRaf = p < 1 ? requestAnimationFrame(step) : 0;
+    };
+    _handDragState.snapRaf = requestAnimationFrame(step);
+  }
+
+  function _snapToNearestCard() {
+    _applyHandCoverFlow();
+    _scrollCardToCenter(_handDragState.centerIdx, true);
+  }
+
   function _bindHandDragScroll(handScroll) {
     if (typeof _handDragState.cleanup === 'function') {
       try { _handDragState.cleanup(); } catch (_) {}
@@ -978,15 +1095,57 @@ const ColorOneGame = (() => {
     let pointerId = null;
     let startX = 0;
     let startScrollLeft = 0;
+    let samples = [];
+
+    const stopInertia = () => {
+      if (_handDragState.inertiaRaf) { cancelAnimationFrame(_handDragState.inertiaRaf); _handDragState.inertiaRaf = 0; }
+      if (_handDragState.snapRaf) { cancelAnimationFrame(_handDragState.snapRaf); _handDragState.snapRaf = 0; }
+      clearTimeout(_handDragState.snapTimer);
+    };
+
+    const startInertia = (vx) => {
+      stopInertia();
+      if (Math.abs(vx) < 0.08) { _snapToNearestCard(); return; }
+      let vel = Math.max(-2.6, Math.min(2.6, vx));
+      let lastTs = Date.now();
+      const tick = () => {
+        if (!_container || pointerDown) { _handDragState.inertiaRaf = 0; return; }
+        const now = Date.now();
+        const dt = Math.min(40, Math.max(8, now - lastTs));
+        lastTs = now;
+        const maxS = Math.max(0, handScroll.scrollWidth - handScroll.clientWidth);
+        const nextLeft = handScroll.scrollLeft - vel * dt;
+        if (nextLeft <= 0 || nextLeft >= maxS) {
+          handScroll.scrollLeft = Math.max(0, Math.min(maxS, nextLeft));
+          _applyHandCoverFlow();
+          _handDragState.inertiaRaf = 0;
+          _snapToNearestCard();
+          return;
+        }
+        handScroll.scrollLeft = nextLeft;
+        _applyHandCoverFlow();
+        vel *= Math.pow(0.92, dt / 16);
+        if (Math.abs(vel) < 0.06) {
+          _handDragState.inertiaRaf = 0;
+          _snapToNearestCard();
+          return;
+        }
+        _handDragState.inertiaRaf = requestAnimationFrame(tick);
+      };
+      _handDragState.inertiaRaf = requestAnimationFrame(tick);
+    };
 
     const onPointerDown = (e) => {
-      if (!e || e.pointerType === 'touch') return;
+      if (!e) return;
+      stopInertia();
+      _handDragState.dragged = false;
+      if (e.pointerType === 'touch') return;
       if (typeof e.button === 'number' && e.button !== 0) return;
       pointerDown = true;
       pointerId = e.pointerId;
       startX = e.clientX;
       startScrollLeft = handScroll.scrollLeft;
-      _handDragState.dragged = false;
+      samples = [{ x: startX, t: Date.now() }];
     };
 
     const onPointerMove = (e) => {
@@ -1000,6 +1159,10 @@ const ColorOneGame = (() => {
       if (_handDragState.dragged) {
         const maxS = Math.max(0, handScroll.scrollWidth - handScroll.clientWidth);
         handScroll.scrollLeft = Math.max(0, Math.min(maxS, startScrollLeft - dx));
+        _applyHandCoverFlow();
+        const now = Date.now();
+        samples.push({ x: e.clientX, t: now });
+        while (samples.length > 4 && now - samples[0].t > 90) samples.shift();
       }
     };
 
@@ -1008,29 +1171,103 @@ const ColorOneGame = (() => {
       pointerDown = false;
       pointerId = null;
       handScroll.classList.remove('is-dragging');
+      if (_handDragState.dragged) {
+        if (samples.length >= 2) {
+          const first = samples[0];
+          const last = samples[samples.length - 1];
+          const dt = Math.max(10, last.t - first.t);
+          if (Date.now() - last.t < 80) {
+            startInertia((last.x - first.x) / dt);
+            samples = [];
+            return;
+          }
+        }
+        _snapToNearestCard();
+      }
+      samples = [];
     };
 
+    let touching = false;
+    let touchStartX = 0;
+    const onTouchStart = (e) => {
+      stopInertia();
+      _handDragState.dragged = false;
+      touching = true;
+      if (e.touches && e.touches[0]) touchStartX = e.touches[0].clientX;
+    };
+    const onTouchMove = (e) => {
+      if (e.touches && e.touches[0] && Math.abs(e.touches[0].clientX - touchStartX) >= 8) {
+        _handDragState.dragged = true;
+        _handDragState.lastDragMs = Date.now();
+      }
+    };
+    const onTouchEnd = () => {
+      touching = false;
+      clearTimeout(_handDragState.snapTimer);
+      _handDragState.snapTimer = setTimeout(() => {
+        if (!touching && !pointerDown && !_handDragState.inertiaRaf) _snapToNearestCard();
+      }, 130);
+    };
+    const onScroll = () => {
+      _applyHandCoverFlow();
+      if (!pointerDown && !_handDragState.inertiaRaf && !_handDragState.snapRaf) {
+        clearTimeout(_handDragState.snapTimer);
+        _handDragState.snapTimer = setTimeout(() => {
+          if (!touching && !pointerDown && !_handDragState.inertiaRaf) _snapToNearestCard();
+        }, 140);
+      }
+    };
     const onWheel = (e) => {
       const maxS = Math.max(0, handScroll.scrollWidth - handScroll.clientWidth);
       if (maxS <= 0) return;
-      if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) {
+      if (Math.abs(e.deltaY) > Math.abs(e.deltaX) && e.deltaY !== 0) {
         e.preventDefault();
-        handScroll.scrollLeft = Math.max(0, Math.min(maxS, handScroll.scrollLeft + e.deltaY));
+        stopInertia();
+        handScroll.scrollLeft = Math.max(0, Math.min(maxS, handScroll.scrollLeft + e.deltaY * 0.9));
+        _applyHandCoverFlow();
+        clearTimeout(_handDragState.snapTimer);
+        _handDragState.snapTimer = setTimeout(() => _snapToNearestCard(), 160);
       }
     };
 
     handScroll.addEventListener('pointerdown', onPointerDown);
+    handScroll.addEventListener('touchstart', onTouchStart, { passive: true });
+    handScroll.addEventListener('touchmove', onTouchMove, { passive: true });
+    handScroll.addEventListener('touchend', onTouchEnd, { passive: true });
+    handScroll.addEventListener('touchcancel', onTouchEnd, { passive: true });
+    handScroll.addEventListener('scroll', onScroll, { passive: true });
+    handScroll.addEventListener('wheel', onWheel, { passive: false });
     window.addEventListener('pointermove', onPointerMove);
     window.addEventListener('pointerup', onPointerUp);
     window.addEventListener('pointercancel', onPointerUp);
-    handScroll.addEventListener('wheel', onWheel, { passive: false });
+
+    let lastObservedW = handScroll.clientWidth || 0;
+    const ro = (typeof ResizeObserver !== 'undefined')
+      ? new ResizeObserver(() => {
+          const w = handScroll.clientWidth || 0;
+          if (w > 0 && Math.abs(w - lastObservedW) > 2) {
+            lastObservedW = w;
+            _scrollCardToCenter(_handDragState.centerIdx, false);
+          } else {
+            _applyHandCoverFlow();
+          }
+        })
+      : null;
+    if (ro) ro.observe(handScroll);
 
     _handDragState.cleanup = () => {
+      stopInertia();
+      if (ro) { try { ro.disconnect(); } catch (_) {} }
       handScroll.removeEventListener('pointerdown', onPointerDown);
+      handScroll.removeEventListener('touchstart', onTouchStart);
+      handScroll.removeEventListener('touchmove', onTouchMove);
+      handScroll.removeEventListener('touchend', onTouchEnd);
+      handScroll.removeEventListener('touchcancel', onTouchEnd);
+      handScroll.removeEventListener('scroll', onScroll);
+      handScroll.removeEventListener('wheel', onWheel);
       window.removeEventListener('pointermove', onPointerMove);
       window.removeEventListener('pointerup', onPointerUp);
       window.removeEventListener('pointercancel', onPointerUp);
-      handScroll.removeEventListener('wheel', onWheel);
     };
   }
 
@@ -1314,27 +1551,52 @@ const ColorOneGame = (() => {
     }).join('');
 
     hnSlot.innerHTML = `<div class="hand cof" id="co-hand-row">${cardsHtml}</div>`;
+    const layout = _getHandLayout();
+    if (layout) {
+      let targetIdx = _handDragState.centerIdx;
+      if (!_handDragState.hasInitCentered) {
+        targetIdx = Math.floor(Math.max(0, viewPlayer.hand.length - 1) / 2);
+        _handDragState.hasInitCentered = true;
+      } else {
+        targetIdx = Math.max(0, Math.min(viewPlayer.hand.length - 1, targetIdx));
+      }
+      _handDragState.centerIdx = targetIdx;
+      const maxS = Math.max(0, hnSlot.scrollWidth - hnSlot.clientWidth);
+      hnSlot.scrollLeft = Math.max(0, Math.min(maxS, _getCardCenterScrollLeft(targetIdx, layout)));
+    }
+    _applyHandCoverFlow(layout);
+    requestAnimationFrame(() => _applyHandCoverFlow(_getHandLayout()));
 
-    hnSlot.querySelectorAll('.co-hand-btn[data-cid]').forEach((btn) => {
+    hnSlot.querySelectorAll('.co-hand-btn[data-cid]').forEach((btn, idx) => {
       btn.addEventListener('click', () => {
         if (_handDragState.dragged || (Date.now() - _handDragState.lastDragMs < 140)) {
           _handDragState.dragged = false;
           return;
         }
-        if (!myTurn || _pendingActionLock || (_state.phase !== 'play' && _state.phase !== 'drawn_playable')) return;
         const cid = btn.dataset.cid;
+        const lay = _getHandLayout();
+        if (lay) {
+          const centerX = hnSlot.scrollLeft + lay.boxW / 2;
+          const cardCenter = (btn.offsetParent === hnSlot.firstElementChild && btn.offsetWidth > 0)
+            ? (btn.offsetLeft + btn.offsetWidth / 2)
+            : (lay.padX + idx * lay.step + lay.cardW / 2);
+          if (Math.abs(cardCenter - centerX) > lay.step * 0.9) {
+            _scrollCardToCenter(idx, true);
+            if (window.Sound && typeof Sound.playCardSelect === 'function') Sound.playCardSelect();
+            return;
+          }
+        }
+        if (!myTurn || _pendingActionLock || (_state.phase !== 'play' && _state.phase !== 'drawn_playable')) {
+          _scrollCardToCenter(idx, true);
+          return;
+        }
         if (canChooseDrawnOnly && cid !== _state.drawnCardId) return;
         if (!_canPlayCard(cid)) {
           if (window.Sound && typeof Sound.playTileInvalid === 'function') Sound.playTileInvalid();
           return;
         }
-        if (_selectedCardId === cid) {
-          _playSelectedOrOpenWild(cid);
-          return;
-        }
-        _selectedCardId = cid;
-        if (window.Sound && typeof Sound.playCardSelect === 'function') Sound.playCardSelect();
-        _renderStage();
+        _handDragState.centerIdx = idx;
+        _playSelectedOrOpenWild(cid);
       });
     });
   }
@@ -1434,12 +1696,7 @@ const ColorOneGame = (() => {
 
     const parts = [];
 
-    // 1) 정렬 버튼 (내 손패 2장 이상이면 언제든)
-    if (viewPlayer && viewPlayer.hand.length > 1) {
-      parts.push('<button type="button" class="tx" id="btn-co-sort">정렬</button>');
-    }
-
-    // 2) 원! 외치기 버튼
+    // 1) 원! 외치기 버튼
     if (viewPlayer && !viewPlayer.eliminated) {
       const canShoutUno = (viewPlayer.hand.length === 1 && !viewPlayer.unoSafe) ||
         (viewPlayer.hand.length === 2 && myTurn && myHasPlayable && !viewPlayer.unoSafe);
@@ -1448,7 +1705,7 @@ const ColorOneGame = (() => {
       }
     }
 
-    // 3) 다른 사람 원! 미선언 잡기 (+2)
+    // 2) 다른 사람 원! 미선언 잡기 (+2)
     const catchTarget = viewPlayer
       ? _state.players.find((p) => String(p.id) !== String(viewPlayer.id) && !p.eliminated && p.hand.length === 1 && !p.unoSafe)
       : null;
@@ -1459,25 +1716,12 @@ const ColorOneGame = (() => {
       }
     }
 
-    // 4) 내 차례 핵심 행동 버튼
+    // 3) 필수 선택 버튼만 유지 (내기 / 한 장 뽑기 / 정렬 버튼 제거: 카드를 직접 눌러 내고, 더미를 눌러 뽑음)
     if (myTurn && !_pendingActionLock) {
       if (_state.phase === 'drawn_playable') {
         parts.push('<button type="button" class="al" id="btn-co-pass-drawn">넘기기</button>');
-        parts.push(`<button type="button" class="go" id="btn-co-play"${_selectedCardId ? '' : ' disabled'}>내기</button>`);
-      } else if (_state.phase === 'play') {
-        if (drawStack > 0) {
-          if (myHasPlayable) {
-            parts.push(`<button type="button" class="al" id="btn-co-accept-stack">+${drawStack}장 받기</button>`);
-            parts.push(`<button type="button" class="go" id="btn-co-play"${_selectedCardId ? '' : ' disabled'}>이어 내기</button>`);
-          } else {
-            parts.push(`<button type="button" class="go" id="btn-co-accept-stack">+${drawStack}장 받기</button>`);
-          }
-        } else if (myHasPlayable) {
-          parts.push('<button type="button" class="al" id="btn-co-draw-act">한 장 뽑기</button>');
-          parts.push(`<button type="button" class="go" id="btn-co-play"${_selectedCardId ? '' : ' disabled'}>내기</button>`);
-        } else {
-          parts.push('<button type="button" class="go" id="btn-co-draw-act">한 장 뽑기</button>');
-        }
+      } else if (_state.phase === 'play' && drawStack > 0) {
+        parts.push(`<button type="button" class="al" id="btn-co-accept-stack">+${drawStack}장 받기</button>`);
       }
     }
 

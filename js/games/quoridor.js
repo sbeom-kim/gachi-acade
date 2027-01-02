@@ -459,18 +459,21 @@ const QuoridorGame = (() => {
       : (myPlayerIdx === 1 ? 8 : 0);
 
     const parts = [];
-    parts.push(`<rect x="0" y="0" width="${VIEW_SIZE}" height="${VIEW_SIZE}" rx="14" fill="#5a3d26"/>`);
+    parts.push(`<defs><clipPath id="q-board-clip"><rect x="${BOARD_PAD}" y="${BOARD_PAD}" width="${VIEW_SIZE - BOARD_PAD * 2}" height="${VIEW_SIZE - BOARD_PAD * 2}" rx="20"/></clipPath></defs>`);
+    parts.push(`<rect x="0" y="0" width="${VIEW_SIZE}" height="${VIEW_SIZE}" rx="26" fill="#5a3d26"/>`);
 
-    // 1. 9×9 칸 렌더링 (도착 줄 #e5d2b0, 일반 칸 #b98d5e)
+    // 1. 9×9 칸 렌더링 (도착 줄 #e5d2b0, 일반 칸 #b98d5e, 외곽 갈색 라운딩에 맞춰 클리핑)
+    parts.push('<g clip-path="url(#q-board-clip)">');
     for (let vr = 0; vr < BOARD_SIZE; vr++) {
       for (let vc = 0; vc < BOARD_SIZE; vc++) {
         const { r } = _toLogicalCell(vr, vc);
         const x = (BOARD_PAD + vc * CELL_STEP).toFixed(1);
         const y = (BOARD_PAD + vr * CELL_STEP).toFixed(1);
         const fill = r === goalLogicalRow ? '#e5d2b0' : '#b98d5e';
-        parts.push(`<rect x="${x}" y="${y}" width="${CELL_SIZE}" height="${CELL_SIZE}" rx="2" fill="${fill}"/>`);
+        parts.push(`<rect x="${x}" y="${y}" width="${CELL_SIZE}" height="${CELL_SIZE}" rx="4" fill="${fill}"/>`);
       }
     }
+    parts.push('</g>');
 
     // 2. 설치된 가로/세로 벽 (#fbf6ea)
     hWalls.forEach((k) => {

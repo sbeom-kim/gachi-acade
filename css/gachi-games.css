@@ -62,11 +62,17 @@
 }
 
 /* ── 오목 · 체스 · 원 체스 · 장기 · 쿼리도 · 윷놀이 판 공통 ── */
+.g.quoridor .ob svg {
+  cursor: pointer;
+  touch-action: manipulation;
+  user-select: none;
+  border-radius: 0;
+  overflow: visible;
+}
 .g.gomoku .ob svg,
 .g.chess .ob svg,
 .g.onechess .ob svg,
 .g.janggi .ob svg,
-.g.quoridor .ob svg,
 .g.yutnori .ob svg {
   cursor: pointer;
   touch-action: manipulation;
@@ -428,12 +434,13 @@
 /* ── 요트 다이스: 연한 청회색 바탕 · 좌측 참가자 레일 · 대형 3D 트레이(흔들어 굴리기) · 하단 설명 · 영문/아이콘/설명팝업 점수표 ── */
 .g.yacht.T .in {
   grid-template:
-    "hd hd hd" 44px
+    "hd hd hd" var(--g-hd-h, 52px)
+    "ph md rt" auto
     "op md rt" minmax(0, 1fr)
-    "op ac rt" auto / var(--g-rail, 240px) minmax(0, 1fr) var(--g-rail, 240px);
-  padding: var(--g-pad-top, 12px) var(--g-pad-x, 24px) var(--g-pad-bot, 24px);
+    "op ac rt" auto / var(--g-rail, 256px) minmax(0, 1fr) var(--g-rail, 256px);
+  padding: var(--g-pad-top, 0px) var(--g-pad-x, 24px) var(--g-pad-bot, 20px);
   column-gap: var(--g-gap, 24px);
-  row-gap: 8px;
+  row-gap: 0;
 }
 .g.yacht .yh-left-rail {
   grid-area: op;
@@ -442,7 +449,7 @@
   justify-content: flex-start;
   align-items: stretch;
   gap: 8px;
-  padding-top: 12px;
+  padding-top: 0;
   overflow-y: auto;
   min-height: 0;
 }
@@ -464,11 +471,11 @@
   overflow: visible;
 }
 .g.yacht .yh-classic-grid {
-  width: min(940px, 100%);
+  width: min(1080px, 100%);
   max-height: 100%;
   display: grid;
-  grid-template-columns: minmax(0, 1.5fr) minmax(264px, 0.85fr);
-  gap: clamp(16px, 2.2cqw, 28px);
+  grid-template-columns: minmax(0, 1.55fr) minmax(292px, 0.92fr);
+  gap: clamp(18px, 2.4cqw, 32px);
   align-items: center;
   margin: 0 auto;
 }
@@ -478,7 +485,7 @@
   align-items: center;
   justify-content: center;
   width: 100%;
-  max-width: 600px;
+  max-width: 680px;
   justify-self: center;
   background: transparent;
   border: 0;
@@ -487,7 +494,7 @@
 }
 .g.yacht .dice-tray-table {
   width: 100%;
-  max-width: 590px;
+  max-width: 660px;
   margin: 0 auto;
 }
 .g.yacht .dice-felt-area.is-3d-active,
@@ -526,31 +533,27 @@
   flex-wrap: wrap;
 }
 .g.yacht .yh-left-badge {
-  display: inline-flex;
-  align-items: center;
-  height: 22px;
-  padding: 0 9px;
-  border-radius: 999px;
-  font-size: 12px;
+  display: inline;
+  background: transparent;
+  height: auto;
+  padding: 0;
+  border-radius: 0;
+  font-size: 13px;
   font-weight: 800;
-  line-height: 1;
+  line-height: 1.2;
   font-variant-numeric: tabular-nums;
 }
 .g.yacht .yh-left-badge.rolls-3 {
-  background: #dcfce7;
-  color: #166534;
+  color: #15803d;
 }
 .g.yacht .yh-left-badge.rolls-2 {
-  background: #fef3c7;
-  color: #92400e;
+  color: #b45309;
 }
 .g.yacht .yh-left-badge.rolls-1 {
-  background: #fee2e2;
-  color: #991b1b;
+  color: #b91c1c;
 }
 .g.yacht .yh-left-badge.rolls-0 {
-  background: #e2e8f0;
-  color: #334155;
+  color: #475569;
 }
 .g.yacht .yh-classic-sheet {
   background: #fbfaf6;
@@ -570,7 +573,7 @@
   --border-ink: #16181b;
 }
 .g.yacht .scoresheet-table {
-  font-size: 13px;
+  font-size: 14px;
 }
 .g.yacht .scoresheet-table th,
 .g.yacht .scoresheet-table td {
@@ -1233,88 +1236,71 @@
   color: var(--bg);
 }
 
-/* ── 컬러원 카드 더미 · 회전 방향 표시 · 카드 뒷면 · 드래그 손패 · 와일드 색상 선택 ── */
+/* ── 컬러원 카드 더미 · 무배경 회전 방향 아이콘 · 단순 카드 뒷면 · 스택식 커버플로우 드래그 손패 ── */
 .g.colorone .bk {
   position: relative;
   overflow: hidden;
-  background:
-    repeating-linear-gradient(45deg, rgba(255, 255, 255, 0.08) 0 4px, transparent 4px 10px),
-    repeating-linear-gradient(-45deg, rgba(255, 255, 255, 0.08) 0 4px, transparent 4px 10px),
-    linear-gradient(145deg, #253447 0%, #151d28 100%);
+  background: #24303e;
   box-shadow:
-    inset 0 0 0 5px #f5f2ea,
-    inset 0 0 0 7px #c8372d,
-    0 3px 8px rgba(0, 0, 0, 0.34);
+    inset 0 0 0 4px #24303e,
+    inset 0 0 0 6px rgba(245, 242, 234, 0.85),
+    0 3px 8px rgba(0, 0, 0, 0.3);
 }
 .g.colorone .bk::before {
   content: "";
   position: absolute;
   left: 50%;
   top: 50%;
-  width: 68%;
-  height: 54%;
-  border-radius: 50%;
-  background: linear-gradient(145deg, #c8372d 0%, #991b1b 100%);
-  border: 2.5px solid #f5f2ea;
-  transform: translate(-50%, -50%) rotate(-18deg);
-  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.28);
+  width: 34%;
+  height: 26%;
+  border-radius: 3px;
+  border: 2px solid rgba(245, 242, 234, 0.72);
+  background: rgba(245, 242, 234, 0.12);
+  transform: translate(-50%, -50%) rotate(45deg);
 }
 .g.colorone .bk::after {
-  content: "1";
-  position: absolute;
-  left: 50%;
-  top: 50%;
-  transform: translate(-50%, -50%) rotate(-10deg);
-  color: #fde68a;
-  font-size: 38px;
-  font-weight: 900;
-  line-height: 1;
-  text-shadow: 0 2px 0 #16181b;
+  content: none;
 }
 .g.colorone .bk.s {
   box-shadow:
-    inset 0 0 0 2.5px #f5f2ea,
-    inset 0 0 0 4px #c8372d,
-    0 1px 3px rgba(0, 0, 0, 0.26);
+    inset 0 0 0 2px #24303e,
+    inset 0 0 0 3px rgba(245, 242, 234, 0.8),
+    0 1px 3px rgba(0, 0, 0, 0.24);
 }
 .g.colorone .bk.s::before {
   border-width: 1.5px;
-}
-.g.colorone .bk.s::after {
-  font-size: 16px;
 }
 .g.colorone .co-center-wrap {
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 16px;
+  gap: 14px;
 }
 .g.colorone .co-dir-indicator {
-  width: 44px;
-  height: 44px;
-  border-radius: 50%;
+  width: 34px;
+  height: 34px;
   display: grid;
   place-items: center;
-  background: rgba(255, 255, 255, 0.1);
-  color: #f4f4f2;
-  border: 2px solid rgba(255, 255, 255, 0.28);
-  box-shadow: inset 0 0 0 2px rgba(0, 0, 0, 0.18);
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+  color: rgba(244, 244, 242, 0.88);
 }
-.g.colorone .co-dir-indicator.is-red { border-color: #f87171; color: #fecaca; }
-.g.colorone .co-dir-indicator.is-blue { border-color: #60a5fa; color: #dbeafe; }
-.g.colorone .co-dir-indicator.is-yellow { border-color: #facc15; color: #fef08a; }
-.g.colorone .co-dir-indicator.is-green { border-color: #4ade80; color: #dcfce7; }
+.g.colorone .co-dir-indicator.is-red { color: #f87171; }
+.g.colorone .co-dir-indicator.is-blue { color: #60a5fa; }
+.g.colorone .co-dir-indicator.is-yellow { color: #facc15; }
+.g.colorone .co-dir-indicator.is-green { color: #4ade80; }
 .g.colorone .co-dir-indicator svg {
-  width: 24px;
-  height: 24px;
+  width: 30px;
+  height: 30px;
 }
 .g.colorone .co-dir-indicator.is-cw svg {
-  animation: co-spin-cw 6s linear infinite;
+  animation: co-spin-cw 5.5s linear infinite;
 }
 .g.colorone .co-dir-indicator.is-ccw svg {
   transform: scaleX(-1);
-  animation: co-spin-ccw 6s linear infinite;
+  animation: co-spin-ccw 5.5s linear infinite;
 }
 @keyframes co-spin-cw {
   from { transform: rotate(0deg); }
@@ -1357,11 +1343,13 @@
   width: 100%;
   overflow-x: auto;
   overflow-y: visible;
-  padding: 28px 20px 10px;
-  justify-content: safe center;
+  padding: 36px 0 18px;
+  display: flex;
+  justify-content: flex-start;
   cursor: grab;
   user-select: none;
   scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
 }
 .g.colorone .hn::-webkit-scrollbar {
   display: none;
@@ -1370,10 +1358,13 @@
   cursor: grabbing;
 }
 .g.colorone .hand.cof {
+  position: relative;
   display: flex;
   align-items: flex-end;
   gap: 0;
-  padding: 0 12px;
+  padding: 0 var(--co-pad-x, 120px);
+  flex: none;
+  justify-content: flex-start;
 }
 .g.colorone .hand.cof .co-hand-btn {
   position: relative;
@@ -1381,18 +1372,16 @@
   border-radius: 7px;
   flex: none;
   display: block;
-  transition: transform 0.14s ease, filter 0.14s ease, margin 0.14s ease;
+  transform-origin: center bottom;
+  transform: translateY(var(--cf-y, 0px)) rotate(var(--cf-rot, 0deg)) scale(var(--cf-scale, 1));
+  transition: filter 0.14s ease, box-shadow 0.14s ease;
+  will-change: transform;
 }
 .g.colorone .hand.cof .co-hand-btn + .co-hand-btn {
-  margin-left: -14px;
+  margin-left: var(--co-card-overlap, -30px);
 }
-.g.colorone .hand.cof .co-hand-btn:hover {
-  z-index: 4;
-  transform: translateY(-10px);
-}
-.g.colorone .hand.cof .co-hand-btn.up {
-  z-index: 6;
-  transform: translateY(-24px);
+.g.colorone .hand.cof .co-hand-btn.is-center-card:not(.no) {
+  box-shadow: 0 10px 22px rgba(0, 0, 0, 0.42);
 }
 .g.colorone .hand.cof .co-hand-btn:focus-visible {
   box-shadow: inset 0 0 0 3px #16181b;
@@ -1485,12 +1474,13 @@
 /* ── 타일 러미 2D 격자 없는 대형 보드(9×20) · 4색 도형 표시 · 상단 조작바 + 대형 원목 2열 랙 ── */
 .g.T.tilerummy .in {
   grid-template:
-    "hd hd hd" var(--g-hd-h, 44px)
+    "hd hd hd" var(--g-hd-h, 52px)
+    "ph md rt" auto
     "op md rt" minmax(0, 1fr)
-    "op hn rt" auto / var(--g-rail, 210px) minmax(0, 1fr) var(--g-rail, 210px);
-  padding: var(--g-pad-top, 10px) var(--g-pad-x, 20px) 14px;
-  column-gap: var(--g-gap, 20px);
-  row-gap: 6px;
+    "op hn rt" auto / var(--g-rail, 256px) minmax(0, 1fr) var(--g-rail, 256px);
+  padding: var(--g-pad-top, 0px) var(--g-pad-x, 24px) var(--g-pad-bot, 20px);
+  column-gap: var(--g-gap, 24px);
+  row-gap: 0;
 }
 .g.T.tilerummy .op {
   grid-auto-flow: row;
@@ -1498,7 +1488,7 @@
   align-content: start;
   justify-content: stretch;
   gap: 8px;
-  padding-top: 8px;
+  padding-top: 0;
 }
 #tilerummy-stage .md {
   width: 100%;
@@ -3807,19 +3797,13 @@
     gap: 20px;
   }
   .g.colorone .hn {
-    padding: 20px 8px 6px;
+    padding: 26px 0 10px;
   }
   .g.colorone .hand.cof {
     gap: 0;
   }
   .g.colorone .hand.cof .cd {
     width: 64px;
-  }
-  .g.colorone .hand.cof .co-hand-btn + .co-hand-btn {
-    margin-left: -14px;
-  }
-  .g.colorone .hand.cof .co-hand-btn.up {
-    transform: translateY(-18px);
   }
   .g.colorone .co {
     border-width: 5px;

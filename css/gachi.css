@@ -14,12 +14,12 @@
 
 /* ── #screen-game 전체 화면 스테이지 통합 (전환된 게임 한정) ── */
 #screen-game.is-gachi-stage {
-  --g-rail: 240px;
+  --g-rail: 256px;
   --g-pad-x: 24px;
-  --g-pad-top: 12px;
-  --g-pad-bot: 24px;
+  --g-pad-top: 0px;
+  --g-pad-bot: 20px;
   --g-gap: 24px;
-  --g-hd-h: 44px;
+  --g-hd-h: 52px;
   --g-bg: #eeebe3;
   --g-fg: #16181b;
   --g-mute: #55585c;
@@ -154,18 +154,18 @@
 }
 @media (min-width: 761px) and (max-width: 1380px) {
   #screen-game.is-gachi-stage {
-    --g-rail: 224px;
-    --g-pad-x: 20px;
-    --g-pad-top: 12px;
+    --g-rail: 232px;
+    --g-pad-x: 24px;
+    --g-pad-top: 0px;
     --g-pad-bot: 20px;
     --g-gap: 20px;
   }
 }
 @media (min-width: 761px) and (max-width: 1180px) {
   #screen-game.is-gachi-stage {
-    --g-rail: 196px;
+    --g-rail: 208px;
     --g-pad-x: 16px;
-    --g-pad-top: 12px;
+    --g-pad-top: 0px;
     --g-pad-bot: 16px;
     --g-gap: 16px;
   }
@@ -227,7 +227,7 @@
   display: flex;
   flex-direction: column;
   position: fixed;
-  top: calc(var(--g-pad-top) + var(--g-hd-h) + 12px);
+  top: calc(var(--g-pad-top) + var(--g-hd-h) + 14px);
   right: var(--g-pad-x);
   bottom: var(--g-pad-bot);
   width: var(--g-rail);
@@ -503,6 +503,7 @@
   align-items: center;
   gap: 4px;
   min-width: 0;
+  padding-top: 6px;
 }
 .g .hd [data-gachi-act="exit"] {
   order: 1;
@@ -777,15 +778,29 @@
   position: relative;
 }
 
+.g .g-rail-head {
+  grid-area: ph;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 0 8px;
+  margin: 14px 0 10px;
+  border-bottom: 1px solid var(--line);
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--fg);
+  line-height: 1.2;
+}
 /* ── 배치 B: 판 게임 (PC 통일 3열: 좌 참가자·기보/카드 · 중앙 정중앙 판+행동 · 우 채팅 대칭) ── */
 .g.B .in {
   grid-template:
-    "hd hd hd" var(--g-hd-h, 44px)
+    "hd hd hd" var(--g-hd-h, 52px)
+    "ph md rt" auto
     "me md rt" auto
     "op md rt" auto
     "lg md rt" minmax(0, 1fr)
     "lg ac rt" auto / var(--g-rail, 256px) minmax(0, 1fr) var(--g-rail, 256px);
-  padding: var(--g-pad-top, 12px) var(--g-pad-x, 24px) var(--g-pad-bot, 24px);
+  padding: var(--g-pad-top, 0px) var(--g-pad-x, 24px) var(--g-pad-bot, 20px);
   column-gap: var(--g-gap, 24px);
   row-gap: 0;
 }
@@ -812,7 +827,7 @@
   height: auto;
 }
 .g.B .me {
-  margin: 12px 0 0;
+  margin: 0;
 }
 .g.B .me:empty {
   margin: 0;
@@ -932,15 +947,16 @@
 /* ── 배치 W: 말과 속도 게임 (PC 통일 3열: 좌 참가자 · 중앙 정중앙 단어+입력 · 우 채팅 대칭) ── */
 .g.W .in {
   grid-template:
-    "hd hd hd" var(--g-hd-h, 44px)
+    "hd hd hd" var(--g-hd-h, 52px)
+    "ph md rt" auto
     "op md rt" minmax(0, 1fr)
     "op ac rt" auto / var(--g-rail, 256px) minmax(0, 1fr) var(--g-rail, 256px);
-  padding: var(--g-pad-top, 12px) var(--g-pad-x, 24px) var(--g-pad-bot, 24px);
+  padding: var(--g-pad-top, 0px) var(--g-pad-x, 24px) var(--g-pad-bot, 20px);
   column-gap: var(--g-gap, 24px);
   row-gap: 0;
 }
 .g.W .op {
-  padding-top: 12px;
+  padding-top: 0;
   display: flex;
   flex-direction: column;
   gap: 4px;
@@ -1222,6 +1238,12 @@
   }
   .g .bt {
     margin-top: 14px;
+  }
+  .g .g-rail-head {
+    display: none;
+  }
+  .g .hd {
+    padding-top: 0;
   }
   .g.T .in {
     grid-template:

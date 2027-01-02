@@ -96,6 +96,7 @@ const YutnoriGame = (() => {
   let _yutFadeTimer = null;
   let _pendingRollQueueHide = false;
   let _yutSimRaf = null;
+  let _pillFlyAnim = null;
   let _yut3D = null;
   let _gameOverReported = false;
   let _lastPointerRollTime = 0;
@@ -996,11 +997,13 @@ const YutnoriGame = (() => {
     if (_yutHideTimer) { clearTimeout(_yutHideTimer); _yutHideTimer = null; }
     if (_yutFadeTimer) { clearTimeout(_yutFadeTimer); _yutFadeTimer = null; }
     if (_yutSimRaf) { cancelAnimationFrame(_yutSimRaf); _yutSimRaf = null; }
+    if (_pillFlyAnim) { try { _pillFlyAnim.cancel(); } catch (_) {} _pillFlyAnim = null; }
   }
 
   function _show3DResultPill(lastRoll) {
     const pill = document.getElementById('yut-3d-result-pill');
     if (!pill || !lastRoll || !lastRoll.key) return;
+    if (_pillFlyAnim) { try { _pillFlyAnim.cancel(); } catch (_) {} _pillFlyAnim = null; }
     const text = lastRoll.name || '';
     pill.style.transition = '';
     pill.style.transform = '';
@@ -1040,6 +1043,7 @@ const YutnoriGame = (() => {
       const dockEl = document.getElementById('yut-tokens-row');
 
       if (canvas) canvas.classList.add('is-fading');
+      const flyMs = 520;
       if (pill && !pill.classList.contains('hidden')) {
         const pR = pill.getBoundingClientRect();
         const targetRef = (queueEl && queueEl.getBoundingClientRect().width > 0)
@@ -1048,14 +1052,28 @@ const YutnoriGame = (() => {
         const dx = targetRef ? Math.round((targetRef.right + 14) - (pR.left + pR.width * 0.5)) : 0;
         const dy = targetRef ? Math.round((targetRef.top + targetRef.height * 0.5) - (pR.top + pR.height * 0.5)) : 180;
         pill.classList.remove('is-popping');
-        void pill.offsetWidth;
-        pill.style.transition = 'transform 420ms cubic-bezier(0.22, 1, 0.36, 1), opacity 400ms ease';
-        pill.style.transform = `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px)) scale(0.36)`;
-        pill.style.opacity = '0';
+        if (_pillFlyAnim) { try { _pillFlyAnim.cancel(); } catch (_) {} _pillFlyAnim = null; }
+        if (typeof pill.animate === 'function') {
+          _pillFlyAnim = pill.animate([
+            { transform: 'translate(-50%, -50%) scale(1)', opacity: 1, offset: 0 },
+            { transform: `translate(calc(-50% + ${Math.round(dx * 0.45)}px), calc(-50% + ${Math.round(dy * 0.55)}px)) scale(0.68)`, opacity: 0.9, offset: 0.55 },
+            { transform: `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px)) scale(0.32)`, opacity: 0, offset: 1 }
+          ], {
+            duration: flyMs,
+            easing: 'cubic-bezier(0.22, 1, 0.36, 1)',
+            fill: 'forwards'
+          });
+        } else {
+          void pill.offsetWidth;
+          pill.style.transition = `transform ${flyMs}ms cubic-bezier(0.22, 1, 0.36, 1), opacity ${flyMs}ms ease`;
+          pill.style.transform = `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px)) scale(0.32)`;
+          pill.style.opacity = '0';
+        }
       }
 
       _yutHideTimer = setTimeout(() => {
         _yutHideTimer = null;
+        if (_pillFlyAnim) { try { _pillFlyAnim.cancel(); } catch (_) {} _pillFlyAnim = null; }
         if (canvas) {
           canvas.classList.add('is-hidden');
           canvas.classList.remove('is-fading');
@@ -1070,7 +1088,7 @@ const YutnoriGame = (() => {
         if (_yut3D) _yut3D.clearSticks();
         _pendingRollQueueHide = false;
         if (_clientState) _renderQueueChips(_clientState);
-      }, 420);
+      }, flyMs);
     }, 760);
   }
 

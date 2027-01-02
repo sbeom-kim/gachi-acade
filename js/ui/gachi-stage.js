@@ -142,6 +142,20 @@
       }
     }
 
+    // PC 좌측 레일 게임(B/W/타일 러미/요트)에 대기실과 동일한 "참가자" 헤더 + 구분선 추가
+    const innerGrid = rootEl.querySelector('.in');
+    const usesLeftRail = rootEl.classList.contains('B') ||
+      rootEl.classList.contains('W') ||
+      rootEl.classList.contains('tilerummy') ||
+      rootEl.classList.contains('yacht');
+    if (innerGrid && usesLeftRail && !innerGrid.querySelector('.g-rail-head')) {
+      const railHead = document.createElement('div');
+      railHead.className = 'g-rail-head';
+      railHead.setAttribute('aria-hidden', 'true');
+      railHead.innerHTML = '<span>참가자</span>';
+      innerGrid.appendChild(railHead);
+    }
+
     if (rulesBtn && typeof h.onRules === 'function') {
       rulesBtn.addEventListener('click', h.onRules);
     }
