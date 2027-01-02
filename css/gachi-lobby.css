@@ -340,6 +340,13 @@ html[data-theme="dark"] #overlay-invite-nickname {
   display: flex;
   flex-direction: column;
   gap: 10px;
+  padding: 2px;
+  margin: -2px;
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  overflow: visible;
 }
 
 /* 게임 타일 그리드 */
@@ -614,6 +621,13 @@ html[data-theme="dark"] #overlay-invite-nickname {
   display: flex;
   flex-direction: column;
   gap: 10px;
+  padding: 2px;
+  margin: -2px;
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  overflow: visible;
 }
 #screen-home .lobby-list.is-empty {
   display: none;
@@ -626,8 +640,8 @@ html[data-theme="dark"] #overlay-invite-nickname {
   row-gap: 8px;
   align-items: center;
   padding: 12px;
-  border-radius: 10px;
-  border: 1.5px solid var(--lb-line);
+  border-radius: 12px;
+  border: 1px solid var(--lb-line);
   background: var(--lb-surface);
   color: var(--lb-fg);
   cursor: pointer;
@@ -638,7 +652,7 @@ html[data-theme="dark"] #overlay-invite-nickname {
 #screen-home .lobby-room-card:focus-visible,
 #screen-home .lobby-room-card:active {
   border-color: var(--lb-fg);
-  box-shadow: inset 0 0 0 1px var(--lb-fg);
+  box-shadow: 0 0 0 1px var(--lb-fg);
   outline: none;
 }
 #screen-home .lobby-room-card .lrc-cover-strip {
@@ -1009,45 +1023,55 @@ html[data-theme="dark"] #screen-room {
   background: var(--rm-line);
 }
 
-/* PC 대기실: 참가자·채팅 상하 100% 고정 / 중앙 크게 [선택 게임 + 3열·3줄 게임 변경] / 하단 중앙 [게임 시작] */
+/* PC 대기실: 참가자·채팅 상하 100% 고정 / 중앙 크게 [선택 게임 + 3열 게임 변경] / 게임 시작은 하단 고정 */
 #screen-room .room-table-shell {
   flex: 1 1 0%;
   min-height: 0;
   width: 100%;
   max-width: none;
   margin: 0;
-  padding: 12px 24px 20px;
+  padding: 14px 24px 20px;
   display: grid;
   grid-template:
     "players . .        .        . chat" minmax(12px, 1fr)
     "players . hero     picker   . chat" auto
+    "players . .        .        . chat" minmax(12px, 1fr)
     "players . controls controls . chat" auto
-    "players . tip      tip      . chat" auto
-    "players . .        .        . chat" minmax(12px, 1fr) /
-    var(--rm-rail) minmax(0, 1fr) 360px 424px minmax(0, 1fr) var(--rm-rail);
-  column-gap: 16px;
-  row-gap: 12px;
+    "players . tip      tip      . chat" auto /
+    var(--rm-rail) minmax(20px, 1fr) minmax(380px, 460px) minmax(420px, 500px) minmax(20px, 1fr) var(--rm-rail);
+  column-gap: 0;
+  row-gap: 8px;
   overflow: hidden;
 }
 @media (min-width: 761px) and (max-width: 1360px) {
   #screen-room .room-table-shell {
-    padding: 10px 18px 18px;
-    column-gap: 14px;
-    grid-template-columns: var(--rm-rail) minmax(0, 1fr) 316px 368px minmax(0, 1fr) var(--rm-rail);
+    padding: 12px 18px 18px;
+    grid-template-columns: var(--rm-rail) minmax(16px, 1fr) 350px 390px minmax(16px, 1fr) var(--rm-rail);
+  }
+  #screen-room .table-game-hero {
+    padding-right: 18px;
+  }
+  #screen-room .room-inline-games {
+    padding-left: 18px;
+  }
+  #screen-room .room-inline-games .rig-list {
+    max-height: 368px;
   }
 }
 @media (min-width: 761px) and (max-width: 1180px) {
   #screen-room .room-table-shell {
     padding: 10px 14px 16px;
-    column-gap: 12px;
-    grid-template-columns: var(--rm-rail) minmax(0, 1fr) 248px 268px minmax(0, 1fr) var(--rm-rail);
+    grid-template-columns: var(--rm-rail) minmax(12px, 1fr) 268px 280px minmax(12px, 1fr) var(--rm-rail);
+  }
+  #screen-room .table-game-hero {
+    padding-right: 14px;
   }
   #screen-room .room-inline-games {
-    padding-left: 12px;
+    padding-left: 14px;
   }
   #screen-room .room-inline-games .rig-list {
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    max-height: 336px;
+    max-height: 352px;
   }
 }
 #screen-room .table-stage {
@@ -1214,7 +1238,7 @@ html[data-theme="dark"] #screen-room {
   justify-self: stretch;
   align-self: center;
   margin: 0;
-  padding: 0;
+  padding: 0 22px 0 0;
   background: transparent;
   border: 0;
   border-radius: 0;
@@ -1272,7 +1296,7 @@ html[data-theme="dark"] #screen-room {
 }
 #screen-room .table-game-hero .tgh-title {
   margin: 0;
-  font-size: 26px;
+  font-size: 28px;
   font-weight: 800;
   line-height: 1.15;
   letter-spacing: -0.04em;
@@ -1362,7 +1386,7 @@ html[data-theme="dark"] #screen-room {
   min-height: 0;
   min-width: 0;
   overflow: hidden;
-  padding-left: 18px;
+  padding-left: 22px;
   border-left: 1px solid var(--rm-line);
 }
 #screen-room .rig-head {
@@ -1400,14 +1424,14 @@ html[data-theme="dark"] #screen-room {
 #screen-room .rig-list {
   flex: 0 1 auto;
   min-height: 0;
-  max-height: 356px;
+  max-height: 416px;
   overflow-y: auto;
   overflow-x: hidden;
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 12px 10px;
+  gap: 14px 12px;
   align-content: start;
-  padding: 2px 4px 8px 2px;
+  padding: 4px 6px 10px 4px;
 }
 #screen-room .rig-card {
   display: flex;
@@ -1427,6 +1451,7 @@ html[data-theme="dark"] #screen-room {
   filter: brightness(0.95);
 }
 #screen-room .rig-thumb {
+  position: relative;
   display: block;
   width: 100%;
   aspect-ratio: 16 / 10;
@@ -1441,7 +1466,15 @@ html[data-theme="dark"] #screen-room {
   display: block;
 }
 #screen-room .rig-card.selected .rig-thumb {
-  box-shadow: 0 0 0 2.5px var(--rm-fg);
+  box-shadow: none;
+}
+#screen-room .rig-card.selected .rig-thumb::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  box-shadow: inset 0 0 0 3px var(--rm-fg);
+  pointer-events: none;
 }
 #screen-room .rig-card.disabled-3p {
   opacity: 0.36;
@@ -1472,15 +1505,15 @@ html[data-theme="dark"] #screen-room {
   flex: none;
 }
 
-/* 중앙 하단 넓은 시작 버튼 (hero + picker 정중앙 정렬) */
+/* 중앙 하단 넓은 시작 버튼 (하단 고정, hero + picker 폭 내 정중앙 정렬) */
 #screen-room .room-controls {
   grid-area: controls;
   position: static;
   width: 100%;
-  max-width: 440px;
+  max-width: 580px;
   justify-self: center;
   margin: 0;
-  padding: 8px 0 0;
+  padding: 0;
   background: transparent;
   border-top: 0;
   display: flex;
@@ -1500,7 +1533,7 @@ html[data-theme="dark"] #screen-room {
 #screen-room #btn-start-game {
   flex: 1 1 0%;
   width: 100%;
-  height: 52px;
+  height: 54px;
   border-radius: 6px;
   background: var(--rm-inv-bg);
   color: var(--rm-inv-fg);
@@ -2440,7 +2473,7 @@ html[data-theme="dark"] .overlay :focus-visible {
     -webkit-overflow-scrolling: touch;
     scroll-snap-type: x proximity;
     gap: 10px;
-    padding: 4px 2px 6px;
+    padding: 4px 4px 8px;
     scrollbar-width: none;
   }
   #screen-room .rig-list::-webkit-scrollbar {
