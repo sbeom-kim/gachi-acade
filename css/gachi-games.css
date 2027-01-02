@@ -1244,6 +1244,499 @@
   outline: 0;
 }
 
+/* ── 스무고개 20줄 번호 목록 · 출제/답변 UI ── */
+.g.twentyq .md {
+  align-items: stretch;
+  justify-items: stretch;
+  overflow: hidden;
+  padding-top: 8px;
+}
+.g.twentyq .qq {
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 18px;
+}
+.g.twentyq .qq-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  flex: none;
+}
+.g.twentyq .qq h2 {
+  font-size: 46px;
+  font-weight: 700;
+  line-height: 1.12;
+  letter-spacing: -0.04em;
+  color: #16181b;
+}
+.g.twentyq .tq-secret-btn {
+  height: 44px;
+  padding: 0 14px;
+  border-radius: 4px;
+  background: var(--soft);
+  color: #16181b;
+  font-size: 14px;
+  font-weight: 600;
+  flex: none;
+}
+.g.twentyq .tq-secret-btn:hover {
+  background: rgba(22, 24, 27, 0.14);
+}
+.g.twentyq .qq ol {
+  columns: 2;
+  column-gap: 48px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.g.twentyq .qq li {
+  display: grid;
+  grid-template-columns: 30px minmax(0, 1fr) 48px;
+  align-items: center;
+  gap: 6px;
+  height: 40px;
+  border-bottom: 1px solid var(--line);
+  break-inside: avoid;
+  font-size: 16px;
+  color: #16181b;
+}
+.g.twentyq .qq li i {
+  font-style: normal;
+  font-size: 14px;
+  color: var(--mute);
+}
+.g.twentyq .qq li span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.g.twentyq .qq li em {
+  font-style: normal;
+  font-weight: 700;
+  font-size: 22px;
+  text-align: center;
+}
+.g.twentyq .qq .o {
+  color: #1759a6;
+}
+.g.twentyq .qq .x {
+  color: #b8241b;
+}
+.g.twentyq .qq .q {
+  color: #525558;
+  font-size: 20px;
+}
+.g.twentyq .qq .ok {
+  color: #16181b;
+  font-size: 14px;
+  font-weight: 800;
+}
+.g.twentyq .qq .pend {
+  color: #525558;
+  font-size: 14px;
+}
+.g.twentyq .qq li.nw {
+  font-weight: 700;
+  border-bottom: 3px solid var(--fg);
+}
+.g.twentyq .tq-setup {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  width: 100%;
+  max-width: 680px;
+  margin: 0 auto;
+}
+.g.twentyq .tq-setup-cap {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--mute);
+}
+.g.twentyq .tq-cats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.g.twentyq .tq-cat-btn {
+  min-height: 44px;
+  min-width: 64px;
+  padding: 0 14px;
+  border-radius: 4px;
+  background: var(--soft);
+  color: #16181b;
+  font-size: 15px;
+  font-weight: 600;
+}
+.g.twentyq .tq-cat-btn[aria-pressed="true"] {
+  background: #16181b;
+  color: #f1efe9;
+}
+.g.twentyq .tq-setup-row {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.g.twentyq .tq-setup-row .fi {
+  flex: 1 1 0%;
+  width: auto;
+  min-width: 0;
+}
+.g.twentyq .tq-wait {
+  display: grid;
+  gap: 10px;
+  max-width: 560px;
+  margin: 0 auto;
+  text-align: center;
+}
+.g.twentyq .tq-wait p {
+  font-size: 16px;
+  color: var(--mute);
+}
+.g.twentyq .tq-reveal {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 6px 16px;
+  padding: 12px 16px;
+  border-radius: 4px;
+  background: #16181b;
+  color: #f1efe9;
+  flex: none;
+}
+.g.twentyq .tq-reveal strong {
+  font-size: 20px;
+  font-weight: 700;
+}
+.g.twentyq .tq-reveal span {
+  font-size: 14px;
+  color: #d6d4cd;
+}
+.g.twentyq .ac .fi {
+  width: 260px;
+}
+
+/* ── 캐치마인드 캔버스 · 이름 있는 44px 색칸 · 고대비 제시어 선택 ── */
+.g.catchmind .md {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  margin-top: 8px;
+  overflow: hidden;
+}
+.g.catchmind .cv-slot {
+  flex: 1 1 0%;
+  width: 100%;
+  min-height: 0;
+  display: grid;
+  place-items: center;
+  container-type: size;
+}
+.g.catchmind .cv {
+  background: #ffffff;
+  width: min(100cqw, calc(100cqh * 740 / 430));
+  aspect-ratio: 740 / 430;
+  position: relative;
+  border-radius: 4px;
+  overflow: hidden;
+  flex: none;
+  box-shadow: 0 1px 0 rgba(22, 24, 27, 0.14);
+}
+.g.catchmind .cv canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+  cursor: crosshair;
+}
+.g.catchmind.is-guesser .cv canvas {
+  cursor: default;
+}
+.g.catchmind .cm-brush-cursor {
+  position: absolute;
+  left: 0;
+  top: 0;
+  pointer-events: none;
+  border: 2px solid #16181b;
+  border-radius: 50%;
+  transform: translate(-50%, -50%);
+  z-index: 6;
+}
+.g.catchmind .cm-brush-cursor.hidden {
+  display: none;
+}
+.g.catchmind .pal {
+  display: flex;
+  gap: 6px;
+  flex: none;
+  justify-content: center;
+}
+.g.catchmind .pal.hidden {
+  display: none;
+}
+.g.catchmind .pal button {
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border-radius: 4px;
+  box-shadow: inset 0 0 0 1px rgba(22, 24, 27, 0.24);
+}
+.g.catchmind .pal button[aria-pressed="true"] {
+  outline: 3px solid #16181b;
+  outline-offset: 2px;
+}
+.g.catchmind .cm-stage-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 25;
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  background: rgba(22, 24, 27, 0.56);
+}
+.g.catchmind .cm-stage-overlay.hidden {
+  display: none;
+}
+.g.catchmind .cm-overlay-card {
+  width: min(440px, 100%);
+  padding: 20px;
+  border-radius: 4px;
+  background: #fbfaf6;
+  color: #16181b;
+  border: 1px solid rgba(22, 24, 27, 0.18);
+  display: grid;
+  gap: 12px;
+  text-align: center;
+}
+.g.catchmind .cm-overlay-card h3 {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 700;
+  color: #16181b;
+}
+.g.catchmind .cm-overlay-card p {
+  margin: 0;
+  font-size: 14px;
+  color: #4a4d50;
+}
+.g.catchmind .cm-choice-row {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+.g.catchmind .cm-choice-btn {
+  min-height: 52px;
+  padding: 8px 6px;
+  border-radius: 4px;
+  background: #16181b;
+  color: #ffffff;
+  font-size: 16px;
+  font-weight: 700;
+  white-space: normal;
+  word-break: keep-all;
+}
+.g.catchmind .cm-choice-btn:hover {
+  background: #2c3036;
+}
+.g.catchmind .cm-overlay-word {
+  font-size: 32px;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  color: #16181b;
+}
+.g.catchmind .cm-hint-letters {
+  letter-spacing: 0.12em;
+}
+.g.catchmind .cm-feedback {
+  position: absolute;
+  top: 10px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 12;
+  padding: 6px 14px;
+  border-radius: 4px;
+  background: #16181b;
+  color: #ffffff;
+  font-size: 14px;
+  font-weight: 600;
+  pointer-events: none;
+  white-space: nowrap;
+}
+.g.catchmind .cm-feedback.hidden {
+  display: none;
+}
+
+/* ── 지뢰찾기 잘림 없는 14×14 정사각 보드 · 하단 파기/깃발 고정 ── */
+.g.minesweeper .md {
+  container-type: size;
+  margin-top: 8px;
+  display: grid;
+  place-items: center;
+}
+.g.minesweeper .ob {
+  width: min(100cqw, 100cqh);
+  height: min(100cqw, 100cqh);
+  container-type: inline-size;
+  border-radius: 4px;
+  overflow: hidden;
+  background: #bcc5cc;
+}
+.g.minesweeper .ms-grid {
+  display: grid;
+  grid-template-columns: repeat(14, minmax(0, 1fr));
+  grid-template-rows: repeat(14, minmax(0, 1fr));
+  width: 100%;
+  height: 100%;
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: manipulation;
+}
+.g.minesweeper .ms-cell {
+  position: relative;
+  display: grid;
+  place-items: center;
+  background: #6f828f;
+  box-shadow: inset 2px 2px 0 #90a2ae, inset -1px -1px 0 #556672;
+  cursor: pointer;
+  font-weight: 700;
+  font-size: clamp(12px, 4.4cqw, 28px);
+  line-height: 1;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  color: #16181b;
+}
+.g.minesweeper .ms-cell:hover:not(.is-open) {
+  background: #7c909e;
+}
+.g.minesweeper .ms-cell.is-open {
+  background: #f2f3f3;
+  box-shadow: inset 0 0 0 0.5px #d3d8db;
+  cursor: default;
+}
+.g.minesweeper .ms-cell.is-open.has-num {
+  cursor: pointer;
+}
+.g.minesweeper .ms-cell.is-mine {
+  background: #16181b;
+  color: #ffffff;
+  box-shadow: inset 0 0 0 1px #44494f;
+}
+.g.minesweeper .ms-cell.is-mine-hit {
+  background: #b02a20;
+  color: #ffffff;
+  box-shadow: inset 0 0 0 1px #7c1c15;
+}
+.g.minesweeper .ms-cell.is-wrong-flag {
+  background: #e9c9c6;
+  color: #b02a20;
+  box-shadow: inset 0 0 0 1px #b02a20;
+}
+.g.minesweeper .ms-cell svg {
+  width: 64%;
+  height: 64%;
+  pointer-events: none;
+}
+.g.minesweeper .ms-cell.ms-n1 { color: #1759a6; }
+.g.minesweeper .ms-cell.ms-n2 { color: #1d6b3c; }
+.g.minesweeper .ms-cell.ms-n3 { color: #b02a20; }
+.g.minesweeper .ms-cell.ms-n4 { color: #4b2b8f; }
+.g.minesweeper .ms-cell.ms-n5 { color: #7a2018; }
+.g.minesweeper .ms-cell.ms-n6 { color: #0d5c63; }
+.g.minesweeper .ms-cell.ms-n7 { color: #16181b; }
+.g.minesweeper .ms-cell.ms-n8 { color: #495057; }
+.g.minesweeper .op .seat[data-peer-id] .pl:not(.on) {
+  cursor: pointer;
+}
+.g.minesweeper .op .seat[data-peer-id] .pl:not(.on):hover {
+  background: rgba(255, 255, 255, 0.30);
+}
+.g.minesweeper .ac .bt .al {
+  min-width: 112px;
+}
+.g.minesweeper .ms-viewer-backdrop {
+  position: absolute;
+  inset: 0;
+  z-index: 50;
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  background: rgba(22, 24, 27, 0.56);
+}
+.g.minesweeper .ms-viewer-backdrop.hidden {
+  display: none;
+}
+.g.minesweeper .ms-viewer-card {
+  width: min(400px, 100%);
+  padding: 16px;
+  border-radius: 4px;
+  background: #fbfaf6;
+  color: #16181b;
+  border: 1px solid rgba(22, 24, 27, 0.18);
+  display: grid;
+  gap: 12px;
+}
+.g.minesweeper .ms-viewer-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.g.minesweeper .ms-viewer-head h3 {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 700;
+  color: #16181b;
+}
+.g.minesweeper .ms-viewer-meta {
+  font-size: 13px;
+  color: #4a4f54;
+}
+.g.minesweeper .ms-viewer-close {
+  height: 44px;
+  min-width: 44px;
+  padding: 0 12px;
+  border-radius: 4px;
+  background: rgba(22, 24, 27, 0.08);
+  color: #16181b;
+  font-weight: 600;
+}
+.g.minesweeper .ms-mini-board {
+  width: 100%;
+  aspect-ratio: 1;
+  display: grid;
+  grid-template-columns: repeat(14, minmax(0, 1fr));
+  grid-template-rows: repeat(14, minmax(0, 1fr));
+  gap: 1px;
+  background: #b7c2ca;
+  padding: 1px;
+  border-radius: 3px;
+}
+.g.minesweeper .ms-mini-cell {
+  background: #6f828f;
+  display: grid;
+  place-items: center;
+  font-size: 12px;
+  font-weight: 700;
+}
+.g.minesweeper .ms-mini-cell.is-open {
+  background: #f2f3f3;
+}
+.g.minesweeper .ms-mini-cell.is-flag {
+  background: #3d5160;
+}
+.g.minesweeper .ms-mini-cell.is-mine {
+  background: #b02a20;
+}
+
 /* ── 좁은 PC (1024×768 등) 테이블·단어 게임 스케일 ── */
 @container (min-width: 761px) and (max-width: 1180px) {
   .g.codebreaker .pad button {
@@ -1304,6 +1797,31 @@
     gap: 5px;
   }
   .g.baskin31 .n31 li button {
+    font-size: 15px;
+  }
+  .g.twentyq .qq h2 {
+    font-size: 34px;
+  }
+  .g.twentyq .qq ol {
+    column-gap: 28px;
+  }
+  .g.twentyq .qq li {
+    height: 35px;
+    font-size: 15px;
+  }
+  .g.twentyq .ac .fi {
+    width: 190px;
+  }
+  .g.catchmind .pal button {
+    width: 40px;
+    height: 40px;
+  }
+  .g.catchmind .bt {
+    gap: 6px;
+  }
+  .g.catchmind .bt .al,
+  .g.catchmind .bt .tx {
+    padding: 0 12px;
     font-size: 15px;
   }
   .g.blackjack .md {
@@ -1825,6 +2343,116 @@
     height: 44px;
     font-size: 15px;
   }
+  /* 스무고개 모바일: 20줄 스크롤 리스트 + 하단 질문/정답 말하기 고정 */
+  .g.twentyq .md {
+    padding-top: 0;
+  }
+  .g.twentyq .qq {
+    justify-content: flex-start;
+    padding: 4px 16px 0;
+    gap: 8px;
+  }
+  .g.twentyq .qq h2 {
+    font-size: 28px;
+  }
+  .g.twentyq .qq ol {
+    columns: 1;
+    display: flex;
+    flex-direction: column;
+    flex: 1 1 0%;
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+  .g.twentyq .qq li {
+    flex: none;
+    height: 33px;
+    font-size: 15px;
+  }
+  .g.twentyq .qq li em {
+    font-size: 19px;
+  }
+  .g.twentyq .tq-setup {
+    gap: 10px;
+    overflow-y: auto;
+    min-height: 0;
+    padding-bottom: 4px;
+  }
+  .g.twentyq .tq-cats {
+    gap: 6px;
+  }
+  .g.twentyq .tq-cat-btn {
+    min-width: 58px;
+    padding: 0 10px;
+    font-size: 14px;
+  }
+  .g.twentyq .ac .fi {
+    width: auto;
+    flex: 1 1 0%;
+    min-width: 0;
+    padding: 0 12px;
+    font-size: 16px;
+  }
+  .g.twentyq .ac .bt {
+    gap: 6px;
+  }
+  .g.twentyq .ac .bt .go,
+  .g.twentyq .ac .bt .al {
+    flex: none;
+    padding: 0 12px;
+    font-size: 15px;
+  }
+  .g.twentyq .ac .bt[data-mode="verdict"] .go,
+  .g.twentyq .ac .bt[data-mode="verdict"] .al,
+  .g.twentyq .ac .bt[data-mode="setting"] .go,
+  .g.twentyq .ac .bt[data-mode="setting"] .al {
+    flex: 1 1 0%;
+    padding: 0 6px;
+  }
+  /* 캐치마인드 모바일: 색칸 높이 44px + 5×2 배열 */
+  .g.catchmind .md {
+    margin-top: 0;
+    gap: 10px;
+    padding: 4px 0;
+  }
+  .g.catchmind .cv {
+    border-radius: 0;
+  }
+  .g.catchmind .pal {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 6px;
+    width: 100%;
+    padding: 0 14px;
+  }
+  .g.catchmind .pal button {
+    width: 100%;
+    height: 44px;
+  }
+  .g.catchmind .bt {
+    gap: 6px;
+  }
+  .g.catchmind .bt .al,
+  .g.catchmind .bt .tx {
+    padding: 0 6px;
+    font-size: 14px;
+  }
+  .g.catchmind .cm-choice-row {
+    grid-template-columns: 1fr;
+  }
+  /* 지뢰찾기 모바일: 잘림 없는 보드 + 하단 파기/깃발 고정 */
+  .g.minesweeper .md {
+    margin-top: 0;
+    padding: 4px 8px;
+  }
+  .g.minesweeper .ob {
+    width: min(100cqw, 100cqh);
+    height: min(100cqw, 100cqh);
+  }
+  .g.minesweeper .ac .bt .al {
+    min-width: 0;
+    flex: 1;
+  }
 }
 
 /* ── 소형 모바일 세로 압축 (360×640 등) ── */
@@ -2152,6 +2780,106 @@
     height: 44px;
     font-size: 14px;
   }
+  /* 소형 모바일 (360×640) 스무고개 · 캐치마인드 · 지뢰찾기 세로 압축 */
+  .g.twentyq .in,
+  .g.catchmind .in,
+  .g.minesweeper .in {
+    padding: 0 0 10px;
+  }
+  .g.twentyq .op .pl,
+  .g.catchmind .op .pl,
+  .g.minesweeper .op .pl {
+    padding: 4px 2px;
+    gap: 2px;
+  }
+  .g.twentyq .op .av,
+  .g.catchmind .op .av,
+  .g.minesweeper .op .av {
+    width: 28px;
+    height: 28px;
+  }
+  .g.twentyq .op .av i.ga-avatar,
+  .g.catchmind .op .av i.ga-avatar,
+  .g.minesweeper .op .av i.ga-avatar {
+    width: 18px;
+    height: 18px;
+  }
+  .g.twentyq .op .pl b,
+  .g.catchmind .op .pl b,
+  .g.minesweeper .op .pl b {
+    font-size: 13px;
+  }
+  .g.twentyq .op .pl .i,
+  .g.catchmind .op .pl .i,
+  .g.minesweeper .op .pl .i {
+    font-size: 12px;
+  }
+  .g.twentyq .op .big,
+  .g.catchmind .op .big,
+  .g.minesweeper .op .big {
+    font-size: 17px;
+  }
+  .g.twentyq .qq {
+    padding: 2px 12px 0;
+    gap: 6px;
+  }
+  .g.twentyq .qq h2 {
+    font-size: 22px;
+  }
+  .g.twentyq .qq li {
+    height: 29px;
+    font-size: 14px;
+  }
+  .g.twentyq .ac,
+  .g.catchmind .ac,
+  .g.minesweeper .ac {
+    padding: 6px 12px 0;
+  }
+  .g.twentyq .ac .tm,
+  .g.catchmind .ac .tm,
+  .g.minesweeper .ac .tm {
+    margin-bottom: 6px;
+  }
+  .g.twentyq .ac h2,
+  .g.catchmind .ac h2,
+  .g.minesweeper .ac h2 {
+    font-size: 17px;
+  }
+  .g.twentyq .ac p,
+  .g.catchmind .ac p,
+  .g.minesweeper .ac p {
+    font-size: 12px;
+  }
+  .g.twentyq .bt,
+  .g.catchmind .bt,
+  .g.minesweeper .bt {
+    margin-top: 6px;
+    gap: 5px;
+  }
+  .g.twentyq .go,
+  .g.twentyq .al,
+  .g.twentyq .fi,
+  .g.catchmind .go,
+  .g.catchmind .al,
+  .g.catchmind .tx,
+  .g.catchmind .fi,
+  .g.minesweeper .al {
+    height: 44px;
+    font-size: 14px;
+  }
+  .g.catchmind .md {
+    gap: 8px;
+  }
+  .g.catchmind .pal {
+    padding: 0 12px;
+    gap: 5px;
+  }
+  .g.catchmind .pal button {
+    height: 44px;
+  }
+  .g.minesweeper .md {
+    padding: 2px 6px;
+  }
 }
 
 /* ── 게임별 바탕색 (다크 모드에도 불변) ── */
@@ -2199,10 +2927,15 @@
 }
 .g.catchmind {
   --bg: #c8c5bd;
-  --mute: #4a4b4a;
+  --fg: #16181b;
+  --mute: #3f403f;
+  --soft: rgba(255, 255, 255, 0.42);
 }
 .g.twentyq {
   --bg: #f1efe9;
+  --fg: #16181b;
+  --mute: #525558;
+  --soft: rgba(22, 24, 27, 0.08);
 }
 .g.wordchain {
   --bg: #f0c62f;
@@ -2222,4 +2955,7 @@
 }
 .g.minesweeper {
   --bg: #cdd2d6;
+  --fg: #16181b;
+  --mute: #3e4449;
+  --soft: rgba(255, 255, 255, 0.42);
 }

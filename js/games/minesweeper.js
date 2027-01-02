@@ -1,802 +1,575 @@
 /**
- * minesweeper.js - 멀티플레이어 실시간 지뢰찾기 (2~8인 동시 경쟁)
- * 
- * - 동일 배열 동기화 (호스트가 지뢰 맵 생성 및 브로드캐스트)
- * - 공정한 스타트 (중앙 안전 구역 보장)
- * - 하트 시스템 (3목숨 ❤️❤️❤️ - 지뢰 밟아도 기절 페널티 후 재도전)
- * - 더블클릭/숫자클릭 코드(Chord) 일괄 오픈 지원
- * - 깃발 모드 토글 (PC 우클릭 + 모바일 원터치 전환)
- * - 상대방 진행상황 실시간 관전 (미니 보드 라이브 동기화)
+ * minesweeper.js - 지뢰찾기 (Minesweeper) GachiStage (.g.W.minesweeper) 실시간 멀티플레이 레이스
+ * - 14×14 보드 / 28지뢰 / 기회 3번 / 제한시간 180초 / 첫 클릭 넓은 안전지대 보장
+ * - PC·모바일 잘림 없는 정사각 보드(.ob) + 하단 '파기'·'깃발 꽂기' 고정 + 모바일 길게 눌러 깃발 꽂기
+ * - 참가자 줄 클릭 시 상대 실시간 보드 관전 모달 지원
  */
 const MinesweeperGame = (() => {
-  const COLS = 14;
+  'use strict';
+
   const ROWS = 14;
-  const TOTAL_CELLS = COLS * ROWS; // 196
-  const MINE_COUNT = 28; // 약 14% 밀도
-  const TOTAL_SAFE = TOTAL_CELLS - MINE_COUNT; // 168
-  const TIME_LIMIT = 180; // 3분
+  const COLS = 14;
+  const TOTAL_MINES = 28;
+  const SAFE_CELLS = ROWS * COLS - TOTAL_MINES;
+  const MAX_LIVES = 3;
+  const TIME_LIMIT_SEC = 180;
+  const LONG_PRESS_MS = 380;
 
-  let containerEl = null;
-  let boardEl = null;
-  let timerInterval = null;
-  let timeLeft = TIME_LIMIT;
-  let gameOver = false;
+  const FLAG_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 21V4" stroke="#ffffff" stroke-width="2.4" stroke-linecap="round"/><path d="M8 4l12 5.4-12 5.4z" fill="#ffffff"/></svg>';
+  const MINE_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="5.5" fill="currentColor"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.2 2.2M16.5 16.5l2.2 2.2M18.7 5.3l-2.2 2.2M7.5 16.5l-2.2 2.2" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>';
 
-  // 로컬 플레이어 상태
-  let localBoard = []; // 2D array of cell objects
-  let rawMinesData = null; // 공통 지뢰 위치 목록 [{r, c}, ...]
-  let myLives = 3;
-  let myOpenedCount = 0;
-  let isFlagMode = false; // 모바일/토글용 깃발 모드
-  let isStunned = false; // 지뢰 폭발 시 일시 기절
-  let hasMadeFirstClick = false; // 첫 타일 클릭 여부 (무조건 넓은 안전 구역 보장)
-
-  // 멀티플레이어 상태
-  let playersList = [];
-  let playersState = {}; // playerId -> { name, openedCount, lives, status, revealed: Set, flags: Set, explodes: Set }
-
-  // 관전 모달
-  let _activeViewerPlayerId = null;
-  let _viewerGridEl = null;
-
+  let _container = null;
   let _onResult = null;
   let _context = null;
+  let _stageEl = null;
 
-  function init(container, onResult, context) {
-    containerEl = container;
-    _onResult = onResult;
-    _context = context || {};
-    timeLeft = TIME_LIMIT;
-    gameOver = false;
-    myLives = 3;
-    myOpenedCount = 0;
-    isFlagMode = false;
-    isStunned = false;
-    hasMadeFirstClick = false;
-    _activeViewerPlayerId = null;
+  let isHost = false;
+  let myId = '';
+  let players = [];
 
-    playersList = (_context.players && _context.players.length > 0)
-      ? _context.players
-      : [{ id: 'host', name: '호스트', isHost: true }];
+  // grid: 2D array of { isMine, isOpen, isFlagged, isHitMine, adj }
+  let grid = [];
+  let isFirstClick = true;
+  let isBoardReady = false;
+  let isGameOver = false;
+  let myStatus = 'playing'; // 'playing' | 'cleared' | 'eliminated'
+  let myLives = MAX_LIVES;
+  let openedCount = 0;
+  let flaggedCount = 0;
+  let toolMode = 'dig';     // 'dig' | 'flag'
 
-    const myId = _getMyPlayerId();
+  let startTimestamp = 0;
+  let elapsedSec = 0;
+  let timeLeft = TIME_LIMIT_SEC;
+  let timerInterval = null;
+  let boardReqTimer = null;
+  let _lastBroadcastAt = 0;
 
-    playersState = {};
-    playersList.forEach(p => {
-      playersState[p.id] = {
-        name: p.name,
-        openedCount: 0,
-        lives: 3,
-        status: 'playing', // 'playing' | 'eliminated' | 'cleared'
-        revealed: new Set(),
-        revealedNeighbors: {},
-        flags: new Set(),
-        explodes: new Set()
-      };
-    });
+  // peerProgress: { [id]: { opened, lives, status, elapsed, cells } }
+  let peerProgress = {};
+  let viewingPeerId = null;
 
-    const isHost = _context.isHost || P2P.isHost();
+  // 롱프레스 터치 상태
+  let _lpTimer = null;
+  let _lpStartX = 0;
+  let _lpStartY = 0;
+  let _lpTriggered = false;
+  let _lpCell = null;
 
-    // 1. 호스트는 공통 지뢰 맵 생성 및 브로드캐스트
-    if (isHost) {
-      _generateMinefield();
-      setTimeout(() => {
-        _broadcastBoard();
-      }, 50);
-    } else {
-      // 2. 게스트는 임시 맵 생성 후 호스트에게 동기화 요청
-      _generateMinefield();
-      P2P.send({ type: 'ms_req_board' });
+  function _escapeHtml(str) {
+    if (window.GachiStage && typeof window.GachiStage.escapeHtml === 'function') {
+      return window.GachiStage.escapeHtml(str);
     }
-
-    _renderGameShell();
-    _renderBoard();
-    _renderScoreCards();
-    _startTimer();
-
-    window.addEventListener('keydown', _onKeyDown);
-    P2P.offMessage(_onMessage);
-    P2P.onMessage(_onMessage);
+    return String(str == null ? '' : str)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
   }
 
-  function _getMyPlayerId() {
-    return _context.myId || P2P.getMyId() || 'me';
+  function _isDevMode() {
+    return Boolean(_context && _context.isDevMode);
   }
 
-  function _onKeyDown(e) {
-    if (e.key === 'Escape' && _activeViewerPlayerId) {
-      _closeOpponentViewer();
+  function _isSpectator() {
+    return Boolean(_context && _context.isSpectator && !_isDevMode());
+  }
+
+  function _playSfx(name) {
+    try {
+      if (typeof Sound !== 'undefined' && typeof Sound[name] === 'function') {
+        Sound[name]();
+      }
+    } catch (err) {
+      console.warn('[Minesweeper] sfx warn:', err);
     }
   }
 
-  /* ── 1. 공통 지뢰 필드 생성 (호스트) ── */
-  function _generateMinefield() {
-    localBoard = [];
-    rawMinesData = [];
+  function _clearTimers() {
+    if (timerInterval) { clearInterval(timerInterval); timerInterval = null; }
+    if (boardReqTimer) { clearTimeout(boardReqTimer); boardReqTimer = null; }
+    if (_lpTimer) { clearTimeout(_lpTimer); _lpTimer = null; }
+  }
 
-    // 빈 보드 생성
+  function _createEmptyGrid() {
+    const g = [];
     for (let r = 0; r < ROWS; r++) {
-      localBoard[r] = [];
+      const row = [];
       for (let c = 0; c < COLS; c++) {
-        localBoard[r][c] = {
-          r, c,
-          isMine: false,
-          neighborMines: 0,
-          revealed: false,
-          flagged: false,
-          exploded: false
-        };
+        row.push({ isMine: false, isOpen: false, isFlagged: false, isHitMine: false, adj: 0 });
       }
+      g.push(row);
     }
-
-    // 중앙 2x2 안전 지대 (r: 6~7, c: 6~7) 제외
-    const forbidden = new Set();
-    const midR = Math.floor(ROWS / 2);
-    const midC = Math.floor(COLS / 2);
-    for (let dr = -1; dr <= 0; dr++) {
-      for (let dc = -1; dc <= 0; dc++) {
-        forbidden.add(`${midR + dr},${midC + dc}`);
-      }
-    }
-
-    // 지뢰 무작위 배치
-    let placed = 0;
-    while (placed < MINE_COUNT) {
-      const r = Math.floor(Math.random() * ROWS);
-      const c = Math.floor(Math.random() * COLS);
-      const key = `${r},${c}`;
-      if (!forbidden.has(key) && !localBoard[r][c].isMine) {
-        localBoard[r][c].isMine = true;
-        rawMinesData.push({ r, c });
-        placed++;
-      }
-    }
-
-    _calcNeighborMines();
+    return g;
   }
 
-  function _calcNeighborMines() {
+  function _computeAdjacents(targetGrid) {
     for (let r = 0; r < ROWS; r++) {
       for (let c = 0; c < COLS; c++) {
-        if (localBoard[r][c].isMine) continue;
-        let count = 0;
+        if (targetGrid[r][c].isMine) {
+          targetGrid[r][c].adj = -1;
+          continue;
+        }
+        let cnt = 0;
         for (let dr = -1; dr <= 1; dr++) {
           for (let dc = -1; dc <= 1; dc++) {
             if (dr === 0 && dc === 0) continue;
             const nr = r + dr;
             const nc = c + dc;
-            if (nr >= 0 && nr < ROWS && nc >= 0 && nc < COLS) {
-              if (localBoard[nr][nc].isMine) count++;
-            }
+            if (nr >= 0 && nr < ROWS && nc >= 0 && nc < COLS && targetGrid[nr][nc].isMine) cnt++;
           }
         }
-        localBoard[r][c].neighborMines = count;
+        targetGrid[r][c].adj = cnt;
       }
     }
   }
 
-  function _broadcastBoard() {
-    if (!rawMinesData) return;
-    P2P.send({
-      type: 'ms_init_board',
-      mines: rawMinesData
-    });
-  }
-
-  /**
-   * 게스트가 수신받은 지뢰 목록으로 100% 동일하게 재구성
-   */
-  function _applyReceivedMines(mines) {
-    if (!Array.isArray(mines)) return;
-    if (hasMadeFirstClick || myOpenedCount > 0) return;
-    rawMinesData = mines;
-
-    // 보드 초기화
+  function _generateMineCoords(excludeR, excludeC) {
+    const pool = [];
     for (let r = 0; r < ROWS; r++) {
-      localBoard[r] = [];
       for (let c = 0; c < COLS; c++) {
-        localBoard[r][c] = {
-          r, c,
-          isMine: false,
-          neighborMines: 0,
-          revealed: false,
-          flagged: false,
-          exploded: false
-        };
+        if (excludeR !== undefined && Math.abs(r - excludeR) <= 1 && Math.abs(c - excludeC) <= 1) continue;
+        pool.push([r, c]);
       }
     }
-
-    mines.forEach(({ r, c }) => {
-      if (r >= 0 && r < ROWS && c >= 0 && c < COLS) {
-        localBoard[r][c].isMine = true;
-      }
-    });
-
-    _calcNeighborMines();
-    _renderBoard();
-
-    if (_activeViewerPlayerId) {
-      _renderOpponentBoardView();
+    for (let i = pool.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      const tmp = pool[i];
+      pool[i] = pool[j];
+      pool[j] = tmp;
     }
+    return pool.slice(0, TOTAL_MINES);
   }
 
-  /* ── 2. 게임 UI 렌더링 ── */
-  function _renderGameShell() {
-    containerEl.innerHTML = `
-      <div class="minesweeper-wrap">
-        <!-- 상단 HUD 바: 관전 안내 & 타이머 게이지 (통일 규격) -->
-        <div class="ms-hud-bar game-hud-bar is-stacked">
-          <div class="game-hud-row">
-            <div class="game-hud-hint">
-              <i class="fa-solid fa-eye"></i>
-              <span>${(_context && _context.isSpectator && !_context.isDevMode) ? '관전 모드 · 카드를 눌러 <strong>실시간 관전</strong>' : '상대방 카드를 클릭하면 <strong>실시간 관전</strong>'}</span>
+  function _applyMineCoords(mineCoords) {
+    grid = _createEmptyGrid();
+    (mineCoords || []).forEach(([r, c]) => {
+      if (r >= 0 && r < ROWS && c >= 0 && c < COLS) {
+        grid[r][c].isMine = true;
+      }
+    });
+    _computeAdjacents(grid);
+    isBoardReady = true;
+  }
+
+  function _ensureFirstClickWideOpening(safeR, safeC) {
+    // 첫 클릭 주변 3×3 영역을 모두 안전지대로 보장 (지뢰 재배치)
+    const forbidden = new Set();
+    for (let dr = -1; dr <= 1; dr++) {
+      for (let dc = -1; dc <= 1; dc++) {
+        const nr = safeR + dr;
+        const nc = safeC + dc;
+        if (nr >= 0 && nr < ROWS && nc >= 0 && nc < COLS) forbidden.add(`${nr},${nc}`);
+      }
+    }
+    const displaced = [];
+    for (let r = 0; r < ROWS; r++) {
+      for (let c = 0; c < COLS; c++) {
+        if (grid[r][c].isMine && forbidden.has(`${r},${c}`)) {
+          grid[r][c].isMine = false;
+          displaced.push([r, c]);
+        }
+      }
+    }
+    if (displaced.length === 0) return;
+
+    const candidates = [];
+    for (let r = 0; r < ROWS; r++) {
+      for (let c = 0; c < COLS; c++) {
+        if (!grid[r][c].isMine && !forbidden.has(`${r},${c}`)) candidates.push([r, c]);
+      }
+    }
+    for (let i = candidates.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      const tmp = candidates[i];
+      candidates[i] = candidates[j];
+      candidates[j] = tmp;
+    }
+    for (let k = 0; k < displaced.length && k < candidates.length; k++) {
+      const [nr, nc] = candidates[k];
+      grid[nr][nc].isMine = true;
+    }
+    _computeAdjacents(grid);
+  }
+
+  function _serializeCellsForPeer() {
+    // 각 셀을 1문자로 압축 ('.': 닫힘, 'F': 깃발, 'X': 지뢰피격, '0'..'8': 열린 숫자)
+    let out = '';
+    for (let r = 0; r < ROWS; r++) {
+      for (let c = 0; c < COLS; c++) {
+        const cell = grid[r][c];
+        if (cell.isHitMine) out += 'X';
+        else if (cell.isOpen) out += String(Math.max(0, Math.min(8, cell.adj)));
+        else if (cell.isFlagged) out += 'F';
+        else out += '.';
+      }
+    }
+    return out;
+  }
+
+  /* ═══════════════════════════════════════════════════════════════
+     초기화 & 정리
+     ═══════════════════════════════════════════════════════════════ */
+  function init(container, onResult, context) {
+    _clearTimers();
+    _container = container;
+    _onResult = onResult;
+    _context = context || {};
+
+    isHost = Boolean((_context && (_context.isHost || _context.isDevMode)) || (typeof P2P !== 'undefined' && P2P.isHost()));
+    myId = String((_context && _context.myId) || (typeof P2P !== 'undefined' && P2P.getMyId()) || (_isDevMode() ? 'dev-player' : ''));
+    players = (Array.isArray(_context.players) && _context.players.length > 0)
+      ? [..._context.players]
+      : [{ id: myId, name: _context.myNickname || '호스트', isHost: true }];
+
+    _resetRoundState();
+    _buildLayout();
+
+    if (typeof P2P !== 'undefined' && typeof P2P.onMessage === 'function') {
+      P2P.onMessage(_onMessage);
+    }
+
+    if (isHost) {
+      const mineCoords = _generateMineCoords();
+      _applyMineCoords(mineCoords);
+      if (!_isDevMode() && typeof P2P !== 'undefined') {
+        P2P.send({ type: 'ms_init_board', mines: mineCoords });
+      }
+    } else {
+      _applyMineCoords(_generateMineCoords()); // 임시 안전 보드, 호스트 보드 도착 시 덮어씀
+      isBoardReady = false;
+      boardReqTimer = setTimeout(() => {
+        if (!isBoardReady && !isGameOver && typeof P2P !== 'undefined') {
+          P2P.send({ type: 'ms_req_board' });
+        }
+      }, 900);
+    }
+
+    _startMatchTimer();
+    _renderAll();
+  }
+
+  function _resetRoundState() {
+    grid = _createEmptyGrid();
+    isFirstClick = true;
+    isBoardReady = false;
+    isGameOver = false;
+    myStatus = _isSpectator() ? 'eliminated' : 'playing';
+    myLives = MAX_LIVES;
+    openedCount = 0;
+    flaggedCount = 0;
+    toolMode = 'dig';
+    startTimestamp = Date.now();
+    elapsedSec = 0;
+    timeLeft = TIME_LIMIT_SEC;
+    viewingPeerId = null;
+
+    peerProgress = {};
+    players.forEach((p) => {
+      peerProgress[String(p.id)] = {
+        opened: 0,
+        lives: MAX_LIVES,
+        status: 'playing',
+        elapsed: 0,
+        cells: '.'.repeat(ROWS * COLS)
+      };
+    });
+  }
+
+  function destroy() {
+    isGameOver = true;
+    if (typeof P2P !== 'undefined' && typeof P2P.offMessage === 'function') {
+      P2P.offMessage(_onMessage);
+    }
+    _clearTimers();
+    _stageEl = null;
+  }
+
+  /* ═══════════════════════════════════════════════════════════════
+     GachiStage (.g.W.minesweeper) 레이아웃
+     ═══════════════════════════════════════════════════════════════ */
+  function _buildLayout() {
+    if (!_container) return;
+
+    const cellsHtml = [];
+    for (let r = 0; r < ROWS; r++) {
+      for (let c = 0; c < COLS; c++) {
+        cellsHtml.push(`<div class="ms-cell" role="gridcell" data-r="${r}" data-c="${c}"></div>`);
+      }
+    }
+
+    _container.innerHTML = `
+      <div class="g W minesweeper" id="minesweeper-stage">
+        <div class="in">
+          <header class="hd">
+            <h1>지뢰찾기<span id="ms-mines-sub">남은 지뢰 ${TOTAL_MINES}개</span></h1>
+            <button type="button" data-gachi-act="rules">규칙</button>
+            <button type="button" class="m" data-gachi-act="chat">채팅</button>
+            <button type="button" data-gachi-act="exit">나가기</button>
+          </header>
+
+          <div class="op" id="ms-op-rail"></div>
+
+          <main class="md" id="ms-md">
+            <div class="ob" id="ms-ob">
+              <div class="ms-grid" id="ms-grid" role="grid" aria-label="지뢰찾기 14×14 보드">${cellsHtml.join('')}</div>
             </div>
-            <div class="game-hud-pill is-timer" id="ms-timer-pill">
-              <i class="fa-solid fa-stopwatch"></i>
-              <span class="timer-text" id="ms-timer-text">${timeLeft}</span><span class="hud-timer-unit">초</span>
+          </main>
+
+          <footer class="ac" id="ms-ac">
+            <div class="tm"><i id="ms-timer-fill" style="width:100%"></i></div>
+            <div class="tt">
+              <h2 id="ms-ac-title">칸을 파는 중</h2>
+              <p id="ms-ac-sub">길게 누르면 깃발을 꽂아요.</p>
             </div>
-          </div>
-          <div class="timer-bar-wrap">
-            <div class="timer-bar" id="ms-timer-bar" style="width:100%"></div>
-          </div>
-        </div>
+            <div class="bt" id="ms-ac-bt">
+              <button type="button" class="al" id="btn-ms-dig" aria-pressed="true">파기</button>
+              <button type="button" class="al" id="btn-ms-flag" aria-pressed="false">깃발 꽂기</button>
+            </div>
+          </footer>
 
-        <!-- 플레이어 상태 카드 목록 -->
-        <div class="ms-scores-row" id="ms-scores-container"></div>
-
-        <!-- 내 상태 바 & 도구 툴바 -->
-        <div class="ms-toolbar">
-          <div class="ms-stat-box ms-lives-box" id="ms-lives-display">
-            <span class="ms-stat-label">내 목숨:</span>
-            <span class="ms-hearts" id="ms-hearts-icons">❤️❤️❤️</span>
-          </div>
-          <div class="ms-stat-box">
-            <span class="ms-stat-label">발굴 진척:</span>
-            <span class="ms-stat-val" id="ms-progress-text">0 / ${TOTAL_SAFE} (0%)</span>
-          </div>
-          <button type="button" class="btn btn-outline btn-sm ms-btn-flag-toggle" id="btn-ms-flag-mode" title="터치/클릭 시 깃발 꽂기 모드로 전환">
-            <i class="fa-solid fa-flag"></i> <span>깃발 모드 OFF</span>
-          </button>
-        </div>
-
-        <!-- 메인 지뢰찾기 보드 -->
-        <div class="ms-board-wrap" id="ms-board-wrap">
-          <div class="ms-board" id="ms-board"></div>
-        </div>
-
-        <!-- 🔍 상대방 실시간 관전 모달 -->
-        <div class="apple-opp-modal hidden" id="ms-opp-modal">
-          <div class="apple-opp-modal-card ms-opp-card">
-            <div class="apple-opp-modal-header">
-              <div class="apple-opp-modal-title">
-                <i class="fa-solid fa-bomb ms-ico-brand"></i>
-                <span id="ms-opp-modal-name">상대방 실시간 화면</span>
-                <span class="apple-live-badge"><i class="fa-solid fa-circle"></i> LIVE</span>
+          <div class="ms-viewer-backdrop hidden" id="ms-viewer-backdrop" role="dialog" aria-modal="true" aria-label="상대 화면 보기">
+            <div class="ms-viewer-card">
+              <div class="ms-viewer-head">
+                <div>
+                  <h3 id="ms-viewer-name">상대 화면</h3>
+                  <div class="ms-viewer-meta" id="ms-viewer-meta"></div>
+                </div>
+                <button type="button" class="ms-viewer-close" id="btn-ms-viewer-close">닫기</button>
               </div>
-              <button type="button" class="btn-icon sm" id="btn-close-ms-opp" title="닫기">
-                <i class="fa-solid fa-xmark"></i>
-              </button>
+              <div class="ms-mini-board" id="ms-mini-board"></div>
             </div>
-            <div class="apple-opp-stats-row">
-              <span id="ms-opp-stat-lives">목숨: ❤️❤️❤️</span>
-              <span class="ap-divider">•</span>
-              <span id="ms-opp-stat-progress">발굴: 0 / ${TOTAL_SAFE}</span>
-              <span class="ap-divider">•</span>
-              <span id="ms-opp-stat-status" class="ms-opp-status-badge">진행 중</span>
-            </div>
-            <div class="ms-opp-board-wrap">
-              <div class="ms-opp-board" id="ms-opp-board"></div>
-            </div>
-            <p class="apple-opp-sub-hint">창을 닫아도 내 게임은 계속 진행 중입니다. (ESC 또는 바깥 클릭 시 닫기)</p>
           </div>
         </div>
       </div>
     `;
 
-    boardEl = containerEl.querySelector('#ms-board');
-
-    // 깃발 모드 토글 버튼 (관전자는 비활성)
-    const isSpectator = !!(_context && _context.isSpectator && !_context.isDevMode);
-    const flagBtn = containerEl.querySelector('#btn-ms-flag-mode');
-    if (flagBtn) {
-      if (isSpectator) {
-        flagBtn.disabled = true;
-        flagBtn.classList.add('hidden');
-      } else {
-        flagBtn.addEventListener('click', () => {
-          isFlagMode = !isFlagMode;
-          flagBtn.classList.toggle('active', isFlagMode);
-          flagBtn.querySelector('span').textContent = isFlagMode ? '깃발 모드 ON' : '깃발 모드 OFF';
-          if (typeof Sound !== 'undefined') {
-        if (typeof Sound.play === 'function') {
-          Sound.play(newlyOpened.length > 1 ? 'mine.spread' : 'mine.open');
-        } else if (Sound.playClick) {
-          Sound.playClick();
-        }
-      }
-        });
-      }
+    _stageEl = _container.querySelector('#minesweeper-stage');
+    if (window.GachiStage && _stageEl) {
+      window.GachiStage.bindHeaderActions(_stageEl, { onRules: _openRules });
     }
 
-    // 모달 닫기
-    const closeBtn = containerEl.querySelector('#btn-close-ms-opp');
-    const modalEl = containerEl.querySelector('#ms-opp-modal');
-    if (closeBtn) closeBtn.addEventListener('click', _closeOpponentViewer);
-    if (modalEl) {
-      modalEl.addEventListener('click', (e) => {
-        if (e.target === modalEl) _closeOpponentViewer();
+    const digBtn = _stageEl && _stageEl.querySelector('#btn-ms-dig');
+    const flagBtn = _stageEl && _stageEl.querySelector('#btn-ms-flag');
+    if (digBtn) digBtn.addEventListener('click', () => _setToolMode('dig'));
+    if (flagBtn) flagBtn.addEventListener('click', () => _setToolMode('flag'));
+
+    const rail = _stageEl && _stageEl.querySelector('#ms-op-rail');
+    if (rail) {
+      rail.addEventListener('click', (e) => {
+        const seat = e.target.closest('.seat[data-peer-id]');
+        if (!seat) return;
+        const pid = seat.getAttribute('data-peer-id');
+        if (pid && pid !== String(myId)) _openOpponentViewer(pid);
       });
     }
 
-    _viewerGridEl = containerEl.querySelector('#ms-opp-board');
-  }
-
-  function _renderBoard() {
-    if (!boardEl) return;
-    boardEl.innerHTML = '';
-    boardEl.style.gridTemplateColumns = `repeat(${COLS}, 1fr)`;
-    boardEl.style.gridTemplateRows = `repeat(${ROWS}, 1fr)`;
-
-    for (let r = 0; r < ROWS; r++) {
-      for (let c = 0; c < COLS; c++) {
-        const cell = localBoard[r][c];
-        const cellEl = document.createElement('div');
-        cellEl.className = 'ms-cell' + (cell.revealed ? ' revealed' : '') + (cell.flagged ? ' flagged' : '') + (cell.exploded ? ' exploded' : '');
-        cellEl.setAttribute('data-r', r);
-        cellEl.setAttribute('data-c', c);
-
-        _updateCellDisplay(cellEl, cell);
-
-        // 클릭 이벤트
-        cellEl.addEventListener('click', (e) => {
-          e.preventDefault();
-          _onCellClick(r, c);
-        });
-
-        // 우클릭 (깃발 토글)
-        cellEl.addEventListener('contextmenu', (e) => {
-          e.preventDefault();
-          _toggleFlag(r, c);
-        });
-
-        boardEl.appendChild(cellEl);
-      }
-    }
-  }
-
-  function _updateCellDisplay(cellEl, cell) {
-    if (cell.exploded) {
-      cellEl.className = 'ms-cell revealed exploded';
-      cellEl.innerHTML = '<i class="fa-solid fa-burst ms-ico-boom"></i>';
-    } else if (cell.revealed) {
-      cellEl.className = 'ms-cell revealed' + (cell.neighborMines > 0 ? ` num-${cell.neighborMines}` : ' empty');
-      cellEl.innerHTML = cell.neighborMines > 0 ? `<span>${cell.neighborMines}</span>` : '';
-    } else if (cell.flagged) {
-      cellEl.className = 'ms-cell flagged';
-      cellEl.innerHTML = '<i class="fa-solid fa-flag ms-ico-flag"></i>';
-    } else {
-      cellEl.className = 'ms-cell covered';
-      cellEl.innerHTML = '';
-    }
-  }
-
-  function _renderScoreCards() {
-    const container = document.getElementById('ms-scores-container');
-    if (!container) return;
-
-    let html = '';
-    const myId = _getMyPlayerId();
-
-    playersList.forEach(p => {
-      const state = playersState[p.id] || { openedCount: 0, lives: 3, status: 'playing' };
-      const isMe = (p.id === myId) || (p.isHost && P2P.isHost());
-      const pct = Math.round((state.openedCount / TOTAL_SAFE) * 100);
-
-      let heartsStr = '';
-      for (let i = 0; i < state.lives; i++) heartsStr += '❤️';
-      for (let i = state.lives; i < 3; i++) heartsStr += '🖤';
-
-      let statusBadge = '';
-      if (state.status === 'eliminated') {
-        statusBadge = '<span class="ms-card-badge boom">탈락</span>';
-      } else if (state.status === 'cleared') {
-        statusBadge = '<span class="ms-card-badge win">완주!</span>';
-      }
-
-      html += `
-        <div class="ms-score-card ${isMe ? 'me' : 'opp'}" id="ms-card-${p.id}" data-player-id="${p.id}" title="${isMe ? '나' : '클릭하여 실시간 화면 관전'}">
-          <div class="label">
-            <span class="ms-pname">${_escapeHtml(p.name)}</span>
-            ${statusBadge}
-            ${!isMe ? '<i class="fa-solid fa-magnifying-glass ap-view-icon" title="실시간 화면 보기"></i>' : ''}
-          </div>
-          <div class="ms-card-meta">
-            <span class="ms-card-hearts" id="ms-card-hearts-${p.id}">${heartsStr}</span>
-            <span class="ms-card-count" id="ms-card-val-${p.id}">${state.openedCount}칸 (${pct}%)</span>
-          </div>
-          <div class="ms-card-prog-bar">
-            <div class="ms-card-prog-fill" id="ms-card-bar-${p.id}" style="width: ${pct}%;"></div>
-          </div>
-        </div>
-      `;
-    });
-
-    container.innerHTML = html;
-
-    // 상대방 카드 클릭 시 라이브 뷰어 오픈
-    container.querySelectorAll('.ms-score-card.opp').forEach(card => {
-      card.addEventListener('click', (e) => {
-        e.stopPropagation();
-        const targetId = card.getAttribute('data-player-id');
-        if (targetId) openOpponentViewer(targetId);
-      });
-    });
-  }
-
-  function _updateScoreCardUI(playerId) {
-    const state = playersState[playerId];
-    if (!state) return;
-
-    const valEl = document.getElementById('ms-card-val-' + playerId);
-    const barEl = document.getElementById('ms-card-bar-' + playerId);
-    const heartsEl = document.getElementById('ms-card-hearts-' + playerId);
-    const pct = Math.min(100, Math.round((state.openedCount / TOTAL_SAFE) * 100));
-
-    if (valEl) valEl.textContent = `${state.openedCount}칸 (${pct}%)`;
-    if (barEl) barEl.style.width = pct + '%';
-    if (heartsEl) {
-      let heartsStr = '';
-      for (let i = 0; i < state.lives; i++) heartsStr += '❤️';
-      for (let i = state.lives; i < 3; i++) heartsStr += '🖤';
-      heartsEl.textContent = heartsStr;
-    }
-  }
-
-  /* ── 3. 게임 플레이 로직 ── */
-  function _previewFloodCells(startR, startC) {
-    const visited = new Set();
-    const queue = [{ r: startR, c: startC }];
-    while (queue.length > 0) {
-      const { r, c } = queue.shift();
-      const key = `${r},${c}`;
-      if (visited.has(key)) continue;
-      const cell = localBoard[r]?.[c];
-      if (!cell || cell.revealed || cell.flagged || cell.isMine) continue;
-
-      visited.add(key);
-      if (cell.neighborMines === 0) {
-        for (let dr = -1; dr <= 1; dr++) {
-          for (let dc = -1; dc <= 1; dc++) {
-            if (dr === 0 && dc === 0) continue;
-            const nr = r + dr;
-            const nc = c + dc;
-            if (nr >= 0 && nr < ROWS && nc >= 0 && nc < COLS) {
-              const nCell = localBoard[nr][nc];
-              const nKey = `${nr},${nc}`;
-              if (!visited.has(nKey) && !nCell.revealed && !nCell.flagged && !nCell.isMine) {
-                queue.push({ r: nr, c: nc });
-              }
-            }
-          }
-        }
-      }
-    }
-    return visited;
-  }
-
-  function _relocateMines(sourceCoords, excludedKeys, safeR, safeC) {
-    if (sourceCoords.length === 0) return;
-    const outerCandidates = [];
-    const farCandidates = [];
-    const nearCandidates = [];
-
-    for (let r = 0; r < ROWS; r++) {
-      for (let c = 0; c < COLS; c++) {
-        const key = `${r},${c}`;
-        const cell = localBoard[r][c];
-        if (cell.isMine || cell.revealed || excludedKeys.has(key)) continue;
-        const dist = Math.max(Math.abs(r - safeR), Math.abs(c - safeC));
-        if (dist >= 5) outerCandidates.push({ r, c });
-        else if (dist >= 3) farCandidates.push({ r, c });
-        else nearCandidates.push({ r, c });
-      }
-    }
-
-    const shuffle = (arr) => {
-      for (let i = arr.length - 1; i > 0; i--) {
-        const j = Math.floor(Math.random() * (i + 1));
-        [arr[i], arr[j]] = [arr[j], arr[i]];
-      }
-    };
-    shuffle(outerCandidates);
-    shuffle(farCandidates);
-    shuffle(nearCandidates);
-    const destPool = outerCandidates.concat(farCandidates, nearCandidates);
-
-    let moveIdx = 0;
-    sourceCoords.forEach(({ r, c }) => {
-      if (!localBoard[r][c].isMine || moveIdx >= destPool.length) return;
-      const dst = destPool[moveIdx++];
-      localBoard[r][c].isMine = false;
-      localBoard[dst.r][dst.c].isMine = true;
-    });
-
-    rawMinesData = [];
-    for (let r = 0; r < ROWS; r++) {
-      for (let c = 0; c < COLS; c++) {
-        if (localBoard[r][c].isMine) rawMinesData.push({ r, c });
-      }
-    }
-    _calcNeighborMines();
-  }
-
-  function _ensureFirstClickWideOpening(safeR, safeC) {
-    const MIN_FIRST_OPEN = 20;
-    const protectedKeys = new Set();
-    const minesToMove = [];
-
-    // 첫 클릭 주변 3x3은 반드시 안전(인접 지뢰 0)하도록 보장
-    for (let dr = -1; dr <= 1; dr++) {
-      for (let dc = -1; dc <= 1; dc++) {
-        const nr = safeR + dr;
-        const nc = safeC + dc;
-        if (nr >= 0 && nr < ROWS && nc >= 0 && nc < COLS) {
-          const key = `${nr},${nc}`;
-          protectedKeys.add(key);
-          if (localBoard[nr][nc].isMine) {
-            minesToMove.push({ r: nr, c: nc });
-          }
-        }
-      }
-    }
-
-    if (minesToMove.length > 0) {
-      _relocateMines(minesToMove, protectedKeys, safeR, safeC);
-    }
-
-    // 연쇄 확장 칸 수가 충분치 않으면 경계 인접 지뢰를 외곽으로 재배치해 넓은 구역 확보
-    for (let attempt = 0; attempt < 16; attempt++) {
-      const opened = _previewFloodCells(safeR, safeC);
-      if (opened.size >= MIN_FIRST_OPEN) break;
-
-      const frontierMines = new Map();
-      opened.forEach(key => {
-        protectedKeys.add(key);
-        const [r, c] = key.split(',').map(Number);
-        for (let dr = -1; dr <= 1; dr++) {
-          for (let dc = -1; dc <= 1; dc++) {
-            const nr = r + dr;
-            const nc = c + dc;
-            if (nr < 0 || nr >= ROWS || nc < 0 || nc >= COLS) continue;
-            const nKey = `${nr},${nc}`;
-            // 현재 열린 영역과 맞닿은 1칸 둘레 전체에 지뢰가 새로 들어오지 못하도록 차단
-            protectedKeys.add(nKey);
-            if (localBoard[nr][nc].isMine) {
-              if (!frontierMines.has(nKey)) {
-                const distSq = (nr - safeR) * (nr - safeR) + (nc - safeC) * (nc - safeC);
-                frontierMines.set(nKey, { r: nr, c: nc, distSq });
-              }
-            }
-          }
+    const viewerBg = _stageEl && _stageEl.querySelector('#ms-viewer-backdrop');
+    if (viewerBg) {
+      viewerBg.addEventListener('click', (e) => {
+        if (e.target === viewerBg || e.target.closest('#btn-ms-viewer-close')) {
+          _closeOpponentViewer();
         }
       });
+    }
 
-      if (frontierMines.size === 0) break;
+    const gridEl = _stageEl && _stageEl.querySelector('#ms-grid');
+    if (gridEl) {
+      gridEl.addEventListener('click', (e) => {
+        if (_lpTriggered) {
+          _lpTriggered = false;
+          return;
+        }
+        const cellEl = e.target.closest('.ms-cell');
+        if (!cellEl) return;
+        const r = Number(cellEl.getAttribute('data-r'));
+        const c = Number(cellEl.getAttribute('data-c'));
+        _handleCellPrimaryAction(r, c);
+      });
 
-      const sorted = Array.from(frontierMines.values()).sort((a, b) => a.distSq - b.distSq);
-      const batch = sorted.slice(0, Math.min(4, sorted.length));
-      _relocateMines(batch, protectedKeys, safeR, safeC);
+      gridEl.addEventListener('contextmenu', (e) => {
+        e.preventDefault();
+        const cellEl = e.target.closest('.ms-cell');
+        if (!cellEl) return;
+        const r = Number(cellEl.getAttribute('data-r'));
+        const c = Number(cellEl.getAttribute('data-c'));
+        _toggleFlag(r, c);
+      });
+
+      gridEl.addEventListener('touchstart', (e) => {
+        if (e.touches.length !== 1) return;
+        const cellEl = e.target.closest('.ms-cell');
+        if (!cellEl) return;
+        const t = e.touches[0];
+        _lpStartX = t.clientX;
+        _lpStartY = t.clientY;
+        _lpTriggered = false;
+        _lpCell = { r: Number(cellEl.getAttribute('data-r')), c: Number(cellEl.getAttribute('data-c')) };
+        if (_lpTimer) clearTimeout(_lpTimer);
+        _lpTimer = setTimeout(() => {
+          _lpTimer = null;
+          if (_lpCell) {
+            _lpTriggered = true;
+            _toggleFlag(_lpCell.r, _lpCell.c);
+          }
+        }, LONG_PRESS_MS);
+      }, { passive: true });
+
+      gridEl.addEventListener('touchmove', (e) => {
+        if (!_lpTimer || e.touches.length !== 1) return;
+        const t = e.touches[0];
+        if (Math.hypot(t.clientX - _lpStartX, t.clientY - _lpStartY) > 10) {
+          clearTimeout(_lpTimer);
+          _lpTimer = null;
+        }
+      }, { passive: true });
+
+      const cancelLp = () => {
+        if (_lpTimer) {
+          clearTimeout(_lpTimer);
+          _lpTimer = null;
+        }
+      };
+      gridEl.addEventListener('touchend', cancelLp, { passive: true });
+      gridEl.addEventListener('touchcancel', cancelLp, { passive: true });
     }
   }
 
-  function _onCellClick(r, c) {
-    if (gameOver || isStunned || myLives <= 0 || (_context && _context.isSpectator && !_context.isDevMode)) return;
+  function _openRules() {
+    if (!window.GachiStage || !_stageEl) return;
+    window.GachiStage.openRulesModal(_stageEl, {
+      id: 'ms-rules-modal',
+      title: '지뢰찾기 규칙',
+      sections: [
+        {
+          heading: '진행 방식',
+          lines: [
+            '14×14 지뢰밭에 숨은 28개의 지뢰를 피해 모든 안전 칸(168칸)을 열면 승리해요.',
+            '열린 숫자는 주변 8칸에 있는 지뢰 개수예요. 숫자를 누르면 깃발 수가 맞을 때 주변을 한 번에 열어요.'
+          ]
+        },
+        {
+          heading: '조작과 기회',
+          lines: [
+            '기회는 총 3번이에요. 지뢰를 3번 밟으면 탈락해요.',
+            '아래 [파기] / [깃발 꽂기] 버튼으로 전환하거나, PC 우클릭·모바일 길게 누르기로 바로 깃발을 꽂아요.',
+            '참가자 목록에서 상대를 누르면 상대의 실시간 지뢰밭을 볼 수 있어요.'
+          ]
+        }
+      ]
+    });
+  }
 
-    // 깃발 모드가 켜져있다면 깃발 토글
-    if (isFlagMode) {
+  function _setToolMode(mode) {
+    toolMode = mode === 'flag' ? 'flag' : 'dig';
+    _playSfx('playClick');
+    _renderActionBar();
+  }
+
+  /* ═══════════════════════════════════════════════════════════════
+     게임 플레이 로직 (파기 / 깃발 / 코드 오픈)
+     ═══════════════════════════════════════════════════════════════ */
+  function _handleCellPrimaryAction(r, c) {
+    if (isGameOver || myStatus !== 'playing' || _isSpectator()) return;
+    if (r < 0 || r >= ROWS || c < 0 || c >= COLS) return;
+
+    const cell = grid[r][c];
+    if (cell.isOpen) {
+      if (cell.adj > 0) _chordOpen(r, c);
+      return;
+    }
+
+    if (toolMode === 'flag') {
       _toggleFlag(r, c);
-      return;
+    } else {
+      _digCell(r, c);
     }
-
-    const cell = localBoard[r][c];
-
-    // 이미 열린 칸 클릭 시 (Chord 기능: 주변 깃발 수가 맞으면 일괄 오픈)
-    if (cell.revealed) {
-      _chordOpen(r, c);
-      return;
-    }
-
-    if (cell.flagged) return;
-
-    // 첫 클릭 시 지뢰 방지 및 넓은 안전 구역 자동 확장
-    if (!hasMadeFirstClick && myOpenedCount === 0) {
-      _ensureFirstClickWideOpening(r, c);
-      hasMadeFirstClick = true;
-    }
-
-    // 지뢰를 밟았을 때!
-    if (cell.isMine) {
-      _hitMine(r, c);
-      return;
-    }
-
-    // 안전한 칸 열기
-    _revealSafeCell(r, c);
   }
 
   function _toggleFlag(r, c) {
-    if (gameOver || isStunned || myLives <= 0 || (_context && _context.isSpectator && !_context.isDevMode)) return;
-    const cell = localBoard[r][c];
-    if (cell.revealed) return;
+    if (isGameOver || myStatus !== 'playing' || _isSpectator()) return;
+    if (r < 0 || r >= ROWS || c < 0 || c >= COLS) return;
+    const cell = grid[r][c];
+    if (cell.isOpen || cell.isHitMine) return;
 
-    cell.flagged = !cell.flagged;
-    const cellEl = _getCellElement(r, c);
-    if (cellEl) _updateCellDisplay(cellEl, cell);
-
-    if (typeof Sound !== 'undefined' && Sound.playClick) Sound.playClick();
-
-    const myId = _getMyPlayerId();
-    if (playersState[myId]) {
-      const key = `${r},${c}`;
-      if (cell.flagged) playersState[myId].flags.add(key);
-      else playersState[myId].flags.delete(key);
-    }
-
-    P2P.send({
-      type: 'ms_update',
-      playerId: myId,
-      action: 'flag',
-      r, c,
-      flagged: cell.flagged,
-      openedCount: myOpenedCount,
-      lives: myLives,
-      status: myLives <= 0 ? 'eliminated' : (myOpenedCount >= TOTAL_SAFE ? 'cleared' : 'playing')
-    });
+    cell.isFlagged = !cell.isFlagged;
+    flaggedCount += cell.isFlagged ? 1 : -1;
+    _playSfx('playClick');
+    _renderHeader();
+    _renderBoard();
+    _syncMyProgress(false);
   }
 
-  function _hitMine(r, c) {
-    const cell = localBoard[r][c];
-    cell.exploded = true;
-    cell.revealed = true;
-    myLives--;
+  function _digCell(r, c) {
+    if (isGameOver || myStatus !== 'playing') return;
+    const cell = grid[r][c];
+    if (cell.isOpen || cell.isFlagged || cell.isHitMine) return;
 
-    const cellEl = _getCellElement(r, c);
-    if (cellEl) _updateCellDisplay(cellEl, cell);
-
-    const myId = _getMyPlayerId();
-    if (playersState[myId]) {
-      playersState[myId].lives = myLives;
-      playersState[myId].explodes.add(`${r},${c}`);
+    if (isFirstClick) {
+      isFirstClick = false;
+      _ensureFirstClickWideOpening(r, c);
     }
 
-    // 효과음 & 화면 쉐이크/플래시
-    _triggerExplosionEffect();
+    if (cell.isMine) {
+      cell.isHitMine = true;
+      cell.isOpen = true;
+      myLives = Math.max(0, myLives - 1);
+      _playSfx('playWrong');
 
-    _updateMyToolbarUI();
-    _updateScoreCardUI(myId);
-
-    const myStatus = myLives <= 0 ? 'eliminated' : 'playing';
-    if (playersState[myId]) playersState[myId].status = myStatus;
-
-    P2P.send({
-      type: 'ms_update',
-      playerId: myId,
-      action: 'explode',
-      r, c,
-      openedCount: myOpenedCount,
-      lives: myLives,
-      status: myStatus
-    });
-
-    if (myLives <= 0) {
-      // 탈락!
-      _handleElimination();
-    } else {
-      // 1.5초 스턴 (기절 페널티)
-      isStunned = true;
-      const wrap = document.getElementById('ms-board-wrap');
-      if (wrap) wrap.classList.add('ms-stunned');
-      setTimeout(() => {
-        isStunned = false;
-        if (wrap) wrap.classList.remove('ms-stunned');
-      }, 1500);
-    }
-  }
-
-  function _triggerExplosionEffect() {
-    if (typeof Sound !== 'undefined') {
-      if (typeof Sound.play === 'function') Sound.play('mine.blast');
-      else if (Sound.playBomb) Sound.playBomb();
-      else if (Sound.playLose) Sound.playLose();
-    }
-
-    const wrap = document.getElementById('ms-board-wrap');
-    if (wrap) {
-      wrap.classList.add('shake', 'flash-red');
-      setTimeout(() => wrap.classList.remove('shake', 'flash-red'), 400);
-    }
-  }
-
-  function _revealSafeCell(startR, startC) {
-    const newlyOpened = [];
-    const queue = [{ r: startR, c: startC }];
-    const myId = _getMyPlayerId();
-
-    while (queue.length > 0) {
-      const { r, c } = queue.shift();
-      const cell = localBoard[r][c];
-      if (cell.revealed || cell.flagged || cell.isMine) continue;
-
-      cell.revealed = true;
-      myOpenedCount++;
-      newlyOpened.push({ r, c, neighborMines: cell.neighborMines });
-
-      const cellEl = _getCellElement(r, c);
-      if (cellEl) _updateCellDisplay(cellEl, cell);
-
-      if (playersState[myId]) {
-        playersState[myId].revealed.add(`${r},${c}`);
-        playersState[myId].openedCount = myOpenedCount;
+      if (myLives <= 0) {
+        myStatus = 'eliminated';
+        _revealAllMinesOnLoss();
       }
+      _renderAll();
+      _syncMyProgress(true);
+      _checkMatchEnd();
+      return;
+    }
 
-      // 인접 지뢰가 0개인 빈칸이면 주변 8칸도 연쇄 확장
-      if (cell.neighborMines === 0) {
+    _floodOpen(r, c);
+    _playSfx('playClick');
+
+    if (openedCount >= SAFE_CELLS) {
+      myStatus = 'cleared';
+      elapsedSec = Math.max(1, Math.round((Date.now() - startTimestamp) / 1000));
+      _playSfx('playCorrect');
+    }
+
+    _renderAll();
+    _syncMyProgress(myStatus !== 'playing');
+    _checkMatchEnd();
+  }
+
+  function _floodOpen(startR, startC) {
+    const queue = [[startR, startC]];
+    while (queue.length > 0) {
+      const [r, c] = queue.shift();
+      const cell = grid[r][c];
+      if (cell.isOpen || cell.isFlagged || cell.isMine) continue;
+      cell.isOpen = true;
+      openedCount += 1;
+      if (cell.adj === 0) {
         for (let dr = -1; dr <= 1; dr++) {
           for (let dc = -1; dc <= 1; dc++) {
             if (dr === 0 && dc === 0) continue;
             const nr = r + dr;
             const nc = c + dc;
             if (nr >= 0 && nr < ROWS && nc >= 0 && nc < COLS) {
-              const nCell = localBoard[nr][nc];
-              if (!nCell.revealed && !nCell.flagged && !nCell.isMine) {
-                queue.push({ r: nr, c: nc });
-              }
+              const nb = grid[nr][nc];
+              if (!nb.isOpen && !nb.isFlagged && !nb.isMine) queue.push([nr, nc]);
             }
           }
         }
       }
     }
-
-    if (newlyOpened.length > 0) {
-      if (typeof Sound !== 'undefined') {
-        if (typeof Sound.play === 'function') {
-          Sound.play(newlyOpened.length > 1 ? 'mine.spread' : 'mine.open');
-        } else if (Sound.playClick) {
-          Sound.playClick();
-        }
-      }
-      _updateMyToolbarUI();
-      _updateScoreCardUI(myId);
-
-      const isClear = myOpenedCount >= TOTAL_SAFE;
-      const status = isClear ? 'cleared' : 'playing';
-      if (playersState[myId]) playersState[myId].status = status;
-
-      // P2P 동기화 전송
-      P2P.send({
-        type: 'ms_update',
-        playerId: myId,
-        action: 'reveal',
-        openedList: newlyOpened,
-        openedCount: myOpenedCount,
-        lives: myLives,
-        status: status
-      });
-
-      if (isClear) {
-        _handleGameClear();
-      }
-    }
   }
 
-  /**
-   * 숫자 셀 클릭 시 주변 깃발 수가 일치하면 닫힌 인접 칸 일괄 오픈 (Chord 기능)
-   */
   function _chordOpen(r, c) {
-    const cell = localBoard[r][c];
-    if (!cell.revealed || cell.neighborMines === 0) return;
+    const center = grid[r][c];
+    if (!center.isOpen || center.adj <= 0) return;
 
-    let flagCount = 0;
+    let adjFlagsAndHits = 0;
     const neighbors = [];
     for (let dr = -1; dr <= 1; dr++) {
       for (let dc = -1; dc <= 1; dc++) {
@@ -804,331 +577,495 @@ const MinesweeperGame = (() => {
         const nr = r + dr;
         const nc = c + dc;
         if (nr >= 0 && nr < ROWS && nc >= 0 && nc < COLS) {
-          neighbors.push(localBoard[nr][nc]);
-          if (localBoard[nr][nc].flagged) flagCount++;
+          const nb = grid[nr][nc];
+          if (nb.isFlagged || nb.isHitMine) adjFlagsAndHits += 1;
+          else if (!nb.isOpen) neighbors.push([nr, nc]);
         }
       }
     }
+    if (adjFlagsAndHits !== center.adj || neighbors.length === 0) return;
 
-    if (flagCount === cell.neighborMines) {
-      neighbors.forEach(n => {
-        if (!n.revealed && !n.flagged) {
-          if (n.isMine) {
-            _hitMine(n.r, n.c);
-          } else {
-            _revealSafeCell(n.r, n.c);
-          }
-        }
-      });
+    for (let i = 0; i < neighbors.length; i++) {
+      if (myStatus !== 'playing' || isGameOver) break;
+      _digCell(neighbors[i][0], neighbors[i][1]);
     }
   }
 
-  function _updateMyToolbarUI() {
-    const heartsEl = document.getElementById('ms-hearts-icons');
-    if (heartsEl) {
-      let str = '';
-      for (let i = 0; i < myLives; i++) str += '❤️';
-      for (let i = myLives; i < 3; i++) str += '🖤';
-      heartsEl.textContent = str;
-    }
-
-    const progEl = document.getElementById('ms-progress-text');
-    if (progEl) {
-      const pct = Math.min(100, Math.round((myOpenedCount / TOTAL_SAFE) * 100));
-      progEl.textContent = `${myOpenedCount} / ${TOTAL_SAFE} (${pct}%)`;
+  function _revealAllMinesOnLoss() {
+    for (let r = 0; r < ROWS; r++) {
+      for (let c = 0; c < COLS; c++) {
+        if (grid[r][c].isMine) grid[r][c].isOpen = true;
+      }
     }
   }
 
-  function _handleElimination() {
-    isStunned = true;
-    showToast('모든 목숨을 소진하여 탈락했습니다! 남은 플레이어를 관전하세요.', 'warn');
-    const wrap = document.getElementById('ms-board-wrap');
-    if (wrap) wrap.classList.add('ms-eliminated');
+  /* ═══════════════════════════════════════════════════════════════
+     타이머 · 동기화 · 승패 판정
+     ═══════════════════════════════════════════════════════════════ */
+  function _startMatchTimer() {
+    if (timerInterval) clearInterval(timerInterval);
+    startTimestamp = Date.now();
+    timeLeft = TIME_LIMIT_SEC;
+    _updateTimerBar();
 
-    // 다른 생존자가 없으면 바로 종료 검사
-    _checkAllPlayersFinished();
-  }
-
-  function _handleGameClear() {
-    if (typeof Sound !== 'undefined' && Sound.playWin) Sound.playWin();
-    showToast('축하합니다! 모든 안전한 칸을 발굴하여 완주했습니다!', 'success');
-    _checkAllPlayersFinished();
-  }
-
-  function _getCellElement(r, c) {
-    if (!boardEl) return null;
-    return boardEl.querySelector(`[data-r="${r}"][data-c="${c}"]`);
-  }
-
-  /* ── 4. 타이머 및 게임 종료 ── */
-  function _startTimer() {
-    _stopTimer();
     timerInterval = setInterval(() => {
-      timeLeft--;
-      _updateTimerUI();
+      if (isGameOver) {
+        clearInterval(timerInterval);
+        timerInterval = null;
+        return;
+      }
+      elapsedSec = Math.floor((Date.now() - startTimestamp) / 1000);
+      timeLeft = Math.max(0, TIME_LIMIT_SEC - elapsedSec);
+      _updateTimerBar();
       if (timeLeft <= 0) {
-        _stopTimer();
-        _endGame('시간 종료! 최종 결과를 집계합니다.');
+        clearInterval(timerInterval);
+        timerInterval = null;
+        _finishByRanking('제한 시간이 끝났어요!');
       }
     }, 1000);
   }
 
-  function _stopTimer() {
-    if (timerInterval) {
-      clearInterval(timerInterval);
-      timerInterval = null;
-    }
-  }
+  function _syncMyProgress(force) {
+    const now = Date.now();
+    const myProg = {
+      opened: openedCount,
+      lives: myLives,
+      status: myStatus,
+      elapsed: elapsedSec,
+      cells: _serializeCellsForPeer()
+    };
+    peerProgress[String(myId)] = myProg;
 
-  function _updateTimerUI() {
-    const tt = document.getElementById('ms-timer-text');
-    const tb = document.getElementById('ms-timer-bar');
-    if (!tt || !tb) return;
-    tt.textContent = timeLeft;
-    const pct = (timeLeft / TIME_LIMIT) * 100;
-    tb.style.width = pct + '%';
-    if (timeLeft <= 15)      { tt.className = 'timer-text critical'; tb.className = 'timer-bar critical'; }
-    else if (timeLeft <= 30) { tt.className = 'timer-text warning';  tb.className = 'timer-bar warning'; }
-    else                     { tt.className = 'timer-text';          tb.className = 'timer-bar'; }
-  }
+    if (!force && now - _lastBroadcastAt < 180) return;
+    _lastBroadcastAt = now;
 
-  function _checkAllPlayersFinished() {
-    const allFinished = playersList.every(p => {
-      const st = playersState[p.id];
-      return st && (st.status === 'eliminated' || st.status === 'cleared');
-    });
-
-    if (allFinished) {
-      setTimeout(() => {
-        _endGame('모든 플레이어의 발굴이 완료되었습니다!');
-      }, 800);
-    }
-  }
-
-  function _endGame(reason) {
-    if (gameOver) return;
-    gameOver = true;
-    _stopTimer();
-    _closeOpponentViewer();
-
-    // 순위표 정렬: 1) 클리어 여부 2) 열린 칸 수 (내림차순) 3) 남은 목숨 (내림차순)
-    const leaderboard = [];
-    playersList.forEach(p => {
-      const st = playersState[p.id] || { openedCount: 0, lives: 0, status: 'eliminated' };
-      leaderboard.push({
-        id: p.id,
-        name: p.name,
-        score: st.openedCount,
-        lives: st.lives,
-        status: st.status,
-        scoreText: `${st.openedCount}칸 (${st.lives}❤️)`
+    if (!_isDevMode() && typeof P2P !== 'undefined') {
+      P2P.send({
+        type: 'ms_update',
+        playerId: myId,
+        opened: myProg.opened,
+        lives: myProg.lives,
+        status: myProg.status,
+        elapsed: myProg.elapsed,
+        cells: myProg.cells
       });
+    }
+  }
+
+  function _checkMatchEnd() {
+    if (isGameOver) return;
+
+    // 1. 누군가 안전 칸 전체 완주 시 즉시 승리
+    const clearedPlayer = players.find((p) => {
+      const pr = peerProgress[String(p.id)];
+      return pr && (pr.status === 'cleared' || pr.status === 'win');
+    });
+    if (clearedPlayer) {
+      _finishWithWinner(clearedPlayer, `${clearedPlayer.name}님이 모든 지뢰를 피해서 완주했어요!`);
+      return;
+    }
+
+    // 2. 멀티플레이어에서 모두가 탈락하거나 1명 이하 남았을 때
+    if (players.length > 1) {
+      const alive = players.filter((p) => {
+        const pr = peerProgress[String(p.id)];
+        return !pr || pr.status === 'playing';
+      });
+      if (alive.length === 0) {
+        _finishByRanking('모두 지뢰를 밟았어요!');
+      } else if (alive.length === 1 && players.some((p) => peerProgress[String(p.id)] && peerProgress[String(p.id)].status === 'eliminated')) {
+        // 다른 모든 플레이어가 탈락했고 생존자가 1명만 남았을 때, 생존자가 이미 더 많이 열었으면 즉시 종료 가능하지만
+        // 점수 역전 가능성을 위해 생존자가 더 많이 연 경우에만 즉시 승리
+        const survivor = alive[0];
+        const survOpened = (peerProgress[String(survivor.id)] || {}).opened || 0;
+        const maxOther = players
+          .filter((p) => String(p.id) !== String(survivor.id))
+          .reduce((m, p) => Math.max(m, (peerProgress[String(p.id)] || {}).opened || 0), 0);
+        if (survOpened >= maxOther) {
+          _finishWithWinner(survivor, `${survivor.name}님이 마지막까지 살아남아 승리했어요!`);
+        }
+      }
+    } else if (myStatus === 'eliminated') {
+      _finishByRanking('기회 3번을 모두 썼어요.');
+    }
+  }
+
+  function _finishWithWinner(winner, reasonText) {
+    if (isGameOver) return;
+    isGameOver = true;
+    _clearTimers();
+    const iWon = !_isSpectator() && Boolean(winner && String(winner.id) === String(myId));
+    const reason = iWon ? '지뢰밭 완주 승리!' : reasonText;
+    setTimeout(() => {
+      if (_onResult) _onResult(iWon, reason);
+    }, 650);
+  }
+
+  function _finishByRanking(prefix) {
+    if (isGameOver) return;
+    isGameOver = true;
+    _clearTimers();
+
+    const ranked = [...players].sort((a, b) => {
+      const pa = peerProgress[String(a.id)] || { opened: 0, lives: 0 };
+      const pb = peerProgress[String(b.id)] || { opened: 0, lives: 0 };
+      if (pb.opened !== pa.opened) return pb.opened - pa.opened;
+      return pb.lives - pa.lives;
     });
 
-    leaderboard.sort((a, b) => {
-      if (a.status === 'cleared' && b.status !== 'cleared') return -1;
-      if (b.status === 'cleared' && a.status !== 'cleared') return 1;
-      if (b.score !== a.score) return b.score - a.score;
-      return b.lives - a.lives;
-    });
+    const top = ranked[0];
+    const topOpened = top ? ((peerProgress[String(top.id)] || {}).opened || 0) : 0;
+    const tied = ranked.filter((p) => ((peerProgress[String(p.id)] || {}).opened || 0) === topOpened);
+    const isDraw = players.length > 1 && tied.length > 1;
+    const iWon = !_isSpectator() && Boolean(top && String(top.id) === String(myId));
 
-    const myId = _getMyPlayerId();
-    const myName = _context.myNickname || '나';
-    const isWinner = leaderboard.length > 0 && (leaderboard[0].id === myId || leaderboard[0].name === myName);
+    const reason = isDraw
+      ? `${prefix} 무승부 (${topOpened}칸)`
+      : (iWon
+        ? `${prefix} ${topOpened}칸으로 승리했어요!`
+        : `${prefix} ${top ? top.name : '상대방'}님 승리 (${topOpened}칸)`);
 
     setTimeout(() => {
-      _onResult && _onResult(isWinner, reason, leaderboard);
-    }, 700);
+      if (_onResult) _onResult(isDraw ? 'draw' : iWon, reason);
+    }, 650);
   }
 
-  /* =====================================================================
-     🔍 상대방 실시간 관전 모달 (Live Opponent Inspection)
-     ===================================================================== */
-  function openOpponentViewer(playerId) {
-    if (!playerId) return;
-    const myId = _getMyPlayerId();
-    if (playerId === myId) return;
-
-    _activeViewerPlayerId = playerId;
-    const modal = document.getElementById('ms-opp-modal');
-    if (!modal) return;
-
-    const pObj = playersList.find(p => p.id === playerId) || { name: '상대방' };
-    const nameEl = document.getElementById('ms-opp-modal-name');
-    if (nameEl) nameEl.textContent = `${pObj.name}님의 실시간 지뢰찾기`;
-
-    _updateViewerStatsHeader();
-    modal.classList.remove('hidden');
-    _renderOpponentBoardView();
+  /* ═══════════════════════════════════════════════════════════════
+     UI 렌더링
+     ═══════════════════════════════════════════════════════════════ */
+  function _renderAll() {
+    if (!_stageEl) return;
+    _renderHeader();
+    _renderPlayersRail();
+    _renderBoard();
+    _renderActionBar();
+    _updateTimerBar();
+    if (viewingPeerId) _renderOpponentViewer();
   }
 
-  function _closeOpponentViewer() {
-    _activeViewerPlayerId = null;
-    const modal = document.getElementById('ms-opp-modal');
-    if (modal) modal.classList.add('hidden');
-  }
-
-  function _updateViewerStatsHeader() {
-    if (!_activeViewerPlayerId) return;
-    const st = playersState[_activeViewerPlayerId] || { openedCount: 0, lives: 3, status: 'playing' };
-
-    const livesEl = document.getElementById('ms-opp-stat-lives');
-    const progEl = document.getElementById('ms-opp-stat-progress');
-    const statusEl = document.getElementById('ms-opp-stat-status');
-
-    if (livesEl) {
-      let str = '';
-      for (let i = 0; i < st.lives; i++) str += '❤️';
-      for (let i = st.lives; i < 3; i++) str += '🖤';
-      livesEl.textContent = `목숨: ${str}`;
-    }
-    if (progEl) {
-      const pct = Math.min(100, Math.round((st.openedCount / TOTAL_SAFE) * 100));
-      progEl.textContent = `발굴: ${st.openedCount} / ${TOTAL_SAFE} (${pct}%)`;
-    }
-    if (statusEl) {
-      if (st.status === 'eliminated') {
-        statusEl.className = 'ms-opp-status-badge boom';
-        statusEl.textContent = '폭사 탈락';
-      } else if (st.status === 'cleared') {
-        statusEl.className = 'ms-opp-status-badge win';
-        statusEl.textContent = '발굴 완주!';
-      } else {
-        statusEl.className = 'ms-opp-status-badge';
-        statusEl.textContent = '진행 중';
+  function _renderHeader() {
+    const sub = _stageEl && _stageEl.querySelector('#ms-mines-sub');
+    if (!sub) return;
+    let hitMines = 0;
+    for (let r = 0; r < ROWS; r++) {
+      for (let c = 0; c < COLS; c++) {
+        if (grid[r][c].isHitMine) hitMines += 1;
       }
     }
+    const rem = Math.max(0, TOTAL_MINES - flaggedCount - hitMines);
+    sub.textContent = `남은 지뢰 ${rem}개`;
   }
 
-  function _renderOpponentBoardView() {
-    if (!_viewerGridEl || !_activeViewerPlayerId) return;
-    const st = playersState[_activeViewerPlayerId] || { revealed: new Set(), flags: new Set(), explodes: new Set() };
+  function _renderPlayersRail() {
+    const rail = _stageEl && _stageEl.querySelector('#ms-op-rail');
+    if (!rail || !window.GachiStage) return;
 
-    _viewerGridEl.innerHTML = '';
-    _viewerGridEl.style.gridTemplateColumns = `repeat(${COLS}, 1fr)`;
-    _viewerGridEl.style.gridTemplateRows = `repeat(${ROWS}, 1fr)`;
+    rail.innerHTML = players.map((p) => {
+      const pid = String(p.id);
+      const isMe = pid === String(myId);
+      const pr = isMe
+        ? { opened: openedCount, lives: myLives, status: myStatus }
+        : (peerProgress[pid] || { opened: 0, lives: MAX_LIVES, status: 'playing' });
+
+      let subText = `기회 ${pr.lives}번`;
+      if (pr.status === 'cleared' || pr.status === 'win') subText = '완주!';
+      else if (pr.status === 'eliminated' || pr.status === 'dead') subText = '탈락';
+
+      const cardHtml = window.GachiStage.renderPlayerStrip({
+        player: p,
+        nameOverride: isMe ? '나' : p.name,
+        subText,
+        bigHtml: `${pr.opened}<small>칸</small>`,
+        isTurn: isMe && pr.status === 'playing',
+        isOut: pr.status === 'eliminated' || pr.status === 'dead'
+      });
+
+      if (!isMe) {
+        return cardHtml.replace('<div class="seat">', `<div class="seat" data-peer-id="${_escapeHtml(pid)}" title="${_escapeHtml(p.name)} 화면 보기">`);
+      }
+      return cardHtml;
+    }).join('');
+  }
+
+  function _renderBoard() {
+    const gridEl = _stageEl && _stageEl.querySelector('#ms-grid');
+    if (!gridEl) return;
+    const cells = gridEl.children;
+    let idx = 0;
 
     for (let r = 0; r < ROWS; r++) {
       for (let c = 0; c < COLS; c++) {
-        const key = `${r},${c}`;
-        const isExploded = st.explodes.has(key);
-        const isRevealed = st.revealed.has(key);
-        const isFlagged = st.flags.has(key);
+        const cell = grid[r][c];
+        const el = cells[idx++];
+        if (!el) continue;
 
-        const cellEl = document.createElement('div');
-        if (isExploded) {
-          cellEl.className = 'ms-opp-cell revealed exploded';
-          cellEl.innerHTML = '<i class="fa-solid fa-burst"></i>';
-        } else if (isRevealed) {
-          const neighbor = (st.revealedNeighbors && typeof st.revealedNeighbors[key] === 'number')
-            ? st.revealedNeighbors[key]
-            : (localBoard[r] ? localBoard[r][c].neighborMines : 0);
-          cellEl.className = 'ms-opp-cell revealed' + (neighbor > 0 ? ` num-${neighbor}` : ' empty');
-          cellEl.innerHTML = neighbor > 0 ? `<span>${neighbor}</span>` : '';
-        } else if (isFlagged) {
-          cellEl.className = 'ms-opp-cell flagged';
-          cellEl.innerHTML = '<i class="fa-solid fa-flag"></i>';
-        } else {
-          cellEl.className = 'ms-opp-cell covered';
+        let cls = 'ms-cell';
+        let html = '';
+
+        if (cell.isHitMine) {
+          cls += ' is-open is-mine-hit';
+          html = MINE_SVG;
+        } else if (cell.isOpen) {
+          cls += ' is-open';
+          if (cell.isMine) {
+            cls += ' is-mine';
+            html = MINE_SVG;
+          } else if (cell.adj > 0) {
+            cls += ` has-num ms-n${cell.adj}`;
+            html = String(cell.adj);
+          }
+        } else if (cell.isFlagged) {
+          if (myStatus === 'eliminated' && !cell.isMine) {
+            cls += ' is-wrong-flag';
+            html = '✕';
+          } else {
+            html = FLAG_SVG;
+          }
         }
 
-        _viewerGridEl.appendChild(cellEl);
+        if (el.className !== cls) el.className = cls;
+        if (el.innerHTML !== html) el.innerHTML = html;
       }
     }
   }
 
-  /* ── 5. P2P 메시지 핸들러 ── */
+  function _renderActionBar() {
+    if (!_stageEl) return;
+    const titleEl = _stageEl.querySelector('#ms-ac-title');
+    const subEl = _stageEl.querySelector('#ms-ac-sub');
+    const digBtn = _stageEl.querySelector('#btn-ms-dig');
+    const flagBtn = _stageEl.querySelector('#btn-ms-flag');
+
+    if (digBtn) {
+      digBtn.setAttribute('aria-pressed', toolMode === 'dig' ? 'true' : 'false');
+      digBtn.disabled = myStatus !== 'playing' || isGameOver;
+    }
+    if (flagBtn) {
+      flagBtn.setAttribute('aria-pressed', toolMode === 'flag' ? 'true' : 'false');
+      flagBtn.disabled = myStatus !== 'playing' || isGameOver;
+    }
+
+    if (!titleEl || !subEl) return;
+    if (myStatus === 'cleared') {
+      titleEl.textContent = '지뢰밭을 모두 열었어요!';
+      subEl.textContent = `${elapsedSec}초 만에 완주했어요.`;
+    } else if (myStatus === 'eliminated') {
+      titleEl.textContent = '기회를 모두 썼어요';
+      subEl.textContent = '참가자 목록을 눌러 다른 사람 화면을 볼 수 있어요.';
+    } else if (toolMode === 'flag') {
+      titleEl.textContent = '깃발을 꽂는 중';
+      subEl.textContent = '누른 칸에 깃발을 꽂거나 빼요.';
+    } else {
+      titleEl.textContent = '칸을 파는 중';
+      subEl.textContent = '길게 누르면 깃발을 꽂아요.';
+    }
+  }
+
+  function _updateTimerBar() {
+    const fill = _stageEl && _stageEl.querySelector('#ms-timer-fill');
+    if (!fill) return;
+    const pct = Math.max(0, Math.min(100, Math.round((timeLeft / TIME_LIMIT_SEC) * 100)));
+    fill.style.width = `${pct}%`;
+  }
+
+  /* ─── 상대 실시간 보드 관전 모달 ─── */
+  function _openOpponentViewer(peerId) {
+    viewingPeerId = String(peerId);
+    const bg = _stageEl && _stageEl.querySelector('#ms-viewer-backdrop');
+    if (bg) bg.classList.remove('hidden');
+    _renderOpponentViewer();
+  }
+
+  function _closeOpponentViewer() {
+    viewingPeerId = null;
+    const bg = _stageEl && _stageEl.querySelector('#ms-viewer-backdrop');
+    if (bg) bg.classList.add('hidden');
+  }
+
+  function _renderOpponentViewer() {
+    if (!viewingPeerId || !_stageEl) return;
+    const peer = players.find((p) => String(p.id) === viewingPeerId);
+    const pr = peerProgress[viewingPeerId] || { opened: 0, lives: MAX_LIVES, status: 'playing', cells: '.'.repeat(ROWS * COLS) };
+    const nameEl = _stageEl.querySelector('#ms-viewer-name');
+    const metaEl = _stageEl.querySelector('#ms-viewer-meta');
+    const boardEl = _stageEl.querySelector('#ms-mini-board');
+    if (nameEl) nameEl.textContent = `${peer ? peer.name : '상대'}님의 지뢰밭`;
+    if (metaEl) metaEl.textContent = `${pr.opened}칸 열림 · 기회 ${pr.lives}번`;
+    if (!boardEl) return;
+
+    const str = String(pr.cells || '').padEnd(ROWS * COLS, '.');
+    const html = [];
+    for (let i = 0; i < ROWS * COLS; i++) {
+      const ch = str[i];
+      if (ch === 'X') html.push('<div class="ms-mini-cell is-mine"></div>');
+      else if (ch === 'F') html.push('<div class="ms-mini-cell is-flag"></div>');
+      else if (ch >= '0' && ch <= '8') html.push(`<div class="ms-mini-cell is-open">${ch === '0' ? '' : ch}</div>`);
+      else html.push('<div class="ms-mini-cell"></div>');
+    }
+    boardEl.innerHTML = html.join('');
+  }
+
+  /* ═══════════════════════════════════════════════════════════════
+     P2P 수신 및 스냅샷 / 퇴장 / 재경기
+     ═══════════════════════════════════════════════════════════════ */
   function _onMessage(data, senderId) {
-    if (!data || typeof data !== 'object') return;
-    const isHost = typeof P2P !== 'undefined' && typeof P2P.isHost === 'function' && P2P.isHost();
+    if (!data || !data.type || isGameOver) return;
 
-    if (data.type === 'ms_init_board') {
-      _applyReceivedMines(data.mines);
-    } else if (data.type === 'ms_req_board') {
-      if (isHost || _context.isHost) {
-        _broadcastBoard();
-      }
-    } else if (data.type === 'ms_update') {
-      const pId = (isHost && senderId && senderId !== 'host') ? senderId : data.playerId;
-      if (!playersState[pId]) return;
+    switch (data.type) {
+      case 'ms_init_board':
+        if (!isHost && Array.isArray(data.mines) && isFirstClick) {
+          _applyMineCoords(data.mines);
+          _renderAll();
+        }
+        break;
 
-      const st = playersState[pId];
-      if (data.openedCount !== undefined && Number.isFinite(Number(data.openedCount))) {
-        st.openedCount = Math.max(0, Math.min(TOTAL_SAFE, Math.floor(Number(data.openedCount))));
-      }
-      if (data.lives !== undefined && Number.isFinite(Number(data.lives))) {
-        st.lives = Math.max(0, Math.min(10, Math.floor(Number(data.lives))));
-      }
-      if (typeof data.status === 'string' && ['playing', 'win', 'dead', 'done'].includes(data.status)) {
-        st.status = data.status;
-      }
+      case 'ms_req_board':
+        if (isHost && senderId) {
+          sendSnapshotTo(senderId);
+        }
+        break;
 
-      if (data.action === 'reveal' && Array.isArray(data.openedList)) {
-        data.openedList.slice(0, 500).forEach(cell => {
-          if (!cell || !Number.isInteger(cell.r) || !Number.isInteger(cell.c)) return;
-          const key = `${cell.r},${cell.c}`;
-          st.revealed.add(key);
-          st.flags.delete(key);
-          if (typeof cell.neighborMines === 'number' && Number.isFinite(cell.neighborMines)) {
-            if (!st.revealedNeighbors) st.revealedNeighbors = {};
-            st.revealedNeighbors[key] = Math.max(0, Math.min(8, Math.floor(cell.neighborMines)));
-          }
-        });
-      } else if (data.action === 'flag' && Number.isInteger(data.r) && Number.isInteger(data.c)) {
-        const key = `${data.r},${data.c}`;
-        if (data.flagged) st.flags.add(key);
-        else st.flags.delete(key);
-      } else if (data.action === 'explode' && Number.isInteger(data.r) && Number.isInteger(data.c)) {
-        st.explodes.add(`${data.r},${data.c}`);
-        st.revealed.add(`${data.r},${data.c}`);
+      case 'ms_update': {
+        const pid = String((senderId && senderId !== 'host') ? senderId : (data.playerId || ''));
+        if (!pid || pid === String(myId)) break;
+        const validStatus = ['playing', 'eliminated', 'cleared', 'win', 'dead', 'done'].includes(data.status)
+          ? data.status
+          : 'playing';
+        peerProgress[pid] = {
+          opened: Math.max(0, Math.min(SAFE_CELLS, Number(data.opened) || 0)),
+          lives: Math.max(0, Math.min(MAX_LIVES, Number(data.lives) || 0)),
+          status: validStatus,
+          elapsed: Math.max(0, Number(data.elapsed) || 0),
+          cells: typeof data.cells === 'string' ? data.cells.slice(0, ROWS * COLS) : (peerProgress[pid]?.cells || '.'.repeat(ROWS * COLS))
+        };
+        if (isHost && senderId && senderId !== 'host' && typeof P2P !== 'undefined') {
+          P2P.send({ ...data, playerId: pid }, null, senderId);
+        }
+        _renderPlayersRail();
+        if (viewingPeerId === pid) _renderOpponentViewer();
+        _checkMatchEnd();
+        break;
       }
 
-      _updateScoreCardUI(pId);
-
-      // 관전 중인 상대방이라면 뷰어도 즉각 갱신
-      if (_activeViewerPlayerId === pId) {
-        _updateViewerStatsHeader();
-        _renderOpponentBoardView();
-      }
-
-      _checkAllPlayersFinished();
-    } else if (data.type === 'ms_rematch') {
-      _doRematch();
+      case 'ms_rematch':
+        if (!isHost && Array.isArray(data.mines)) {
+          _resetRoundState();
+          _applyMineCoords(data.mines);
+          _startMatchTimer();
+          _renderAll();
+        }
+        break;
     }
   }
 
   function sendSnapshotTo(targetPeerId) {
-    const isHost = (typeof P2P !== 'undefined' && typeof P2P.isHost === 'function' && P2P.isHost()) || (_context && _context.isHost);
-    if (!isHost || !rawMinesData) return;
-    P2P.send({
-      type: 'ms_init_board',
-      mines: rawMinesData
-    }, targetPeerId || null);
+    if (!isHost || typeof P2P === 'undefined') return;
+    const mines = [];
+    for (let r = 0; r < ROWS; r++) {
+      for (let c = 0; c < COLS; c++) {
+        if (grid[r][c].isMine) mines.push([r, c]);
+      }
+    }
+    P2P.send({ type: 'ms_init_board', mines }, targetPeerId);
   }
 
   function rematch() {
-    P2P.send({ type: 'ms_rematch' });
-    _doRematch();
+    _resetRoundState();
+    if (isHost) {
+      const mineCoords = _generateMineCoords();
+      _applyMineCoords(mineCoords);
+      if (!_isDevMode() && typeof P2P !== 'undefined') {
+        P2P.send({ type: 'ms_rematch', mines: mineCoords });
+      }
+    }
+    _startMatchTimer();
+    _renderAll();
   }
 
-  function _doRematch() {
-    _stopTimer();
-    _closeOpponentViewer();
-    const c = document.getElementById('game-content');
-    if (c) init(c, _onResult, _context);
+  function removePlayer(playerId) {
+    if (isGameOver || !players || players.length === 0) return;
+    const idx = players.findIndex((p) => String(p.id) === String(playerId));
+    if (idx === -1) return;
+
+    players.splice(idx, 1);
+    delete peerProgress[String(playerId)];
+    if (viewingPeerId === String(playerId)) _closeOpponentViewer();
+
+    if (players.length <= 1) {
+      _clearTimers();
+      isGameOver = true;
+      const winner = players[0];
+      const iWon = !_isSpectator() && Boolean(winner && String(winner.id) === String(myId));
+      const reason = iWon ? '상대방이 나가서 승리했어요!' : `${winner ? winner.name : '상대방'}님 승리!`;
+      setTimeout(() => { if (_onResult) _onResult(iWon, reason); }, 700);
+      return;
+    }
+
+    _renderPlayersRail();
+    _checkMatchEnd();
   }
 
-  function destroy() {
-    _stopTimer();
-    _closeOpponentViewer();
-    window.removeEventListener('keydown', _onKeyDown);
-    P2P.offMessage(_onMessage);
+  function onSidebarRedrawn() {
+    _renderPlayersRail();
   }
 
-  function _escapeHtml(str) {
-    if (!str) return '';
-    return String(str).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-  }
+  /* ── 검증/디버그 훅 ── */
+  const _debug = {
+    getState: () => ({
+      rows: ROWS,
+      cols: COLS,
+      totalMines: TOTAL_MINES,
+      openedCount,
+      flaggedCount,
+      myLives,
+      myStatus,
+      toolMode,
+      timeLeft
+    }),
+    setDemoState: (demo) => {
+      if (!demo) return;
+      _clearTimers();
+      if (Array.isArray(demo.players)) players = [...demo.players];
+      if (demo.myId) myId = String(demo.myId);
+      if (demo.peerProgress) peerProgress = { ...demo.peerProgress };
+      if (typeof demo.timeLeft === 'number') timeLeft = demo.timeLeft;
+      if (demo.toolMode) toolMode = demo.toolMode;
+      if (typeof demo.myLives === 'number') myLives = demo.myLives;
+      if (demo.myStatus) myStatus = demo.myStatus;
 
-  return { init, rematch, destroy, openOpponentViewer, sendSnapshotTo };
+      // 결정론적 데모 보드 세팅 (지뢰 28개 + 중앙 영역 오픈 + 깃발 9개)
+      if (demo.populateDemoBoard) {
+        const fixedMines = [
+          [0, 0], [0, 3], [0, 9], [1, 5], [1, 8], [1, 9],
+          [2, 4], [3, 5], [4, 2], [5, 2], [6, 2], [6, 10],
+          [7, 9], [7, 10], [8, 3], [8, 9], [8, 11], [8, 13],
+          [9, 2], [9, 4], [9, 9], [9, 10], [10, 10], [11, 13],
+          [12, 5], [12, 10], [12, 12], [13, 8]
+        ];
+        _applyMineCoords(fixedMines);
+        isFirstClick = false;
+        openedCount = 0;
+        flaggedCount = 0;
+        _floodOpen(5, 6);
+        _floodOpen(1, 12);
+        _floodOpen(10, 7);
+        const flagCoords = [[1, 5], [1, 8], [1, 9], [2, 4], [3, 5], [5, 2], [6, 2], [6, 10], [7, 9]];
+        flagCoords.forEach(([fr, fc]) => {
+          if (!grid[fr][fc].isOpen) {
+            grid[fr][fc].isFlagged = true;
+            flaggedCount += 1;
+          }
+        });
+      }
+      _renderAll();
+    },
+    digCell: (r, c) => _digCell(r, c),
+    toggleFlag: (r, c) => _toggleFlag(r, c),
+    setMode: (m) => _setToolMode(m),
+    openViewer: (pid) => _openOpponentViewer(pid)
+  };
+
+  return { init, destroy, sendSnapshotTo, rematch, removePlayer, onSidebarRedrawn, _debug };
 })();
+
+if (typeof window !== 'undefined') window.MinesweeperGame = MinesweeperGame;

@@ -139,12 +139,12 @@
     wordchain:   { getModule: () => (typeof WordchainGame !== 'undefined' ? WordchainGame : window.WordchainGame),  deps: ['js/dict.js?v=6.0.0'], scripts: ['js/games/wordchain.js?v=6.1.0'],      title: '끝말잇기',      maxPlayers: 8, isTurnBased: true },
     apple:       { getModule: () => (typeof AppleGame !== 'undefined' ? AppleGame : window.AppleGame),              scripts: ['js/games/apple.js?v=5.8.0'],                                          title: '사과게임',        maxPlayers: 8, isTurnBased: false },
     typing:      { getModule: () => (typeof TypingGame !== 'undefined' ? TypingGame : window.TypingGame),           scripts: ['js/games/typing.js?v=5.8.0'],                                         title: '타자연습 대결',    maxPlayers: 8, isTurnBased: false },
-    catchmind:   { getModule: () => (typeof CatchmindGame !== 'undefined' ? CatchmindGame : window.CatchmindGame),  scripts: ['js/games/catchmind.js?v=5.8.0'],                                      title: '캐치마인드',      maxPlayers: 8, isTurnBased: true },
-    twentyq:     { getModule: () => (typeof TwentyQGame !== 'undefined' ? TwentyQGame : window.TwentyQGame),        scripts: ['js/games/twentyq.js?v=5.8.0'],                                        title: '스무고개',        maxPlayers: 8, isTurnBased: true },
+    catchmind:   { getModule: () => (typeof CatchmindGame !== 'undefined' ? CatchmindGame : window.CatchmindGame),  scripts: ['js/games/catchmind.js?v=6.6.0'],                                      title: '캐치마인드',      maxPlayers: 8, isTurnBased: true },
+    twentyq:     { getModule: () => (typeof TwentyQGame !== 'undefined' ? TwentyQGame : window.TwentyQGame),        scripts: ['js/games/twentyq.js?v=6.6.0'],                                        title: '스무고개',        maxPlayers: 8, isTurnBased: true },
     yutnori:     { getModule: () => (typeof YutnoriGame !== 'undefined' ? YutnoriGame : window.YutnoriGame),        scripts: ['js/games/yutnori.js?v=6.3.0'],                                         title: '윷놀이', maxPlayers: 4, isTurnBased: true },
     yacht:       { getModule: () => (typeof YachtGame !== 'undefined' ? YachtGame : window.YachtGame),              scripts: ['js/games/yacht.js?v=6.5.0'], title: '요트 다이스', maxPlayers: 4, isTurnBased: true },
     seotda:      { getModule: () => (typeof SeotdaGame !== 'undefined' ? SeotdaGame : window.SeotdaGame),           scripts: ['js/games/seotda.js?v=6.1.0'],                                         title: '섯다',            maxPlayers: 5, isTurnBased: true },
-    minesweeper: { getModule: () => (typeof MinesweeperGame !== 'undefined' ? MinesweeperGame : window.MinesweeperGame), scripts: ['js/games/minesweeper.js?v=5.8.0'],                               title: '지뢰찾기',      maxPlayers: 8, isTurnBased: false },
+    minesweeper: { getModule: () => (typeof MinesweeperGame !== 'undefined' ? MinesweeperGame : window.MinesweeperGame), scripts: ['js/games/minesweeper.js?v=6.6.0'],                               title: '지뢰찾기',      maxPlayers: 8, isTurnBased: false },
     blackjack:   { getModule: () => (typeof BlackjackGame !== 'undefined' ? BlackjackGame : window.BlackjackGame),  scripts: ['js/games/blackjack.js?v=6.4.0'],                                      title: '블랙잭',        maxPlayers: 5, isTurnBased: true },
     codebreaker: { getModule: () => (typeof CodeBreakerGame !== 'undefined' ? CodeBreakerGame : window.CodeBreakerGame), scripts: ['js/games/codebreaker.js?v=6.5.0'],                               title: '코드 브레이커', maxPlayers: 4, isTurnBased: true },
     tilerummy:   { getModule: () => (typeof TileRummyGame !== 'undefined' ? TileRummyGame : window.TileRummyGame),  scripts: ['js/games/tilerummy.js?v=6.4.0'],                                      title: '타일 러미',     maxPlayers: 4, isTurnBased: true },
@@ -9908,7 +9908,7 @@
     }, 900);
   }
 
-  const GACHI_V6_GAMES = new Set(['gomoku', 'seotda', 'wordchain', 'chess', 'onechess', 'janggi', 'alkkagi', 'quoridor', 'yutnori', 'blackjack', 'colorone', 'tilerummy', 'codebreaker', 'yacht', 'baskin31']);
+  const GACHI_V6_GAMES = new Set(['gomoku', 'seotda', 'wordchain', 'chess', 'onechess', 'janggi', 'alkkagi', 'quoridor', 'yutnori', 'blackjack', 'colorone', 'tilerummy', 'codebreaker', 'yacht', 'baskin31', 'twentyq', 'catchmind', 'minesweeper']);
   let _lastGameChatEntry = null;
 
   function _launchGame(gameKey, playersList, startWord, targetRounds, sideMode, isSpectator = false, remoteLaunchSeq = 0) {

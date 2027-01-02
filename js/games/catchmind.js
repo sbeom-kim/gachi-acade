@@ -774,17 +774,36 @@ const CatchmindGame = (() => {
   "사이버펑크"
 ];
 
-  const PALETTE_COLORS = [
-    // 1행: 무채색 & 스킨톤 & 핑크/레드 계열 (10색)
-    '#000000', '#4a5568', '#718096', '#cbd5e1', '#ffffff',
-    '#fed7aa', '#fbcfe8', '#ed64a6', '#e53e3e', '#991b1b',
 
-    // 2행: 주황/노랑/초록/파랑/갈색 계열 (9색 + 무지개 버튼 1개 = 10개로 딱 2줄)
-    '#ed8936', '#ecc94b', '#84cc16', '#48bb78', '#15803d',
-    '#38bdf8', '#4299e1', '#1e3a8a', '#795548'
+  /* ─── 10색 이름 있는 팔레트 (모바일 44px × 5×2, 접근성 aria-label 포함) ─── */
+  const PALETTE_SWATCHES = [
+    { name: '검정', hex: '#16181b' },
+    { name: '회색', hex: '#7a8086' },
+    { name: '흰색', hex: '#ffffff' },
+    { name: '빨강', hex: '#d1372c' },
+    { name: '주황', hex: '#e5812a' },
+    { name: '노랑', hex: '#edb41c' },
+    { name: '연두', hex: '#6fb455' },
+    { name: '초록', hex: '#1f7f4d' },
+    { name: '하늘', hex: '#3aa0dc' },
+    { name: '남색', hex: '#1b3f86' }
   ];
 
-  /* ─── 🎲 제시어 덱 & 중복 방지 시스템 (모든 단어가 고르게 출제되고 최근 단어 중복 배제) ─── */
+  const BRUSH_SIZES = [
+    { label: '얇게', px: 4 },
+    { label: '보통', px: 9 },
+    { label: '굵게', px: 18 }
+  ];
+
+  const CANVAS_W = 740;
+  const CANVAS_H = 430;
+  const ROUND_TIME = 180;
+  const WORD_CHOICE_TIME = 10;
+
+  const CHOSUNG_LIST = [
+    'ㄱ', 'ㄲ', 'ㄴ', 'ㄷ', 'ㄸ', 'ㄹ', 'ㅁ', 'ㅂ', 'ㅃ', 'ㅅ', 'ㅆ', 'ㅇ', 'ㅈ', 'ㅉ', 'ㅊ', 'ㅋ', 'ㅌ', 'ㅍ', 'ㅎ'
+  ];
+
   const RECENT_HISTORY_KEY = 'cm_recent_words_v2';
   let _wordDeck = [];
   let _usedWordsHistory = new Set();
@@ -793,2022 +812,1358 @@ const CatchmindGame = (() => {
     const saved = sessionStorage.getItem(RECENT_HISTORY_KEY);
     if (saved) {
       const arr = JSON.parse(saved);
-      if (Array.isArray(arr)) {
-        _usedWordsHistory = new Set(arr);
-      }
+      if (Array.isArray(arr)) _usedWordsHistory = new Set(arr);
     }
-  } catch (_) {}
+  } catch (err) {
+    console.warn('[Catchmind] sessionStorage read warn:', err);
+  }
 
   function _saveUsedHistory() {
     try {
       const arr = Array.from(_usedWordsHistory).slice(-250);
       sessionStorage.setItem(RECENT_HISTORY_KEY, JSON.stringify(arr));
-    } catch (_) {}
+    } catch (err) {
+      console.warn('[Catchmind] sessionStorage write warn:', err);
+    }
   }
 
   function _shuffleDeck(array) {
     const arr = [...array];
     for (let i = arr.length - 1; i > 0; i--) {
       const j = Math.floor(Math.random() * (i + 1));
-      const temp = arr[i];
+      const tmp = arr[i];
       arr[i] = arr[j];
-      arr[j] = temp;
+      arr[j] = tmp;
     }
     return arr;
   }
 
-  function _pickNextWord() {
-    // 덱에 단어가 남아있지 않으면 최근 기록을 제외하고 덱 새로 생성
-    if (!_wordDeck || _wordDeck.length === 0) {
-      let candidates = WORD_POOL.filter(w => !_usedWordsHistory.has(w));
-      if (candidates.length < Math.max(20, Math.floor(WORD_POOL.length * 0.15))) {
+  function _pickWordChoices() {
+    if (!_wordDeck || _wordDeck.length < 3) {
+      let candidates = WORD_POOL.filter((w) => !_usedWordsHistory.has(w));
+      if (candidates.length < 24) {
         _usedWordsHistory.clear();
         candidates = [...WORD_POOL];
       }
       _wordDeck = _shuffleDeck(candidates);
     }
-
-    const word = _wordDeck.pop() || WORD_POOL[Math.floor(Math.random() * WORD_POOL.length)];
-    _usedWordsHistory.add(word);
-    _saveUsedHistory();
-    return word;
-  }
-
-  // 3지선다용 단어 3개를 랜덤으로 뽑아 반환 (중복 없음)
-  function _pickWordChoices() {
-    const pool = [...WORD_POOL];
-    for (let i = pool.length - 1; i > 0; i--) {
-      const j = Math.floor(Math.random() * (i + 1));
-      [pool[i], pool[j]] = [pool[j], pool[i]];
+    const chosen = [];
+    while (chosen.length < 3 && _wordDeck.length > 0) {
+      const w = _wordDeck.pop();
+      if (w && !chosen.includes(w)) chosen.push(w);
     }
-    return pool.slice(0, 3);
+    while (chosen.length < 3) {
+      const fallback = WORD_POOL[Math.floor(Math.random() * WORD_POOL.length)];
+      if (!chosen.includes(fallback)) chosen.push(fallback);
+    }
+    return chosen;
   }
-
-
-  // ⏱️ 그리는 시간: 3분 (180초)
-  const ROUND_TIME = 180;
-
-
-  // 🔤 한글 초성 추출 목록
-  const CHOSUNG_LIST = [
-    'ㄱ','ㄲ','ㄴ','ㄷ','ㄸ','ㄹ','ㅁ','ㅂ','ㅃ','ㅅ','ㅆ','ㅇ','ㅈ','ㅉ','ㅊ','ㅋ','ㅌ','ㅍ','ㅎ'
-  ];
 
   function _getChosung(char) {
     if (!char) return '＿';
     const code = char.charCodeAt(0) - 0xAC00;
     if (code < 0 || code > 11171) return char;
-    const choIdx = Math.floor(code / 588);
-    return CHOSUNG_LIST[choIdx] || char;
+    return CHOSUNG_LIST[Math.floor(code / 588)] || '＿';
+  }
+
+  function _wordToChosungArr(word) {
+    return Array.from(String(word || '')).map((ch) => (ch === ' ' ? ' ' : _getChosung(ch)));
+  }
+
+  function _withEulReul(word) {
+    const s = String(word || '').trim();
+    if (!s) return '제시어를';
+    const last = s.charCodeAt(s.length - 1);
+    if (last >= 0xAC00 && last <= 0xD7A3) {
+      const hasJong = ((last - 0xAC00) % 28) !== 0;
+      return `${s}${hasJong ? '을' : '를'}`;
+    }
+    return `${s}를`;
   }
 
   function _escapeHtml(str) {
-    return String(str || '')
+    if (window.GachiStage && typeof window.GachiStage.escapeHtml === 'function') {
+      return window.GachiStage.escapeHtml(str);
+    }
+    return String(str == null ? '' : str)
       .replace(/&/g, '&amp;')
       .replace(/</g, '&lt;')
       .replace(/>/g, '&gt;')
-      .replace(/"/g, '&quot;');
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
   }
 
+  function _playSfx(methodName) {
+    try {
+      if (typeof Sound !== 'undefined' && typeof Sound[methodName] === 'function') {
+        Sound[methodName]();
+      }
+    } catch (err) {
+      console.warn('[Catchmind] sfx warn:', err);
+    }
+  }
+
+  function _safeStrokeColor(color) {
+    const raw = String(color || '').trim();
+    if (/^#[0-9a-fA-F]{3,8}$/.test(raw)) return raw;
+    return '#16181b';
+  }
+
+  function _safeCanvasPoint(pt) {
+    if (!pt || typeof pt !== 'object') return null;
+    const x = Number(pt.x);
+    const y = Number(pt.y);
+    if (!Number.isFinite(x) || !Number.isFinite(y)) return null;
+    return { x: Math.max(0, Math.min(1, x)), y: Math.max(0, Math.min(1, y)) };
+  }
+
+  function _hexToRgba(hex) {
+    const clean = _safeStrokeColor(hex).replace('#', '');
+    const full = clean.length === 3
+      ? clean.split('').map((c) => c + c).join('')
+      : clean.slice(0, 6);
+    const n = parseInt(full, 16);
+    return [(n >> 16) & 255, (n >> 8) & 255, n & 255, 255];
+  }
+
+  /* ─── 게임 상태 ─── */
   let _container = null;
-  let _onResult  = null;
-  let _context   = null;
-
-  let isHost     = false;
-  let myId       = '';
-  let players    = [];
-
-  let round      = 1;
-  let totalRounds= 3;
-  let drawerIdx  = 0;
-  let currentWord= '';
-  let wordLength = 0;
-  let timeLeft   = ROUND_TIME;
-  let scores     = {};
-  let solvedPlayers = new Set();
-  let isGameOver = false;
+  let _onResult = null;
+  let _context = null;
+  let _stageEl = null;
 
   let canvas = null;
-  let ctx    = null;
-  let isDrawing = false;
-  let currentColor = '#000000';
-  let currentBrushSize = 6;
-  let isEraser = false;
-  let isBucket = false;
-  let currentBrushOpacity = 1.0; // 브러시 투명도 (0.1 ~ 1.0)
-  let wordChoices = [];          // 3지선다 후보 단어들
-  let isWaitingWordChoice = false; // 출제자가 제시어 선택 대기 중 여부
-  let _wordChoiceAutoTimer = null;
+  let ctx = null;
+  let brushCursorEl = null;
 
+  let isHost = false;
+  let myId = '';
+  let players = [];
+  let round = 1;
+  let totalRounds = 4;
+  let drawerIdx = 0;
+  let scores = {};
+  let solvedPlayers = new Set();
 
-  // 🌟 고성능 Stroke 벡터 데이터 구조 (Undo / Redo / Clear 완벽 지원)
-  let strokes = [];    // 현재 캔버스에 그려진 모든 선 배열
-  let redoStack = [];  // 되돌리기로 취소된 선 스택
-  let activeStroke = null; // 현재 실시간으로 그리고 있는 선
-
-  let hostTimerInterval    = null;
-  let countdownInterval    = null;
-  let nextRoundTimeout     = null;
-  let isDrawingLocked      = false;
+  let currentWord = '';       // 호스트 및 출제자 본인만 보유
+  let wordLength = 0;
+  let wordChosungArr = [];
+  let timeLeft = ROUND_TIME;
+  let isGameOver = false;
+  let isDrawingLocked = true;
+  let isWaitingWordChoice = false;
   let isTransitioningRound = false;
-  let lastCursorSendTime   = 0;
-  const _pendingTimers     = new Set();
+  let currentChoices = [];
+  let choiceTimeLeft = WORD_CHOICE_TIME;
+
+  // 드로잉 도구 상태
+  let currentTool = 'brush'; // 'brush' | 'fill' | 'eraser'
+  let currentColor = PALETTE_SWATCHES[0].hex;
+  let brushSizeIdx = 1;      // 0: 얇게, 1: 보통, 2: 굵게
+  let strokes = [];
+  let redoStack = [];
+  let activeStroke = null;
+  let isPointerDown = false;
+  let activePointerId = null;
+  let strokeSeq = 0;
+  let lastCursorBroadcastAt = 0;
+
+  let _lastActionModeKey = '';
+  let _feedbackTimer = null;
+
+  let hostTimerInterval = null;
+  let choiceCountdownInterval = null;
+  let _wordChoiceAutoTimer = null;
+  const _pendingTimers = new Set();
 
   function _setGameTimeout(fn, ms) {
     const id = setTimeout(() => {
       _pendingTimers.delete(id);
-      fn();
+      if (!isGameOver) fn();
     }, ms);
     _pendingTimers.add(id);
     return id;
   }
 
+  function _clearAllTimers() {
+    if (hostTimerInterval) { clearInterval(hostTimerInterval); hostTimerInterval = null; }
+    if (choiceCountdownInterval) { clearInterval(choiceCountdownInterval); choiceCountdownInterval = null; }
+    if (_wordChoiceAutoTimer) { clearTimeout(_wordChoiceAutoTimer); _wordChoiceAutoTimer = null; }
+    if (_feedbackTimer) { clearTimeout(_feedbackTimer); _feedbackTimer = null; }
+    _pendingTimers.forEach((id) => clearTimeout(id));
+    _pendingTimers.clear();
+  }
+
+  function _isDevMode() {
+    return Boolean(_context && _context.isDevMode);
+  }
+
+  function _isSpectator() {
+    return Boolean(_context && _context.isSpectator && !_isDevMode());
+  }
+
+  function _getCurrentDrawer() {
+    if (!players || players.length === 0) return null;
+    const safeIdx = ((drawerIdx % players.length) + players.length) % players.length;
+    return players[safeIdx] || null;
+  }
+
+  function _isActualDrawer() {
+    if (_isSpectator()) return false;
+    const cur = _getCurrentDrawer();
+    if (!cur) return false;
+    return String(cur.id) === String(myId);
+  }
+
+  function _isDrawer() {
+    if (_isDevMode()) return true;
+    return _isActualDrawer();
+  }
+
+  function _canGuess() {
+    if (_isSpectator()) return false;
+    if (_isDevMode()) return false;
+    return !_isActualDrawer() && !solvedPlayers.has(String(myId)) && !isWaitingWordChoice && !isTransitioningRound && !isGameOver;
+  }
+
+  function _currentBrushPx() {
+    if (currentTool === 'eraser') return 26;
+    return (BRUSH_SIZES[brushSizeIdx] || BRUSH_SIZES[1]).px;
+  }
+
   /* ═══════════════════════════════════════════════════════════════
-     초기화 & DOM 빌드
+     초기화 & 정리
      ═══════════════════════════════════════════════════════════════ */
   function init(container, onResult, context) {
     _clearAllTimers();
     _container = container;
-    _onResult  = onResult;
-    _context   = context || {};
+    _onResult = onResult;
+    _context = context || {};
 
-    const isDev = Boolean(_context && _context.isDevMode);
-    isHost  = Boolean((_context && (_context.isHost || _context.isDevMode)) || P2P.isHost());
-    myId    = String((_context && _context.myId) || P2P.getMyId() || (isDev ? 'dev-player' : ''));
-    players = (_context.players && _context.players.length > 0)
+    isHost = Boolean((_context && (_context.isHost || _context.isDevMode)) || (typeof P2P !== 'undefined' && P2P.isHost()));
+    myId = String((_context && _context.myId) || (typeof P2P !== 'undefined' && P2P.getMyId()) || (_isDevMode() ? 'dev-player' : ''));
+    players = (Array.isArray(_context.players) && _context.players.length > 0)
       ? [..._context.players]
       : [{ id: myId, name: _context.myNickname || '호스트', isHost: true }];
 
-    round       = 1;
-    totalRounds = (_context && typeof _context.targetRounds === 'number') ? Math.max(1, Math.min(20, _context.targetRounds)) : 3;
-    drawerIdx   = 0;
-    scores      = {};
-    players.forEach(p => { scores[p.id] = 0; });
-    solvedPlayers.clear();
-    isGameOver  = false;
-    isDrawingLocked = false;
-    isTransitioningRound = false;
-    isWaitingWordChoice = false;
-    clearTimeout(_wordChoiceAutoTimer);
-    _wordChoiceAutoTimer = null;
+    round = 1;
+    totalRounds = (typeof _context.targetRounds === 'number')
+      ? Math.max(1, Math.min(20, _context.targetRounds))
+      : Math.max(2, Math.min(8, players.length));
+    drawerIdx = 0;
+    scores = {};
+    players.forEach((p) => { scores[p.id] = 0; });
+    solvedPlayers = new Set();
 
+    currentWord = '';
+    wordLength = 0;
+    wordChosungArr = [];
+    timeLeft = ROUND_TIME;
+    isGameOver = false;
+    isDrawingLocked = true;
+    isWaitingWordChoice = false;
+    isTransitioningRound = false;
+    currentChoices = [];
+
+    currentTool = 'brush';
+    currentColor = PALETTE_SWATCHES[0].hex;
+    brushSizeIdx = 1;
     strokes = [];
     redoStack = [];
     activeStroke = null;
+    isPointerDown = false;
+    activePointerId = null;
+    _lastActionModeKey = '';
 
     _buildLayout();
-    P2P.onMessage(_onMessage);
-
+    if (typeof P2P !== 'undefined' && typeof P2P.onMessage === 'function') {
+      P2P.onMessage(_onMessage);
+    }
     window.addEventListener('keydown', _handleGlobalKeyDown);
-    _updateSidebarRoles();
+
+    _updateAllUI();
+    _redrawCanvas();
 
     if (isHost) {
-      _setGameTimeout(() => { _hostStartRound(); }, 300);
+      _setGameTimeout(() => { _hostStartRound(); }, 250);
     }
   }
 
+  function destroy() {
+    isGameOver = true;
+    isDrawingLocked = true;
+    if (typeof P2P !== 'undefined' && typeof P2P.offMessage === 'function') {
+      P2P.offMessage(_onMessage);
+    }
+    window.removeEventListener('keydown', _handleGlobalKeyDown);
+    if (canvas) {
+      canvas.removeEventListener('pointerdown', _onPointerDown);
+      canvas.removeEventListener('pointermove', _onPointerMove);
+      canvas.removeEventListener('pointerup', _onPointerUp);
+      canvas.removeEventListener('pointercancel', _onPointerUp);
+      canvas.removeEventListener('pointerleave', _onPointerLeave);
+    }
+    _clearAllTimers();
+    _stageEl = null;
+    canvas = null;
+    ctx = null;
+    brushCursorEl = null;
+  }
+
+  /* ═══════════════════════════════════════════════════════════════
+     GachiStage (.g.W.catchmind) 레이아웃
+     ═══════════════════════════════════════════════════════════════ */
   function _buildLayout() {
+    if (!_container) return;
+
+    const paletteHtml = PALETTE_SWATCHES.map((s) => `
+      <button type="button" data-cm-color="${s.hex}" aria-label="${s.name}" aria-pressed="${s.hex === currentColor ? 'true' : 'false'}" style="background:${s.hex}"></button>
+    `).join('');
+
     _container.innerHTML = `
-      <div class="catchmind-wrap cm-rel">
-        <!-- 최상위 3 2 1 카운트다운 오버레이 -->
-        <div id="cm-countdown-overlay" class="cm-countdown-overlay" style="display:none;">
-          <div id="cm-countdown-number" class="cm-countdown-number">3</div>
-          <div id="cm-countdown-label" class="cm-countdown-label">다음 라운드 준비 중...</div>
-        </div>
+      <div class="g W catchmind" id="catchmind-stage">
+        <div class="in">
+          <header class="hd">
+            <h1>캐치마인드<span id="cm-round-sub">${round}라운드 / ${totalRounds}</span></h1>
+            <button type="button" data-gachi-act="rules">규칙</button>
+            <button type="button" class="m" data-gachi-act="chat">채팅</button>
+            <button type="button" data-gachi-act="exit">나가기</button>
+          </header>
 
-        <div class="cm-header-card card game-hud-bar is-stacked">
-          <div class="cm-meta-row game-hud-row">
-            <div class="game-hud-group">
-              <span class="cm-round-badge game-hud-pill is-purple" id="cm-round-badge">Round ${round}/${totalRounds}</span>
-              <div class="cm-score-badge-header game-hud-pill is-warn" id="cm-score-badge-header">
-                <i class="fa-solid fa-star"></i>
-                <span id="cm-my-score-display">내 점수: 0점</span>
+          <div class="op" id="cm-op-rail"></div>
+
+          <main class="md" id="cm-md">
+            <div class="cv-slot">
+              <div class="cv" id="cm-cv">
+                <canvas id="cm-canvas" width="${CANVAS_W}" height="${CANVAS_H}" aria-label="그림판"></canvas>
+                <div class="cm-brush-cursor hidden" id="cm-brush-cursor" aria-hidden="true"></div>
+                <div class="cm-feedback hidden" id="cm-feedback" role="status" aria-live="polite"></div>
               </div>
             </div>
-            <div class="game-hud-group">
-              <div class="cm-drawer-badge game-hud-pill is-info">
-                <i class="fa-solid fa-palette"></i>
-                <span id="cm-drawer-name">출제자 준비 중...</span>
-              </div>
-              <div class="cm-timer-badge" id="cm-timer-badge">
-                <i class="fa-solid fa-stopwatch"></i>
-                <span id="cm-timer-text">180</span>초
-              </div>
-            </div>
-          </div>
+            <div class="pal" id="cm-palette" role="group" aria-label="색 고르기">${paletteHtml}</div>
+          </main>
 
-          <!-- 🌟 직관적인 실시간 타이머 게이지 바 -->
-          <div class="cm-timer-gauge-wrap">
-            <div class="cm-timer-gauge-track">
-              <div class="cm-timer-gauge-fill" id="cm-timer-gauge-fill" style="width: 100%;"></div>
+          <footer class="ac" id="cm-ac">
+            <div class="tm"><i id="cm-timer-fill" style="width:100%"></i></div>
+            <div class="tt">
+              <h2 id="cm-ac-title">라운드 준비 중</h2>
+              <p id="cm-ac-sub">잠시만 기다려 주세요.</p>
             </div>
-          </div>
+            <div class="bt" id="cm-ac-bt"></div>
+          </footer>
 
-          <div class="cm-word-banner">
-            <div class="cm-word-title" id="cm-word-title">게임 준비 중...</div>
-            <div class="cm-word-desc"  id="cm-word-desc">잠시만 기다려 주세요.</div>
-          </div>
-        </div>
-
-        <div class="cm-canvas-card card cm-rel">
-          <!-- 컬러 휠 팔레트 팝업 -->
-          <div id="cm-color-popup" class="cm-color-popup" style="display:none;">
-            <div class="cm-color-popup-title">색상 선택</div>
-            <canvas id="cm-color-wheel" width="180" height="180" class="cm-color-wheel"></canvas>
-            <div class="cm-color-input-row">
-              <div id="cm-selected-color-preview" class="cm-selected-color-preview"></div>
-              <input type="text" id="cm-hex-input" value="#000000" maxlength="7" class="cm-hex-input">
-            </div>
-            <button type="button" id="cm-color-confirm" class="cm-color-confirm">이 색으로 설정</button>
-          </div>
-          <div class="cm-toolbar" id="cm-toolbar">
-            <div class="cm-palette-group">
-              ${PALETTE_COLORS.map((c,i)=>`
-                <button type="button" class="cm-color-chip ${i===0?'active':''}" style="background:${c};" data-color="${c}"></button>
-              `).join('')}
-              <button type="button" class="cm-color-chip cm-rainbow-btn" id="cm-btn-rainbow" title="팔레트 열기 (모든 색 선택)"><i class="fa-solid fa-palette" style="font-size:0.68rem;"></i></button>
-            </div>
-            <div class="cm-tool-divider"></div>
-            <div class="cm-sliders-row">
-              <div class="cm-size-group">
-                <label class="cm-slider-label" title="브러시 크기: 1~40">
-                  <i class="fa-solid fa-pen" style="font-size:0.8rem;"></i>
-                  <input type="range" id="cm-size-slider" class="cm-slider" min="1" max="40" value="6" step="1">
-                  <span id="cm-size-val" class="cm-slider-val">6</span>
-                </label>
-              </div>
-              <div class="cm-tool-divider"></div>
-              <div class="cm-opacity-group">
-                <label class="cm-slider-label" title="브러시 투명도: 10%~100%">
-                  <i class="fa-solid fa-droplet-slash" style="font-size:0.8rem;"></i>
-                  <input type="range" id="cm-opacity-slider" class="cm-slider" min="10" max="100" value="100" step="5">
-                  <span id="cm-opacity-val" class="cm-slider-val">100%</span>
-                </label>
-              </div>
-            </div>
-            <div class="cm-tool-divider"></div>
-            <div class="cm-action-group">
-              <button type="button" class="cm-tool-btn" id="cm-btn-bucket" title="페인트 붓기 (영역 채우기)">
-                <i class="fa-solid fa-fill-drip"></i>
-              </button>
-              <button type="button" class="cm-tool-btn" id="cm-btn-eraser" title="지우개">
-                <i class="fa-solid fa-eraser"></i>
-              </button>
-              <button type="button" class="cm-tool-btn" id="cm-btn-undo" title="되돌리기 (Ctrl+Z)">
-                <i class="fa-solid fa-rotate-left"></i>
-              </button>
-              <button type="button" class="cm-tool-btn" id="cm-btn-redo" title="다시 실행 (Ctrl+Y)">
-                <i class="fa-solid fa-rotate-right"></i>
-              </button>
-              <button type="button" class="cm-tool-btn" id="cm-btn-clear" title="전체 지우기 (새 도화지)">
-                <i class="fa-solid fa-trash-can"></i>
-              </button>
-            </div>
-          </div>
-
-          <div class="cm-canvas-container" id="cm-canvas-container">
-            <canvas id="cm-canvas" width="800" height="500"></canvas>
-
-            <!-- 🖌️ 제시어 3지선다 선택 / 대기 오버레이 (도화지 캔버스 영역 전용) -->
-            <div id="cm-word-choice-overlay" class="cm-word-choice-overlay" style="display:none;">
-              <div id="cm-word-choice-title" class="cm-word-choice-title">
-                <i class="fa-solid fa-palette" style="color:var(--green); margin-right:6px;"></i>
-                <span>제시어를 선택하세요!</span>
-              </div>
-              <div id="cm-word-choice-btns" class="cm-word-choice-btns"></div>
-              <div id="cm-word-choice-sub" class="cm-word-choice-sub">⏱️ 15초 안에 선택하지 않으면 자동으로 첫 번째 단어가 선택됩니다.</div>
-            </div>
-
-            <!-- 🖌️ 출제자 & 참가자 공용 실시간 붓 커서 레이어 -->
-            <div id="cm-brush-cursor" class="cm-brush-cursor hidden">
-              <svg viewBox="0 0 36 36" width="34" height="34" class="cm-brush-svg">
-                <defs>
-                  <filter id="cm-brush-shadow" x="-30%" y="-30%" width="160%" height="160%">
-                    <feDropShadow dx="1" dy="2" stdDeviation="1.5" flood-color="rgba(0,0,0,0.4)" />
-                  </filter>
-                </defs>
-                <g filter="url(#cm-brush-shadow)">
-                  <!-- Wooden Brush Handle -->
-                  <path d="M32 4 C33 3, 35 5, 34 6 L21 19 L17 15 Z" fill="#8d6e63" stroke="#4e342e" stroke-width="1" />
-                  <path d="M29 7 L19 17" stroke="#a1887f" stroke-width="0.8" />
-                  <!-- Metal Ferrule -->
-                  <path d="M21 19 L17 15 L13 19 L17 23 Z" fill="#cfd8dc" stroke="#78909c" stroke-width="0.9" />
-                  <!-- Brush Bristle Tip (Dynamic Paint Color) -->
-                  <path id="cm-brush-tip" class="cm-brush-tip" d="M13 19 L17 23 C14 27, 5 33, 2 33 C2 30, 7 22, 13 19 Z" fill="#000000" stroke="#37474f" stroke-width="0.9" />
-                  <path d="M12 22 C9 26, 5 30, 3 32" stroke="rgba(255,255,255,0.45)" stroke-width="0.8" fill="none" />
-                </g>
-              </svg>
-              <div id="cm-brush-tag" class="cm-brush-tag" style="display:none;">
-                <i class="fa-solid fa-paintbrush" style="font-size:0.65rem;"></i>
-                <span id="cm-brush-tag-text">출제자</span>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        ${_isDevMode() ? `
-        <div class="cm-dev-bar card" id="cm-dev-bar" style="display:none;">
-          <div class="cm-dev-actor">
-            <span class="cm-dev-badge">DEV</span>
-            <label for="cm-dev-guesser-select">정답자</label>
-            <select id="cm-dev-guesser-select" class="cm-dev-select"></select>
-          </div>
-          <div class="cm-dev-actions">
-            <button type="button" class="cm-dev-btn is-solve" id="cm-dev-solve-btn"><i class="fa-solid fa-check"></i> 정답 제출</button>
-            <button type="button" class="cm-dev-btn" id="cm-dev-hint-btn"><i class="fa-solid fa-lightbulb"></i> 힌트 단계</button>
-            <button type="button" class="cm-dev-btn is-warn" id="cm-dev-timeout-btn"><i class="fa-solid fa-clock"></i> 시간초과</button>
-          </div>
-        </div>` : ''}
-
-        <div class="cm-guess-bar card" id="cm-guess-bar">
-          <input type="text" id="cm-guess-input" class="cm-guess-input"
-            placeholder="정답을 입력하세요! (Enter)" maxlength="20" autocomplete="off" />
-          <button type="button" class="btn btn-primary" id="cm-btn-submit">
-            <i class="fa-solid fa-paper-plane"></i>
-            <span>제출</span>
-          </button>
-          <div class="cm-guess-solved-msg hidden" id="cm-guess-solved-msg">
-            <i class="fa-solid fa-circle-check" style="color:var(--green);"></i>
-            <span>정답을 맞혔습니다! 다른 플레이어를 기다리는 중...</span>
+          <div class="cm-stage-overlay hidden" id="cm-stage-overlay" role="dialog" aria-modal="false" aria-label="진행 안내">
+            <div class="cm-overlay-card" id="cm-overlay-card"></div>
           </div>
         </div>
       </div>
     `;
 
-    _initCanvas();
-    _bindToolbarEvents();
-    _bindGuessEvents();
+    _stageEl = _container.querySelector('#catchmind-stage');
+    canvas = _stageEl ? _stageEl.querySelector('#cm-canvas') : null;
+    ctx = canvas ? canvas.getContext('2d', { willReadFrequently: true }) : null;
+    brushCursorEl = _stageEl ? _stageEl.querySelector('#cm-brush-cursor') : null;
+
+    if (window.GachiStage && _stageEl) {
+      window.GachiStage.bindHeaderActions(_stageEl, { onRules: _openRules });
+    }
+
+    const palEl = _stageEl && _stageEl.querySelector('#cm-palette');
+    if (palEl) {
+      palEl.addEventListener('click', (e) => {
+        const btn = e.target.closest('[data-cm-color]');
+        if (!btn || !_isDrawer()) return;
+        currentColor = btn.getAttribute('data-cm-color') || PALETTE_SWATCHES[0].hex;
+        if (currentTool === 'eraser') currentTool = 'brush';
+        _syncPaletteUI();
+        _syncActionToolsUI();
+        _playSfx('playClick');
+      });
+    }
+
+    if (canvas) {
+      canvas.addEventListener('pointerdown', _onPointerDown);
+      canvas.addEventListener('pointermove', _onPointerMove);
+      canvas.addEventListener('pointerup', _onPointerUp);
+      canvas.addEventListener('pointercancel', _onPointerUp);
+      canvas.addEventListener('pointerleave', _onPointerLeave);
+    }
+  }
+
+  function _openRules() {
+    if (!window.GachiStage || !_stageEl) return;
+    window.GachiStage.openRulesModal(_stageEl, {
+      id: 'cm-rules-modal',
+      title: '캐치마인드 규칙',
+      sections: [
+        {
+          heading: '진행 방식',
+          lines: [
+            '출제자는 제시어 3개 중 하나를 골라 3분 동안 그림으로 표현해요.',
+            '나머지 참가자는 그림을 보고 정답을 입력해 맞혀요.'
+          ]
+        },
+        {
+          heading: '힌트와 점수',
+          lines: [
+            '남은 시간 60초·30초·15초에 맞춰 초성 힌트가 차례로 열려요.',
+            '빨리 맞힐수록 높은 점수를 얻고, 출제자도 맞힌 사람이 늘수록 보너스를 얻어요.'
+          ]
+        }
+      ]
+    });
+  }
+
+  function _showFeedback(msg) {
+    const fb = _stageEl && _stageEl.querySelector('#cm-feedback');
+    if (!fb) return;
+    fb.textContent = msg;
+    fb.classList.remove('hidden');
+    if (_feedbackTimer) clearTimeout(_feedbackTimer);
+    _feedbackTimer = setTimeout(() => {
+      fb.classList.add('hidden');
+      _feedbackTimer = null;
+    }, 1800);
   }
 
   /* ═══════════════════════════════════════════════════════════════
-     고성능 Stroke 벡터 캔버스 렌더링 & Undo/Redo 엔진
+     캔버스 드로잉 & 벡터/채우기 엔진
      ═══════════════════════════════════════════════════════════════ */
-  let _cmOutsideClickHandler = null;
-  let _cmIsTouchInput = false;
-
-  function _initCanvas() {
-    canvas = document.getElementById('cm-canvas');
-    if (!canvas) return;
-    ctx = canvas.getContext('2d');
-    _redrawCanvas();
-
-    canvas.addEventListener('mousedown', _onPointerDown);
-    window.addEventListener('mousemove', _onPointerMove);
-    window.addEventListener('mouseup', _onPointerUp);
-
-    // 🖌️ 출제자 마우스 호버 위치 실시간 감지 & 붓 커서 연동
-    canvas.addEventListener('mousemove', _onCanvasHoverMove);
-    canvas.addEventListener('mouseenter', _onCanvasMouseEnter);
-    canvas.addEventListener('mouseleave', _onCanvasMouseLeave);
-
-    canvas.addEventListener('touchstart', _onTouchStart, { passive: false });
-    canvas.addEventListener('touchmove',  _onTouchMove,  { passive: false });
-    window.addEventListener('touchend',   _onTouchEnd);
-    window.addEventListener('touchcancel', _onTouchEnd);
+  function _getNormPointFromEvent(e) {
+    if (!canvas) return null;
+    const rect = canvas.getBoundingClientRect();
+    if (!rect.width || !rect.height) return null;
+    return {
+      x: Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width)),
+      y: Math.max(0, Math.min(1, (e.clientY - rect.top) / rect.height))
+    };
   }
 
-  /* ── 🖌️ 실시간 붓 커서 제어 (로컬 출제자 & 원격 참가자) ── */
-  function _updateLocalBrushCursor(pos) {
-    const container = document.getElementById('cm-canvas-container');
-    const cursorEl  = document.getElementById('cm-brush-cursor');
-    const tipEl     = document.getElementById('cm-brush-tip');
-    const tagEl     = document.getElementById('cm-brush-tag');
-    if (!container || !cursorEl) return;
-
-    if (_cmIsTouchInput) {
-      cursorEl.classList.add('hidden');
+  function _updateLocalBrushCursor(normPt, visible) {
+    if (!brushCursorEl || !canvas) return;
+    if (!visible || !normPt || !_isDrawer() || isDrawingLocked) {
+      brushCursorEl.classList.add('hidden');
       return;
     }
-
-    const rect = container.getBoundingClientRect();
-    const px = pos.x * rect.width;
-    const py = pos.y * rect.height;
-
-    // 붓 끝(SVG (2, 33))이 마우스 좌표에 정확히 일치하도록 translate
-    cursorEl.style.transform = `translate(${px - 2}px, ${py - 33}px)`;
-    cursorEl.classList.remove('hidden');
-
-    if (tipEl) tipEl.setAttribute('fill', isEraser ? '#e2e8f0' : currentColor);
-    if (tagEl) tagEl.style.display = 'none'; // 출제자 본인은 태그 없이 깔끔한 붓만 표시
+    const rect = canvas.getBoundingClientRect();
+    const scale = rect.width / CANVAS_W;
+    const d = Math.max(8, Math.round(_currentBrushPx() * scale));
+    brushCursorEl.style.width = `${d}px`;
+    brushCursorEl.style.height = `${d}px`;
+    brushCursorEl.style.left = `${normPt.x * 100}%`;
+    brushCursorEl.style.top = `${normPt.y * 100}%`;
+    brushCursorEl.style.borderColor = currentTool === 'eraser' ? '#16181b' : (currentColor === '#ffffff' ? '#16181b' : currentColor);
+    brushCursorEl.classList.remove('hidden');
   }
 
   function _handleRemoteDrawerCursor(data) {
-    const container = document.getElementById('cm-canvas-container');
-    const cursorEl  = document.getElementById('cm-brush-cursor');
-    const tipEl     = document.getElementById('cm-brush-tip');
-    const tagEl     = document.getElementById('cm-brush-tag');
-    const tagText   = document.getElementById('cm-brush-tag-text');
-    if (!container || !cursorEl) return;
+    if (!brushCursorEl || !canvas) return;
+    if (!data || !data.visible) {
+      brushCursorEl.classList.add('hidden');
+      return;
+    }
+    const pt = _safeCanvasPoint(data.point);
+    if (!pt) return;
+    const rect = canvas.getBoundingClientRect();
+    const scale = rect.width / CANVAS_W;
+    const size = Math.max(4, Math.min(48, Number(data.size) || 9));
+    const d = Math.max(8, Math.round(size * scale));
+    brushCursorEl.style.width = `${d}px`;
+    brushCursorEl.style.height = `${d}px`;
+    brushCursorEl.style.left = `${pt.x * 100}%`;
+    brushCursorEl.style.top = `${pt.y * 100}%`;
+    brushCursorEl.style.borderColor = '#16181b';
+    brushCursorEl.classList.remove('hidden');
+  }
 
-    if (!data || !data.isHovering) {
-      cursorEl.classList.add('hidden');
+  function _broadcastCursor(normPt, visible) {
+    if (_isDevMode() || typeof P2P === 'undefined') return;
+    const now = Date.now();
+    if (visible && now - lastCursorBroadcastAt < 45) return;
+    lastCursorBroadcastAt = now;
+    P2P.send({
+      type: 'DRAWER_CURSOR',
+      visible: Boolean(visible),
+      point: normPt,
+      size: _currentBrushPx()
+    });
+  }
+
+  function _onPointerDown(e) {
+    if (!_isDrawer() || isDrawingLocked || isGameOver) return;
+    if (e.button && e.button !== 0) return;
+    e.preventDefault();
+
+    const pt = _getNormPointFromEvent(e);
+    if (!pt) return;
+
+    if (currentTool === 'fill') {
+      const fillObj = {
+        id: ++strokeSeq,
+        type: 'fill',
+        color: currentColor,
+        point: pt
+      };
+      strokes.push(fillObj);
+      redoStack = [];
+      _redrawCanvas();
+      _playSfx('playClick');
+      if (!_isDevMode() && typeof P2P !== 'undefined') {
+        P2P.send({ type: 'DRAW_FILL', strokeId: fillObj.id, color: fillObj.color, point: pt });
+      }
       return;
     }
 
-    const rect = container.getBoundingClientRect();
-    const px = data.x * rect.width;
-    const py = data.y * rect.height;
-
-    cursorEl.style.transform = `translate(${px - 2}px, ${py - 33}px)`;
-    cursorEl.classList.remove('hidden');
-
-    if (tipEl) tipEl.setAttribute('fill', data.color || '#000000');
-    if (tagEl) {
-      tagEl.style.display = 'flex';
-      if (tagText) tagText.textContent = data.drawerName || '출제자';
+    isPointerDown = true;
+    activePointerId = e.pointerId;
+    try {
+      canvas.setPointerCapture(e.pointerId);
+    } catch (err) {
+      console.warn('[Catchmind] setPointerCapture warn:', err);
     }
-  }
 
-  function _onCanvasHoverMove(e) {
-    _cmIsTouchInput = false;
-    if (!_isDrawer() || isGameOver || isDrawingLocked) return;
-    const pos = _getCanvasPos(e);
-    _updateLocalBrushCursor(pos);
+    const strokeId = ++strokeSeq;
+    const isEraser = currentTool === 'eraser';
+    const size = _currentBrushPx();
+    const color = isEraser ? '#ffffff' : currentColor;
 
-    const now = performance.now();
-    if (now - lastCursorSendTime > 35) {
-      lastCursorSendTime = now;
-      const me = _getMyPlayer();
+    activeStroke = {
+      id: strokeId,
+      color,
+      size,
+      opacity: 1.0,
+      isEraser,
+      points: [pt]
+    };
+    redoStack = [];
+    _redrawCanvas();
+    _updateLocalBrushCursor(pt, true);
+
+    if (!_isDevMode() && typeof P2P !== 'undefined') {
       P2P.send({
-        type: 'DRAWER_CURSOR',
-        x: pos.x,
-        y: pos.y,
-        color: isEraser ? '#e2e8f0' : currentColor,
-        isHovering: true,
-        drawerName: me.name || '출제자'
+        type: 'DRAW_START',
+        strokeId,
+        color,
+        size,
+        opacity: 1.0,
+        isEraser,
+        point: pt
       });
     }
   }
 
-  function _onCanvasMouseEnter(e) {
-    if (!_isDrawer() || isGameOver || isDrawingLocked) return;
-    const pos = _getCanvasPos(e);
-    _updateLocalBrushCursor(pos);
-  }
+  function _onPointerMove(e) {
+    if (!_isDrawer() || isDrawingLocked || isGameOver) return;
+    const pt = _getNormPointFromEvent(e);
+    if (!pt) return;
 
-  function _onCanvasMouseLeave() {
-    if (!_isDrawer()) return;
-    const cursorEl = document.getElementById('cm-brush-cursor');
-    if (cursorEl) cursorEl.classList.add('hidden');
-    P2P.send({
-      type: 'DRAWER_CURSOR',
-      isHovering: false
-    });
-  }
+    _updateLocalBrushCursor(pt, true);
+    _broadcastCursor(pt, true);
 
-  /**
-   * 캔버스 전체를 완전히 지우고 흰색으로 채운 뒤 모든 Stroke를 처음부터 재렌더링
-   */
-  function _redrawCanvas() {
-    if (!canvas) canvas = document.getElementById('cm-canvas');
-    if (!canvas) return;
-    if (!ctx) ctx = canvas.getContext('2d');
-    if (!ctx) return;
+    if (!isPointerDown || !activeStroke) return;
+    if (activePointerId !== null && e.pointerId !== activePointerId) return;
 
-    ctx.save();
-    ctx.setTransform(1, 0, 0, 1, 0, 0);
-    ctx.clearRect(0, 0, canvas.width, canvas.height);
-    ctx.fillStyle = '#ffffff';
-    ctx.fillRect(0, 0, canvas.width, canvas.height);
-    ctx.restore();
+    const prev = activeStroke.points[activeStroke.points.length - 1];
+    if (prev) {
+      const dx = (pt.x - prev.x) * CANVAS_W;
+      const dy = (pt.y - prev.y) * CANVAS_H;
+      if (dx * dx + dy * dy < 2.25) return;
+    }
 
-    // 저장된 모든 Stroke들을 순서대로 렌더링
-    strokes.forEach(stroke => {
-      _renderSingleStroke(stroke);
-    });
+    activeStroke.points.push(pt);
+    _redrawCanvas();
 
-    // 현재 실시간으로 그리고 있는 활성 Stroke가 있으면 렌더링
-    if (activeStroke && activeStroke.points && activeStroke.points.length > 0) {
-      _renderSingleStroke(activeStroke);
+    if (!_isDevMode() && typeof P2P !== 'undefined') {
+      P2P.send({ type: 'DRAW_MOVE', strokeId: activeStroke.id, point: pt });
     }
   }
 
-  function _hexToRgba(hex) {
-    let c = String(hex || '#000000').replace('#', '');
-    if (c.length === 3) c = c.split('').map(x => x + x).join('');
-    const num = parseInt(c, 16);
-    return [(num >> 16) & 255, (num >> 8) & 255, num & 255, 255];
+  function _onPointerUp(e) {
+    if (!isPointerDown) return;
+    if (activePointerId !== null && e.pointerId !== activePointerId) return;
+    isPointerDown = false;
+    activePointerId = null;
+
+    if (activeStroke) {
+      strokes.push(activeStroke);
+      activeStroke = null;
+      _redrawCanvas();
+      if (!_isDevMode() && typeof P2P !== 'undefined') {
+        P2P.send({ type: 'DRAW_END' });
+      }
+    }
   }
 
-  /* ── 🌟 초고속 Scanline Flood Fill (0-Overhead 픽셀 영역 채우기) ── */
-  function _floodFill(targetX, targetY, fillColorHex) {
-    if (!canvas) canvas = document.getElementById('cm-canvas');
-    if (!canvas) return;
-    if (!ctx) ctx = canvas.getContext('2d');
-    if (!ctx) return;
+  function _onPointerLeave() {
+    _updateLocalBrushCursor(null, false);
+    if (_isDrawer() && !isDrawingLocked) _broadcastCursor(null, false);
+  }
 
-    const w = canvas.width;
-    const h = canvas.height;
-    const imgData = ctx.getImageData(0, 0, w, h);
-    const data = imgData.data;
+  function _handleGlobalKeyDown(e) {
+    if (isGameOver || !_isDrawer() || isDrawingLocked) return;
+    const tag = (e.target && e.target.tagName || '').toLowerCase();
+    if (tag === 'input' || tag === 'textarea') return;
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') {
+      e.preventDefault();
+      if (e.shiftKey) _redoStroke();
+      else _undoStroke();
+    } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'y') {
+      e.preventDefault();
+      _redoStroke();
+    }
+  }
 
-    const startX = Math.floor(targetX * w);
-    const startY = Math.floor(targetY * h);
+  function _undoStroke() {
+    if (!_isDrawer() || isDrawingLocked || strokes.length === 0) return;
+    const popped = strokes.pop();
+    redoStack.push(popped);
+    _redrawCanvas();
+    _playSfx('playClick');
+    if (!_isDevMode() && typeof P2P !== 'undefined') P2P.send({ type: 'DRAW_UNDO' });
+  }
 
-    if (startX < 0 || startX >= w || startY < 0 || startY >= h) return;
+  function _redoStroke() {
+    if (!_isDrawer() || isDrawingLocked || redoStack.length === 0) return;
+    const restored = redoStack.pop();
+    strokes.push(restored);
+    _redrawCanvas();
+    _playSfx('playClick');
+    if (!_isDevMode() && typeof P2P !== 'undefined') P2P.send({ type: 'DRAW_REDO' });
+  }
 
-    const fillRgba = _hexToRgba(fillColorHex);
-    const startIdx = (startY * w + startX) * 4;
-    const startR = data[startIdx];
-    const startG = data[startIdx + 1];
-    const startB = data[startIdx + 2];
-    const startA = data[startIdx + 3];
+  function _clearCanvas(broadcast) {
+    if (broadcast && (!_isDrawer() || isDrawingLocked)) return;
+    strokes = [];
+    redoStack = [];
+    activeStroke = null;
+    _redrawCanvas();
+    if (broadcast) {
+      _playSfx('playClick');
+      if (!_isDevMode() && typeof P2P !== 'undefined') P2P.send({ type: 'CLEAR_CANVAS' });
+    }
+  }
 
-    const fillR = fillRgba[0];
-    const fillG = fillRgba[1];
-    const fillB = fillRgba[2];
-    const fillA = fillRgba[3];
-
-    // 시작 색상과 채울 색상이 거의 같으면 무시
-    if (Math.abs(startR - fillR) <= 8 &&
-        Math.abs(startG - fillG) <= 8 &&
-        Math.abs(startB - fillB) <= 8 &&
-        Math.abs(startA - fillA) <= 8) {
+  function _drawSingleStroke(st) {
+    if (!ctx || !st) return;
+    if (st.type === 'fill' && st.point) {
+      const fx = Math.floor(st.point.x * CANVAS_W);
+      const fy = Math.floor(st.point.y * CANVAS_H);
+      _floodFill(fx, fy, st.color);
       return;
     }
-
-    const TOLERANCE = 48;
-    const TOL_SQ = TOLERANCE * TOLERANCE;
-
-    function matchPixel(idx) {
-      const r = data[idx];
-      const g = data[idx + 1];
-      const b = data[idx + 2];
-      const a = data[idx + 3];
-      const dr = r - startR;
-      const dg = g - startG;
-      const db = b - startB;
-      const da = a - startA;
-      return (dr*dr + dg*dg + db*db + da*da) <= TOL_SQ;
-    }
-
-    function setPixel(idx) {
-      data[idx]     = fillR;
-      data[idx + 1] = fillG;
-      data[idx + 2] = fillB;
-      data[idx + 3] = fillA;
-    }
-
-    const stack = [{ x: startX, y: startY }];
-    const visited = new Uint8Array(w * h);
-
-    while (stack.length > 0) {
-      const pt = stack.pop();
-      const currentX = pt.x;
-      const currentY = pt.y;
-      const currentPos = currentY * w + currentX;
-      const idx = currentPos * 4;
-
-      if (visited[currentPos] || !matchPixel(idx)) continue;
-
-      // Scan left
-      let leftX = currentX;
-      while (leftX >= 0) {
-        const pIdx = (currentY * w + leftX) * 4;
-        if (!matchPixel(pIdx) || visited[currentY * w + leftX]) break;
-        leftX--;
-      }
-      leftX++;
-
-      // Scan right
-      let rightX = currentX;
-      while (rightX < w) {
-        const pIdx = (currentY * w + rightX) * 4;
-        if (!matchPixel(pIdx) || visited[currentY * w + rightX]) break;
-        rightX++;
-      }
-      rightX--;
-
-      // Fill span and find new scanlines
-      let spanAbove = false;
-      let spanBelow = false;
-
-      for (let cx = leftX; cx <= rightX; cx++) {
-        const pIdx = (currentY * w + cx) * 4;
-        setPixel(pIdx);
-        visited[currentY * w + cx] = 1;
-
-        // Check above
-        if (currentY > 0) {
-          const abovePos = (currentY - 1) * w + cx;
-          const aboveIdx = abovePos * 4;
-          if (!visited[abovePos] && matchPixel(aboveIdx)) {
-            if (!spanAbove) {
-              stack.push({ x: cx, y: currentY - 1 });
-              spanAbove = true;
-            }
-          } else {
-            spanAbove = false;
-          }
-        }
-
-        // Check below
-        if (currentY < h - 1) {
-          const belowPos = (currentY + 1) * w + cx;
-          const belowIdx = belowPos * 4;
-          if (!visited[belowPos] && matchPixel(belowIdx)) {
-            if (!spanBelow) {
-              stack.push({ x: cx, y: currentY + 1 });
-              spanBelow = true;
-            }
-          } else {
-            spanBelow = false;
-          }
-        }
-      }
-    }
-
-    ctx.putImageData(imgData, 0, 0);
-  }
-
-  function _renderSingleStroke(stroke) {
-    if (!ctx || !stroke) return;
-    if (stroke.type === 'fill' && stroke.point) {
-      _floodFill(stroke.point.x, stroke.point.y, stroke.color);
-      return;
-    }
-    if (!stroke.points || stroke.points.length === 0) return;
-
-    const w = canvas.width;
-    const h = canvas.height;
-    const pts = stroke.points;
+    const pts = st.points;
+    if (!Array.isArray(pts) || pts.length === 0) return;
 
     ctx.save();
-    ctx.globalAlpha = (stroke.opacity !== undefined ? stroke.opacity : 1.0);
-    ctx.lineCap  = 'round';
+    ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
-    ctx.lineWidth = stroke.isEraser ? (stroke.size * 3) : stroke.size;
-    ctx.strokeStyle = stroke.isEraser ? '#ffffff' : stroke.color;
-    ctx.fillStyle   = stroke.isEraser ? '#ffffff' : stroke.color;
+    ctx.lineWidth = Math.max(1, Number(st.size) || 9);
+    ctx.strokeStyle = st.isEraser ? '#ffffff' : _safeStrokeColor(st.color);
+    ctx.fillStyle = ctx.strokeStyle;
+    ctx.globalAlpha = Number.isFinite(st.opacity) ? st.opacity : 1.0;
 
     if (pts.length === 1) {
+      const p0 = pts[0];
       ctx.beginPath();
-      ctx.arc(pts[0].x * w, pts[0].y * h, ctx.lineWidth / 2, 0, Math.PI * 2);
+      ctx.arc(p0.x * CANVAS_W, p0.y * CANVAS_H, ctx.lineWidth / 2, 0, Math.PI * 2);
       ctx.fill();
     } else {
       ctx.beginPath();
-      ctx.moveTo(pts[0].x * w, pts[0].y * h);
-      for (let i = 1; i < pts.length; i++) {
-        ctx.lineTo(pts[i].x * w, pts[i].y * h);
+      ctx.moveTo(pts[0].x * CANVAS_W, pts[0].y * CANVAS_H);
+      for (let i = 1; i < pts.length - 1; i++) {
+        const cx = pts[i].x * CANVAS_W;
+        const cy = pts[i].y * CANVAS_H;
+        const nx = (cx + pts[i + 1].x * CANVAS_W) / 2;
+        const ny = (cy + pts[i + 1].y * CANVAS_H) / 2;
+        ctx.quadraticCurveTo(cx, cy, nx, ny);
       }
+      const last = pts[pts.length - 1];
+      ctx.lineTo(last.x * CANVAS_W, last.y * CANVAS_H);
       ctx.stroke();
     }
     ctx.restore();
   }
 
-  function _getCanvasPos(e) {
-    if (!canvas) return { x: 0, y: 0 };
-    const rect = canvas.getBoundingClientRect();
-    const scaleX = canvas.width  / rect.width;
-    const scaleY = canvas.height / rect.height;
-    return {
-      x: Math.max(0, Math.min(1, ((e.clientX - rect.left) * scaleX) / canvas.width)),
-      y: Math.max(0, Math.min(1, ((e.clientY - rect.top)  * scaleY) / canvas.height))
-    };
-  }
+  function _floodFill(startX, startY, fillHex) {
+    if (!ctx) return;
+    if (startX < 0 || startX >= CANVAS_W || startY < 0 || startY >= CANVAS_H) return;
+    const img = ctx.getImageData(0, 0, CANVAS_W, CANVAS_H);
+    const data = img.data;
+    const fill = _hexToRgba(fillHex);
+    const idx0 = (startY * CANVAS_W + startX) * 4;
+    const tr = data[idx0], tg = data[idx0 + 1], tb = data[idx0 + 2], ta = data[idx0 + 3];
+    if (Math.abs(tr - fill[0]) < 6 && Math.abs(tg - fill[1]) < 6 && Math.abs(tb - fill[2]) < 6 && ta > 245) return;
 
-  function _onPointerDown(e) {
-    if (!_isDrawer() || isGameOver || isDrawingLocked) return;
-    const pos = _getCanvasPos(e);
+    const tol = 36;
+    const match = (pos) => (
+      Math.abs(data[pos] - tr) <= tol &&
+      Math.abs(data[pos + 1] - tg) <= tol &&
+      Math.abs(data[pos + 2] - tb) <= tol
+    );
 
-    // 🎨 페인트통 모드 (영역 채우기)
-    if (isBucket) {
-      const strokeId = 'st_fill_' + Date.now() + '_' + Math.random().toString(36).substr(2, 4);
-      const fillStroke = {
-        id: strokeId,
-        type: 'fill',
-        color: currentColor,
-        point: { x: pos.x, y: pos.y }
-      };
-      strokes.push(fillStroke);
-      redoStack = []; // 새 작업 시 redo 스택 초기화
-      _renderSingleStroke(fillStroke);
-      if (typeof Sound !== 'undefined' && Sound.playWater) Sound.playWater();
-      else if (typeof Sound !== 'undefined' && Sound.playPop) Sound.playPop();
+    const visited = new Uint8Array(CANVAS_W * CANVAS_H);
+    const stack = [[startX, startY]];
+    while (stack.length > 0) {
+      const pair = stack.pop();
+      let x = pair[0];
+      const y = pair[1];
+      while (x >= 0 && !visited[y * CANVAS_W + x] && match((y * CANVAS_W + x) * 4)) x--;
+      x++;
+      let spanUp = false;
+      let spanDown = false;
+      while (x < CANVAS_W && !visited[y * CANVAS_W + x] && match((y * CANVAS_W + x) * 4)) {
+        const cell = y * CANVAS_W + x;
+        visited[cell] = 1;
+        const p = cell * 4;
+        data[p] = fill[0];
+        data[p + 1] = fill[1];
+        data[p + 2] = fill[2];
+        data[p + 3] = 255;
 
-      P2P.send({
-        type: 'DRAW_FILL',
-        strokeId: fillStroke.id,
-        color: fillStroke.color,
-        point: fillStroke.point
-      });
-      return;
-    }
-
-    // ✏️ 일반 브러시 / 지우개 모드
-    isDrawing = true;
-    _updateLocalBrushCursor(pos);
-    const strokeId = 'st_' + Date.now() + '_' + Math.random().toString(36).substr(2, 4);
-    activeStroke = {
-      id: strokeId,
-      color: isEraser ? '#ffffff' : currentColor,
-      size: currentBrushSize,
-      opacity: isEraser ? 1.0 : currentBrushOpacity,
-      isEraser: isEraser,
-      points: [{ x: pos.x, y: pos.y }]
-    };
-
-    _redrawCanvas();
-
-    const pkt = {
-      type: 'DRAW_START',
-      strokeId: activeStroke.id,
-      color: activeStroke.color,
-      size: activeStroke.size,
-      opacity: activeStroke.opacity,
-      isEraser: activeStroke.isEraser,
-      point: { x: pos.x, y: pos.y }
-    };
-    P2P.send(pkt);
-  }
-
-  function _onPointerMove(e) {
-    if (!_isDrawer() || isGameOver || isDrawingLocked) return;
-    const pos = _getCanvasPos(e);
-    _updateLocalBrushCursor(pos);
-
-    if (!isDrawing || !activeStroke) return;
-    activeStroke.points.push({ x: pos.x, y: pos.y });
-
-    _redrawCanvas();
-
-    const pkt = {
-      type: 'DRAW_MOVE',
-      strokeId: activeStroke.id,
-      point: { x: pos.x, y: pos.y }
-    };
-    P2P.send(pkt);
-  }
-
-  function _onPointerUp() {
-    if (!isDrawing || !_isDrawer()) return;
-    isDrawing = false;
-    if (activeStroke) {
-      strokes.push(activeStroke);
-      redoStack = []; // 새 선을 그리면 redo 초기화
-      const strokeId = activeStroke.id;
-      activeStroke = null;
-      _redrawCanvas();
-
-      P2P.send({ type: 'DRAW_END', strokeId });
-    }
-  }
-
-  function _onTouchStart(e) {
-    const touch = (e.touches && e.touches[0]) || (e.changedTouches && e.changedTouches[0]);
-    if (!touch || (e.touches && e.touches.length > 1)) return;
-    _cmIsTouchInput = true;
-    if (e.cancelable) e.preventDefault();
-    _onPointerDown(touch);
-  }
-  function _onTouchMove(e) {
-    const touch = (e.touches && e.touches[0]) || (e.changedTouches && e.changedTouches[0]);
-    if (!touch || (e.touches && e.touches.length > 1)) return;
-    _cmIsTouchInput = true;
-    if (e.cancelable) e.preventDefault();
-    _onPointerMove(touch);
-  }
-  function _onTouchEnd() {
-    _onPointerUp();
-    _cmIsTouchInput = false;
-    const cursorEl = document.getElementById('cm-brush-cursor');
-    if (cursorEl) cursorEl.classList.add('hidden');
-  }
-
-  /* ─── Undo (되돌리기 / Ctrl+Z) ─── */
-  function _performUndo() {
-    if (!_isDrawer() || isGameOver || isDrawingLocked) return;
-    if (strokes.length === 0) return;
-    const popped = strokes.pop();
-    redoStack.push(popped);
-    _redrawCanvas();
-    if (typeof Sound !== 'undefined' && Sound.playPop) Sound.playPop();
-
-    P2P.send({ type: 'DRAW_UNDO' });
-  }
-
-  /* ─── Redo (다시 실행 / Ctrl+Y) ─── */
-  function _performRedo() {
-    if (!_isDrawer() || isGameOver || isDrawingLocked) return;
-    if (redoStack.length === 0) return;
-    const restored = redoStack.pop();
-    strokes.push(restored);
-    _redrawCanvas();
-    if (typeof Sound !== 'undefined' && Sound.playPop) Sound.playPop();
-
-    P2P.send({ type: 'DRAW_REDO' });
-  }
-
-  /* ─── Clear (쓰레기통 / 전체 지우기) ─── */
-  function _performClear() {
-    if (!_isDrawer() || isGameOver || isDrawingLocked) return;
-    strokes = [];
-    redoStack = [];
-    activeStroke = null;
-    _redrawCanvas();
-    if (typeof Sound !== 'undefined') {
-      if (typeof Sound.play === 'function') Sound.play('draw.clear');
-      else if (Sound.playTrash) Sound.playTrash();
-    }
-
-    P2P.send({ type: 'CLEAR_CANVAS' });
-  }
-
-  /* ─── 키보드 단축키 (Ctrl+Z / Ctrl+Y) ─── */
-  function _handleGlobalKeyDown(e) {
-    if (!_isDrawer() || isGameOver || isDrawingLocked) return;
-    // 텍스트 인풋에 포커스가 있으면 무시
-    if (document.activeElement && ['INPUT', 'TEXTAREA'].includes(document.activeElement.tagName)) return;
-
-    if (e.ctrlKey || e.metaKey) {
-      if (e.key === 'z' || e.key === 'Z') {
-        e.preventDefault();
-        if (e.shiftKey) {
-          _performRedo();
-        } else {
-          _performUndo();
+        if (y > 0) {
+          const upMatch = !visited[(y - 1) * CANVAS_W + x] && match(((y - 1) * CANVAS_W + x) * 4);
+          if (!spanUp && upMatch) { stack.push([x, y - 1]); spanUp = true; }
+          else if (spanUp && !upMatch) spanUp = false;
         }
-      } else if (e.key === 'y' || e.key === 'Y') {
-        e.preventDefault();
-        _performRedo();
-      }
-    }
-  }
-
-  /* ─── 툴바 이벤트 ─── */
-  function _bindToolbarEvents() {
-    const eb = document.getElementById('cm-btn-eraser');
-    const bb = document.getElementById('cm-btn-bucket');
-
-    _container.querySelectorAll('.cm-color-chip').forEach(chip => {
-      if (chip.classList.contains('cm-rainbow-btn')) return;
-      chip.addEventListener('click', () => {
-        _container.querySelectorAll('.cm-color-chip').forEach(c => {
-          c.classList.remove('active');
-          if (c.classList.contains('cm-rainbow-btn')) c.style.outline = 'none';
-        });
-        chip.classList.add('active');
-        currentColor = chip.dataset.color;
-        isEraser = false;
-        if (eb) eb.classList.remove('active');
-      });
-    });
-
-    _container.querySelectorAll('.cm-size-btn').forEach(btn => {
-      btn.addEventListener('click', () => {
-        _container.querySelectorAll('.cm-size-btn').forEach(b=>b.classList.remove('active'));
-        btn.classList.add('active');
-        currentBrushSize = parseInt(btn.dataset.size, 10);
-        // 브러시 크기 변경 시 페인트통 모드 해제
-        isBucket = false;
-        if (bb) bb.classList.remove('active');
-      });
-    });
-
-    // 브러시 크기 슬라이더
-    const sizeSlider = document.getElementById('cm-size-slider');
-    const sizeVal = document.getElementById('cm-size-val');
-    if (sizeSlider) {
-      sizeSlider.addEventListener('input', () => {
-        currentBrushSize = parseInt(sizeSlider.value, 10);
-        if (sizeVal) sizeVal.textContent = sizeSlider.value;
-        isBucket = false;
-        if (bb) bb.classList.remove('active');
-      });
-    }
-
-    // 브러시 투명도 슬라이더
-    const opacitySlider = document.getElementById('cm-opacity-slider');
-    const opacityVal = document.getElementById('cm-opacity-val');
-    if (opacitySlider) {
-      opacitySlider.addEventListener('input', () => {
-        currentBrushOpacity = parseInt(opacitySlider.value, 10) / 100;
-        if (opacityVal) opacityVal.textContent = opacitySlider.value + '%';
-      });
-    }
-
-    // 무지개 버튼 (컬러 휠 팔레트 팝업)
-    const rainbowBtn = document.getElementById('cm-btn-rainbow');
-    const colorPopup = document.getElementById('cm-color-popup');
-    if (rainbowBtn && colorPopup) {
-      rainbowBtn.addEventListener('click', (e) => {
-        e.stopPropagation();
-        const isVisible = colorPopup.style.display === 'flex';
-        colorPopup.style.display = isVisible ? 'none' : 'flex';
-        if (!isVisible) _initColorWheel();
-      });
-      if (_cmOutsideClickHandler) {
-        document.removeEventListener('click', _cmOutsideClickHandler);
-      }
-      _cmOutsideClickHandler = (e) => {
-        if (colorPopup && colorPopup.style.display === 'flex') {
-          if (!colorPopup.contains(e.target) && e.target !== rainbowBtn) {
-            colorPopup.style.display = 'none';
-          }
+        if (y < CANVAS_H - 1) {
+          const dnMatch = !visited[(y + 1) * CANVAS_W + x] && match(((y + 1) * CANVAS_W + x) * 4);
+          if (!spanDown && dnMatch) { stack.push([x, y + 1]); spanDown = true; }
+          else if (spanDown && !dnMatch) spanDown = false;
         }
-      };
-      document.addEventListener('click', _cmOutsideClickHandler);
-      const confirmBtn = document.getElementById('cm-color-confirm');
-      if (confirmBtn) {
-        confirmBtn.addEventListener('click', () => {
-          const hexInput = document.getElementById('cm-hex-input');
-          if (hexInput && /^#[0-9a-fA-F]{6}$/.test(hexInput.value)) {
-            currentColor = hexInput.value;
-            _container.querySelectorAll('.cm-color-chip').forEach(c => c.classList.remove('active'));
-            if (rainbowBtn) rainbowBtn.style.outline = '3px solid #ecc94b';
-            isEraser = false;
-            if (eb) eb.classList.remove('active');
-            colorPopup.style.display = 'none';
-          }
-        });
+        x++;
       }
     }
-
-    const ub = document.getElementById('cm-btn-undo');
-    if (ub) ub.addEventListener('click', _performUndo);
-
-    const rb = document.getElementById('cm-btn-redo');
-    if (rb) rb.addEventListener('click', _performRedo);
-
-    if (bb) {
-      bb.addEventListener('click', () => {
-        isBucket = !isBucket;
-        isEraser = false;
-        bb.classList.toggle('active', isBucket);
-        if (eb) eb.classList.remove('active');
-      });
-    }
-
-    if (eb) {
-      eb.addEventListener('click', () => {
-        isEraser = !isEraser;
-        isBucket = false;
-        eb.classList.toggle('active', isEraser);
-        if (bb) bb.classList.remove('active');
-      });
-    }
-
-    const cb = document.getElementById('cm-btn-clear');
-    if (cb) cb.addEventListener('click', _performClear);
+    ctx.putImageData(img, 0, 0);
   }
 
-  function _initColorWheel() {
-    const wheelCanvas = document.getElementById('cm-color-wheel');
-    if (!wheelCanvas || wheelCanvas.dataset.initialized) return;
-    wheelCanvas.dataset.initialized = 'true';
-    const wCtx = wheelCanvas.getContext('2d');
-    const W = wheelCanvas.width, H = wheelCanvas.height;
-    const cx = W / 2, cy = H / 2, radius = W / 2;
-
-    // HSL 컬러 휠 그리기
-    for (let angle = 0; angle < 360; angle++) {
-      const start = (angle - 0.5) * Math.PI / 180;
-      const end = (angle + 1.5) * Math.PI / 180;
-      const grad = wCtx.createRadialGradient(cx, cy, 0, cx, cy, radius);
-      grad.addColorStop(0, 'white');
-      grad.addColorStop(0.5, `hsl(${angle}, 100%, 50%)`);
-      grad.addColorStop(1, 'black');
-      wCtx.beginPath();
-      wCtx.moveTo(cx, cy);
-      wCtx.arc(cx, cy, radius, start, end);
-      wCtx.closePath();
-      wCtx.fillStyle = grad;
-      wCtx.fill();
-    }
-
-    function pickColor(clientX, clientY) {
-      const rect = wheelCanvas.getBoundingClientRect();
-      const scX = W / rect.width, scY = H / rect.height;
-      const px = Math.round((clientX - rect.left) * scX);
-      const py = Math.round((clientY - rect.top) * scY);
-      if (px < 0 || px >= W || py < 0 || py >= H) return;
-      const pixel = wCtx.getImageData(px, py, 1, 1).data;
-      const hex = '#' + [pixel[0], pixel[1], pixel[2]].map(v => v.toString(16).padStart(2, '0')).join('');
-      const preview = document.getElementById('cm-selected-color-preview');
-      const hexInput = document.getElementById('cm-hex-input');
-      if (preview) preview.style.background = hex;
-      if (hexInput) hexInput.value = hex;
-    }
-
-    wheelCanvas.addEventListener('click', (e) => pickColor(e.clientX, e.clientY));
-    wheelCanvas.addEventListener('mousemove', (e) => { if (e.buttons === 1) pickColor(e.clientX, e.clientY); });
-    wheelCanvas.addEventListener('touchstart', (e) => {
-      if (e.cancelable) e.preventDefault();
-      const t = (e.touches && e.touches[0]) || (e.changedTouches && e.changedTouches[0]);
-      if (t) pickColor(t.clientX, t.clientY);
-    }, { passive: false });
-    wheelCanvas.addEventListener('touchmove', (e) => {
-      if (e.cancelable) e.preventDefault();
-      const t = (e.touches && e.touches[0]) || (e.changedTouches && e.changedTouches[0]);
-      if (t) pickColor(t.clientX, t.clientY);
-    }, { passive: false });
-
-    const hexInput = document.getElementById('cm-hex-input');
-    if (hexInput) {
-      hexInput.addEventListener('input', () => {
-        if (/^#[0-9a-fA-F]{6}$/.test(hexInput.value)) {
-          const preview = document.getElementById('cm-selected-color-preview');
-          if (preview) preview.style.background = hexInput.value;
-        }
-      });
-    }
-  }
-
-  function _getUnsolvedGuessers() {
-    const curDrawer = _getCurrentDrawer();
-    const drawerId = curDrawer ? String(curDrawer.id) : '';
-    return players.filter(p => String(p.id) !== drawerId && !solvedPlayers.has(p.id));
-  }
-
-  function _refreshDevGuesserSelect() {
-    if (!_isDevMode()) return;
-    const sel = document.getElementById('cm-dev-guesser-select');
-    if (!sel) return;
-    const prevVal = sel.value;
-    const unsolved = _getUnsolvedGuessers();
-    sel.innerHTML = '';
-    if (unsolved.length === 0) {
-      const opt = document.createElement('option');
-      opt.value = '';
-      opt.textContent = '모두 정답 완료';
-      sel.appendChild(opt);
-      sel.disabled = true;
-      return;
-    }
-    sel.disabled = false;
-    unsolved.forEach(p => {
-      const opt = document.createElement('option');
-      opt.value = String(p.id);
-      opt.textContent = (String(p.id) === String(myId)) ? `${p.name} (나)` : p.name;
-      sel.appendChild(opt);
-    });
-    if (prevVal && unsolved.some(p => String(p.id) === String(prevVal))) {
-      sel.value = prevVal;
-    } else if (unsolved.some(p => String(p.id) === String(myId))) {
-      sel.value = String(myId);
-    } else {
-      sel.value = String(unsolved[0].id);
-    }
-  }
-
-  function _getSelectedDevGuesser() {
-    const unsolved = _getUnsolvedGuessers();
-    if (unsolved.length === 0) return null;
-    const sel = document.getElementById('cm-dev-guesser-select');
-    const chosenId = sel ? sel.value : '';
-    return unsolved.find(p => String(p.id) === String(chosenId)) || unsolved[0];
-  }
-
-  function _bindGuessEvents() {
-    const input     = document.getElementById('cm-guess-input');
-    const submitBtn = document.getElementById('cm-btn-submit');
-
-    const doSubmit = () => {
-      if (!input || isGameOver || isDrawingLocked || isWaitingWordChoice || !_canGuess()) return;
-      const text = input.value.trim();
-      if (!text) return;
-      input.value = '';
-      _clientSubmitGuess(text);
-    };
-
-    if (submitBtn) submitBtn.addEventListener('click', doSubmit);
-    if (input) input.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.isComposing) doSubmit(); });
-
-    if (_isDevMode()) {
-      const devSolveBtn   = document.getElementById('cm-dev-solve-btn');
-      const devHintBtn    = document.getElementById('cm-dev-hint-btn');
-      const devTimeoutBtn = document.getElementById('cm-dev-timeout-btn');
-
-      if (devSolveBtn) {
-        devSolveBtn.addEventListener('click', () => {
-          if (isGameOver || isDrawingLocked || isWaitingWordChoice || !currentWord) return;
-          _clientSubmitGuess(currentWord);
-        });
-      }
-      if (devHintBtn) {
-        devHintBtn.addEventListener('click', () => {
-          if (isGameOver || isDrawingLocked || isWaitingWordChoice) return;
-          if (timeLeft > 60) timeLeft = 60;
-          else if (timeLeft > 30) timeLeft = 30;
-          else if (timeLeft > 15) timeLeft = 15;
-          else timeLeft = 5;
-          _updateTimerDisplay(timeLeft);
-        });
-      }
-      if (devTimeoutBtn) {
-        devTimeoutBtn.addEventListener('click', () => {
-          if (isGameOver || isDrawingLocked || isWaitingWordChoice) return;
-          _hostTimeOver();
-        });
-      }
-    }
+  function _redrawCanvas() {
+    if (!ctx) return;
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, CANVAS_W, CANVAS_H);
+    for (let i = 0; i < strokes.length; i++) _drawSingleStroke(strokes[i]);
+    if (activeStroke) _drawSingleStroke(activeStroke);
   }
 
   /* ═══════════════════════════════════════════════════════════════
-     방장(Host) 전용 상태 제어 루틴
+     호스트 라운드 진행
      ═══════════════════════════════════════════════════════════════ */
   function _hostStartRound() {
-    isTransitioningRound = false;
     if (!isHost || isGameOver) return;
-
-    if (round > totalRounds) {
-      _hostEndGame();
-      return;
-    }
-
-    if (!players || players.length === 0)
-      players = (_context && _context.players) || [];
-
-    const safeIdx = ((drawerIdx % players.length) + players.length) % players.length;
-    drawerIdx = safeIdx;
-    const curDrawer = players[safeIdx] || { id: myId, name: '출제자' };
-
-    solvedPlayers.clear();
-    timeLeft        = ROUND_TIME;
-    isDrawingLocked = false;
-
-    // 새 라운드 시작 시 도화지 깨끗이 초기화
+    _clearAllTimers();
+    isTransitioningRound = false;
+    isDrawingLocked = true;
+    isWaitingWordChoice = true;
+    solvedPlayers = new Set();
     strokes = [];
     redoStack = [];
     activeStroke = null;
+    currentWord = '';
+    wordLength = 0;
+    wordChosungArr = [];
     _redrawCanvas();
 
-    // 출제자 여부 판별
-    wordChoices = _pickWordChoices();
-    isWaitingWordChoice = true;
+    const curDrawer = _getCurrentDrawer();
+    if (!curDrawer) return;
+    const choices = _pickWordChoices();
+    currentChoices = choices;
+    choiceTimeLeft = WORD_CHOICE_TIME;
 
-    const amIDrawer = _isDevMode() || _isActualDrawer();
-    if (amIDrawer) {
-      // 1) 호스트 본인이 출제자 (또는 개발자 모드 대리 출제): 3지선다 선택 오버레이 표시
-      _showWordChoiceOverlay(wordChoices, curDrawer);
-      // 다른 플레이어들에게 대기 화면 안내 패킷 전송
-      if (!_isDevMode()) {
-        P2P.send({
-          type: 'WAIT_WORD_CHOICE',
-          round, totalRounds, drawerIdx,
-          drawerId: curDrawer.id,
-          drawerName: curDrawer.name
-        });
-      }
-      return;
-    }
-
-    // 2) 게스트가 출제자: 모든 참가자에게 선택 요청 패킷 브로드캐스트
-    P2P.send({
+    const reqPkt = {
       type: 'CHOOSE_WORD_REQ',
-      round, totalRounds, drawerIdx,
+      round,
+      totalRounds,
+      drawerIdx: ((drawerIdx % players.length) + players.length) % players.length,
       drawerId: curDrawer.id,
       drawerName: curDrawer.name,
-      choices: wordChoices
-    });
+      choices
+    };
+    const waitPkt = {
+      type: 'WAIT_WORD_CHOICE',
+      round,
+      totalRounds,
+      drawerIdx: reqPkt.drawerIdx,
+      drawerId: curDrawer.id,
+      drawerName: curDrawer.name
+    };
 
-    // 호스트 화면은 대기 화면 표시
-    _showWordChoiceWaiting(curDrawer.name);
-
-    // 호스트 안전 타이머: 16초 내에 게스트 응답 없으면 첫 번째 단어로 자동 시작
-    clearTimeout(_wordChoiceAutoTimer);
-    _wordChoiceAutoTimer = setTimeout(() => {
-      if (isWaitingWordChoice) {
-        _hostStartTimerWithWord(wordChoices[0] || _pickNextWord(), curDrawer);
+    const amIDrawer = String(curDrawer.id) === String(myId) || _isDevMode();
+    if (!_isDevMode() && typeof P2P !== 'undefined') {
+      if (amIDrawer) {
+        P2P.send(waitPkt);
+      } else {
+        P2P.send(reqPkt, curDrawer.id);
+        players.forEach((p) => {
+          if (String(p.id) !== String(myId) && String(p.id) !== String(curDrawer.id)) {
+            P2P.send(waitPkt, p.id);
+          }
+        });
       }
-    }, 16000);
+    }
+
+    if (amIDrawer) {
+      _showWordChoiceOverlay(choices, curDrawer);
+    } else {
+      _showWordChoiceWaiting(curDrawer.name);
+    }
+    _updateAllUI();
+
+    _wordChoiceAutoTimer = setTimeout(() => {
+      if (!isWaitingWordChoice || isGameOver) return;
+      const autoWord = choices[Math.floor(Math.random() * choices.length)] || WORD_POOL[0];
+      _hostStartTimerWithWord(autoWord, curDrawer);
+    }, WORD_CHOICE_TIME * 1000);
   }
 
   function _hostStartTimerWithWord(chosenWord, curDrawer) {
-    currentWord = chosenWord;
-    wordLength  = chosenWord.length;
+    if (!isHost || isGameOver) return;
+    _clearAllTimers();
     isWaitingWordChoice = false;
-    clearTimeout(_wordChoiceAutoTimer);
-    _wordChoiceAutoTimer = null;
+    isTransitioningRound = false;
+    currentWord = String(chosenWord || WORD_POOL[0]).trim();
+    _usedWordsHistory.add(currentWord);
+    _saveUsedHistory();
 
-    clearInterval(hostTimerInterval);
+    const chosungArr = _wordToChosungArr(currentWord);
+    const safeIdx = ((drawerIdx % players.length) + players.length) % players.length;
+
+    const basePkt = {
+      type: 'START_ROUND',
+      round,
+      totalRounds,
+      drawerIdx: safeIdx,
+      drawerId: curDrawer ? curDrawer.id : '',
+      drawerName: curDrawer ? curDrawer.name : '출제자',
+      wordLength: currentWord.length,
+      chosungArr,
+      scores,
+      timeLeft: ROUND_TIME
+    };
+
+    // 보안: 정답 단어 문자열은 출제자 본인에게만 전송
+    if (!_isDevMode() && typeof P2P !== 'undefined') {
+      players.forEach((p) => {
+        if (String(p.id) === String(myId)) return;
+        const isPeerDrawer = curDrawer && String(p.id) === String(curDrawer.id);
+        P2P.send(isPeerDrawer ? { ...basePkt, word: currentWord } : basePkt, p.id);
+      });
+    }
+
+    const myIsDrawer = curDrawer && (String(curDrawer.id) === String(myId) || _isDevMode());
+    _handleStartRound(myIsDrawer ? { ...basePkt, word: currentWord } : basePkt);
+
+    timeLeft = ROUND_TIME;
     hostTimerInterval = setInterval(() => {
-      if (isGameOver) {
+      if (isGameOver || isTransitioningRound) {
         clearInterval(hostTimerInterval);
+        hostTimerInterval = null;
         return;
       }
-
       timeLeft = Math.max(0, timeLeft - 1);
-      if (!_isDevMode()) P2P.send({ type:'TIMER_TICK', timeLeft });
+      if (!_isDevMode() && typeof P2P !== 'undefined') {
+        P2P.send({ type: 'TIMER_TICK', timeLeft });
+      }
       _updateTimerDisplay(timeLeft);
 
       if (timeLeft <= 0) {
         clearInterval(hostTimerInterval);
         hostTimerInterval = null;
-        _hostTimeOver();
+        isTransitioningRound = true;
+        isDrawingLocked = true;
+        const timeoutPkt = { type: 'ROUND_TIMEOUT', word: currentWord, scores };
+        if (!_isDevMode() && typeof P2P !== 'undefined') P2P.send(timeoutPkt);
+        _handleRoundTimeout(timeoutPkt);
       }
     }, 1000);
-
-    const startPacket = {
-      type: 'START_ROUND',
-      round, totalRounds, drawerIdx,
-      drawerId:   curDrawer.id,
-      drawerName: curDrawer.name,
-      word:       currentWord,
-      wordLength
-    };
-
-    if (!_isDevMode()) P2P.send(startPacket);
-    _handleStartRound(startPacket);
   }
 
-  function _showWordChoiceOverlay(choices, curDrawer) {
-    const overlay = document.getElementById('cm-word-choice-overlay');
-    const title = document.getElementById('cm-word-choice-title');
-    const btnsWrap = document.getElementById('cm-word-choice-btns');
-    const sub = document.getElementById('cm-word-choice-sub');
-    const guessBar = document.getElementById('cm-guess-bar');
-    const devBar = document.getElementById('cm-dev-bar');
-    if (guessBar) guessBar.style.display = 'none';
-    if (devBar) devBar.style.display = 'none';
-    if (!overlay || !btnsWrap) {
-      if (isHost) {
-        _hostStartTimerWithWord(choices[0] || _pickNextWord(), curDrawer);
-      } else {
-        P2P.send({ type: 'WORD_CHOSEN', word: choices[0] || '' });
-      }
-      return;
-    }
+  function _hostProcessGuess(guesserId, guesserName, rawGuess) {
+    if (!isHost || isGameOver || isWaitingWordChoice || isTransitioningRound) return;
+    const guess = String(rawGuess || '').trim();
+    if (!guess) return;
 
-    if (title) {
-      const labelText = (_isDevMode() && !_isActualDrawer())
-        ? `[${_escapeHtml(curDrawer.name)} 대리 출제] 제시어를 선택하세요!`
-        : '제시어를 선택하세요!';
-      title.innerHTML = `<i class="fa-solid fa-palette" style="color:var(--green); margin-right:8px;"></i><span>${labelText}</span>`;
-    }
-    if (sub) {
-      sub.innerHTML = '⏱️ 15초 안에 선택하지 않으면 자동으로 첫 번째 단어가 선택됩니다.';
-    }
+    const curDrawer = _getCurrentDrawer();
+    if (curDrawer && String(curDrawer.id) === String(guesserId) && !_isDevMode()) return;
+    if (solvedPlayers.has(String(guesserId))) return;
 
-    btnsWrap.style.display = 'flex';
-    btnsWrap.innerHTML = choices.map((word, idx) => {
-      const safeWord = _escapeHtml(word);
-      return `
-      <button type="button" class="btn btn-primary cm-word-choice-btn cm-choice-${idx}" data-word="${safeWord}">${safeWord}</button>
-    `;
-    }).join('');
+    const normGuess = guess.replace(/\s+/g, '').toLowerCase();
+    const normAns = currentWord.replace(/\s+/g, '').toLowerCase();
 
-    overlay.style.display = 'flex';
-
-    const onSelectWord = (chosen) => {
-      overlay.style.display = 'none';
-      clearTimeout(_wordChoiceAutoTimer);
-      _wordChoiceAutoTimer = null;
-
-      if (isHost) {
-        if (isWaitingWordChoice) {
-          _hostStartTimerWithWord(chosen, curDrawer);
-        }
-      } else {
-        // 게스트 출제자: 호스트에게 선택 결과 전송
-        P2P.send({ type: 'WORD_CHOSEN', word: chosen });
-      }
-    };
-
-    // 버튼 클릭 핸들러
-    btnsWrap.querySelectorAll('button').forEach(btn => {
-      btn.addEventListener('click', () => {
-        onSelectWord(btn.dataset.word);
-      });
-    });
-
-    // 15초 후 자동 선택 (첫 번째 단어)
-    clearTimeout(_wordChoiceAutoTimer);
-    _wordChoiceAutoTimer = setTimeout(() => {
-      onSelectWord(choices[0] || _pickNextWord());
-    }, 15000);
-  }
-
-  function _showWordChoiceWaiting(drawerName) {
-    const overlay = document.getElementById('cm-word-choice-overlay');
-    const title = document.getElementById('cm-word-choice-title');
-    const btnsWrap = document.getElementById('cm-word-choice-btns');
-    const sub = document.getElementById('cm-word-choice-sub');
-    if (!overlay) return;
-
-    if (title) {
-      title.innerHTML = '<i class="fa-solid fa-hourglass-half fa-spin cm-ico-warn"></i><span>제시어 선택 대기 중...</span>';
-    }
-    if (btnsWrap) {
-      btnsWrap.style.display = 'none';
-      btnsWrap.innerHTML = '';
-    }
-    if (sub) {
-      sub.innerHTML = `<span class="cm-wait-sub"><b>${_escapeHtml(drawerName)}</b> 님이 제시어를 고르고 있어요.</span>`;
-    }
-
-    overlay.style.display = 'flex';
-  }
-
-
-  function _hostTimeOver() {
-    if (!isHost || isGameOver || isTransitioningRound) return;
-    isTransitioningRound = true;
-    isDrawingLocked = true;
-    if (hostTimerInterval) {
-      clearInterval(hostTimerInterval);
-      hostTimerInterval = null;
-    }
-
-    const pkt = { type:'ROUND_TIMEOUT', word: currentWord };
-    if (!_isDevMode()) P2P.send(pkt);
-    _handleRoundTimeout(pkt);
-  }
-
-  function _hostProcessGuess(guesserId, guesserName, guessText) {
-    if (!isHost || isGameOver || isDrawingLocked) return;
-    if (solvedPlayers.has(guesserId)) return;
-
-    const cleanGuess  = (guessText  || '').replace(/\s+/g, '').toLowerCase();
-    const cleanTarget = (currentWord || '').replace(/\s+/g, '').toLowerCase();
-
-    if (cleanGuess === cleanTarget) {
-      // ✅ 1명 정답 맞힘!
-      solvedPlayers.add(guesserId);
-      const solveRank = solvedPlayers.size; // 1등: 1, 2등: 2, 3등: 3...
-      let scoreGain = 0;
-      if (solveRank === 1) {
-        scoreGain = 3; // 🌟 1등 정답: 3점
-      } else if (solveRank === 2) {
-        scoreGain = 2; // 🌟 2등 정답: 2점
-      } else if (solveRank === 3) {
-        scoreGain = 1; // 🌟 3등 정답: 1점
-      } else {
-        scoreGain = 1; // 🌟 4등 이후: 1점
+    if (normGuess && normAns && normGuess === normAns) {
+      solvedPlayers.add(String(guesserId));
+      const orderRank = solvedPlayers.size;
+      const guesserPoints = Math.max(40, 120 - (orderRank - 1) * 20);
+      scores[guesserId] = (scores[guesserId] || 0) + guesserPoints;
+      if (curDrawer && String(curDrawer.id) !== String(guesserId)) {
+        scores[curDrawer.id] = (scores[curDrawer.id] || 0) + 30;
       }
 
-      scores[guesserId] = (scores[guesserId] || 0) + scoreGain;
-
-      // 출제자 보너스 (적어도 1명이 맞히면 출제자도 성공 보너스 1점 획득)
-      const si = ((drawerIdx % players.length) + players.length) % players.length;
-      const dr = players[si];
-      if (dr && dr.id && solveRank === 1) {
-        scores[dr.id] = (scores[dr.id] || 0) + 1;
-      }
-
-      // 출제자 제외 맞혀야 할 사람 수
-      const totalGuessers = Math.max(1, players.length - 1);
-      const isAllSolved   = solvedPlayers.size >= totalGuessers;
-
-      // 1) 개별 정답자 패킷 브로드캐스트
       const correctPkt = {
         type: 'PLAYER_CORRECT',
         guesserId,
         guesserName,
-        scoreGain,
-        solveRank,
+        points: guesserPoints,
         scores,
-        solvedCount: solvedPlayers.size,
-        totalGuessers
+        solvedPlayers: Array.from(solvedPlayers)
       };
-      if (!_isDevMode()) P2P.send(correctPkt);
+      if (!_isDevMode() && typeof P2P !== 'undefined') P2P.send(correctPkt);
       _handlePlayerCorrect(correctPkt);
 
-      // 2) 만약 출제자 이외 전원이 정답을 맞혔다면 라운드 종료!
-      if (isAllSolved) {
-        if (isTransitioningRound) return;
+      const totalGuessers = Math.max(1, players.length - 1);
+      const solvedNonDrawer = Array.from(solvedPlayers).filter((id) => !curDrawer || String(id) !== String(curDrawer.id)).length;
+      if (solvedNonDrawer >= totalGuessers) {
         isTransitioningRound = true;
         isDrawingLocked = true;
-        if (hostTimerInterval) {
-          clearInterval(hostTimerInterval);
-          hostTimerInterval = null;
-        }
-
-        const roundOverPkt = {
-          type: 'ROUND_OVER',
-          word: currentWord,
-          scores
-        };
-
-        if (!_isDevMode()) P2P.send(roundOverPkt);
-        _handleRoundOver(roundOverPkt);
+        _clearAllTimers();
+        const overPkt = { type: 'ROUND_OVER', word: currentWord, scores };
+        if (!_isDevMode() && typeof P2P !== 'undefined') P2P.send(overPkt);
+        _handleRoundOver(overPkt);
       }
-
     } else {
-      // ❌ 오답 제출 (전원에게 브로드캐스트하여 말풍선 및 사운드 발생)
-      const pkt = {
-        type: 'WRONG_GUESS',
-        senderId: guesserId,
-        senderName: guesserName,
-        text: guessText
-      };
-      if (!_isDevMode()) P2P.send(pkt);
-      _handleWrongGuess(pkt);
+      const wrongPkt = { type: 'WRONG_GUESS', guesserId, guesserName, guessText: guess };
+      if (!_isDevMode() && typeof P2P !== 'undefined') P2P.send(wrongPkt);
+      _handleWrongGuess(wrongPkt);
     }
-  }
-
-  function _hostAdvanceToNextRound() {
-    if (!isHost || isGameOver) return;
-    if (!players || players.length === 0)
-      players = (_context && _context.players) || [];
-
-    const pLen = Math.max(1, players.length);
-    drawerIdx = (drawerIdx + 1) % pLen;
-    round++;
-
-    if (round > totalRounds) {
-      _hostEndGame();
-      return;
-    }
-
-    _hostStartRound();
-  }
-
-  function _hostEndGame() {
-    if (!isHost || isGameOver) return;
-    isGameOver = true;
-    _clearAllTimers();
-
-    let maxScore = -1, winnerId = null;
-    players.forEach(p => {
-      const s = scores[p.id] || 0;
-      if (s > maxScore) { maxScore = s; winnerId = p.id; }
-    });
-
-    const pkt = { type:'GAME_OVER', winnerId, scores };
-    if (!_isDevMode()) P2P.send(pkt);
-    _handleGameOver(pkt);
-  }
-
-  function _clearAllSpeechBubbles() {
-    document.querySelectorAll('.gsp-speech-bubble').forEach(el => el.remove());
-  }
-
-  /* ─── 3 2 1 카운트다운 오버레이 ─── */
-  function _startCountdownOverlay(onDone) {
-    _clearAllSpeechBubbles(); // 🌟 카운트다운 시작 전 모든 정답/오답 말풍선 즉시 제거
-    const overlay = document.getElementById('cm-countdown-overlay');
-    const numEl   = document.getElementById('cm-countdown-number');
-    const lblEl   = document.getElementById('cm-countdown-label');
-
-    if (countdownInterval) {
-      clearInterval(countdownInterval);
-      countdownInterval = null;
-    }
-    if (nextRoundTimeout) {
-      clearTimeout(nextRoundTimeout);
-      nextRoundTimeout = null;
-    }
-
-    if (!overlay || !numEl) {
-      nextRoundTimeout = setTimeout(() => {
-        if (typeof onDone === 'function') onDone();
-      }, 3000);
-      return;
-    }
-
-    overlay.style.display = 'flex';
-    let count = 3;
-    numEl.textContent = count;
-    if (lblEl) lblEl.textContent = '다음 라운드 준비 중...';
-    if (typeof Sound !== 'undefined' && Sound.playCountdown) Sound.playCountdown(3);
-
-    countdownInterval = setInterval(() => {
-      count--;
-      if (count > 0) {
-        numEl.textContent = count;
-        numEl.style.animation = 'none';
-        void numEl.offsetWidth;
-        numEl.style.animation = 'cmPop 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275)';
-        if (typeof Sound !== 'undefined' && Sound.playCountdown) Sound.playCountdown(count);
-      } else {
-        clearInterval(countdownInterval);
-        countdownInterval = null;
-        overlay.style.display = 'none';
-        if (typeof onDone === 'function') onDone();
-      }
-    }, 900);
-  }
-
-  function _hideCountdownOverlay() {
-    if (countdownInterval) {
-      clearInterval(countdownInterval);
-      countdownInterval = null;
-    }
-    if (nextRoundTimeout) {
-      clearTimeout(nextRoundTimeout);
-      nextRoundTimeout = null;
-    }
-    const overlay = document.getElementById('cm-countdown-overlay');
-    if (overlay) overlay.style.display = 'none';
   }
 
   /* ═══════════════════════════════════════════════════════════════
-     클라이언트 수신 핸들러 (UI 갱신 & 드로잉)
+     상태 적용 (호스트/게스트 공통)
      ═══════════════════════════════════════════════════════════════ */
-  function _getHintDisplayHtml(sec) {
-    if (!currentWord) return '';
-    const len = currentWord.length;
-    if (len <= 0) return '';
-
-    // 🌟 15초 이하 남았을 때: 전체 모든 글자 초성 전면 공개!
-    const showAllChosung = (sec <= 15);
-    // 30초 이하 남았을 때: 맨 앞글자 + 맨 뒷글자 초성 공개
-    const showFirstAndLast = (sec <= 30);
-    // 60초 이하 남았을 때: 맨 뒷글자 초성 공개
-    const showLastOnly = (sec <= 60);
-
-    const chars = [];
-    for (let i = 0; i < len; i++) {
-      const chosung = _getChosung(currentWord[i]);
-      if (showAllChosung) {
-        chars.push(`<span class="cm-hint-char chosung-all">${chosung}</span>`);
-      } else if (showFirstAndLast && (i === 0 || i === len - 1)) {
-        const cls = (i === 0) ? 'is-first' : 'is-last';
-        chars.push(`<span class="cm-hint-char chosung-partial ${cls}">${chosung}</span>`);
-      } else if (showLastOnly && i === len - 1) {
-        chars.push(`<span class="cm-hint-char chosung-last">${chosung}</span>`);
-      } else {
-        chars.push('<span class="cm-hint-char blank">＿</span>');
-      }
-    }
-
-    return `<div class="cm-hint-row">${chars.join('')}</div>`;
-  }
-
   function _handleStartRound(data) {
-    round       = data.round;
+    round = data.round || round;
     totalRounds = data.totalRounds || totalRounds;
-    drawerIdx   = data.drawerIdx;
-    currentWord = data.word;
-    wordLength  = data.wordLength || data.word.length;
-
-    solvedPlayers.clear();
-    isDrawingLocked = false;
+    if (typeof data.drawerIdx === 'number') drawerIdx = data.drawerIdx;
+    if (data.scores) scores = { ...data.scores };
+    wordLength = data.wordLength || (data.word ? data.word.length : 0);
+    wordChosungArr = Array.isArray(data.chosungArr) ? [...data.chosungArr] : [];
+    currentWord = data.word ? String(data.word) : (isHost ? currentWord : '');
+    timeLeft = typeof data.timeLeft === 'number' ? data.timeLeft : ROUND_TIME;
+    solvedPlayers = new Set();
+    isWaitingWordChoice = false;
     isTransitioningRound = false;
-
-    // 캔버스 초기화
+    isDrawingLocked = !_isDrawer();
     strokes = [];
     redoStack = [];
     activeStroke = null;
+    _lastActionModeKey = '';
+
+    _hideStageOverlay();
     _redrawCanvas();
-    _resetSidebarSolvedBadges();
-    _hideCountdownOverlay();
-
-    // 🌟 제시어 3지선다/대기 오버레이 닫기 및 상태 정리
-    const choiceOverlay = document.getElementById('cm-word-choice-overlay');
-    if (choiceOverlay) choiceOverlay.style.display = 'none';
-    clearTimeout(_wordChoiceAutoTimer);
-    _wordChoiceAutoTimer = null;
-    isWaitingWordChoice = false;
-
-    const safeIdx    = ((drawerIdx % players.length) + players.length) % players.length;
-    const curDrawer  = players[safeIdx] || { id: data.drawerId, name: data.drawerName };
-    const isMeDrawer = _isActualDrawer();
-    const isDev      = _isDevMode();
-
-    const roundBadge   = document.getElementById('cm-round-badge');
-    const drawerName   = document.getElementById('cm-drawer-name');
-    const wordTitle    = document.getElementById('cm-word-title');
-    const wordDesc     = document.getElementById('cm-word-desc');
-    const toolbar      = document.getElementById('cm-toolbar');
-    const devBar       = document.getElementById('cm-dev-bar');
-    const guessBar     = document.getElementById('cm-guess-bar');
-    const guessInput   = document.getElementById('cm-guess-input');
-    const submitBtn    = document.getElementById('cm-btn-submit');
-    const solvedMsg    = document.getElementById('cm-guess-solved-msg');
-
-    if (roundBadge) roundBadge.textContent = `Round ${round}/${totalRounds}`;
-    if (drawerName) {
-      drawerName.textContent = isMeDrawer
-        ? '내가 그릴 차례입니다!'
-        : (isDev ? `[대리 출제] ${curDrawer.name}님이 그리는 중` : `${curDrawer.name}님이 그리는 중`);
-    }
-
-    _updateTimerDisplay(ROUND_TIME);
-
-    // 입력 필드 상태 리셋
-    if (solvedMsg)  solvedMsg.classList.add('hidden');
-    if (guessInput) {
-      guessInput.style.display = '';
-      guessInput.disabled = false;
-      guessInput.value    = '';
-    }
-    if (submitBtn) {
-      submitBtn.style.display = '';
-      submitBtn.disabled = false;
-    }
-
-    const canvasContainer = document.getElementById('cm-canvas-container');
-    const brushCursor = document.getElementById('cm-brush-cursor');
-    if (brushCursor) brushCursor.classList.add('hidden');
-
-    if (isDev) {
-      if (canvasContainer) canvasContainer.classList.add('is-drawer');
-      if (wordTitle) wordTitle.innerHTML =
-        `<span class="cm-msg-accent-sm">제시어: <b>${_escapeHtml(currentWord)}</b></span>`;
-      if (wordDesc) wordDesc.innerHTML =
-        `<div class="cm-dev-desc-row"><span>[DEV] 그리기 &amp; 정답 입력 동시 테스트</span><span id="cm-dev-hint-preview" class="cm-dev-hint-preview">${_getHintDisplayHtml(ROUND_TIME)}</span></div>`;
-      if (toolbar)  toolbar.style.display = 'flex';
-      if (devBar)   devBar.style.display = 'flex';
-      if (guessBar) guessBar.style.display = 'flex';
-      _refreshDevGuesserSelect();
-      if (typeof Sound !== 'undefined' && Sound.playDing) Sound.playDing();
-    } else if (isMeDrawer) {
-      if (canvasContainer) canvasContainer.classList.add('is-drawer');
-      if (wordTitle) wordTitle.innerHTML =
-        `<span class="cm-msg-accent">제시어: <b>${_escapeHtml(currentWord)}</b></span>`;
-      if (wordDesc)  wordDesc.textContent = '그림을 그려 다른 플레이어들이 맞히도록 도와주세요!';
-      if (toolbar)   toolbar.style.display = 'flex';
-      if (devBar)    devBar.style.display = 'none';
-      if (guessBar)  guessBar.style.display = 'none';
-      if (typeof Sound !== 'undefined' && Sound.playDing) Sound.playDing();
-    } else {
-      if (canvasContainer) canvasContainer.classList.remove('is-drawer');
-      if (wordTitle) wordTitle.innerHTML = _getHintDisplayHtml(ROUND_TIME);
-      if (wordDesc)  wordDesc.textContent = '그림을 보고 정답 단어를 아래에 입력하세요!';
-      if (toolbar)   toolbar.style.display = 'none';
-      if (devBar)    devBar.style.display = 'none';
-      if (guessBar)  guessBar.style.display = 'flex';
-      if (guessInput && window.innerWidth > 640) _setGameTimeout(() => guessInput.focus(), 100);
-    }
-
-    _updateSidebarRoles();
-  }
-
-  function _updateTimerDisplay(sec) {
-    const el = document.getElementById('cm-timer-text');
-    if (el) el.textContent = Math.max(0, sec);
-
-    const fill = document.getElementById('cm-timer-gauge-fill');
-    const badge = document.getElementById('cm-timer-badge');
-    const pct = Math.max(0, Math.min(100, (sec / ROUND_TIME) * 100));
-
-    if (fill) {
-      fill.style.width = `${pct}%`;
-      fill.className = 'cm-timer-gauge-fill';
-
-      if (sec <= 15) {
-        fill.classList.add('gauge-critical');
-        if (badge) badge.className = 'cm-timer-badge gauge-critical-badge';
-      } else if (sec <= 30) {
-        fill.classList.add('gauge-urgent');
-        if (badge) badge.className = 'cm-timer-badge gauge-urgent-badge';
-      } else if (sec <= 60) {
-        fill.classList.add('gauge-warning');
-        if (badge) badge.className = 'cm-timer-badge gauge-warning-badge';
-      } else {
-        if (badge) badge.className = 'cm-timer-badge';
-      }
-    }
-
-    if (sec <= 10 && sec > 0 && typeof Sound !== 'undefined' && Sound.playTick) {
-      Sound.playTick();
-    }
-
-    // 힌트 실시간 갱신 (출제자가 아닐 때 또는 개발자 모드 미리보기)
-    if (!isGameOver && !isDrawingLocked) {
-      if (_isDevMode()) {
-        const hintPrev = document.getElementById('cm-dev-hint-preview');
-        if (hintPrev) hintPrev.innerHTML = _getHintDisplayHtml(sec);
-      } else if (!_isActualDrawer()) {
-        const wordTitle = document.getElementById('cm-word-title');
-        if (wordTitle) {
-          wordTitle.innerHTML = _getHintDisplayHtml(sec);
-        }
-      }
-    }
+    _updateAllUI();
+    _playSfx('playStart');
   }
 
   function _handlePlayerCorrect(data) {
-    scores = data.scores || scores;
-    solvedPlayers.add(data.guesserId);
-
-    const rankText = data.solveRank ? `${data.solveRank}등 ` : '';
-    const gainText = (typeof data.scoreGain === 'number') ? ` (+${data.scoreGain}점)` : '';
-    _showSpeechBubble(data.guesserId, `${rankText}정답!${gainText}`, true);
-    _markPlayerSolved(data.guesserId);
-    _updateSidebarRoles();
-
-    const me = _getMyPlayer();
-    const isMe = String(data.guesserId) === String(me.id);
-
-    if (_isDevMode()) {
-      _refreshDevGuesserSelect();
-      const remaining = _getUnsolvedGuessers();
-      if (remaining.length === 0) {
-        const guessInput = document.getElementById('cm-guess-input');
-        const submitBtn  = document.getElementById('cm-btn-submit');
-        const solvedMsg  = document.getElementById('cm-guess-solved-msg');
-        if (guessInput) { guessInput.disabled = true; guessInput.style.display = 'none'; }
-        if (submitBtn)  { submitBtn.disabled  = true; submitBtn.style.display  = 'none'; }
-        if (solvedMsg)  solvedMsg.classList.remove('hidden');
-      }
-      if (typeof Sound !== 'undefined') {
-        if (typeof Sound.play === 'function') Sound.play('draw.answer');
-        else if (Sound.playWordSubmit) Sound.playWordSubmit();
-      }
-      return;
+    if (data.scores) scores = { ...data.scores };
+    if (Array.isArray(data.solvedPlayers)) {
+      solvedPlayers = new Set(data.solvedPlayers.map(String));
+    } else if (data.guesserId) {
+      solvedPlayers.add(String(data.guesserId));
     }
+    _playSfx('playCorrect');
+    _showFeedback(`${data.guesserName || '참가자'}님 정답! (+${data.points || 0}점)`);
+    _lastActionModeKey = '';
+    _updateAllUI();
+  }
 
-    if (isMe) {
-      if (typeof Sound !== 'undefined') {
-        if (typeof Sound.play === 'function') Sound.play('draw.answer');
-        else if (Sound.playWordSubmit) Sound.playWordSubmit();
-      }
-      const guessInput = document.getElementById('cm-guess-input');
-      const submitBtn  = document.getElementById('cm-btn-submit');
-      const solvedMsg  = document.getElementById('cm-guess-solved-msg');
-      if (guessInput) { guessInput.disabled = true; guessInput.style.display = 'none'; }
-      if (submitBtn)  { submitBtn.disabled  = true; submitBtn.style.display  = 'none'; }
-      if (solvedMsg)  solvedMsg.classList.remove('hidden');
-    } else {
-      if (typeof Sound !== 'undefined') {
-        if (typeof Sound.play === 'function') Sound.play('draw.answer');
-        else if (Sound.playDing) Sound.playDing();
-      }
+  function _handleWrongGuess(data) {
+    if (String(data.guesserId) === String(myId)) {
+      _playSfx('playWrong');
+      _showFeedback(`"${data.guessText}" — 아쉬워요, 다시 생각해 보세요!`);
     }
   }
 
   function _handleRoundOver(data) {
+    isTransitioningRound = true;
     isDrawingLocked = true;
-    scores = data.scores || scores;
-
-    if (typeof Sound !== 'undefined' && Sound.playWin) Sound.playWin();
-
-    const isFinalRound = (round >= totalRounds);
-
-    const wordTitle = document.getElementById('cm-word-title');
-    const wordDesc  = document.getElementById('cm-word-desc');
-    if (wordTitle) {
-      wordTitle.innerHTML =
-        `<span class="cm-msg-solved"><i class="fa-solid fa-circle-check"></i> 정답: [ <b>${_escapeHtml(data.word)}</b> ]</span>`;
-    }
-    
-    if (wordDesc) {
-      wordDesc.innerHTML = `<span class="cm-msg-all-solved"><i class="fa-solid fa-crown cm-ico-crown"></i> 모두 정답!</span>`;
-    }
-
-    const devBar     = document.getElementById('cm-dev-bar');
-    const guessInput = document.getElementById('cm-guess-input');
-    const submitBtn  = document.getElementById('cm-btn-submit');
-    const solvedMsg  = document.getElementById('cm-guess-solved-msg');
-    if (devBar)     devBar.style.display = 'none';
-    if (guessInput) { guessInput.disabled = true; guessInput.style.display = 'none'; }
-    if (submitBtn)  { submitBtn.disabled = true;  submitBtn.style.display = 'none'; }
-    if (solvedMsg)  solvedMsg.classList.remove('hidden');
-
-    if (isFinalRound) {
-      _setGameTimeout(() => {
-        if (isHost) {
-          _hostEndGame();
-        }
-      }, 2000);
-    } else {
-      // 🌟 2초 정도 정답 및 '모두 정답!' 문구를 확인한 뒤 다음 라운드 카운트다운 시작
-      _setGameTimeout(() => {
-        _startCountdownOverlay(() => {
-          if (isHost) {
-            _hostAdvanceToNextRound();
-          }
-        });
-      }, 2000);
-    }
+    if (data.scores) scores = { ...data.scores };
+    const answer = data.word || currentWord;
+    _playSfx('playCorrect');
+    _showRoundEndOverlay('모두 맞혔어요!', answer);
+    _updateAllUI();
+    _scheduleNextRoundOrGameOver();
   }
 
   function _handleRoundTimeout(data) {
+    isTransitioningRound = true;
     isDrawingLocked = true;
-    if (typeof Sound !== 'undefined' && Sound.playDing) Sound.playDing();
-
-    const isFinalRound = (round >= totalRounds);
-
-    const wordTitle = document.getElementById('cm-word-title');
-    const wordDesc  = document.getElementById('cm-word-desc');
-    if (wordTitle) {
-      wordTitle.innerHTML =
-        `<span class="cm-msg-timeout"><i class="fa-solid fa-clock"></i> 시간 초과! 정답은 [ <b>${_escapeHtml(data.word)}</b> ]</span>`;
-    }
-    
-    if (wordDesc) {
-      wordDesc.innerHTML = isFinalRound
-        ? '<span class="cm-msg-muted">마지막 라운드 종료! 곧 최종 순위를 발표해요.</span>'
-        : '<span class="cm-msg-muted">잠시 후 다음 라운드가 시작돼요.</span>';
-    }
-
-    const devBar     = document.getElementById('cm-dev-bar');
-    const guessInput = document.getElementById('cm-guess-input');
-    const submitBtn  = document.getElementById('cm-btn-submit');
-    if (devBar) devBar.style.display = 'none';
-    if (guessInput) {
-      guessInput.disabled = true;
-      guessInput.value = `정답: ${data.word}`;
-    }
-    if (submitBtn) {
-      submitBtn.disabled = true;
-    }
-
-    // 🌟 3초간 정답 화면을 그대로 유지하고 멈춰있다가 카운트다운 시작!
-    if (isFinalRound) {
-      _setGameTimeout(() => {
-        if (isHost) {
-          _hostEndGame();
-        }
-      }, 3000);
-    } else {
-      _setGameTimeout(() => {
-        _startCountdownOverlay(() => {
-          if (isHost) {
-            _hostAdvanceToNextRound();
-          }
-        });
-      }, 3000);
-    }
+    if (data.scores) scores = { ...data.scores };
+    const answer = data.word || currentWord;
+    _playSfx('playWrong');
+    _showRoundEndOverlay('시간이 끝났어요', answer);
+    _updateAllUI();
+    _scheduleNextRoundOrGameOver();
   }
 
-  function _handleWrongGuess(data) {
-    const me = _getMyPlayer();
-    const isMe = String(data.senderId) === String(me.id);
-
-    if (typeof Sound !== 'undefined') {
-      if (isMe) {
-        if (Sound.playError) Sound.playError();
-      } else {
-        if (Sound.playPop) Sound.playPop();
-      }
+  function _scheduleNextRoundOrGameOver() {
+    if (!isHost || isGameOver) return;
+    if (round >= totalRounds) {
+      _setGameTimeout(() => {
+        const pkt = { type: 'GAME_OVER', scores };
+        if (!_isDevMode() && typeof P2P !== 'undefined') P2P.send(pkt);
+        _handleGameOver(pkt);
+      }, 2200);
+    } else {
+      _setGameTimeout(() => {
+        round += 1;
+        drawerIdx = (drawerIdx + 1) % Math.max(1, players.length);
+        _hostStartRound();
+      }, 2600);
     }
-    _showSpeechBubble(data.senderId, data.text, false);
   }
 
   function _handleGameOver(data) {
-    isGameOver      = true;
+    if (isGameOver) return;
+    isGameOver = true;
     isDrawingLocked = true;
     _clearAllTimers();
-    _hideCountdownOverlay();
-    _clearAllSpeechBubbles();
+    if (data && data.scores) scores = { ...data.scores };
+    _hideStageOverlay();
+    _updateAllUI();
 
-    const me   = _getMyPlayer();
-    const iWon = (String(data.winnerId) === String(me.id));
-    if (typeof Sound !== 'undefined') {
-      if (iWon && Sound.playWin) Sound.playWin();
-      else if (Sound.playLose) Sound.playLose();
-    }
-
-    const leaderboard = players.map(p => ({
-      id: p.id,
-      name: p.name,
-      score: (data.scores && data.scores[p.id]) || (scores && scores[p.id]) || 0
-    })).sort((a, b) => b.score - a.score);
+    const sorted = [...players].sort((a, b) => (scores[b.id] || 0) - (scores[a.id] || 0));
+    const topScore = sorted[0] ? (scores[sorted[0].id] || 0) : 0;
+    const winners = sorted.filter((p) => (scores[p.id] || 0) === topScore);
+    const isDraw = winners.length > 1 && topScore > 0;
+    const iWon = !_isSpectator() && winners.some((w) => String(w.id) === String(myId));
+    const names = winners.map((w) => w.name).join(', ');
+    const reason = isDraw
+      ? `공동 우승: ${names} (${topScore}점)`
+      : (iWon ? `최종 우승! (${topScore}점)` : `${names || '상대방'}님 우승 (${topScore}점)`);
 
     _setGameTimeout(() => {
-      if (_onResult) _onResult(iWon, null, leaderboard);
-    }, 1500);
-  }
-
-  function _clientSubmitGuess(guessText) {
-    if (!guessText || isDrawingLocked || isGameOver || isWaitingWordChoice) return;
-    if (_isDevMode()) {
-      const guesser = _getSelectedDevGuesser();
-      if (!guesser) return;
-      _hostProcessGuess(guesser.id, guesser.name, guessText);
-      return;
-    }
-    const me = _getMyPlayer();
-    if (isHost) {
-      _hostProcessGuess(me.id, me.name, guessText);
-    } else {
-      P2P.send({ type:'SUBMIT_GUESS', guesserId:me.id, guesserName:me.name, guessText });
-    }
-  }
-
-  /* ─── 말풍선 / 정답 뱃지 / 역할 표시 ─── */
-  function _showSpeechBubble(playerId, text, isCorrect) {
-    const idx  = players.findIndex(p => String(p.id) === String(playerId));
-    if (idx === -1) return;
-    const player = players[idx];
-    const item = document.getElementById(`gsp-item-${idx}`);
-
-    // 기존 플레이어의 말풍선 제거
-    const oldBubbles = Array.from(document.querySelectorAll('.gsp-speech-bubble')).filter(
-      b => b.getAttribute('data-bubble-player') === String(playerId)
-    );
-    oldBubbles.forEach(b => b.remove());
-
-    const isMobile = window.innerWidth <= 900;
-    const bub = document.createElement('div');
-    bub.setAttribute('data-bubble-player', String(playerId));
-
-    // 🌟 오답/정답 말풍선: PC와 모바일 모두 프로필 카드 옆쪽에 자연스럽게 팝업 🌟
-    bub.className = `gsp-speech-bubble fixed-pc ${isCorrect ? 'correct' : 'wrong'}`;
-    const safeBubText = _escapeHtml(String(text || '').slice(0, 64));
-    bub.innerHTML = isCorrect
-      ? `<i class="fa-solid fa-circle-check cm-bub-ok"></i> ${safeBubText}`
-      : `<i class="fa-solid fa-circle-xmark cm-bub-err"></i> ${safeBubText}`;
-
-    if (item) {
-      const rect = item.getBoundingClientRect();
-      const idealLeft = rect.right + 10;
-      // 모바일 등 좁은 화면에서 우측 뷰포트 벗어남 방지
-      if (idealLeft + 90 > window.innerWidth) {
-        bub.style.left = 'auto';
-        bub.style.right = '8px';
-      } else {
-        bub.style.left = `${idealLeft}px`;
-      }
-      bub.style.top = `${rect.top + rect.height / 2}px`;
-      bub.style.transform = 'translateY(-50%)';
-    } else {
-      bub.style.left = '240px';
-      bub.style.top = '120px';
-    }
-    document.body.appendChild(bub);
-
-    // 2.8초 후 부드럽게 소멸
-    setTimeout(() => {
-      bub.style.opacity = '0';
-      bub.style.transform = 'translateY(-50%) scale(0.85)';
-      setTimeout(() => { if (bub.parentNode) bub.remove(); }, 220);
-    }, 2800);
-  }
-
-  function _markPlayerSolved(playerId) {
-    const idx  = players.findIndex(p => String(p.id) === String(playerId));
-    if (idx === -1) return;
-    const item = document.getElementById(`gsp-item-${idx}`);
-    if (!item) return;
-    item.classList.add('is-solved');
-    // 🌟 [사용자 요청] 중복 정답 뱃지 생성 제거: 정답 표시는 tagEl 단일 영역으로 일원화
-    const oldBadge = item.querySelector('.gsp-solved-badge');
-    if (oldBadge) oldBadge.remove();
-  }
-
-  function _updateSidebarRoles() {
-    const safeIdx = ((drawerIdx % players.length) + players.length) % players.length;
-    players.forEach((p, idx) => {
-      const item = document.getElementById(`gsp-item-${idx}`);
-      if (!item) return;
-
-      const pScore = (scores && typeof scores[p.id] === 'number') ? scores[p.id] : 0;
-
-      // 🌟 [사용자 요청] 사이드바 플레이어 카드 점수 뱃지 완전 제거 🌟
-      const scoreBadge = item.querySelector('.cm-gsp-score-badge');
-      if (scoreBadge) scoreBadge.remove();
-
-      // 🌟 상단 헤더 내 점수 실시간 갱신 (헤더 전용)
-      if (String(p.id) === String(myId)) {
-        const myScoreEl = document.getElementById('cm-my-score-display');
-        if (myScoreEl) myScoreEl.textContent = `내 점수: ${pScore}점`;
-      }
-
-      const tagEl = item.querySelector('.gsp-tag');
-      if (!tagEl) return;
-
-      let roleHtml = '';
-      if (idx === safeIdx) {
-        roleHtml = '<span class="cm-role-drawer"><i class="fa-solid fa-paintbrush"></i> 출제자</span>';
-        item.classList.add('is-current-turn');
-      } else if (solvedPlayers.has(p.id)) {
-        roleHtml = '<span class="cm-role-solved"><i class="fa-solid fa-circle-check"></i> 정답</span>';
-        item.classList.remove('is-current-turn');
-      } else {
-        roleHtml = '<span class="cm-role-wait"><i class="fa-solid fa-magnifying-glass"></i> 맞히는 중</span>';
-        item.classList.remove('is-current-turn');
-      }
-
-      tagEl.innerHTML = `<span class="cm-role-wrap">${roleHtml}</span>`;
-    });
-
-    if (window.App && typeof window.App.updateInGameTurn === 'function') {
-      window.App.updateInGameTurn(drawerIdx);
-    }
-  }
-
-  function _resetSidebarSolvedBadges() {
-    players.forEach((_,idx) => {
-      const item = document.getElementById(`gsp-item-${idx}`);
-      if (!item) return;
-      item.classList.remove('is-solved');
-      const b = item.querySelector('.gsp-solved-badge');
-      if (b) b.remove();
-      const bub = item.querySelector('.gsp-speech-bubble');
-      if (bub) bub.remove();
-    });
-  }
-
-  function _safeStrokeColor(c) {
-    const s = String(c || '').trim();
-    return /^#[0-9a-fA-F]{3,8}$/.test(s) ? s : '#1e293b';
-  }
-  function _safeCanvasPoint(pt) {
-    if (!pt || typeof pt !== 'object') return null;
-    const x = Number(pt.x), y = Number(pt.y);
-    if (!Number.isFinite(x) || !Number.isFinite(y)) return null;
-    return { x: Math.max(-200, Math.min(2500, x)), y: Math.max(-200, Math.min(2500, y)) };
+      if (_onResult) _onResult(isDraw ? 'draw' : iWon, reason);
+    }, 800);
   }
 
   /* ═══════════════════════════════════════════════════════════════
-     P2P 메시지 라우터 & 호스트 릴레이 완벽 보장
+     오버레이 (제시어 선택 — 고대비 #fbfaf6 카드 + #16181b 글씨)
+     ═══════════════════════════════════════════════════════════════ */
+  function _showWordChoiceOverlay(choices, curDrawer) {
+    const ov = _stageEl && _stageEl.querySelector('#cm-stage-overlay');
+    const card = _stageEl && _stageEl.querySelector('#cm-overlay-card');
+    if (!ov || !card) return;
+
+    isWaitingWordChoice = true;
+    isDrawingLocked = true;
+    choiceTimeLeft = WORD_CHOICE_TIME;
+
+    const btnsHtml = (choices || []).map((w) => `
+      <button type="button" class="cm-choice-btn" data-cm-word="${_escapeHtml(w)}">${_escapeHtml(w)}</button>
+    `).join('');
+
+    card.innerHTML = `
+      <h3>제시어를 고르세요</h3>
+      <p id="cm-choice-timer">남은 시간 ${choiceTimeLeft}초 안에 고르지 않으면 자동으로 정해져요.</p>
+      <div class="cm-choice-row">${btnsHtml}</div>
+    `;
+    ov.classList.remove('hidden');
+
+    card.querySelectorAll('[data-cm-word]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const picked = btn.getAttribute('data-cm-word');
+        if (!picked) return;
+        _playSfx('playClick');
+        _hideStageOverlay();
+        if (isHost) {
+          _hostStartTimerWithWord(picked, curDrawer || _getCurrentDrawer());
+        } else if (typeof P2P !== 'undefined') {
+          P2P.send({ type: 'WORD_CHOSEN', word: picked });
+        }
+      });
+    });
+
+    if (choiceCountdownInterval) clearInterval(choiceCountdownInterval);
+    choiceCountdownInterval = setInterval(() => {
+      choiceTimeLeft = Math.max(0, choiceTimeLeft - 1);
+      const tEl = card.querySelector('#cm-choice-timer');
+      if (tEl) tEl.textContent = `남은 시간 ${choiceTimeLeft}초 안에 고르지 않으면 자동으로 정해져요.`;
+      if (choiceTimeLeft <= 0) {
+        clearInterval(choiceCountdownInterval);
+        choiceCountdownInterval = null;
+      }
+    }, 1000);
+  }
+
+  function _showWordChoiceWaiting(drawerName) {
+    const ov = _stageEl && _stageEl.querySelector('#cm-stage-overlay');
+    const card = _stageEl && _stageEl.querySelector('#cm-overlay-card');
+    if (!ov || !card) return;
+    isWaitingWordChoice = true;
+    isDrawingLocked = true;
+    card.innerHTML = `
+      <h3>${_escapeHtml(drawerName || '출제자')}님이 제시어를 고르고 있어요</h3>
+      <p>잠시만 기다리면 그림이 시작돼요.</p>
+    `;
+    ov.classList.remove('hidden');
+  }
+
+  function _showRoundEndOverlay(heading, answer) {
+    const ov = _stageEl && _stageEl.querySelector('#cm-stage-overlay');
+    const card = _stageEl && _stageEl.querySelector('#cm-overlay-card');
+    if (!ov || !card) return;
+    const isFinal = round >= totalRounds;
+    card.innerHTML = `
+      <h3>${_escapeHtml(heading)}</h3>
+      <div class="cm-overlay-word">${_escapeHtml(answer || '비공개')}</div>
+      <p>${isFinal ? '최종 점수를 집계하고 있어요.' : '잠시 후 다음 라운드가 시작돼요.'}</p>
+    `;
+    ov.classList.remove('hidden');
+  }
+
+  function _hideStageOverlay() {
+    if (choiceCountdownInterval) {
+      clearInterval(choiceCountdownInterval);
+      choiceCountdownInterval = null;
+    }
+    const ov = _stageEl && _stageEl.querySelector('#cm-stage-overlay');
+    if (ov) ov.classList.add('hidden');
+  }
+
+  /* ═══════════════════════════════════════════════════════════════
+     UI 업데이트
+     ═══════════════════════════════════════════════════════════════ */
+  function _buildHintString() {
+    const len = wordLength || wordChosungArr.length;
+    if (!len) return '그림을 기다리는 중';
+    const chars = [];
+    for (let i = 0; i < len; i++) {
+      const ch = wordChosungArr[i] || '＿';
+      if (ch === ' ') {
+        chars.push(' ');
+      } else if (timeLeft <= 15) {
+        chars.push(ch);
+      } else if (timeLeft <= 30 && (i === 0 || i === len - 1)) {
+        chars.push(ch);
+      } else if (timeLeft <= 60 && i === len - 1) {
+        chars.push(ch);
+      } else {
+        chars.push('＿');
+      }
+    }
+    return chars.join(' ');
+  }
+
+  function _updateAllUI() {
+    if (!_stageEl) return;
+    const isDr = _isDrawer();
+    _stageEl.classList.toggle('is-guesser', !isDr);
+
+    const sub = _stageEl.querySelector('#cm-round-sub');
+    if (sub) sub.textContent = `${round}라운드 / ${totalRounds}`;
+
+    const pal = _stageEl.querySelector('#cm-palette');
+    if (pal) pal.classList.toggle('hidden', !isDr);
+
+    _syncPaletteUI();
+    _renderPlayersRail();
+    _renderActionBar();
+    _updateTimerBar();
+  }
+
+  function _syncPaletteUI() {
+    const pal = _stageEl && _stageEl.querySelector('#cm-palette');
+    if (!pal) return;
+    pal.querySelectorAll('[data-cm-color]').forEach((btn) => {
+      const active = currentTool !== 'eraser' && btn.getAttribute('data-cm-color') === currentColor;
+      btn.setAttribute('aria-pressed', active ? 'true' : 'false');
+    });
+  }
+
+  function _renderPlayersRail() {
+    const rail = _stageEl && _stageEl.querySelector('#cm-op-rail');
+    if (!rail || !window.GachiStage) return;
+    const curDrawer = _getCurrentDrawer();
+    const drawerId = curDrawer ? String(curDrawer.id) : '';
+
+    rail.innerHTML = players.map((p) => {
+      const pid = String(p.id);
+      const isMe = pid === String(myId);
+      const isDr = pid === drawerId;
+      const isSolved = solvedPlayers.has(pid);
+
+      let subText = '생각 중';
+      if (isDr) subText = isWaitingWordChoice ? '제시어 고르는 중' : '그리는 중';
+      else if (isSolved) subText = '맞혔어요';
+
+      return window.GachiStage.renderPlayerStrip({
+        player: p,
+        nameOverride: isMe ? '나' : p.name,
+        subText,
+        bigHtml: String(scores[p.id] || 0),
+        isTurn: isDr,
+        isOut: false
+      });
+    }).join('');
+  }
+
+  function _syncActionToolsUI() {
+    const bt = _stageEl && _stageEl.querySelector('#cm-ac-bt');
+    if (!bt) return;
+    const brushBtn = bt.querySelector('#btn-cm-brush');
+    const fillBtn = bt.querySelector('#btn-cm-fill');
+    const eraserBtn = bt.querySelector('#btn-cm-eraser');
+    if (brushBtn) {
+      brushBtn.setAttribute('aria-pressed', currentTool === 'brush' ? 'true' : 'false');
+      const sz = BRUSH_SIZES[brushSizeIdx] || BRUSH_SIZES[1];
+      brushBtn.innerHTML = `붓<small>${sz.label}</small>`;
+    }
+    if (fillBtn) fillBtn.setAttribute('aria-pressed', currentTool === 'fill' ? 'true' : 'false');
+    if (eraserBtn) eraserBtn.setAttribute('aria-pressed', currentTool === 'eraser' ? 'true' : 'false');
+  }
+
+  function _renderActionBar() {
+    if (!_stageEl) return;
+    const titleEl = _stageEl.querySelector('#cm-ac-title');
+    const subEl = _stageEl.querySelector('#cm-ac-sub');
+    const btEl = _stageEl.querySelector('#cm-ac-bt');
+    if (!titleEl || !subEl || !btEl) return;
+
+    const curDrawer = _getCurrentDrawer();
+    const isDr = _isDrawer();
+    const totalGuessers = Math.max(1, players.length - 1);
+    const solvedCount = Array.from(solvedPlayers).filter((id) => !curDrawer || String(id) !== String(curDrawer.id)).length;
+    const remainGuessers = Math.max(0, totalGuessers - solvedCount);
+
+    let modeKey = '';
+
+    if (isWaitingWordChoice) {
+      titleEl.textContent = isDr ? '제시어를 골라 주세요' : `${curDrawer ? curDrawer.name : '출제자'}님이 제시어를 고르는 중`;
+      subEl.textContent = '잠시 후 그림 그리기가 시작돼요.';
+      titleEl.classList.remove('cm-hint-letters');
+      modeKey = 'waiting';
+      if (_lastActionModeKey !== modeKey) btEl.innerHTML = '';
+    } else if (isDr) {
+      titleEl.textContent = currentWord ? `${_withEulReul(currentWord)} 그리세요` : '그림을 그리세요';
+      subEl.textContent = remainGuessers > 0
+        ? `${remainGuessers}명이 더 맞히면 끝나요. 붓을 다시 누르면 굵기가 바뀌어요.`
+        : '모두 정답을 맞혔어요.';
+      titleEl.classList.remove('cm-hint-letters');
+      modeKey = 'drawer';
+      if (_lastActionModeKey !== modeKey) {
+        const sz = BRUSH_SIZES[brushSizeIdx] || BRUSH_SIZES[1];
+        btEl.innerHTML = `
+          <button type="button" class="al" id="btn-cm-brush" aria-pressed="true">붓<small>${sz.label}</small></button>
+          <button type="button" class="al" id="btn-cm-fill" aria-pressed="false">채우기</button>
+          <button type="button" class="al" id="btn-cm-eraser" aria-pressed="false">지우개</button>
+          <button type="button" class="al" id="btn-cm-undo">취소</button>
+          <button type="button" class="tx" id="btn-cm-clear">지우기</button>
+        `;
+        btEl.querySelector('#btn-cm-brush')?.addEventListener('click', () => {
+          if (currentTool === 'brush') {
+            brushSizeIdx = (brushSizeIdx + 1) % BRUSH_SIZES.length;
+          } else {
+            currentTool = 'brush';
+          }
+          _syncPaletteUI();
+          _syncActionToolsUI();
+          _playSfx('playClick');
+        });
+        btEl.querySelector('#btn-cm-fill')?.addEventListener('click', () => {
+          currentTool = 'fill';
+          _syncPaletteUI();
+          _syncActionToolsUI();
+          _playSfx('playClick');
+        });
+        btEl.querySelector('#btn-cm-eraser')?.addEventListener('click', () => {
+          currentTool = 'eraser';
+          _syncPaletteUI();
+          _syncActionToolsUI();
+          _playSfx('playClick');
+        });
+        btEl.querySelector('#btn-cm-undo')?.addEventListener('click', _undoStroke);
+        btEl.querySelector('#btn-cm-clear')?.addEventListener('click', () => _clearCanvas(true));
+      }
+      _syncActionToolsUI();
+    } else if (solvedPlayers.has(String(myId))) {
+      titleEl.textContent = '정답을 맞혔어요!';
+      subEl.textContent = `${remainGuessers}명이 더 맞히면 라운드가 끝나요.`;
+      titleEl.classList.remove('cm-hint-letters');
+      modeKey = 'solved';
+      if (_lastActionModeKey !== modeKey) btEl.innerHTML = '';
+    } else if (_isSpectator()) {
+      titleEl.textContent = _buildHintString();
+      subEl.textContent = `${curDrawer ? curDrawer.name : '출제자'}님이 그리고 있어요.`;
+      titleEl.classList.add('cm-hint-letters');
+      modeKey = 'spectator';
+      if (_lastActionModeKey !== modeKey) btEl.innerHTML = '';
+    } else {
+      titleEl.textContent = _buildHintString();
+      subEl.textContent = `${wordLength}글자 · 그림을 보고 정답을 입력해 보세요.`;
+      titleEl.classList.add('cm-hint-letters');
+      modeKey = 'guesser';
+      if (_lastActionModeKey !== modeKey) {
+        btEl.innerHTML = `
+          <input type="text" class="fi" id="cm-guess-input" maxlength="24" aria-label="정답 입력" placeholder="정답을 입력하세요" autocomplete="off" />
+          <button type="button" class="go" id="btn-cm-guess">정답 보내기</button>
+        `;
+        const inp = btEl.querySelector('#cm-guess-input');
+        if (inp) {
+          inp.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter') {
+              e.preventDefault();
+              _submitGuess();
+            }
+          });
+        }
+        btEl.querySelector('#btn-cm-guess')?.addEventListener('click', _submitGuess);
+      }
+    }
+
+    _lastActionModeKey = modeKey;
+  }
+
+  function _submitGuess() {
+    if (!_canGuess()) return;
+    const inp = _stageEl && _stageEl.querySelector('#cm-guess-input');
+    const text = (inp ? inp.value : '').trim().slice(0, 24);
+    if (!text) {
+      if (inp) inp.focus();
+      return;
+    }
+    if (inp) inp.value = '';
+    const me = players.find((p) => String(p.id) === String(myId));
+    const myName = me ? me.name : (_context.myNickname || '나');
+    if (isHost) {
+      _hostProcessGuess(myId, myName, text);
+    } else if (typeof P2P !== 'undefined') {
+      P2P.send({ type: 'SUBMIT_GUESS', guesserId: myId, guessText: text });
+    }
+  }
+
+  function _updateTimerBar() {
+    const fill = _stageEl && _stageEl.querySelector('#cm-timer-fill');
+    if (!fill) return;
+    const pct = Math.max(0, Math.min(100, Math.round((timeLeft / ROUND_TIME) * 100)));
+    fill.style.width = `${pct}%`;
+  }
+
+  function _updateTimerDisplay(sec) {
+    const prev = timeLeft;
+    timeLeft = Math.max(0, Number(sec) || 0);
+    _updateTimerBar();
+    // 60초 / 30초 / 15초 힌트 전환 시 추측자 제목 갱신
+    if (!_isDrawer() && ((prev > 60 && timeLeft <= 60) || (prev > 30 && timeLeft <= 30) || (prev > 15 && timeLeft <= 15))) {
+      const titleEl = _stageEl && _stageEl.querySelector('#cm-ac-title');
+      if (titleEl && !solvedPlayers.has(String(myId)) && !isWaitingWordChoice) {
+        titleEl.textContent = _buildHintString();
+      }
+    }
+  }
+
+  /* ═══════════════════════════════════════════════════════════════
+     P2P 수신 및 스냅샷 / 퇴장 처리
      ═══════════════════════════════════════════════════════════════ */
   function _onMessage(data, senderId) {
-    if (!data || typeof data !== 'object') return;
+    if (!data || typeof data !== 'object' || isGameOver) return;
 
     const DRAW_MSG_TYPES = ['DRAW_START', 'DRAW_MOVE', 'DRAW_END', 'DRAW_UNDO', 'DRAW_REDO', 'DRAW_FILL', 'CLEAR_CANVAS', 'DRAWER_CURSOR'];
     if (isHost && senderId && senderId !== 'host') {
       if (DRAW_MSG_TYPES.includes(data.type)) {
-        const curDrawer = _getDrawer();
+        const curDrawer = _getCurrentDrawer();
         if (!curDrawer || String(curDrawer.id) !== String(senderId) || isWaitingWordChoice) {
-          return; // 현재 출제자가 아닌 피어의 드로잉 스푸핑/릴레이 차단
+          return;
         }
-        P2P.send(data, null, senderId);
+        if (typeof P2P !== 'undefined') P2P.send(data, null, senderId);
       }
     }
 
@@ -2816,59 +2171,39 @@ const CatchmindGame = (() => {
       case 'CHOOSE_WORD_REQ': {
         round = data.round || round;
         totalRounds = data.totalRounds || totalRounds;
-        drawerIdx = (typeof data.drawerIdx === 'number') ? data.drawerIdx : drawerIdx;
-        const safeIdx = ((drawerIdx % players.length) + players.length) % players.length;
-        const curDrawer = players[safeIdx] || { id: data.drawerId, name: data.drawerName };
-        const amIDrawer = (String(curDrawer.id) === String(myId)) || (curDrawer.isHost && isHost);
-
+        drawerIdx = typeof data.drawerIdx === 'number' ? data.drawerIdx : drawerIdx;
+        const curDrawer = _getCurrentDrawer() || { id: data.drawerId, name: data.drawerName };
+        const amIDrawer = String(curDrawer.id) === String(myId);
         strokes = [];
         redoStack = [];
         activeStroke = null;
         _redrawCanvas();
-        _hideCountdownOverlay();
-
-        const roundBadge = document.getElementById('cm-round-badge');
-        const drawerName = document.getElementById('cm-drawer-name');
-        if (roundBadge) roundBadge.textContent = `Round ${round}/${totalRounds}`;
-        if (drawerName) drawerName.textContent = amIDrawer ? '내가 그릴 차례입니다!' : `${curDrawer.name}님이 그리는 중`;
-
-        if (amIDrawer) {
-          _showWordChoiceOverlay(data.choices, curDrawer);
-        } else {
-          _showWordChoiceWaiting(curDrawer.name);
-        }
+        if (amIDrawer) _showWordChoiceOverlay(data.choices, curDrawer);
+        else _showWordChoiceWaiting(curDrawer.name);
+        _lastActionModeKey = '';
+        _updateAllUI();
         break;
       }
 
       case 'WAIT_WORD_CHOICE': {
         round = data.round || round;
         totalRounds = data.totalRounds || totalRounds;
-        drawerIdx = (typeof data.drawerIdx === 'number') ? data.drawerIdx : drawerIdx;
-        const safeIdx = ((drawerIdx % players.length) + players.length) % players.length;
-        const curDrawer = players[safeIdx] || { id: data.drawerId, name: data.drawerName };
-
+        drawerIdx = typeof data.drawerIdx === 'number' ? data.drawerIdx : drawerIdx;
+        const curDrawer = _getCurrentDrawer() || { id: data.drawerId, name: data.drawerName };
         strokes = [];
         redoStack = [];
         activeStroke = null;
         _redrawCanvas();
-        _hideCountdownOverlay();
-
-        const roundBadge = document.getElementById('cm-round-badge');
-        const drawerName = document.getElementById('cm-drawer-name');
-        if (roundBadge) roundBadge.textContent = `Round ${round}/${totalRounds}`;
-        if (drawerName) drawerName.textContent = `${curDrawer.name}님이 그리는 중`;
-
         _showWordChoiceWaiting(curDrawer.name);
+        _lastActionModeKey = '';
+        _updateAllUI();
         break;
       }
 
       case 'WORD_CHOSEN': {
         if (isHost && isWaitingWordChoice) {
-          const safeIdx = ((drawerIdx % players.length) + players.length) % players.length;
-          const curDrawer = players[safeIdx] || { id: myId, name: '출제자' };
-          if (senderId && senderId !== 'host' && String(curDrawer.id) !== String(senderId)) {
-            break; // 출제자 이외의 제시어 강제 선택 차단
-          }
+          const curDrawer = _getCurrentDrawer();
+          if (senderId && senderId !== 'host' && (!curDrawer || String(curDrawer.id) !== String(senderId))) break;
           clearTimeout(_wordChoiceAutoTimer);
           _wordChoiceAutoTimer = null;
           _hostStartTimerWithWord(data.word, curDrawer);
@@ -2884,7 +2219,6 @@ const CatchmindGame = (() => {
         if (!isHost) _updateTimerDisplay(data.timeLeft);
         break;
 
-      // ── 드로잉 패킷 수신 ──
       case 'DRAW_START': {
         if (_isDrawer()) break;
         const pt = _safeCanvasPoint(data.point);
@@ -2894,9 +2228,9 @@ const CatchmindGame = (() => {
         activeStroke = {
           id: data.strokeId,
           color: _safeStrokeColor(data.color),
-          size: Number.isFinite(rawSize) ? Math.max(1, Math.min(80, rawSize)) : 6,
+          size: Number.isFinite(rawSize) ? Math.max(1, Math.min(80, rawSize)) : 9,
           opacity: Number.isFinite(rawOp) ? Math.max(0.05, Math.min(1.0, rawOp)) : 1.0,
-          isEraser: !!data.isEraser,
+          isEraser: Boolean(data.isEraser),
           points: [pt]
         };
         _redrawCanvas();
@@ -2924,8 +2258,7 @@ const CatchmindGame = (() => {
       case 'DRAW_UNDO':
         if (_isDrawer()) break;
         if (strokes.length > 0) {
-          const popped = strokes.pop();
-          redoStack.push(popped);
+          redoStack.push(strokes.pop());
           _redrawCanvas();
         }
         break;
@@ -2933,8 +2266,7 @@ const CatchmindGame = (() => {
       case 'DRAW_REDO':
         if (_isDrawer()) break;
         if (redoStack.length > 0) {
-          const restored = redoStack.pop();
-          strokes.push(restored);
+          strokes.push(redoStack.pop());
           _redrawCanvas();
         }
         break;
@@ -2943,12 +2275,7 @@ const CatchmindGame = (() => {
         if (_isDrawer()) break;
         const pt = _safeCanvasPoint(data.point);
         if (!pt) break;
-        strokes.push({
-          id: data.strokeId,
-          type: 'fill',
-          color: _safeStrokeColor(data.color),
-          point: pt
-        });
+        strokes.push({ id: data.strokeId, type: 'fill', color: _safeStrokeColor(data.color), point: pt });
         _redrawCanvas();
         break;
       }
@@ -2961,16 +2288,15 @@ const CatchmindGame = (() => {
         break;
 
       case 'DRAWER_CURSOR':
-        if (_isDrawer()) break;
-        _handleRemoteDrawerCursor(data);
+        if (!_isDrawer()) _handleRemoteDrawerCursor(data);
         break;
 
       case 'SUBMIT_GUESS':
         if (isHost) {
           const actualPlayer = (senderId && senderId !== 'host')
-            ? players.find(p => String(p.id) === String(senderId))
-            : players.find(p => String(p.id) === String(data.guesserId));
-          if (!actualPlayer) break; // 관전자 정답 제출 차단 및 발신자 ID 강제 검증
+            ? players.find((p) => String(p.id) === String(senderId))
+            : players.find((p) => String(p.id) === String(data.guesserId));
+          if (!actualPlayer) break;
           _hostProcessGuess(actualPlayer.id, actualPlayer.name, data.guessText);
         }
         break;
@@ -2996,181 +2322,186 @@ const CatchmindGame = (() => {
         break;
 
       case 'CATCHMIND_SYNC_STATE':
-        drawerIdx = (typeof data.drawerIdx === 'number') ? data.drawerIdx : drawerIdx;
-        round = (typeof data.round === 'number') ? data.round : round;
-        if (data.scores) scores = data.scores;
-        if (data.strokes) strokes = data.strokes;
-        if (Array.isArray(data.solvedPlayers)) {
-          solvedPlayers = new Set(data.solvedPlayers);
-        }
+        if (typeof data.drawerIdx === 'number') drawerIdx = data.drawerIdx;
+        if (typeof data.round === 'number') round = data.round;
+        if (typeof data.totalRounds === 'number') totalRounds = data.totalRounds;
+        if (data.scores) scores = { ...data.scores };
+        if (Array.isArray(data.strokes)) strokes = data.strokes;
+        if (Array.isArray(data.solvedPlayers)) solvedPlayers = new Set(data.solvedPlayers.map(String));
+        if (typeof data.wordLength === 'number') wordLength = data.wordLength;
+        if (Array.isArray(data.chosungArr)) wordChosungArr = [...data.chosungArr];
+        if (typeof data.timeLeft === 'number') timeLeft = data.timeLeft;
+        _lastActionModeKey = '';
         _redrawCanvas();
-        {
-          const roundBadge = document.getElementById('cm-round-badge');
-          const drawerName = document.getElementById('cm-drawer-name');
-          const safeIdx = ((drawerIdx % players.length) + players.length) % players.length;
-          const curDr = players[safeIdx];
-          if (roundBadge) roundBadge.textContent = `Round ${round}/${totalRounds}`;
-          if (drawerName && curDr) drawerName.textContent = `${curDr.name}님이 그리는 중`;
-        }
-        onSidebarRedrawn();
+        _updateAllUI();
         break;
     }
   }
 
-  /* ─── 헬퍼 ─── */
-  function _isDevMode() {
-    return Boolean(_context && _context.isDevMode);
-  }
-
-  function _getCurrentDrawer() {
-    if (!players || players.length === 0) return null;
-    const safeIdx = ((drawerIdx % players.length) + players.length) % players.length;
-    return players[safeIdx] || null;
-  }
-
-  function _isActualDrawer() {
-    if (_context && _context.isSpectator && !_isDevMode()) return false;
-    const cur = _getCurrentDrawer();
-    if (!cur) return false;
-    return String(cur.id) === String(myId);
-  }
-
-  function _isDrawer() {
-    if (_isDevMode()) return true;
-    return _isActualDrawer();
-  }
-
-  function _canGuess() {
-    if (_isDevMode()) return true;
-    if (_context && _context.isSpectator) return false;
-    return !_isActualDrawer() && !solvedPlayers.has(myId);
-  }
-
-  function _getMyPlayer() {
-    return players.find(p => String(p.id) === String(myId)) || { id: myId, name: _context.myNickname || '나' };
-  }
-
-  function _clearAllTimers() {
-    clearInterval(hostTimerInterval); hostTimerInterval = null;
-    clearInterval(countdownInterval); countdownInterval = null;
-    clearTimeout(nextRoundTimeout);    nextRoundTimeout = null;
-    clearTimeout(_wordChoiceAutoTimer); _wordChoiceAutoTimer = null;
-    _pendingTimers.forEach(id => clearTimeout(id));
-    _pendingTimers.clear();
-  }
-
   function onSidebarRedrawn() {
-    _updateSidebarRoles();
-    if (solvedPlayers && solvedPlayers.size > 0) {
-      solvedPlayers.forEach(id => {
-        _markPlayerSolved(id);
-      });
-    }
+    _renderPlayersRail();
   }
 
   function isPlayerSolved(playerId) {
-    return !!(solvedPlayers && solvedPlayers.has(playerId));
-  }
-
-  /* ─── 정리 ─── */
-  function destroy() {
-    P2P.offMessage(_onMessage);
-    window.removeEventListener('keydown', _handleGlobalKeyDown);
-    window.removeEventListener('mousemove', _onPointerMove);
-    window.removeEventListener('mouseup', _onPointerUp);
-    window.removeEventListener('touchend', _onTouchEnd);
-    window.removeEventListener('touchcancel', _onTouchEnd);
-    if (_cmOutsideClickHandler) {
-      document.removeEventListener('click', _cmOutsideClickHandler);
-      _cmOutsideClickHandler = null;
-    }
-    if (canvas) {
-      canvas.removeEventListener('mousemove', _onCanvasHoverMove);
-      canvas.removeEventListener('mouseenter', _onCanvasMouseEnter);
-      canvas.removeEventListener('mouseleave', _onCanvasMouseLeave);
-      canvas.removeEventListener('touchcancel', _onCanvasMouseLeave);
-    }
-    const cursorEl = document.getElementById('cm-brush-cursor');
-    if (cursorEl) cursorEl.classList.add('hidden');
-    _clearAllTimers();
-    _clearAllSpeechBubbles();
-    isGameOver      = true;
-    isDrawingLocked = false;
-    _resetSidebarSolvedBadges();
+    return Boolean(solvedPlayers && solvedPlayers.has(String(playerId)));
   }
 
   function sendSnapshotTo(targetPeerId) {
+    if (!isHost || typeof P2P === 'undefined') return;
     P2P.send({
       type: 'CATCHMIND_SYNC_STATE',
-      drawerIdx: drawerIdx,
-      round: round,
-      scores: scores,
-      strokes: strokes,
-      solvedPlayers: Array.from(solvedPlayers)
+      drawerIdx,
+      round,
+      totalRounds,
+      scores,
+      strokes,
+      solvedPlayers: Array.from(solvedPlayers),
+      wordLength,
+      chosungArr: wordChosungArr,
+      timeLeft
     }, targetPeerId);
   }
 
-  /* ── 인게임 플레이어 탈주 처리 ── */
   function removePlayer(playerId) {
-    if (isGameOver) return;
-    if (!players || players.length === 0) return;
-
-    const idx = players.findIndex(p => String(p.id) === String(playerId));
+    if (isGameOver || !players || players.length === 0) return;
+    const idx = players.findIndex((p) => String(p.id) === String(playerId));
     if (idx === -1) return;
 
-    const wasDrawer = idx === ((drawerIdx % players.length + players.length) % players.length);
+    const safeIdx = ((drawerIdx % players.length) + players.length) % players.length;
+    const wasDrawer = idx === safeIdx;
 
     players.splice(idx, 1);
-
     if (players.length === 0) return;
 
-    // drawerIdx 재조정: 제거된 인덱스가 drawerIdx보다 작거나 같으면 하나 감소
-    if (idx < drawerIdx) {
-      drawerIdx = Math.max(0, drawerIdx - 1);
-    } else if (idx === drawerIdx) {
-      // 출제자가 나간 경우: drawerIdx 유지 (splice로 다음 사람이 앞으로 당겨짐)
-      drawerIdx = drawerIdx % players.length;
-    }
+    if (idx < drawerIdx) drawerIdx = Math.max(0, drawerIdx - 1);
+    else if (idx === drawerIdx) drawerIdx = drawerIdx % players.length;
 
-    // 남은 플레이어가 1명이면 게임 종료 처리 (호스트/게스트 모두 대응)
     if (players.length <= 1) {
       _clearAllTimers();
       isGameOver = true;
       const winner = players[0];
       if (winner) {
-        const isSpectator = !(_context && _context.isDevMode) && !!(_context && _context.isSpectator);
-        const iWon = !isSpectator && ((String(winner.id) === String(myId)) || (winner.isHost && isHost));
+        const iWon = !_isSpectator() && (String(winner.id) === String(myId) || (winner.isHost && isHost));
         const reason = iWon ? '상대방이 나가서 승리했어요!' : `${winner.name}님 승리!`;
-        _setGameTimeout(() => { _onResult && _onResult(iWon, reason); }, 700);
+        setTimeout(() => { if (_onResult) _onResult(iWon, reason); }, 700);
       }
       return;
     }
 
-    _refreshDevGuesserSelect();
+    _renderPlayersRail();
 
-    // 출제자가 나간 경우 새 라운드 시작 신호
     if (isHost && wasDrawer) {
       _clearAllTimers();
       isDrawingLocked = true;
       _setGameTimeout(() => {
-        if (!isGameOver && typeof _hostStartRound === 'function') {
-          _hostStartRound();
-        }
+        if (!isGameOver) _hostStartRound();
       }, 1500);
     } else if (isHost && !isTransitioningRound && !isWaitingWordChoice) {
       const totalGuessers = Math.max(1, players.length - 1);
       const curDrawer = _getCurrentDrawer();
-      const solvedNonDrawerCount = Array.from(solvedPlayers).filter(id => !curDrawer || String(id) !== String(curDrawer.id)).length;
-      if (solvedNonDrawerCount >= totalGuessers) {
+      const solvedNonDrawer = Array.from(solvedPlayers).filter((id) => !curDrawer || String(id) !== String(curDrawer.id)).length;
+      if (solvedNonDrawer >= totalGuessers) {
         isTransitioningRound = true;
         isDrawingLocked = true;
         _clearAllTimers();
-        const roundOverPkt = { type: 'ROUND_OVER', word: currentWord, scores };
-        if (!_isDevMode()) P2P.send(roundOverPkt);
-        _handleRoundOver(roundOverPkt);
+        const overPkt = { type: 'ROUND_OVER', word: currentWord, scores };
+        if (!_isDevMode() && typeof P2P !== 'undefined') P2P.send(overPkt);
+        _handleRoundOver(overPkt);
       }
     }
   }
 
-  return { init, destroy, sendSnapshotTo, onSidebarRedrawn, isPlayerSolved, removePlayer };
+  /* ── 검증/디버그 훅 ── */
+  const _debug = {
+    getState: () => ({
+      round,
+      totalRounds,
+      drawerIdx,
+      isDrawer: _isDrawer(),
+      isWaitingWordChoice,
+      wordLength,
+      strokeCount: strokes.length,
+      currentColor,
+      currentTool,
+      brushSize: _currentBrushPx(),
+      swatchCount: PALETTE_SWATCHES.length
+    }),
+    setDemoState: (demo) => {
+      if (!demo) return;
+      _clearAllTimers();
+      if (Array.isArray(demo.players)) players = [...demo.players];
+      if (demo.myId) myId = String(demo.myId);
+      if (typeof demo.isHost === 'boolean') isHost = demo.isHost;
+      if (typeof demo.round === 'number') round = demo.round;
+      if (typeof demo.totalRounds === 'number') totalRounds = demo.totalRounds;
+      if (typeof demo.drawerIdx === 'number') drawerIdx = demo.drawerIdx;
+      if (demo.scores) scores = { ...demo.scores };
+      if (Array.isArray(demo.solvedPlayers)) solvedPlayers = new Set(demo.solvedPlayers.map(String));
+      if (typeof demo.timeLeft === 'number') timeLeft = demo.timeLeft;
+      currentWord = demo.word || '';
+      wordLength = demo.wordLength || currentWord.length;
+      wordChosungArr = Array.isArray(demo.chosungArr) ? [...demo.chosungArr] : _wordToChosungArr(currentWord);
+      isWaitingWordChoice = Boolean(demo.showWordChoice);
+      isTransitioningRound = false;
+      isDrawingLocked = !_isDrawer() || isWaitingWordChoice;
+      strokes = Array.isArray(demo.strokes) ? demo.strokes : [];
+      redoStack = [];
+      activeStroke = null;
+      _lastActionModeKey = '';
+
+      if (demo.showWordChoice) {
+        _showWordChoiceOverlay(demo.choices || ['눈사람', '비행기', '카피바라'], _getCurrentDrawer());
+      } else {
+        _hideStageOverlay();
+      }
+      _redrawCanvas();
+      _updateAllUI();
+    },
+    drawDemoSnowman: () => {
+      // 시각 검증용 눈사람 일러스트 스트로크
+      const pt = (x, y) => ({ x: x / CANVAS_W, y: y / CANVAS_H });
+      const arcPts = (cx, cy, rx, ry, steps = 28) => {
+        const arr = [];
+        for (let i = 0; i <= steps; i++) {
+          const a = (i / steps) * Math.PI * 2;
+          arr.push(pt(cx + Math.cos(a) * rx, cy + Math.sin(a) * ry));
+        }
+        return arr;
+      };
+      strokes = [
+        { id: 1, color: '#3aa0dc', size: 8, opacity: 1, isEraser: false, points: [pt(92, 372), pt(240, 362), pt(420, 368), pt(646, 360)] },
+        { id: 2, color: '#16181b', size: 8, opacity: 1, isEraser: false, points: arcPts(362, 290, 96, 76) },
+        { id: 3, color: '#16181b', size: 8, opacity: 1, isEraser: false, points: arcPts(362, 154, 65, 58) },
+        { id: 4, color: '#16181b', size: 9, opacity: 1, isEraser: false, points: [pt(296, 102), pt(426, 102)] },
+        { id: 5, color: '#16181b', size: 9, opacity: 1, isEraser: false, points: [pt(318, 100), pt(324, 48), pt(400, 50), pt(404, 100)] },
+        { id: 6, color: '#d1372c', size: 11, opacity: 1, isEraser: false, points: [pt(322, 74), pt(400, 76)] },
+        { id: 7, color: '#16181b', size: 12, opacity: 1, isEraser: false, points: [pt(340, 142)] },
+        { id: 8, color: '#16181b', size: 12, opacity: 1, isEraser: false, points: [pt(384, 142)] },
+        { id: 9, color: '#e5812a', size: 9, opacity: 1, isEraser: false, points: [pt(360, 158), pt(402, 166), pt(360, 172)] },
+        { id: 10, color: '#d1372c', size: 14, opacity: 1, isEraser: false, points: [pt(304, 212), pt(362, 224), pt(424, 212)] },
+        { id: 11, color: '#d1372c', size: 14, opacity: 1, isEraser: false, points: [pt(406, 218), pt(426, 272)] },
+        { id: 12, color: '#7a8086', size: 8, opacity: 1, isEraser: false, points: [pt(268, 266), pt(186, 216)] },
+        { id: 13, color: '#7a8086', size: 8, opacity: 1, isEraser: false, points: [pt(456, 262), pt(534, 200)] },
+        { id: 14, color: '#16181b', size: 13, opacity: 1, isEraser: false, points: [pt(362, 258)] },
+        { id: 15, color: '#16181b', size: 13, opacity: 1, isEraser: false, points: [pt(362, 292)] },
+        { id: 16, color: '#16181b', size: 13, opacity: 1, isEraser: false, points: [pt(362, 326)] },
+        { id: 17, color: '#3aa0dc', size: 12, opacity: 1, isEraser: false, points: [pt(120, 74)] },
+        { id: 18, color: '#3aa0dc', size: 12, opacity: 1, isEraser: false, points: [pt(196, 130)] },
+        { id: 19, color: '#3aa0dc', size: 12, opacity: 1, isEraser: false, points: [pt(560, 66)] },
+        { id: 20, color: '#3aa0dc', size: 12, opacity: 1, isEraser: false, points: [pt(634, 132)] }
+      ];
+      _redrawCanvas();
+    },
+    undo: _undoStroke,
+    clear: () => _clearCanvas(true),
+    submitGuess: (text) => {
+      const inp = _stageEl && _stageEl.querySelector('#cm-guess-input');
+      if (inp) inp.value = text;
+      _submitGuess();
+    }
+  };
+
+  return { init, destroy, sendSnapshotTo, onSidebarRedrawn, isPlayerSolved, removePlayer, _debug };
 })();
+
+if (typeof window !== 'undefined') window.CatchmindGame = CatchmindGame;
