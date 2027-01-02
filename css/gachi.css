@@ -95,11 +95,11 @@
   --g-soft: rgba(255, 255, 255, 0.28);
 }
 #screen-game.is-gachi-stage[data-gachi-game="yacht"] {
-  --g-bg: #1f4a5b;
-  --g-fg: #f4f4f2;
-  --g-mute: #c2d4dc;
-  --g-line: rgba(255, 255, 255, 0.16);
-  --g-soft: rgba(255, 255, 255, 0.11);
+  --g-bg: #dbe6ea;
+  --g-fg: #16181b;
+  --g-mute: #455259;
+  --g-line: rgba(22, 24, 27, 0.14);
+  --g-soft: rgba(22, 24, 27, 0.08);
 }
 #screen-game.is-gachi-stage[data-gachi-game="baskin31"] {
   --g-bg: #df5b45;

@@ -994,8 +994,10 @@ const YutnoriGame = (() => {
   function _show3DResultPill(lastRoll) {
     const pill = document.getElementById('yut-3d-result-pill');
     if (!pill || !lastRoll || !lastRoll.key) return;
-    pill.textContent = lastRoll.name || '';
+    const text = lastRoll.name || '';
+    pill.textContent = text;
     pill.className = 'yut-3d-result-pill' +
+      (text.length >= 2 ? ' is-two' : '') +
       (lastRoll.key === 'nak' ? ' is-nak' : '') +
       ((lastRoll.key === 'yut' || lastRoll.key === 'mo') ? ' is-bonus' : '');
   }
@@ -1082,8 +1084,8 @@ const YutnoriGame = (() => {
     _isRollingAnim = false;
     if (!_clientState) return;
     if (_clientState.lastRoll) {
-      if (typeof Sound !== 'undefined' && Sound.playYutResult) {
-        Sound.playYutResult(_clientState.lastRoll.key);
+      if (typeof Sound !== 'undefined' && typeof Sound.playStone === 'function') {
+        Sound.playStone();
       }
       _show3DResultPill(_clientState.lastRoll);
       _scheduleHideYutOverlay();
@@ -1182,12 +1184,14 @@ const YutnoriGame = (() => {
                 <canvas class="yut-3d-overlay is-hidden" id="yut-3d-canvas" aria-hidden="true"></canvas>
                 <div class="yut-3d-result-pill hidden" id="yut-3d-result-pill" role="status" aria-live="polite"></div>
               </div>
-              <div class="yut-tokens-row" id="yut-tokens-row" aria-label="내 말 4개 선택"></div>
+              <div class="yut-bottom-dock">
+                <div class="yut-tokens-row" id="yut-tokens-row" aria-label="내 말 4개 선택"></div>
+                <div class="yut-queue-beside" id="yut-lg-queue" aria-label="모은 윷패"></div>
+              </div>
             </div>
           </main>
           <div class="lg" id="yut-lg-slot">
             <p class="yut-lg-note" id="yut-lg-note">윷을 던져 시작하세요</p>
-            <div class="yut-lg-queue" id="yut-lg-queue"></div>
           </div>
           <div class="me" id="yut-me-slot"></div>
           <footer class="ac">
@@ -1425,6 +1429,7 @@ const YutnoriGame = (() => {
       const statusLabel = isFinished ? '완주' : (isWaiting ? '대기' : (p.stacked > 1 ? `업힘 ${p.stacked}` : '판 위'));
       const cls = ['yut-token-slot'];
       if (isWaiting) cls.push('is-waiting');
+      if (!isWaiting && !isFinished) cls.push('is-onboard');
       if (isFinished) cls.push('is-done');
       if (canMove) cls.push('is-selectable');
       if (isSelected) cls.push('is-selected');
@@ -1433,8 +1438,11 @@ const YutnoriGame = (() => {
       const iconHtml = isFinished
         ? '<span class="yut-tok-check" aria-hidden="true">✓</span>'
         : `<i class="${_escapeHtml(avatarIcon)}" aria-hidden="true"></i>`;
+      const stackBadge = (!isFinished && p.stacked > 1)
+        ? `<span class="yut-tok-stack">${p.stacked}</span>`
+        : '';
 
-      return `<button type="button" class="${cls.join(' ')}" data-piece-id="${p.id}" aria-label="말 ${idx + 1} (${statusLabel})"${canMove ? '' : ' disabled'}><span class="yut-tok-disc"${badgeStyle}>${iconHtml}</span><span class="yut-tok-lbl">${statusLabel}</span></button>`;
+      return `<button type="button" class="${cls.join(' ')}" data-piece-id="${p.id}" aria-label="말 ${idx + 1} (${statusLabel})"${canMove ? '' : ' disabled'}><span class="yut-tok-disc"${badgeStyle}>${iconHtml}</span>${stackBadge}</button>`;
     }).join('');
 
     dockEl.querySelectorAll('.yut-token-slot').forEach((btn) => {

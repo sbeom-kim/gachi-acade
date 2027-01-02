@@ -339,7 +339,7 @@ const YachtGame = (() => {
 
   function _buildLayout() {
     _container.innerHTML = `
-      <div class="g T yacht dark" id="yacht-stage">
+      <div class="g T yacht" id="yacht-stage">
         <div class="in">
           <header class="hd">
             <h1>요트 다이스<span id="yh-round-meta">${Math.min(currentRound, TOTAL_ROUNDS)}라운드 / ${TOTAL_ROUNDS}</span></h1>
@@ -347,28 +347,11 @@ const YachtGame = (() => {
             <button type="button" class="m" data-gachi-act="chat">채팅</button>
             <button type="button" data-gachi-act="exit">나가기</button>
           </header>
+          <aside class="op yh-left-rail" id="yh-op-slot" aria-label="참가자 목록"></aside>
           <main class="md yh-classic-md">
             <div class="yh-classic-grid">
-              <!-- 좌측: 크게 보이는 3D 주사위 트레이 & 굴리기 -->
+              <!-- 좌측: 크게 보이는 3D 주사위 트레이 (직접 잡고 흔들어 굴리기) -->
               <section class="yacht-board yh-classic-board">
-                <div class="yacht-section-title yh-tray-head">
-                  <span class="yh-turn-pill" id="yh-turn-label"><span id="yh-turn-text">내 턴</span></span>
-                  <span class="yh-rolls-inline" id="yh-rolls-badge" aria-label="남은 굴림 횟수">
-                    <svg class="yh-rolls-die-icon" viewBox="0 0 28 28" width="22" height="22" aria-hidden="true">
-                      <polygon points="14,2 25,8 14,14 3,8" fill="#ffffff" stroke="#18181b" stroke-width="1.8" stroke-linejoin="round"/>
-                      <polygon points="3,8 14,14 14,26 3,20" fill="#eef2f6" stroke="#18181b" stroke-width="1.8" stroke-linejoin="round"/>
-                      <polygon points="25,8 14,14 14,26 25,20" fill="#dce3ec" stroke="#18181b" stroke-width="1.8" stroke-linejoin="round"/>
-                      <ellipse cx="14" cy="8" rx="1.8" ry="1.15" fill="#18181b"/>
-                      <circle cx="6.7" cy="13.5" r="1.25" fill="#18181b"/>
-                      <circle cx="10.4" cy="19.6" r="1.25" fill="#18181b"/>
-                      <circle cx="17.4" cy="20.6" r="1.15" fill="#18181b"/>
-                      <circle cx="19.6" cy="17.1" r="1.15" fill="#18181b"/>
-                      <circle cx="21.8" cy="13.6" r="1.15" fill="#18181b"/>
-                    </svg>
-                    <strong id="yh-rolls-count" class="rolls-3">3회</strong>
-                  </span>
-                </div>
-
                 <div class="dice-tray-table" id="dice-tray-table">
                   <div class="dice-wood-shelf" id="dice-wood-shelf">
                     ${[0, 1, 2, 3, 4].map(i => `
@@ -377,7 +360,7 @@ const YachtGame = (() => {
                   </div>
 
                   <div class="dice-felt-area" id="dice-felt-area">
-                    <canvas class="yacht-3d-canvas" id="yacht-3d-canvas"></canvas>
+                    <canvas class="yacht-3d-canvas" id="yacht-3d-canvas" aria-label="3D 주사위 트레이: 잡고 흔들어 굴리기"></canvas>
                     <div class="dice-rolling-row" id="dice-rolling-row">
                       ${[0, 1, 2, 3, 4].map(i => `
                         <div class="dice-slot in-tray" id="dice-slot-${i}" data-index="${i}">
@@ -403,14 +386,6 @@ const YachtGame = (() => {
                     </div>
                   </div>
                 </div>
-
-                <div class="dice-action-area">
-                  <button type="button" class="btn-roll-dice" id="btn-roll-dice">
-                    <div class="btn-roll-inner">
-                      <span id="btn-roll-text">주사위 굴리기</span>
-                    </div>
-                  </button>
-                </div>
               </section>
 
               <!-- 우측: 기존 영문 + SVG 아이콘 + 설명 팝업 점수표 -->
@@ -433,6 +408,12 @@ const YachtGame = (() => {
               </section>
             </div>
           </main>
+          <footer class="ac yh-classic-ac">
+            <div class="tt">
+              <h2 id="yh-prompt-title">트레이를 잡고 흔들어 굴리세요</h2>
+              <p id="yh-prompt-sub">남은 굴림 3회 · 항목을 누르면 설명이 떠요.</p>
+            </div>
+          </footer>
         </div>
       </div>
     `;
@@ -448,13 +429,13 @@ const YachtGame = (() => {
               {
                 heading: '진행',
                 lines: [
-                  '한 차례에 주사위 5개를 최대 3번 굴려 점수표 항목을 하나 채워요.',
-                  '남길 주사위는 3D 주사위를 눌러 보관함에 넣고, 나머지만 다시 굴려요.'
+                  '3D 주사위 트레이를 잡고 흔들어 주사위를 굴려요(최대 3번).',
+                  '남길 주사위는 3D 주사위를 눌러 보관하고, 나머지만 다시 굴려요.'
                 ]
               },
               {
                 heading: '점수 설명',
-                lines: ['오른쪽 점수표의 항목 이름(Aces~Yacht)을 누르면 규칙 설명 말풍선이 떠요.']
+                lines: ['오른쪽 점수표 항목(Aces~Yacht)을 누르면 규칙 설명 말풍선이 떠요.']
               },
               {
                 heading: '보너스',
@@ -469,7 +450,6 @@ const YachtGame = (() => {
     _initDice3DStage();
     _bindDiceSlotEvents();
     _bindDice3DEvents();
-    _bindRollButtonEvents();
   }
 
   function _initDice3DStage() {
@@ -522,54 +502,112 @@ const YachtGame = (() => {
     const canvas = document.getElementById('yacht-3d-canvas');
     if (!canvas || !dice3D) return;
 
-    // 화면 터치·드래그 굴림 차단: 캔버스는 오직 3D 쇼케이스/보관함 주사위 탭 보관 토글 전용
+    // 3D 트레이 직접 잡고 흔들어 굴리기 + 멈춘 주사위 탭 보관 토글
+    let isDragging = false;
     let pendingTapDie = null;
     let pointerId = null;
     let startX = 0;
     let startY = 0;
+    let lastX = 0;
+    let lastY = 0;
+    let lastT = 0;
+    let lastVx = 0;
+    let lastVz = 0;
     let maxMoveDist = 0;
 
     const onPointerDown = (e) => {
       if (isGameOver || !_isMyTurn() || isRolling || isShaking) return;
       if (e.button !== undefined && e.button !== 0) return;
-      if (rollsLeft === 3) return;
 
-      const hitDie = dice3D.pickShowcaseDie(e.clientX, e.clientY);
-      if (hitDie === null) return;
+      const hitDie = (rollsLeft < 3) ? dice3D.pickShowcaseDie(e.clientX, e.clientY) : null;
+      if (rollsLeft <= 0 && hitDie === null) return;
 
       if (e.cancelable) e.preventDefault();
+      isDragging = true;
       pendingTapDie = hitDie;
       pointerId = e.pointerId;
-      startX = e.clientX;
-      startY = e.clientY;
+      startX = lastX = e.clientX;
+      startY = lastY = e.clientY;
+      lastT = performance.now();
+      lastVx = 0;
+      lastVz = 0;
       maxMoveDist = 0;
+      if (canvas.setPointerCapture && e.pointerId !== undefined) {
+        try { canvas.setPointerCapture(e.pointerId); } catch (_) {}
+      }
+      if (rollsLeft > 0) canvas.style.cursor = 'grabbing';
     };
 
     const onPointerMove = (e) => {
-      if (pendingTapDie !== null) {
-        if (pointerId !== null && e.pointerId !== undefined && e.pointerId !== pointerId) return;
-        const dist = Math.hypot(e.clientX - startX, e.clientY - startY);
-        if (dist > maxMoveDist) maxMoveDist = dist;
+      if (!isDragging) {
+        if (!isGameOver && _isMyTurn() && !isRolling && !isShaking) {
+          const hit = (rollsLeft < 3) ? dice3D.pickShowcaseDie(e.clientX, e.clientY) : null;
+          canvas.style.cursor = (hit !== null) ? 'pointer' : (rollsLeft > 0 ? 'grab' : 'default');
+        } else {
+          canvas.style.cursor = 'default';
+        }
         return;
       }
-      // 호버 시 클릭 가능한 3D 주사위 위에서만 포인터 커서 표시
-      if (!isGameOver && _isMyTurn() && !isRolling && !isShaking && rollsLeft < 3) {
-        const hit = dice3D.pickShowcaseDie(e.clientX, e.clientY);
-        canvas.style.cursor = (hit !== null) ? 'pointer' : 'default';
-      } else {
-        canvas.style.cursor = 'default';
+      if (pointerId !== null && e.pointerId !== undefined && e.pointerId !== pointerId) return;
+
+      const now = performance.now();
+      const dt = Math.max(0.008, (now - lastT) / 1000);
+      const dist = Math.hypot(e.clientX - startX, e.clientY - startY);
+      if (dist > maxMoveDist) maxMoveDist = dist;
+
+      const rect = canvas.getBoundingClientRect();
+      const cx = rect.left + rect.width * 0.5;
+      const cy = rect.top + rect.height * 0.5;
+      const nx = Math.max(-1, Math.min(1, (e.clientX - cx) / Math.max(60, rect.width * 0.42)));
+      const nz = Math.max(-1, Math.min(1, (e.clientY - cy) / Math.max(60, rect.height * 0.42)));
+      const vx = Math.max(-18, Math.min(18, (e.clientX - lastX) / (rect.width * dt) * 6));
+      const vz = Math.max(-18, Math.min(18, (e.clientY - lastY) / (rect.height * dt) * 6));
+
+      lastX = e.clientX;
+      lastY = e.clientY;
+      lastT = now;
+      lastVx = vx;
+      lastVz = vz;
+
+      if (rollsLeft > 0 && maxMoveDist >= 12) {
+        if (!isShaking) {
+          pendingTapDie = null;
+          _startShaking(true, true);
+          _updateRollsUI();
+        }
+        _hasMovedDuringHold = true;
+        _lastThrowMeta = { vx: vx * 0.22, vz: vz * 0.22 + 1.4 };
+        dice3D.setCupDragTarget(nx, nz, vx, vz);
+        if (!_isDevMode() && now - _lastShakeSyncAt >= 65) {
+          _lastShakeSyncAt = now;
+          P2P.send({ type: 'YACHT_SHAKE_MOVE', nx, nz, vx, vz });
+        }
       }
     };
 
     const onPointerUp = (e) => {
-      if (pendingTapDie === null) return;
+      if (!isDragging) return;
       if (pointerId !== null && e && e.pointerId !== undefined && e.pointerId !== pointerId) return;
       const tapped = pendingTapDie;
+      const moved = maxMoveDist;
+      const wasShaking = isShaking;
+      isDragging = false;
       pendingTapDie = null;
       pointerId = null;
-      if (maxMoveDist >= 16) return;
-      if (!_isMyTurn() || rollsLeft === 3 || isRolling || isShaking || isGameOver) return;
-      _toggleKeep(tapped, true);
+      canvas.style.cursor = 'grab';
+
+      if (wasShaking) {
+        _finishRoll(true, null, null, { vx: lastVx * 0.22, vz: lastVz * 0.22 + 1.4 });
+        return;
+      }
+      if (!_isMyTurn() || isRolling || isGameOver) return;
+      if (tapped !== null && moved < 12 && rollsLeft < 3) {
+        _toggleKeep(tapped, true);
+        return;
+      }
+      if (rollsLeft === 3 && moved < 12) {
+        _triggerQuickRollSequence();
+      }
     };
 
     canvas.addEventListener('pointerdown', onPointerDown);
@@ -1002,6 +1040,7 @@ const YachtGame = (() => {
     } else {
       rollsLeft = Math.max(0, rollsLeft - 1);
     }
+    _updateRollsUI();
 
     const unheldIndices = [];
     for (let i = 0; i < 5; i++) {
@@ -1363,6 +1402,7 @@ const YachtGame = (() => {
     `;
 
     tbody.innerHTML = html;
+    _renderPlayersRail();
     _bindCategoryTooltipEvents();
     _bindScoreCellEvents();
   }
@@ -1544,55 +1584,67 @@ const YachtGame = (() => {
     }, 1500);
   }
 
+  function _renderPlayersRail() {
+    const rail = document.getElementById('yh-op-slot');
+    if (!rail || !window.GachiStage) return;
+    const curPlayer = players[currentTurnIdx];
+    const isDev = _isDevMode();
+    rail.innerHTML = players.map((p) => {
+      const isTurn = !isGameOver && curPlayer && String(curPlayer.id) === String(p.id);
+      const isMe = !isDev && String(p.id) === String(myId);
+      const subText = isTurn ? `굴림 ${rollsLeft}회 남음` : '총점';
+      return window.GachiStage.renderPlayerStrip({
+        player: p,
+        nameOverride: isMe ? '나' : undefined,
+        subText,
+        bigHtml: String(_calculateTotalScore(p.id)),
+        isTurn
+      });
+    }).join('');
+  }
+
   function _updateRollsUI() {
-    const rollsEl = document.getElementById('yh-rolls-count');
-    const btn = document.getElementById('btn-roll-dice');
-    const btnText = document.getElementById('btn-roll-text');
+    _renderPlayersRail();
 
-    if (rollsEl) {
-      rollsEl.textContent = `${rollsLeft}회`;
-      rollsEl.className = `rolls-${rollsLeft}`;
-    }
+    const titleEl = document.getElementById('yh-prompt-title');
+    const subEl = document.getElementById('yh-prompt-sub');
+    if (!titleEl || !subEl) return;
 
-    if (btn) {
-      const isSpectator = _isSpectator();
-      const canRoll = !isSpectator && _isMyTurn() && rollsLeft > 0 && !isGameOver;
-      btn.disabled = !canRoll;
-      if (btnText) {
-        if (isSpectator) {
-          btnText.textContent = '실시간 관전 중';
-        } else {
-          btnText.textContent = '주사위 굴리기';
-        }
-      }
+    const curPlayer = players[currentTurnIdx];
+    const isSpectator = _isSpectator();
+    const isMine = _isMyTurn();
+
+    if (isGameOver) {
+      const top = [...players].sort((a, b) => _calculateTotalScore(b.id) - _calculateTotalScore(a.id))[0];
+      titleEl.textContent = top ? `${top.name} 승리!` : '경기가 끝났어요';
+      subEl.textContent = '잠시 후 결과 화면으로 넘어가요.';
+    } else if (isSpectator) {
+      titleEl.textContent = `${curPlayer ? curPlayer.name : '플레이어'} 차례예요`;
+      subEl.textContent = `남은 굴림 ${rollsLeft}회 · 실시간 관전 중이에요.`;
+    } else if (!isMine) {
+      titleEl.textContent = `${curPlayer ? curPlayer.name : '상대방'} 차례예요`;
+      subEl.textContent = `남은 굴림 ${rollsLeft}회 · 상대가 결정하고 있어요.`;
+    } else if (isShaking) {
+      titleEl.textContent = '손을 떼면 주사위가 쏟아져요';
+      subEl.textContent = '흔드는 방향으로 주사위가 굴러가요.';
+    } else if (isRolling) {
+      titleEl.textContent = '주사위가 굴러가고 있어요';
+      subEl.textContent = '잠시만 기다려 주세요.';
+    } else if (rollsLeft === 3) {
+      titleEl.textContent = _isDevMode() && curPlayer ? `${curPlayer.name} · 트레이를 잡고 흔드세요` : '트레이를 잡고 흔들어 굴리세요';
+      subEl.textContent = '남은 굴림 3회 · 누르거나 스페이스바로도 굴릴 수 있어요.';
+    } else if (rollsLeft > 0) {
+      titleEl.textContent = '주사위를 보관하거나 다시 흔드세요';
+      subEl.textContent = `남은 굴림 ${rollsLeft}회 · 점수표 항목을 누르면 설명이 떠요.`;
+    } else {
+      titleEl.textContent = '점수표에서 한 칸을 고르세요';
+      subEl.textContent = '항목 이름을 누르면 규칙 설명 말풍선이 떠요.';
     }
   }
 
   function _updateTurnHeader() {
-    const roundBadge = document.getElementById('yh-round-badge');
-    const turnLabel  = document.getElementById('yh-turn-label');
-    const turnText   = document.getElementById('yh-turn-text');
-    const curPlayer  = players[currentTurnIdx];
-    const isMine     = _isMyTurn();
-    const isSpectator = _isSpectator();
-
-    if (roundBadge) roundBadge.innerHTML = `<i class="fa-solid fa-trophy"></i> 라운드 ${currentRound} / ${TOTAL_ROUNDS}`;
     const roundMeta = document.getElementById('yh-round-meta');
     if (roundMeta) roundMeta.textContent = `${Math.min(currentRound, TOTAL_ROUNDS)}라운드 / ${TOTAL_ROUNDS}`;
-
-    if (turnLabel) {
-      turnLabel.className = 'yh-turn-pill ' + (isMine ? 'my-turn' : 'opp-turn');
-    }
-    if (turnText) {
-      if (isSpectator) {
-        turnText.textContent = `${curPlayer ? curPlayer.name : '플레이어'} 턴 (관전 중)`;
-      } else if (_isDevMode() && curPlayer) {
-        const isActualMe = String(curPlayer.id) === String(myId);
-        turnText.textContent = isActualMe ? `내 턴 (${curPlayer.name})` : `${curPlayer.name} 턴 (조작)`;
-      } else {
-        turnText.textContent = isMine ? '내 턴' : `${curPlayer ? curPlayer.name : '상대방'} 턴`;
-      }
-    }
 
     if (window.App && typeof window.App.updateInGameTurn === 'function') {
       window.App.updateInGameTurn(currentTurnIdx);

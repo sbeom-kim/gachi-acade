@@ -1274,8 +1274,12 @@ html[data-theme="dark"] #screen-room {
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  min-height: 34px;
+  height: 36px;
+  min-height: 36px;
+  max-height: 36px;
+  flex: 0 0 36px;
   width: 100%;
+  overflow: hidden;
 }
 #screen-room .table-game-hero .sgc-tag {
   font-size: 13px;
@@ -2486,8 +2490,13 @@ html[data-theme="dark"] .overlay :focus-visible {
     overflow: visible;
   }
   #screen-room .table-game-hero .tgh-top-bar {
-    flex: 0 0 auto;
-    min-height: 30px;
+    flex: 0 0 36px;
+    height: 36px;
+    min-height: 36px;
+    max-height: 36px;
+  }
+  #screen-room .extra-setting-item .esi-cap {
+    display: none;
   }
   #screen-room .table-game-hero .tgh-cover {
     flex: 0 0 auto;

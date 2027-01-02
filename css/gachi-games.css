@@ -180,16 +180,24 @@
   top: 50%;
   transform: translate(-50%, -50%) scale(1);
   z-index: 15;
-  padding: 10px 26px;
-  border-radius: 999px;
+  width: 96px;
+  height: 96px;
+  padding: 0;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
   background: rgba(22, 24, 27, 0.9);
   color: #f4f4f2;
-  border: 2px solid #f4f4f2;
-  font-size: 28px;
+  border: 3px solid #f4f4f2;
+  font-size: 38px;
   font-weight: 800;
+  line-height: 1;
   letter-spacing: -0.02em;
   pointer-events: none;
   transition: opacity 320ms ease, transform 320ms ease;
+}
+.g.yutnori .yut-3d-result-pill.is-two {
+  font-size: 26px;
 }
 .g.yutnori .yut-3d-result-pill.is-bonus {
   background: #c8372d;
@@ -203,10 +211,20 @@
 }
 .g.yutnori .yut-3d-result-pill.is-fading {
   opacity: 0;
-  transform: translate(-50%, -56%) scale(0.92);
+  transform: translate(-50%, -56%) scale(0.9);
 }
 .g.yutnori .yut-3d-result-pill.hidden {
   display: none;
+}
+.g.yutnori .yut-bottom-dock {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  min-height: 44px;
+  max-width: 100%;
+  flex-wrap: wrap;
 }
 .g.yutnori .yut-tokens-row {
   flex: none;
@@ -214,87 +232,104 @@
   align-items: center;
   justify-content: center;
   gap: 10px;
-  padding: 6px 12px;
-  border-radius: 12px;
-  background: rgba(244, 244, 242, 0.08);
+  padding: 0;
+  background: transparent;
 }
 .g.yutnori .yut-token-slot {
-  display: flex;
-  flex-direction: column;
+  position: relative;
+  display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 4px;
-  min-width: 58px;
-  padding: 6px 8px;
-  border-radius: 10px;
+  width: 44px;
+  height: 44px;
+  min-width: 44px;
+  padding: 0;
+  border-radius: 50%;
   border: 0;
-  background: rgba(244, 244, 242, 0.06);
+  background: transparent;
   color: #f4f4f2;
   cursor: default;
-  transition: background-color 140ms ease, transform 140ms ease, box-shadow 140ms ease;
+  transition: transform 140ms ease, opacity 140ms ease;
 }
-.g.yutnori .yut-token-slot:disabled {
-  opacity: 0.6;
+.g.yutnori .yut-token-slot.is-onboard {
+  opacity: 0.56;
 }
 .g.yutnori .yut-token-slot.is-done {
-  opacity: 0.45;
+  opacity: 0.4;
 }
 .g.yutnori .yut-token-slot.is-selectable {
   opacity: 1;
   cursor: pointer;
-  background: rgba(244, 244, 242, 0.14);
+}
+.g.yutnori .yut-token-slot.is-selectable.is-onboard {
+  opacity: 0.78;
 }
 .g.yutnori .yut-token-slot.is-selectable:hover {
-  background: rgba(244, 244, 242, 0.22);
   transform: translateY(-2px);
 }
 .g.yutnori .yut-token-slot.is-selected {
   opacity: 1;
-  background: rgba(255, 226, 122, 0.22);
-  box-shadow: inset 0 0 0 2px #ffe27a;
+}
+.g.yutnori .yut-token-slot.is-selected .yut-tok-disc {
+  box-shadow: inset 0 0 0 3px #ffe27a;
 }
 .g.yutnori .yut-tok-disc {
-  width: 34px;
-  height: 34px;
+  width: 40px;
+  height: 40px;
   border-radius: 50%;
   background: rgba(244, 244, 242, 0.2);
   color: #ffffff;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.85);
+  box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.9);
 }
 .g.yutnori .yut-tok-disc i.ga-avatar {
-  width: 21px;
-  height: 21px;
+  width: 24px;
+  height: 24px;
+}
+.g.yutnori .yut-tok-stack {
+  position: absolute;
+  top: -2px;
+  right: -2px;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 4px;
+  border-radius: 999px;
+  background: #16181b;
+  color: #ffffff;
+  font-size: 11px;
+  font-weight: 800;
+  line-height: 18px;
+  text-align: center;
+  box-shadow: inset 0 0 0 1.5px #ffffff;
 }
 .g.yutnori .yut-tok-check {
-  font-size: 16px;
+  font-size: 18px;
   font-weight: 800;
 }
-.g.yutnori .yut-tok-lbl {
-  font-size: 12px;
-  font-weight: 700;
-  line-height: 1;
-  color: #e6eaee;
-  white-space: nowrap;
-}
-.g.yutnori .yut-lg-queue {
-  display: flex;
-  flex-wrap: wrap;
+.g.yutnori .yut-queue-beside {
+  display: inline-flex;
+  align-items: center;
   gap: 6px;
-  margin-top: 8px;
+  flex-wrap: wrap;
+}
+.g.yutnori .yut-queue-beside:empty {
+  display: none;
 }
 .g.yutnori .yut-q-chip {
   display: inline-flex;
   align-items: center;
-  height: 28px;
-  padding: 0 10px;
-  border-radius: 6px;
-  background: rgba(244, 244, 242, 0.14);
+  justify-content: center;
+  min-width: 34px;
+  height: 34px;
+  padding: 0 8px;
+  border-radius: 999px;
+  background: rgba(244, 244, 242, 0.16);
   color: #f4f4f2;
-  font-size: 13px;
-  font-weight: 700;
+  font-size: 14px;
+  font-weight: 800;
+  line-height: 1;
 }
 .g.yutnori .yut-q-chip.is-bonus {
   background: #ffe27a;
@@ -371,14 +406,32 @@
   50% { opacity: 0.42; }
 }
 
-/* ── 요트 다이스: 좌측 대형 3D 주사위 트레이 + 우측 영문/아이콘/설명팝업 점수표 ── */
+/* ── 요트 다이스: 연한 청회색 바탕 · 좌측 참가자 레일 · 대형 3D 트레이(흔들어 굴리기) · 하단 설명 · 영문/아이콘/설명팝업 점수표 ── */
 .g.yacht.T .in {
   grid-template:
     "hd hd hd" 44px
-    "md md rt" minmax(0, 1fr) / var(--g-rail, 240px) minmax(0, 1fr) var(--g-rail, 240px);
+    "op md rt" minmax(0, 1fr)
+    "op ac rt" auto / var(--g-rail, 240px) minmax(0, 1fr) var(--g-rail, 240px);
   padding: var(--g-pad-top, 12px) var(--g-pad-x, 24px) var(--g-pad-bot, 24px);
   column-gap: var(--g-gap, 24px);
-  row-gap: 0;
+  row-gap: 8px;
+}
+.g.yacht .yh-left-rail {
+  grid-area: op;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-start;
+  align-items: stretch;
+  gap: 8px;
+  padding-top: 12px;
+  overflow-y: auto;
+  min-height: 0;
+}
+.g.yacht .yh-left-rail .seat {
+  display: block;
+}
+.g.yacht .yh-left-rail .pl {
+  padding: 8px 10px;
 }
 .g.yacht .yh-classic-md {
   grid-area: md;
@@ -388,114 +441,65 @@
   width: 100%;
   height: 100%;
   min-height: 0;
-  padding: 6px 0;
+  padding: 0;
   overflow: visible;
 }
 .g.yacht .yh-classic-grid {
   width: min(940px, 100%);
   max-height: 100%;
   display: grid;
-  grid-template-columns: minmax(0, 1.32fr) minmax(268px, 0.92fr);
-  gap: clamp(16px, 2.4cqw, 30px);
+  grid-template-columns: minmax(0, 1.5fr) minmax(264px, 0.85fr);
+  gap: clamp(16px, 2.2cqw, 28px);
   align-items: center;
   margin: 0 auto;
 }
 .g.yacht .yh-classic-board {
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  align-items: center;
+  justify-content: center;
   width: 100%;
-  max-width: 540px;
+  max-width: 600px;
   justify-self: center;
   background: transparent;
   border: 0;
   padding: 0;
   box-shadow: none;
 }
-.g.yacht .yh-tray-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  padding: 0 4px;
-  margin: 0;
-  color: #f4f4f2;
-  font-size: 15px;
-  font-weight: 700;
-}
-.g.yacht .yh-turn-pill {
-  display: inline-flex;
-  align-items: center;
-  height: 30px;
-  padding: 0 12px;
-  border-radius: 999px;
-  background: rgba(255, 255, 255, 0.14);
-  color: #f4f4f2;
-  font-size: 13px;
-  font-weight: 700;
-}
-.g.yacht .yh-turn-pill.my-turn {
-  background: #ffe27a;
-  color: #16181b;
-}
-.g.yacht .yh-rolls-inline {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  height: 30px;
-  padding: 0 11px 0 6px;
-  border-radius: 999px;
-  background: rgba(255, 255, 255, 0.14);
-  color: #f4f4f2;
-  font-size: 14px;
-}
-.g.yacht .yh-rolls-inline strong,
-.g.yacht .yh-rolls-inline strong.rolls-3,
-.g.yacht .yh-rolls-inline strong.rolls-2 {
-  color: #ffe27a;
-  font-variant-numeric: tabular-nums;
-  font-weight: 800;
-}
-.g.yacht .yh-rolls-inline strong.rolls-1 {
-  color: #ffb09c;
-}
-.g.yacht .yh-rolls-inline strong.rolls-0 {
-  color: #d4dde2;
-}
 .g.yacht .dice-tray-table {
   width: 100%;
-  max-width: 520px;
+  max-width: 590px;
   margin: 0 auto;
 }
-.g.yacht .dice-action-area {
+.g.yacht .dice-felt-area.is-3d-active,
+.g.yacht .yacht-3d-canvas {
+  touch-action: none;
+  cursor: grab;
+}
+.g.yacht .yh-classic-ac {
+  grid-area: ac;
   display: flex;
+  align-items: center;
   justify-content: center;
+  text-align: center;
+  max-width: none;
   width: 100%;
+  padding: 6px 0 0;
 }
-.g.yacht .btn-roll-dice {
-  width: min(320px, 100%);
-  height: 52px;
-  border: 0;
-  border-radius: 10px;
-  background: #f4f4f2;
-  color: #16181b;
-  font-size: 16px;
+.g.yacht .yh-classic-ac .tt {
+  display: block;
+  text-align: center;
+}
+.g.yacht .yh-classic-ac h2 {
+  font-size: 20px;
   font-weight: 800;
-  cursor: pointer;
-  transition: transform 120ms ease, opacity 120ms ease;
+  color: var(--fg);
+  margin: 0;
 }
-.g.yacht .btn-roll-dice:hover:not(:disabled) {
-  transform: translateY(-1px);
-  opacity: 0.94;
-}
-.g.yacht .btn-roll-dice:disabled {
-  opacity: 0.42;
-  cursor: default;
-}
-.g.yacht .btn-roll-dice.holding,
-.g.yacht .btn-roll-dice.shaking {
-  box-shadow: inset 0 0 0 2.5px #16181b;
-  background: #ffe27a;
+.g.yacht .yh-classic-ac p {
+  font-size: 13px;
+  color: var(--mute);
+  margin: 3px 0 0;
 }
 .g.yacht .yh-classic-sheet {
   background: #fbfaf6;
@@ -586,29 +590,65 @@
   .g.yutnori .ob svg {
     width: min(100%, calc(100cqh - 70px));
   }
+  .g.yutnori .yut-bottom-dock {
+    gap: 10px;
+  }
   .g.yutnori .yut-tokens-row {
     gap: 6px;
-    padding: 5px 8px;
+    padding: 0;
   }
   .g.yutnori .yut-token-slot {
-    min-width: 52px;
-    padding: 5px 6px;
+    width: 40px;
+    height: 40px;
+    min-width: 40px;
   }
   .g.yutnori .yut-tok-disc {
-    width: 30px;
-    height: 30px;
+    width: 36px;
+    height: 36px;
   }
   .g.yutnori .yut-3d-result-pill {
-    font-size: 24px;
-    padding: 8px 22px;
+    width: 82px;
+    height: 82px;
+    font-size: 32px;
+    padding: 0;
+  }
+  .g.yutnori .yut-3d-result-pill.is-two {
+    font-size: 22px;
   }
   .g.yacht.T .in {
     grid-template:
       "hd" 52px
-      "md" minmax(0, 1fr) / minmax(0, 1fr);
-    padding: 0 calc(16px + env(safe-area-inset-right, 0px)) 16px calc(16px + env(safe-area-inset-left, 0px));
+      "op" auto
+      "md" minmax(0, 1fr)
+      "ac" auto / minmax(0, 1fr);
+    padding: 0 calc(16px + env(safe-area-inset-right, 0px)) 14px calc(16px + env(safe-area-inset-left, 0px));
     column-gap: 0;
     row-gap: 8px;
+  }
+  .g.yacht .yh-left-rail {
+    flex-direction: row;
+    padding-top: 0;
+    overflow: visible;
+    gap: 6px;
+  }
+  .g.yacht .yh-left-rail .seat {
+    flex: 1 1 0%;
+    min-width: 0;
+  }
+  .g.yacht .yh-left-rail .pl {
+    flex-direction: row;
+    padding: 6px 8px;
+    gap: 6px;
+    text-align: left;
+  }
+  .g.yacht .yh-classic-ac {
+    padding: 2px 0 0;
+  }
+  .g.yacht .yh-classic-ac h2 {
+    font-size: 16px;
+  }
+  .g.yacht .yh-classic-ac p {
+    font-size: 12px;
   }
   .g.yacht .md.yh-classic-md {
     display: flex;
@@ -616,19 +656,16 @@
     align-items: center;
     justify-content: flex-start;
     overflow-y: auto;
-    padding: 2px 0 14px;
+    padding: 2px 0 10px;
   }
   .g.yacht .yh-classic-grid {
     width: 100%;
     grid-template-columns: minmax(0, 1fr);
-    gap: 14px;
+    gap: 12px;
     max-height: none;
   }
   .g.yacht .dice-tray-table {
-    max-width: 288px;
-  }
-  .g.yacht .btn-roll-dice {
-    height: 48px;
+    max-width: 300px;
   }
   .g.yacht .yh-classic-sheet {
     padding: 10px 10px;
@@ -4223,7 +4260,11 @@
   --bg: #1f3350;
 }
 .g.yacht {
-  --bg: #1f4a5b;
+  --bg: #dbe6ea;
+  --fg: #16181b;
+  --mute: #455259;
+  --line: rgba(22, 24, 27, 0.14);
+  --soft: rgba(22, 24, 27, 0.08);
 }
 .g.seotda {
   --bg: #d9c9a3;
