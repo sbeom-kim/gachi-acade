@@ -17,8 +17,8 @@ const TileRummyGame = (() => {
   const COLORS = ['red', 'blue', 'amber', 'black'];
   const COLOR_ORDER = { red: 0, blue: 1, amber: 2, black: 3, joker: 4 };
 
-  const GRID_ROWS = 7;
-  const GRID_COLS = 16;
+  const GRID_ROWS = 9;
+  const GRID_COLS = 20;
   const RACK_ROWS = 2;
   const MIN_RACK_COLS = 14;
 
@@ -2661,21 +2661,22 @@ const TileRummyGame = (() => {
             </div>
           </main>
           <div class="hn">
+            <div class="tr-rack-bar" id="tr-rack-bar">
+              <div class="tr-bar-left">
+                <div class="tr-bar-timer" id="tr-bar-timer" aria-label="남은 시간">
+                  <span class="tr-timer-sec" id="tr-timer-sec">${TURN_SECONDS}초</span>
+                  <div class="tm tr-bar-tm"><i id="tr-timer-fill" style="width:100%"></i></div>
+                </div>
+                <span class="tr-bar-status" id="tr-score-meter"></span>
+              </div>
+              <div class="tr-bar-right" id="tr-action-row"></div>
+            </div>
             <div class="rk">
               <div class="tr-rack-scroll" id="tr-rack-scroll">
                 <div class="tr-rack-grid" id="tr-rack-grid"></div>
               </div>
             </div>
           </div>
-          <div class="me" id="tr-me-slot"></div>
-          <footer class="ac">
-            <div class="tm"><i id="tr-timer-fill" style="width:100%"></i></div>
-            <div class="tt">
-              <h2 id="tr-prompt-title">타일을 놓아 보세요</h2>
-              <p id="tr-prompt-sub">같은 색 연속 3개 이상이나 같은 숫자 다른 색 3~4개를 만드세요.</p>
-            </div>
-            <div class="bt" id="tr-action-row"></div>
-          </footer>
         </div>
       </div>
     `;
@@ -2945,7 +2946,7 @@ const TileRummyGame = (() => {
     if (!window.GachiStage) return;
     const opSlot = document.getElementById('tr-op-slot');
     const meSlot = document.getElementById('tr-me-slot');
-    if (!opSlot || !meSlot) return;
+    if (!opSlot) return;
 
     const curPlayer = _state.players[_state.currentTurnIdx];
     const viewPlayer = _getMyPlayer();
@@ -2984,7 +2985,7 @@ const TileRummyGame = (() => {
       });
     }).join('');
 
-    if (meForSeat) {
+    if (meSlot && meForSeat) {
       const isMeTurn = _state.phase === 'playing' && curPlayer && String(curPlayer.id) === String(meForSeat.id);
       const myTileCount = getTileCount(meForSeat, true);
       let meSub = '';
@@ -3046,11 +3047,11 @@ const TileRummyGame = (() => {
     if (!boxW || !boxH) return;
 
     const winW = (typeof window !== 'undefined' && window.innerWidth) ? window.innerWidth : 1200;
-    let baseW = 46, baseH = 56, baseFs = 1.18, colGap = 2, rowGap = 3, minW = 24, minH = 33;
+    let baseW = 48, baseH = 62, baseFs = 1.24, colGap = 2, rowGap = 2, minW = 16, minH = 22;
     if (winW <= 375) {
-      baseW = 31; baseH = 43; baseFs = 0.94; colGap = 1.5; rowGap = 2; minW = 18; minH = 22;
+      baseW = 28; baseH = 38; baseFs = 0.88; colGap = 1; rowGap = 2; minW = 15; minH = 21;
     } else if (winW <= 640) {
-      baseW = 34; baseH = 46; baseFs = 0.98; colGap = 2; rowGap = 3; minW = 18; minH = 23;
+      baseW = 32; baseH = 44; baseFs = 0.94; colGap = 1; rowGap = 2; minW = 16; minH = 22;
     }
 
     const availW = Math.max(120, boxW - 6);
@@ -3105,11 +3106,11 @@ const TileRummyGame = (() => {
     if (!boxW || !boxH) return;
 
     const winW = (typeof window !== 'undefined' && window.innerWidth) ? window.innerWidth : 1200;
-    let baseW = 40, maxW = 46, baseH = 60, baseFs = 1.24, colGap = 4, minW = 24;
+    let baseW = 48, maxW = 54, baseH = 68, baseFs = 1.38, colGap = 4, minW = 24;
     if (winW <= 375) {
-      baseW = 29; maxW = 36; baseH = 43; baseFs = 0.94; colGap = 3; minW = 21;
+      baseW = 32; maxW = 38; baseH = 48; baseFs = 1.02; colGap = 3; minW = 21;
     } else if (winW <= 640) {
-      baseW = 32; maxW = 42; baseH = 45; baseFs = 0.98; colGap = 3; minW = 22;
+      baseW = 36; maxW = 44; baseH = 52; baseFs = 1.08; colGap = 3; minW = 22;
     }
 
     const availW = Math.max(120, boxW - 10);
@@ -3306,8 +3307,7 @@ const TileRummyGame = (() => {
 
   function _renderActionControls() {
     const row = document.getElementById('tr-action-row');
-    const titleEl = document.getElementById('tr-prompt-title');
-    const subEl = document.getElementById('tr-prompt-sub');
+    const statusEl = document.getElementById('tr-score-meter');
     if (!row) return;
     const myTurn = _isMyTurn();
     const me = _getMyPlayer();
@@ -3326,53 +3326,39 @@ const TileRummyGame = (() => {
     const hasUndo = myTurn && _undoStack.length > 0;
     const pts = (myTurn && me && !me.hasMelded) ? _calcLiveInitialPoints() : 0;
 
-    if (titleEl && subEl) {
+    if (statusEl) {
+      statusEl.classList.remove('is-ok', 'is-warn');
       if (_state.phase === 'gameover') {
         const w = _state.players.find((p) => String(p.id) === String(_state.winnerId));
-        titleEl.textContent = w ? `${w.name} 승리!` : '경기가 끝났어요';
-        subEl.textContent = Array.isArray(_state.finalScores)
-          ? _state.finalScores.map((r) => `${r.name} ${r.remainingCount}개(${r.score}점)`).join(' · ')
-          : '잠시 후 결과 화면으로 넘어갑니다.';
+        statusEl.textContent = w ? `${w.name} 승리!` : '경기 종료';
+        statusEl.classList.add('is-ok');
       } else if (!myTurn) {
-        titleEl.textContent = curPlayer ? `${curPlayer.name} 차례예요` : '차례를 기다리고 있어요';
-        subEl.textContent = '상대가 타일을 놓는 동안 내 랙을 미리 정리할 수 있어요.';
+        statusEl.textContent = curPlayer ? `${curPlayer.name} 차례` : '대기 중';
       } else if (commitCheck.ok) {
-        titleEl.textContent = (me && !me.hasMelded)
-          ? `처음 등록 조건을 채웠어요 (${pts}점)`
-          : '타일을 놓았어요';
-        subEl.textContent = '더 놓아도 되고, 여기서 끝내도 돼요.';
+        statusEl.textContent = (me && !me.hasMelded) ? `제출 가능 (${pts}점)` : '제출 가능';
+        statusEl.classList.add('is-ok');
+      } else if (hasUndo && me && !me.hasMelded) {
+        statusEl.textContent = `${pts} / ${INITIAL_MELD_MIN_POINTS}점`;
+        statusEl.classList.add('is-warn');
       } else if (hasUndo) {
-        if (me && !me.hasMelded) {
-          titleEl.textContent = `처음 등록은 ${INITIAL_MELD_MIN_POINTS}점 이상이어야 해요`;
-          subEl.innerHTML = `<span id="tr-score-meter">지금 놓은 점수 ${pts} / ${INITIAL_MELD_MIN_POINTS}점</span>`;
-        } else {
-          titleEl.textContent = '모든 줄을 3개 이상 세트로 맞춰 주세요';
-          subEl.textContent = '빨간 밑줄이 있는 타일을 정리하거나 되돌릴 수 있어요.';
-        }
+        statusEl.textContent = '세트 확인 필요';
+        statusEl.classList.add('is-warn');
       } else {
-        titleEl.textContent = '내 차례예요';
-        subEl.innerHTML = (me && !me.hasMelded)
-          ? `<span id="tr-score-meter">같은 색 연속이나 같은 숫자로 ${INITIAL_MELD_MIN_POINTS}점 이상 등록해 보세요.</span>`
-          : '타일을 끌어 보드에 놓거나 타일 하나를 뽑으세요.';
+        statusEl.textContent = (me && !me.hasMelded) ? `첫 등록 ${INITIAL_MELD_MIN_POINTS}점+` : '내 차례';
       }
     }
 
-    const sortLabel = _rackSortMode === 'color' ? '정리 123' : '정리 777';
     const parts = [];
     if (_state.phase !== 'gameover') {
-      if (hasUndo && _undoStack.length >= 2) {
-        parts.push('<button type="button" class="tx" id="btn-tr-reset">원복</button>');
-      }
-      parts.push(`<button type="button" class="al" id="btn-tr-undo"${hasUndo ? '' : ' disabled'}>되돌리기</button>`);
-      parts.push(`<button type="button" class="al" id="btn-tr-sort">${sortLabel}</button>`);
+      parts.push(`<button type="button" class="tr-ctrl-btn${_rackSortMode === 'color' ? ' is-active' : ''}" id="btn-tr-sort-123" aria-label="색상순 정렬 123" aria-pressed="${_rackSortMode === 'color' ? 'true' : 'false'}">123</button>`);
+      parts.push(`<button type="button" class="tr-ctrl-btn${_rackSortMode === 'num' ? ' is-active' : ''}" id="btn-tr-sort-777" aria-label="숫자순 정렬 777" aria-pressed="${_rackSortMode === 'num' ? 'true' : 'false'}">777</button>`);
+      parts.push(`<button type="button" class="tr-ctrl-btn tr-ctrl-icon" id="btn-tr-undo" aria-label="되돌리기" title="되돌리기"${hasUndo ? '' : ' disabled'}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 14L4 9l5-5"/><path d="M20 20v-7a4 4 0 0 0-4-4H4"/></svg></button>`);
       if (myTurn) {
-        if (commitCheck.ok) {
-          parts.push(`<button type="button" class="go" id="btn-tr-commit"${_pendingActionLock ? ' disabled' : ''}>차례 마치기</button>`);
-        } else {
-          parts.push(`<button type="button" class="go" id="btn-tr-draw-pass"${_pendingActionLock ? ' disabled' : ''}>${_state.deck.length > 0 ? '타일 뽑기' : '패스'}</button>`);
-        }
+        parts.push(`<button type="button" class="tr-ctrl-btn tr-ctrl-icon" id="btn-tr-draw-pass" aria-label="${_state.deck.length > 0 ? '타일 뽑기' : '패스'}" title="${_state.deck.length > 0 ? '타일 뽑기' : '패스'}"${_pendingActionLock ? ' disabled' : ''}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>`);
+        parts.push(`<button type="button" class="tr-ctrl-btn tr-ctrl-submit" id="btn-tr-commit"${(commitCheck.ok && !_pendingActionLock) ? '' : ' disabled'}>제출</button>`);
       } else {
-        parts.push('<button type="button" class="al" disabled>상대 차례</button>');
+        parts.push('<button type="button" class="tr-ctrl-btn tr-ctrl-icon" disabled aria-label="타일 뽑기"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>');
+        parts.push('<button type="button" class="tr-ctrl-btn tr-ctrl-submit" disabled>제출</button>');
       }
     }
     row.innerHTML = parts.join('');
@@ -3382,9 +3368,16 @@ const TileRummyGame = (() => {
       if (el) el.addEventListener('click', fn);
     };
 
-    bind('btn-tr-sort', () => {
-      _rackSortMode = _rackSortMode === 'color' ? 'num' : 'color';
-      _arrangeRackSorted(_getGridTileIds(_rackGrid), _rackSortMode);
+    bind('btn-tr-sort-123', () => {
+      _rackSortMode = 'color';
+      _arrangeRackSorted(_getGridTileIds(_rackGrid), 'color');
+      _tapSelected = null;
+      if (window.Sound && typeof Sound.playTileSort === 'function') Sound.playTileSort();
+      _renderAllBoards();
+    });
+    bind('btn-tr-sort-777', () => {
+      _rackSortMode = 'num';
+      _arrangeRackSorted(_getGridTileIds(_rackGrid), 'num');
       _tapSelected = null;
       if (window.Sound && typeof Sound.playTileSort === 'function') Sound.playTileSort();
       _renderAllBoards();
@@ -3393,7 +3386,6 @@ const TileRummyGame = (() => {
     if (!myTurn) return;
 
     bind('btn-tr-undo', _undoLastMove);
-    bind('btn-tr-reset', _resetTurnBoard);
     bind('btn-tr-draw-pass', () => {
       if (_pendingActionLock) return;
       _cleanupPointerDrag();
@@ -3421,14 +3413,15 @@ const TileRummyGame = (() => {
   function _updateTurnHud(remMsOverride) {
     const deckMeta = document.getElementById('tr-deck-meta');
     const timerFill = document.getElementById('tr-timer-fill');
+    const timerSec = document.getElementById('tr-timer-sec');
 
     if (deckMeta) {
       deckMeta.textContent = `남은 타일 ${_state.deck.length}개`;
     }
 
-    if (!timerFill) return;
     if (_state.phase === 'gameover') {
-      timerFill.style.width = '0%';
+      if (timerFill) timerFill.style.width = '0%';
+      if (timerSec) { timerSec.textContent = '0초'; timerSec.classList.remove('is-urgent'); }
       return;
     }
 
@@ -3437,7 +3430,12 @@ const TileRummyGame = (() => {
       ? remMsOverride
       : (_turnDeadlineMs > 0 ? Math.max(0, _turnDeadlineMs - Date.now()) : _turnTimeLeft * 1000);
     const pct = Math.max(0, Math.min(100, (remMs / totalMs) * 100));
-    timerFill.style.width = `${pct.toFixed(1)}%`;
+    const secVal = Math.max(0, Math.ceil(remMs / 1000));
+    if (timerFill) timerFill.style.width = `${pct.toFixed(1)}%`;
+    if (timerSec) {
+      timerSec.textContent = `${secVal}초`;
+      timerSec.classList.toggle('is-urgent', secVal <= 10);
+    }
   }
 
   function _dispatchAction(payload) {

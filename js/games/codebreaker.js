@@ -32,6 +32,7 @@ const CodeBreakerGame = (() => {
     roundCount: 1,
     eventSeq: 0,
     lastEvent: null,
+    guessHistory: [],
     turnTimerSeq: 0,
     turnRemainingSec: TURN_SECONDS
   };
@@ -272,6 +273,7 @@ const CodeBreakerGame = (() => {
     _state.lastActionMsg = `${_state.players[_state.currentTurnIdx].name}부터 시작해요.`;
     _state.eventSeq = (_state.eventSeq || 0) + 1;
     _state.lastEvent = { seq: _state.eventSeq, type: 'deal' };
+    _state.guessHistory = [];
     _bumpTurnTimerFields(TURN_SECONDS);
 
     _syncAndRender();
@@ -510,6 +512,19 @@ const CodeBreakerGame = (() => {
           correct: true,
           revealedSelfTileId: null
         };
+        if (!Array.isArray(_state.guessHistory)) _state.guessHistory = [];
+        _state.guessHistory.push({
+          seq: _state.eventSeq,
+          actorId: curPlayer.id,
+          actorName: curPlayer.name,
+          targetPlayerId: targetPlayer.id,
+          targetName: targetPlayer.name,
+          targetColor: meta.color,
+          tileId: targetTile.id,
+          guessLabel: label,
+          correct: true
+        });
+        if (_state.guessHistory.length > 24) _state.guessHistory = _state.guessHistory.slice(-24);
 
         if (window.Sound && typeof Sound.playDing === 'function') Sound.playDing();
         else if (window.Sound && typeof Sound.playReady === 'function') Sound.playReady();
@@ -565,6 +580,19 @@ const CodeBreakerGame = (() => {
                 correct: false,
                 revealedSelfTileId: null
               };
+              if (!Array.isArray(_state.guessHistory)) _state.guessHistory = [];
+              _state.guessHistory.push({
+                seq: _state.eventSeq,
+                actorId: curPlayer.id,
+                actorName: curPlayer.name,
+                targetPlayerId: targetPlayer.id,
+                targetName: targetPlayer.name,
+                targetColor: meta.color,
+                tileId: targetTile.id,
+                guessLabel,
+                correct: false
+              });
+              if (_state.guessHistory.length > 24) _state.guessHistory = _state.guessHistory.slice(-24);
               if (window.Sound && typeof Sound.playError === 'function') Sound.playError();
               _bumpTurnTimerFields(TURN_SECONDS);
               _syncAndRender();
@@ -593,6 +621,19 @@ const CodeBreakerGame = (() => {
           correct: false,
           revealedSelfTileId: revealedTileObj ? revealedTileObj.id : null
         };
+        if (!Array.isArray(_state.guessHistory)) _state.guessHistory = [];
+        _state.guessHistory.push({
+          seq: _state.eventSeq,
+          actorId: curPlayer.id,
+          actorName: curPlayer.name,
+          targetPlayerId: targetPlayer.id,
+          targetName: targetPlayer.name,
+          targetColor: meta.color,
+          tileId: targetTile.id,
+          guessLabel,
+          correct: false
+        });
+        if (_state.guessHistory.length > 24) _state.guessHistory = _state.guessHistory.slice(-24);
 
         if (curPlayer.tiles.every((t) => t.revealed)) {
           curPlayer.eliminated = true;
@@ -877,6 +918,16 @@ const CodeBreakerGame = (() => {
             <div class="bt" id="cb-action-btns"></div>
           </footer>
         </div>
+
+        <div class="cb-guess-modal hidden" id="cb-guess-modal">
+          <div class="cb-guess-card" role="dialog" aria-modal="true" aria-labelledby="cb-guess-modal-title">
+            <div class="cb-guess-head">
+              <h3 id="cb-guess-modal-title">숫자 선택</h3>
+              <button type="button" class="cb-guess-close" id="btn-close-cb-guess" aria-label="닫기">×</button>
+            </div>
+            <div class="cb-keypad-grid" id="cb-modal-keypad"></div>
+          </div>
+        </div>
       </div>
     `;
 
@@ -1012,7 +1063,7 @@ const CodeBreakerGame = (() => {
       deckMeta.textContent = `남은 타일 ${totalRemain}개`;
     }
 
-    // 추리 가능한 타일 목록 & 자동 조준 유지
+    // 추리 가능한 타일 목록 (자동 선택 대신 사용자가 타일을 누르면 중앙 번호판 오픈!)
     const targetables = _getTargetableOpponentTiles(viewId);
     let aimedInfo = null;
     if (isGuessingPhase && targetables.length > 0) {
@@ -1022,8 +1073,7 @@ const CodeBreakerGame = (() => {
         ) || null;
       }
       if (!aimedInfo) {
-        aimedInfo = targetables[0];
-        _aimTarget = { playerId: aimedInfo.opp.id, tileId: aimedInfo.tile.id };
+        _aimTarget = null;
         _selectedVal = null;
       }
     } else {
@@ -1031,14 +1081,14 @@ const CodeBreakerGame = (() => {
       _selectedVal = null;
     }
 
-    // 순수 공개 정보 기반 불가능 숫자 소거 계산
-    const deduction = (isGuessingPhase && aimedInfo)
-      ? _computePublicDeduction(aimedInfo.opp, aimedInfo.idx, viewPlayer)
-      : null;
-
-    if (deduction && _selectedVal !== null && !deduction.possibleSet.has(_selectedVal)) {
-      _selectedVal = null;
-    }
+    const history = Array.isArray(_state.guessHistory) ? _state.guessHistory : [];
+    const missedByTile = new Map();
+    history.forEach((h) => {
+      if (!h || h.correct || !h.tileId) return;
+      if (!missedByTile.has(h.tileId)) missedByTile.set(h.tileId, []);
+      const arr = missedByTile.get(h.tileId);
+      if (!arr.includes(h.guessLabel)) arr.push(h.guessLabel);
+    });
 
     // 1. 상단 상대 타일 좌석 (.op)
     const opSlot = document.getElementById('cb-op-slot');
@@ -1050,22 +1100,27 @@ const CodeBreakerGame = (() => {
         const isTurn = curPlayer && String(curPlayer.id) === String(opp.id) && _state.phase !== 'gameover';
         const isWin = _state.winnerId && String(_state.winnerId) === String(opp.id);
         const hiddenCnt = opp.tiles.filter((t) => !t.revealed).length;
+        const oppTileCls = opp.tiles.length >= 9 ? ' cb-opp-crowded' : (opp.tiles.length >= 6 ? ' cb-opp-many' : '');
 
         const tilesHtml = opp.tiles.map((t, idx) => {
           const meta = _state.allTilesMap[t.id] || { color: 'black', num: null, isJoker: false };
           const cCls = meta.color === 'white' ? 'w' : 'd';
           const colorKr = meta.color === 'white' ? '흰' : '검정';
           const isOpen = !!t.revealed || _state.phase === 'gameover';
+          const missed = missedByTile.get(t.id) || [];
+          const missChip = (!isOpen && missed.length > 0)
+            ? `<span class="cb-tile-miss" aria-label="틀린 추리 ${missed.join(', ')}">×${_escapeHtml(missed.slice(-2).join('·'))}</span>`
+            : '';
           if (isOpen) {
             const label = meta.isJoker ? '-' : String(meta.num);
-            return `<span class="k ${cCls} op1" aria-label="${_escapeHtml(opp.name)} 공개 ${colorKr} ${label}">${label}</span>`;
+            return `<div class="cb-tile-slot"><span class="k ${cCls} op1" aria-label="${_escapeHtml(opp.name)} 공개 ${colorKr} ${label}">${label}</span></div>`;
           }
           const isAim = !!(aimedInfo && String(aimedInfo.opp.id) === String(opp.id) && aimedInfo.tile.id === t.id);
           const isNew = _state.drawnTileId === t.id;
           if (isGuessingPhase && !opp.eliminated) {
-            return `<button type="button" class="k ${cCls}${isAim ? ' aim' : ''}${isNew ? ' is-new' : ''}" data-pid="${_escapeHtml(opp.id)}" data-tid="${_escapeHtml(t.id)}" aria-label="${_escapeHtml(opp.name)} ${idx + 1}번째 ${colorKr} 타일${isAim ? ' 선택됨' : ''}">${isAim ? '?' : ''}</button>`;
+            return `<div class="cb-tile-slot"><button type="button" class="k ${cCls}${isAim ? ' aim' : ''}${isNew ? ' is-new' : ''}" data-pid="${_escapeHtml(opp.id)}" data-tid="${_escapeHtml(t.id)}" aria-label="${_escapeHtml(opp.name)} ${idx + 1}번째 ${colorKr} 타일${isAim ? ' 선택됨' : ''}">${isAim ? '?' : ''}</button>${missChip}</div>`;
           }
-          return `<span class="k ${cCls}${isNew ? ' is-new' : ''}" aria-label="${_escapeHtml(opp.name)} ${colorKr} 숨긴 타일"></span>`;
+          return `<div class="cb-tile-slot"><span class="k ${cCls}${isNew ? ' is-new' : ''}" aria-label="${_escapeHtml(opp.name)} ${colorKr} 숨긴 타일"></span>${missChip}</div>`;
         }).join('');
 
         let subText = '숨긴 타일';
@@ -1080,7 +1135,7 @@ const CodeBreakerGame = (() => {
           isTurn,
           isOut: !!opp.eliminated
         });
-        return strip.replace('<div class="seat">', `<div class="seat"><div class="hl">${tilesHtml}</div>`);
+        return strip.replace('<div class="seat">', `<div class="seat"><div class="hl${oppTileCls}">${tilesHtml}</div>`);
       }).join('');
 
       opSlot.querySelectorAll('button.k[data-pid][data-tid]').forEach((btn) => {
@@ -1093,26 +1148,81 @@ const CodeBreakerGame = (() => {
       });
     }
 
-    // 2. 중앙 상시 숫자판 (.md > .pad)
+    // 2. 중앙 추리 기록 보드 (.md) + 선택 시 0~11/- 전체 선택 번호판 팝업(#cb-guess-modal)
     const mdSlot = document.getElementById('cb-md-slot');
     if (mdSlot) {
-      const items = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 'joker'];
-      mdSlot.innerHTML = `<div class="pad" id="cb-keypad">${items.map((v) => {
-        const label = v === 'joker' ? '-' : String(v);
-        const ariaLabel = v === 'joker' ? '와일드(-)' : `${v}`;
-        const enabled = !!(isGuessingPhase && deduction && deduction.possibleSet.has(v));
-        const pressed = enabled && _selectedVal === v;
-        return `<button type="button" data-val="${v}" aria-label="${ariaLabel}"${pressed ? ' aria-pressed="true"' : ''}${enabled ? '' : ' disabled'}>${label}</button>`;
-      }).join('')}</div>`;
+      const recent = history.slice(-6).reverse();
+      const histHtml = recent.length > 0
+        ? `<div class="cb-history-list">${recent.map((h) => {
+            const cKr = h.targetColor === 'white' ? '흰' : '검정';
+            return `<div class="cb-hist-row ${h.correct ? 'is-hit' : 'is-miss'}">
+              <span class="cb-hist-actor">${_escapeHtml(h.actorName)}</span>
+              <span class="cb-hist-arrow">→</span>
+              <span class="cb-hist-target">${_escapeHtml(h.targetName || '상대')} ${cKr}</span>
+              <span class="cb-hist-val">[${_escapeHtml(h.guessLabel)}]</span>
+              <span class="cb-hist-res">${h.correct ? '적중' : '틀림'}</span>
+            </div>`;
+          }).join('')}</div>`
+        : `<div class="cb-history-empty">${isGuessingPhase ? '상대의 숨긴 타일을 누르면 번호판이 열려요.' : '아직 추리 기록이 없어요.'}</div>`;
 
-      mdSlot.querySelectorAll('.pad button:not([disabled])').forEach((btn) => {
-        btn.addEventListener('click', () => {
-          const raw = btn.dataset.val;
-          _selectedVal = raw === 'joker' ? 'joker' : Number(raw);
-          if (window.Sound && typeof Sound.playClick === 'function') Sound.playClick();
-          _renderStage();
+      mdSlot.innerHTML = `
+        <div class="cb-history-panel">
+          <div class="cb-history-head">추리 기록</div>
+          ${histHtml}
+        </div>
+      `;
+    }
+
+    const modal = document.getElementById('cb-guess-modal');
+    const modalTitle = document.getElementById('cb-guess-modal-title');
+    const modalKeypad = document.getElementById('cb-modal-keypad');
+    const closeBtn = document.getElementById('btn-close-cb-guess');
+    if (modal && modalKeypad) {
+      if (isGuessingPhase && aimedInfo) {
+        const meta = _state.allTilesMap[aimedInfo.tile.id] || {};
+        const cKr = meta.color === 'white' ? '흰' : '검정';
+        if (modalTitle) {
+          modalTitle.textContent = `${aimedInfo.opp.name}의 ${aimedInfo.idx + 1}번째 ${cKr} 타일`;
+        }
+        const items = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 'joker'];
+        modalKeypad.innerHTML = items.map((v) => {
+          const label = v === 'joker' ? '-' : String(v);
+          const ariaLabel = v === 'joker' ? '와일드(-)' : `${v}`;
+          const pressed = _selectedVal === v;
+          return `<button type="button" class="cb-key-btn" data-val="${v}" aria-label="${ariaLabel}" aria-pressed="${pressed ? 'true' : 'false'}">${label}</button>`;
+        }).join('');
+        modalKeypad.querySelectorAll('.cb-key-btn').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const raw = btn.dataset.val;
+            const val = raw === 'joker' ? 'joker' : Number(raw);
+            if (!_aimTarget || _pendingActionLock) return;
+            if (window.Sound && typeof Sound.playClick === 'function') Sound.playClick();
+            _dispatchAction({
+              action: 'guess',
+              targetPlayerId: _aimTarget.playerId,
+              tileId: _aimTarget.tileId,
+              guessValue: val
+            });
+          });
         });
-      });
+        if (closeBtn) {
+          closeBtn.onclick = () => {
+            _aimTarget = null;
+            _selectedVal = null;
+            _renderStage();
+          };
+        }
+        modal.onclick = (e) => {
+          if (e.target === modal) {
+            _aimTarget = null;
+            _selectedVal = null;
+            _renderStage();
+          }
+        };
+        modal.classList.remove('hidden');
+      } else {
+        modal.classList.add('hidden');
+      }
     }
 
     // 3. 내 타일 랙 (.hn)
@@ -1183,7 +1293,7 @@ const CodeBreakerGame = (() => {
     }
 
     // 5. 하단 행동 막대 (.ac)
-    _renderActionBar(curPlayer, isMyTurn, aimedInfo, deduction, targetables);
+    _renderActionBar(curPlayer, isMyTurn, aimedInfo, null, targetables);
     _updateTimerBar();
   }
 
@@ -1249,76 +1359,44 @@ const CodeBreakerGame = (() => {
     }
 
     // 'guess' | 'continue_or_stop'
-    const colorKr = (deduction && deduction.targetColor === 'white') ? '흰' : '검정';
-    const valLabel = _selectedVal === 'joker' ? '-' : String(_selectedVal);
+    const aimedMeta = aimedInfo ? (_state.allTilesMap[aimedInfo.tile.id] || {}) : null;
+    const colorKr = (aimedMeta && aimedMeta.color === 'white') ? '흰' : '검정';
 
-    if (_selectedVal !== null) {
-      titleEl.textContent = `이 ${colorKr} 타일은 ${valLabel}?`;
-    } else if (_state.phase === 'continue_or_stop') {
+    if (_state.phase === 'continue_or_stop') {
       titleEl.textContent = '적중! 한 번 더 맞혀 볼까요?';
+      subEl.textContent = '상대 타일을 눌러 계속 추리하거나 차례를 넘길 수 있어요.';
+    } else if (aimedInfo) {
+      titleEl.textContent = `${aimedInfo.opp.name}의 ${colorKr} 타일은 몇 번일까요?`;
+      subEl.textContent = '가운데 번호판에서 숫자를 고르세요.';
     } else {
-      titleEl.textContent = `${aimedInfo ? aimedInfo.opp.name : '상대'}의 ${colorKr} 타일은 몇 번일까요?`;
+      titleEl.textContent = '추리할 상대 타일을 눌러 주세요';
+      subEl.textContent = '상대의 숨긴 타일을 누르면 0~11, - 번호판이 열려요.';
     }
-
-    const hintParts = [];
-    if (deduction) {
-      if (deduction.leftBoundNum !== null && deduction.rightBoundNum !== null) {
-        hintParts.push(`양옆이 ${deduction.leftBoundNum}과 ${deduction.rightBoundNum}이라 범위를 좁혔어요.`);
-      } else if (deduction.leftBoundNum !== null) {
-        hintParts.push(`바로 앞이 ${deduction.leftBoundNum}이라 더 작은 수는 지웠어요.`);
-      } else if (deduction.rightBoundNum !== null) {
-        hintParts.push(`바로 뒤가 ${deduction.rightBoundNum}이라 더 큰 수는 지웠어요.`);
-      }
-      if (deduction.hasSameColorEliminated) {
-        hintParts.push(`보이는 ${colorKr} 타일도 뺐어요.`);
-      }
-    }
-    subEl.textContent = hintParts.length > 0
-      ? hintParts.join(' ')
-      : '위에서 타일을 고르고 숫자판에서 수를 눌러 찍으세요.';
 
     const parts = [];
-    if (targetables.length > 1) {
-      parts.push('<button type="button" class="al" id="btn-cb-next-target">타일 바꾸기</button>');
-    }
     if (_state.phase === 'continue_or_stop') {
       parts.push('<button type="button" class="al" id="btn-cb-stop">차례 넘기기</button>');
     }
-    const goLabel = _selectedVal !== null ? `${_euroRo(_selectedVal)} 찍기` : '숫자 고르기';
-    parts.push(`<button type="button" class="go" id="btn-cb-guess"${(_selectedVal !== null && aimedInfo) ? '' : ' disabled'}>${goLabel}</button>`);
+    if (!aimedInfo && targetables.length > 0) {
+      parts.push('<button type="button" class="go" id="btn-cb-open-pad">번호판 열기</button>');
+    }
 
     btnsEl.innerHTML = parts.join('');
-
-    const nextBtn = document.getElementById('btn-cb-next-target');
-    if (nextBtn) {
-      nextBtn.addEventListener('click', () => {
-        if (targetables.length <= 1) return;
-        const curIdx = targetables.findIndex(
-          (x) => _aimTarget && String(x.opp.id) === String(_aimTarget.playerId) && x.tile.id === _aimTarget.tileId
-        );
-        const next = targetables[(curIdx + 1) % targetables.length];
-        _aimTarget = { playerId: next.opp.id, tileId: next.tile.id };
-        _selectedVal = null;
-        if (window.Sound && typeof Sound.playClick === 'function') Sound.playClick();
-        _renderStage();
-      });
-    }
 
     const stopBtn = document.getElementById('btn-cb-stop');
     if (stopBtn) {
       stopBtn.addEventListener('click', () => _dispatchAction({ action: 'stop' }));
     }
 
-    const guessBtn = document.getElementById('btn-cb-guess');
-    if (guessBtn) {
-      guessBtn.addEventListener('click', () => {
-        if (!_aimTarget || _selectedVal === null || _pendingActionLock) return;
-        _dispatchAction({
-          action: 'guess',
-          targetPlayerId: _aimTarget.playerId,
-          tileId: _aimTarget.tileId,
-          guessValue: _selectedVal
-        });
+    const openBtn = document.getElementById('btn-cb-open-pad');
+    if (openBtn) {
+      openBtn.addEventListener('click', () => {
+        if (targetables.length === 0) return;
+        const first = targetables[0];
+        _aimTarget = { playerId: first.opp.id, tileId: first.tile.id };
+        _selectedVal = null;
+        if (window.Sound && typeof Sound.playClick === 'function') Sound.playClick();
+        _renderStage();
       });
     }
   }
@@ -1414,6 +1492,14 @@ const CodeBreakerGame = (() => {
           cloned.lastEvent.revealedSelfTileId = null;
         }
       }
+    }
+
+    if (Array.isArray(cloned.guessHistory)) {
+      cloned.guessHistory = cloned.guessHistory.map((h) => {
+        if (!h || !h.tileId) return h;
+        const mappedId = realToOpaque.has(h.tileId) ? realToOpaque.get(h.tileId) : (maskedMap[h.tileId] ? h.tileId : null);
+        return { ...h, tileId: mappedId };
+      });
     }
 
     cloned.allTilesMap = maskedMap;

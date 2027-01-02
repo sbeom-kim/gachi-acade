@@ -775,28 +775,34 @@ const CatchmindGame = (() => {
 ];
 
 
-  /* ─── 10색 이름 있는 팔레트 (모바일 44px × 5×2, 접근성 aria-label 포함) ─── */
+  /* ─── 19색 2열 팔레트 + 무지개 직접 선택(20칸 10×2 배열) ─── */
   const PALETTE_SWATCHES = [
-    { name: '검정', hex: '#16181b' },
-    { name: '회색', hex: '#7a8086' },
+    // 1행: 무채색 & 스킨톤 & 핑크/레드 계열 (10색)
+    { name: '검정', hex: '#000000' },
+    { name: '진회색', hex: '#4a5568' },
+    { name: '회색', hex: '#718096' },
+    { name: '연회색', hex: '#cbd5e1' },
     { name: '흰색', hex: '#ffffff' },
-    { name: '빨강', hex: '#d1372c' },
-    { name: '주황', hex: '#e5812a' },
-    { name: '노랑', hex: '#edb41c' },
-    { name: '연두', hex: '#6fb455' },
-    { name: '초록', hex: '#1f7f4d' },
-    { name: '하늘', hex: '#3aa0dc' },
-    { name: '남색', hex: '#1b3f86' }
+    { name: '살구', hex: '#fed7aa' },
+    { name: '연분홍', hex: '#fbcfe8' },
+    { name: '분홍', hex: '#ed64a6' },
+    { name: '빨강', hex: '#e53e3e' },
+    { name: '진빨강', hex: '#991b1b' },
+    // 2행: 주황/노랑/초록/파랑/갈색 계열 (9색 + 무지개 버튼 = 10칸)
+    { name: '주황', hex: '#ed8936' },
+    { name: '노랑', hex: '#ecc94b' },
+    { name: '라임', hex: '#84cc16' },
+    { name: '연초록', hex: '#48bb78' },
+    { name: '초록', hex: '#15803d' },
+    { name: '하늘', hex: '#38bdf8' },
+    { name: '파랑', hex: '#4299e1' },
+    { name: '남색', hex: '#1e3a8a' },
+    { name: '갈색', hex: '#795548' }
   ];
 
-  const BRUSH_SIZES = [
-    { label: '얇게', px: 4 },
-    { label: '보통', px: 9 },
-    { label: '굵게', px: 18 }
-  ];
-
-  const CANVAS_W = 740;
-  const CANVAS_H = 430;
+  const CANVAS_SCALE = 2;
+  const CANVAS_W = 740 * CANVAS_SCALE;
+  const CANVAS_H = 430 * CANVAS_SCALE;
   const ROUND_TIME = 180;
   const WORD_CHOICE_TIME = 10;
 
@@ -959,7 +965,8 @@ const CatchmindGame = (() => {
   // 드로잉 도구 상태
   let currentTool = 'brush'; // 'brush' | 'fill' | 'eraser'
   let currentColor = PALETTE_SWATCHES[0].hex;
-  let brushSizeIdx = 1;      // 0: 얇게, 1: 보통, 2: 굵게
+  let currentBrushSize = 9;
+  let isCustomColor = false;
   let strokes = [];
   let redoStack = [];
   let activeStroke = null;
@@ -1027,8 +1034,8 @@ const CatchmindGame = (() => {
   }
 
   function _currentBrushPx() {
-    if (currentTool === 'eraser') return 26;
-    return (BRUSH_SIZES[brushSizeIdx] || BRUSH_SIZES[1]).px;
+    if (currentTool === 'eraser') return Math.max(12, Math.round(currentBrushSize * 1.8));
+    return Math.max(2, Math.min(40, Number(currentBrushSize) || 9));
   }
 
   /* ═══════════════════════════════════════════════════════════════
@@ -1067,7 +1074,8 @@ const CatchmindGame = (() => {
 
     currentTool = 'brush';
     currentColor = PALETTE_SWATCHES[0].hex;
-    brushSizeIdx = 1;
+    currentBrushSize = 9;
+    isCustomColor = false;
     strokes = [];
     redoStack = [];
     activeStroke = null;
@@ -1118,7 +1126,11 @@ const CatchmindGame = (() => {
 
     const paletteHtml = PALETTE_SWATCHES.map((s) => `
       <button type="button" data-cm-color="${s.hex}" aria-label="${s.name}" aria-pressed="${s.hex === currentColor ? 'true' : 'false'}" style="background:${s.hex}"></button>
-    `).join('');
+    `).join('') + `
+      <label class="cm-spectrum-btn" id="cm-rainbow-btn" aria-label="직접 색 고르기" title="모든 색 고르기">
+        <input type="color" id="cm-rainbow-input" value="${currentColor}" aria-label="무지개 색상 선택" />
+      </label>
+    `;
 
     _container.innerHTML = `
       <div class="g W catchmind" id="catchmind-stage">
@@ -1140,7 +1152,25 @@ const CatchmindGame = (() => {
                 <div class="cm-feedback hidden" id="cm-feedback" role="status" aria-live="polite"></div>
               </div>
             </div>
-            <div class="pal" id="cm-palette" role="group" aria-label="색 고르기">${paletteHtml}</div>
+            <div class="cm-toolbar" id="cm-toolbar">
+              <div class="cm-tool-icons" role="group" aria-label="도구 선택">
+                <button type="button" class="cm-icon-btn" id="btn-cm-brush" aria-label="붓" title="붓" aria-pressed="true">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 3l3 3-9.5 9.5c-.8.8-1.9 1.3-3 1.4L5 17.5l.6-3.5c.1-1.1.6-2.2 1.4-3L16.5 1.5z"/><path d="M15 6l3 3"/></svg>
+                </button>
+                <button type="button" class="cm-icon-btn" id="btn-cm-fill" aria-label="채우기" title="채우기" aria-pressed="false">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 11l-8-8-8.6 8.6a2 2 0 0 0 0 2.8l5.2 5.2c.8.8 2 .8 2.8 0L19 11z"/><path d="M5 2l5 5"/><path d="M2 13h15"/><path d="M22 20a2 2 0 1 1-4 0c0-1.6 2-3.5 2-3.5s2 1.9 2 3.5z"/></svg>
+                </button>
+                <button type="button" class="cm-icon-btn" id="btn-cm-eraser" aria-label="지우개" title="지우개" aria-pressed="false">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 20H7L3 16c-.8-.8-.8-2 0-2.8L13.5 2.7c.8-.8 2-.8 2.8 0l5 5c.8.8.8 2 0 2.8L12 20"/></svg>
+                </button>
+              </div>
+              <div class="pal" id="cm-palette" role="group" aria-label="색 고르기">${paletteHtml}</div>
+              <label class="cm-size-control" title="붓 크기 조절">
+                <span class="cm-size-dot" id="cm-size-dot" style="width:${Math.min(20, currentBrushSize)}px;height:${Math.min(20, currentBrushSize)}px;background:${currentColor}"></span>
+                <input type="range" id="cm-size-slider" min="2" max="40" step="1" value="${currentBrushSize}" aria-label="붓 크기" />
+                <span class="cm-size-val" id="cm-size-val">${currentBrushSize}</span>
+              </label>
+            </div>
           </main>
 
           <footer class="ac" id="cm-ac">
@@ -1174,12 +1204,48 @@ const CatchmindGame = (() => {
         const btn = e.target.closest('[data-cm-color]');
         if (!btn || !_isDrawer()) return;
         currentColor = btn.getAttribute('data-cm-color') || PALETTE_SWATCHES[0].hex;
+        isCustomColor = false;
         if (currentTool === 'eraser') currentTool = 'brush';
         _syncPaletteUI();
         _syncActionToolsUI();
         _playSfx('playClick');
       });
     }
+
+    const rainbowInp = _stageEl && _stageEl.querySelector('#cm-rainbow-input');
+    if (rainbowInp) {
+      rainbowInp.addEventListener('input', () => {
+        if (!_isDrawer()) return;
+        currentColor = _safeStrokeColor(rainbowInp.value);
+        isCustomColor = true;
+        if (currentTool === 'eraser') currentTool = 'brush';
+        _syncPaletteUI();
+        _syncActionToolsUI();
+      });
+    }
+
+    const sizeSlider = _stageEl && _stageEl.querySelector('#cm-size-slider');
+    if (sizeSlider) {
+      sizeSlider.addEventListener('input', () => {
+        currentBrushSize = Math.max(2, Math.min(40, Number(sizeSlider.value) || 9));
+        _syncActionToolsUI();
+      });
+    }
+
+    const bindTool = (id, tool) => {
+      const btn = _stageEl && _stageEl.querySelector(id);
+      if (!btn) return;
+      btn.addEventListener('click', () => {
+        if (!_isDrawer()) return;
+        currentTool = tool;
+        _syncPaletteUI();
+        _syncActionToolsUI();
+        _playSfx('playClick');
+      });
+    };
+    bindTool('#btn-cm-brush', 'brush');
+    bindTool('#btn-cm-fill', 'fill');
+    bindTool('#btn-cm-eraser', 'eraser');
 
     if (canvas) {
       canvas.addEventListener('pointerdown', _onPointerDown);
@@ -1246,7 +1312,7 @@ const CatchmindGame = (() => {
       return;
     }
     const rect = canvas.getBoundingClientRect();
-    const scale = rect.width / CANVAS_W;
+    const scale = (rect.width / CANVAS_W) * CANVAS_SCALE;
     const d = Math.max(8, Math.round(_currentBrushPx() * scale));
     brushCursorEl.style.width = `${d}px`;
     brushCursorEl.style.height = `${d}px`;
@@ -1265,8 +1331,8 @@ const CatchmindGame = (() => {
     const pt = _safeCanvasPoint(data.point);
     if (!pt) return;
     const rect = canvas.getBoundingClientRect();
-    const scale = rect.width / CANVAS_W;
-    const size = Math.max(4, Math.min(48, Number(data.size) || 9));
+    const scale = (rect.width / CANVAS_W) * CANVAS_SCALE;
+    const size = Math.max(2, Math.min(48, Number(data.size) || 9));
     const d = Math.max(8, Math.round(size * scale));
     brushCursorEl.style.width = `${d}px`;
     brushCursorEl.style.height = `${d}px`;
@@ -1457,7 +1523,7 @@ const CatchmindGame = (() => {
     ctx.save();
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
-    ctx.lineWidth = Math.max(1, Number(st.size) || 9);
+    ctx.lineWidth = Math.max(2, (Number(st.size) || 9) * CANVAS_SCALE);
     ctx.strokeStyle = st.isEraser ? '#ffffff' : _safeStrokeColor(st.color);
     ctx.fillStyle = ctx.strokeStyle;
     ctx.globalAlpha = Number.isFinite(st.opacity) ? st.opacity : 1.0;
@@ -1951,6 +2017,8 @@ const CatchmindGame = (() => {
     const sub = _stageEl.querySelector('#cm-round-sub');
     if (sub) sub.textContent = `${round}라운드 / ${totalRounds}`;
 
+    const toolbar = _stageEl.querySelector('#cm-toolbar');
+    if (toolbar) toolbar.classList.toggle('hidden', !isDr);
     const pal = _stageEl.querySelector('#cm-palette');
     if (pal) pal.classList.toggle('hidden', !isDr);
 
@@ -1964,9 +2032,11 @@ const CatchmindGame = (() => {
     const pal = _stageEl && _stageEl.querySelector('#cm-palette');
     if (!pal) return;
     pal.querySelectorAll('[data-cm-color]').forEach((btn) => {
-      const active = currentTool !== 'eraser' && btn.getAttribute('data-cm-color') === currentColor;
+      const active = !isCustomColor && currentTool !== 'eraser' && btn.getAttribute('data-cm-color').toLowerCase() === currentColor.toLowerCase();
       btn.setAttribute('aria-pressed', active ? 'true' : 'false');
     });
+    const rb = pal.querySelector('#cm-rainbow-btn');
+    if (rb) rb.classList.toggle('is-active', isCustomColor && currentTool !== 'eraser');
   }
 
   function _renderPlayersRail() {
@@ -1997,18 +2067,25 @@ const CatchmindGame = (() => {
   }
 
   function _syncActionToolsUI() {
-    const bt = _stageEl && _stageEl.querySelector('#cm-ac-bt');
-    if (!bt) return;
-    const brushBtn = bt.querySelector('#btn-cm-brush');
-    const fillBtn = bt.querySelector('#btn-cm-fill');
-    const eraserBtn = bt.querySelector('#btn-cm-eraser');
-    if (brushBtn) {
-      brushBtn.setAttribute('aria-pressed', currentTool === 'brush' ? 'true' : 'false');
-      const sz = BRUSH_SIZES[brushSizeIdx] || BRUSH_SIZES[1];
-      brushBtn.innerHTML = `붓<small>${sz.label}</small>`;
-    }
+    if (!_stageEl) return;
+    const brushBtn = _stageEl.querySelector('#btn-cm-brush');
+    const fillBtn = _stageEl.querySelector('#btn-cm-fill');
+    const eraserBtn = _stageEl.querySelector('#btn-cm-eraser');
+    if (brushBtn) brushBtn.setAttribute('aria-pressed', currentTool === 'brush' ? 'true' : 'false');
     if (fillBtn) fillBtn.setAttribute('aria-pressed', currentTool === 'fill' ? 'true' : 'false');
     if (eraserBtn) eraserBtn.setAttribute('aria-pressed', currentTool === 'eraser' ? 'true' : 'false');
+
+    const sizeVal = _stageEl.querySelector('#cm-size-val');
+    const sizeDot = _stageEl.querySelector('#cm-size-dot');
+    const sizeSlider = _stageEl.querySelector('#cm-size-slider');
+    if (sizeVal) sizeVal.textContent = String(currentBrushSize);
+    if (sizeSlider && Number(sizeSlider.value) !== currentBrushSize) sizeSlider.value = String(currentBrushSize);
+    if (sizeDot) {
+      const dotPx = Math.max(4, Math.min(20, Math.round(currentBrushSize * 0.55)));
+      sizeDot.style.width = `${dotPx}px`;
+      sizeDot.style.height = `${dotPx}px`;
+      sizeDot.style.background = currentTool === 'eraser' ? '#e2e8f0' : currentColor;
+    }
   }
 
   function _renderActionBar() {
@@ -2035,41 +2112,15 @@ const CatchmindGame = (() => {
     } else if (isDr) {
       titleEl.textContent = currentWord ? `${_withEulReul(currentWord)} 그리세요` : '그림을 그리세요';
       subEl.textContent = remainGuessers > 0
-        ? `${remainGuessers}명이 더 맞히면 끝나요. 붓을 다시 누르면 굵기가 바뀌어요.`
+        ? `${remainGuessers}명이 더 맞히면 끝나요. 위 도구와 슬라이더로 조절하세요.`
         : '모두 정답을 맞혔어요.';
       titleEl.classList.remove('cm-hint-letters');
       modeKey = 'drawer';
       if (_lastActionModeKey !== modeKey) {
-        const sz = BRUSH_SIZES[brushSizeIdx] || BRUSH_SIZES[1];
         btEl.innerHTML = `
-          <button type="button" class="al" id="btn-cm-brush" aria-pressed="true">붓<small>${sz.label}</small></button>
-          <button type="button" class="al" id="btn-cm-fill" aria-pressed="false">채우기</button>
-          <button type="button" class="al" id="btn-cm-eraser" aria-pressed="false">지우개</button>
           <button type="button" class="al" id="btn-cm-undo">취소</button>
-          <button type="button" class="tx" id="btn-cm-clear">지우기</button>
+          <button type="button" class="tx" id="btn-cm-clear">전체 지우기</button>
         `;
-        btEl.querySelector('#btn-cm-brush')?.addEventListener('click', () => {
-          if (currentTool === 'brush') {
-            brushSizeIdx = (brushSizeIdx + 1) % BRUSH_SIZES.length;
-          } else {
-            currentTool = 'brush';
-          }
-          _syncPaletteUI();
-          _syncActionToolsUI();
-          _playSfx('playClick');
-        });
-        btEl.querySelector('#btn-cm-fill')?.addEventListener('click', () => {
-          currentTool = 'fill';
-          _syncPaletteUI();
-          _syncActionToolsUI();
-          _playSfx('playClick');
-        });
-        btEl.querySelector('#btn-cm-eraser')?.addEventListener('click', () => {
-          currentTool = 'eraser';
-          _syncPaletteUI();
-          _syncActionToolsUI();
-          _playSfx('playClick');
-        });
         btEl.querySelector('#btn-cm-undo')?.addEventListener('click', _undoStroke);
         btEl.querySelector('#btn-cm-clear')?.addEventListener('click', () => _clearCanvas(true));
       }
