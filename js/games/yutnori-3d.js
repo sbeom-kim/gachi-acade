@@ -1467,17 +1467,20 @@ const YutNori3D = (() => {
   /* ═══════════════════════════════════════════════════════════════
      메인 3D 윷 무대 컨트롤러 (createStage)
      ═══════════════════════════════════════════════════════════════ */
-  function createStage(canvasEl) {
+  function createStage(canvasEl, options) {
     const THREE = (typeof window !== 'undefined') ? window.THREE : null;
     if (!canvasEl || !THREE) return null;
+
+    const opts = options || {};
+    const isTransparent = Boolean(opts.transparent);
 
     let renderer = null;
     try {
       renderer = new THREE.WebGLRenderer({
         canvas: canvasEl,
         antialias: true,
-        alpha: false,
-        preserveDrawingBuffer: true,
+        alpha: isTransparent,
+        preserveDrawingBuffer: !isTransparent,
         powerPreference: 'high-performance'
       });
     } catch (_) {
@@ -1494,7 +1497,12 @@ const YutNori3D = (() => {
     }
 
     const scene = new THREE.Scene();
-    scene.background = new THREE.Color('#b68d4a').convertSRGBToLinear();
+    if (isTransparent) {
+      renderer.setClearColor(0x000000, 0);
+      scene.background = null;
+    } else {
+      scene.background = new THREE.Color('#b68d4a').convertSRGBToLinear();
+    }
 
     const camera = new THREE.PerspectiveCamera(35, STAGE_ASPECT, 0.1, 40);
     camera.position.set(CAM_POS.x, CAM_POS.y, CAM_POS.z);
@@ -1540,6 +1548,7 @@ const YutNori3D = (() => {
     matMesh.rotation.x = -Math.PI / 2;
     matMesh.position.set(0, 0, 0);
     matMesh.receiveShadow = true;
+    matMesh.visible = !isTransparent;
     scene.add(matMesh);
     disposables.push(matTex, matBump, matGeo, matMaterial);
 
@@ -1594,13 +1603,22 @@ const YutNori3D = (() => {
     let currentSticks = [1, 0, 1, 0];
     const offstage = [false, false, false, false];
     let hasThrownOnce = false;
+    let sticksVisible = !isTransparent;
     let throwAnim = null;
     let rafId = null;
     let isDestroyed = false;
     let lastW = 0;
     let lastH = 0;
 
+    function _applySticksVisibility() {
+      for (let i = 0; i < 4; i++) {
+        if (stickGroups[i]) stickGroups[i].visible = sticksVisible;
+        if (stickShadows[i] && stickShadows[i].mesh) stickShadows[i].mesh.visible = sticksVisible;
+      }
+    }
+
     function _syncStickShadows() {
+      const baseAlpha = isTransparent ? 0.28 : 0.42;
       for (let i = 0; i < 4; i++) {
         const grp = stickGroups[i];
         const sh = stickShadows[i];
@@ -1613,7 +1631,7 @@ const YutNori3D = (() => {
         sh.mesh.position.set(grp.position.x - 0.07 - lift * 0.10, 0.008, grp.position.z + 0.06 + lift * 0.06);
         sh.mesh.rotation.set(-Math.PI / 2, 0, yaw);
         sh.mesh.scale.set(1 + lift * 0.22, 1 + lift * 0.14, 1);
-        sh.mat.opacity = offMat ? 0 : 0.42 * fade;
+        sh.mat.opacity = (!sticksVisible || offMat) ? 0 : baseAlpha * fade;
       }
     }
 
@@ -1650,6 +1668,7 @@ const YutNori3D = (() => {
     }
 
     _layoutIdleSticks(currentSticks);
+    _applySticksVisibility();
 
     const _render = () => {
       if (isDestroyed) return;
@@ -1664,8 +1683,12 @@ const YutNori3D = (() => {
       if (lastW !== w || lastH !== h) {
         lastW = w;
         lastH = h;
+        const aspect = w / h;
+        const distScale = (isTransparent && aspect < 1.42) ? Math.min(1.52, 1.42 / Math.max(0.75, aspect)) : 1.0;
         renderer.setSize(w, h, false);
-        camera.aspect = w / h;
+        camera.aspect = aspect;
+        camera.position.set(CAM_POS.x, CAM_POS.y * distScale, CAM_POS.z * distScale);
+        camera.lookAt(CAM_TARGET.x, CAM_TARGET.y, CAM_TARGET.z);
         camera.updateProjectionMatrix();
         _render();
       }
@@ -1745,6 +1768,8 @@ const YutNori3D = (() => {
 
     function _playFrames(frames, impacts, sticks, onComplete, escaped) {
       hasThrownOnce = true;
+      sticksVisible = true;
+      _applySticksVisibility();
       currentSticks = [...sticks];
       const escList = Array.isArray(escaped) ? escaped.filter((v) => v >= 0 && v < 4) : [];
       throwAnim = {
@@ -1789,6 +1814,21 @@ const YutNori3D = (() => {
         // 첫 던지기 이전 초기 대기 상태에서만 정돈 (착지한 뒤에는 이동하지 않음)
         if (throwAnim || hasThrownOnce) return;
         _layoutIdleSticks(sticks);
+      },
+
+      setSticksVisible(vis) {
+        sticksVisible = Boolean(vis);
+        _applySticksVisibility();
+        _syncStickShadows();
+        _render();
+      },
+
+      clearSticks() {
+        throwAnim = null;
+        sticksVisible = false;
+        _applySticksVisibility();
+        _syncStickShadows();
+        _render();
       },
 
       destroy() {
