@@ -74,9 +74,10 @@
   border-radius: 12px;
 }
 
-/* ── 오목 · 쿼리도 착수/벽 미리보기 시 하단 행동바 높이 고정 (판 크기 흔들림 방지) ── */
+/* ── 오목 · 쿼리도 · 원 체스 착수/벽 미리보기·카드 뽑기 시 하단 행동바 높이 고정 (판 크기 흔들림 방지) ── */
 .g.B.gomoku .ac,
-.g.B.quoridor .ac {
+.g.B.quoridor .ac,
+.g.B.onechess .ac {
   height: 68px;
   min-height: 68px;
   align-items: center;
@@ -84,13 +85,16 @@
 .g.B.gomoku .ac .tt h2,
 .g.B.gomoku .ac .tt p,
 .g.B.quoridor .ac .tt h2,
-.g.B.quoridor .ac .tt p {
+.g.B.quoridor .ac .tt p,
+.g.B.onechess .ac .tt h2,
+.g.B.onechess .ac .tt p {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 .g.B.gomoku .bt,
-.g.B.quoridor .bt {
+.g.B.quoridor .bt,
+.g.B.onechess .bt {
   min-height: 52px;
 }
 
@@ -2618,12 +2622,14 @@
     font-size: 15px;
   }
   .g.B.gomoku .ac,
-  .g.B.quoridor .ac {
+  .g.B.quoridor .ac,
+  .g.B.onechess .ac {
     height: 130px;
     min-height: 130px;
   }
   .g.B.gomoku .bt,
-  .g.B.quoridor .bt {
+  .g.B.quoridor .bt,
+  .g.B.onechess .bt {
     min-height: 52px;
   }
   .g.onechess .in {
@@ -2656,10 +2662,12 @@
     flex-direction: row;
     align-items: center;
     justify-content: space-between;
+    height: 76px;
+    min-height: 76px;
     margin-top: 0;
     padding: 6px 16px;
     border-top: 0;
-    overflow: visible;
+    overflow: hidden;
     gap: 10px;
   }
   .g.onechess .dec {
@@ -3245,11 +3253,19 @@
   }
   .g.B.onechess .ac {
     padding: 8px 14px 0;
+    height: 112px;
+    min-height: 112px;
   }
   .g.B.onechess .bt {
     margin-top: 8px;
+    min-height: 44px;
+  }
+  .g.B.onechess .go {
+    height: 44px;
   }
   .g.B.onechess .lg {
+    height: 72px;
+    min-height: 72px;
     padding: 4px 14px;
   }
   .g.B.onechess .dec .cd,
