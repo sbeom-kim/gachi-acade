@@ -86,6 +86,9 @@ const OneChessGame = (() => {
   let _autoResolveTimer = null;
   let _endTimer = null;
   let _turnChimeTimer = null;
+  let _cardAnimTimer1 = null;
+  let _cardAnimTimer2 = null;
+  let _cardAnimEl = null;
   let _lastNotifiedTurnKey = '';
 
   const _esc = (s) => (window.GachiStage ? window.GachiStage.escapeHtml(s) : String(s || ''));
@@ -384,6 +387,20 @@ const OneChessGame = (() => {
     }
   }
 
+  function _clearCardAnim() {
+    clearTimeout(_cardAnimTimer1);
+    _cardAnimTimer1 = null;
+    clearTimeout(_cardAnimTimer2);
+    _cardAnimTimer2 = null;
+    if (_cardAnimEl) {
+      _cardAnimEl.remove();
+      _cardAnimEl = null;
+    }
+    if (_rootEl) {
+      _rootEl.querySelectorAll('.is-anim-target').forEach(el => el.classList.remove('is-anim-target'));
+    }
+  }
+
   function _stopTimers() {
     clearInterval(_clockInterval);
     _clockInterval = null;
@@ -393,6 +410,7 @@ const OneChessGame = (() => {
     _endTimer = null;
     clearTimeout(_turnChimeTimer);
     _turnChimeTimer = null;
+    _clearCardAnim();
   }
 
   function _setupInitialGame() {
@@ -838,6 +856,7 @@ const OneChessGame = (() => {
                 ${PIECE_SYMBOLS_DEFS}
                 <g id="oc-board-layer" font-size="15" font-weight="600"></g>
               </svg>
+              <div class="oc-center-deck-wrap hidden" id="oc-center-deck-wrap"></div>
             </div>
           </main>
           <div class="lg" id="oc-card-rail"></div>
@@ -950,6 +969,102 @@ const OneChessGame = (() => {
     return `<span class="cd co ${colorCls}"><i>${shape}</i><span class="n">${_esc(card.label)}</span></span>`;
   }
 
+  function _renderCardBackInner(labelText) {
+    return `
+      <span class="oc-back-frame" aria-hidden="true">
+        <svg class="oc-back-emblem" viewBox="0 0 36 36" fill="none">
+          <path d="M18 4l11 14-11 14L7 18z" stroke="currentColor" stroke-width="1.8"/>
+          <path d="M18 10v16M12 18h12" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
+          <circle cx="18" cy="18" r="3" fill="currentColor"/>
+        </svg>
+        ${labelText ? `<span class="oc-back-label">${_esc(labelText)}</span>` : ''}
+      </span>
+    `;
+  }
+
+  function _renderCenterDeck() {
+    const wrap = _rootEl && _rootEl.querySelector('#oc-center-deck-wrap');
+    if (!wrap || !_state) return;
+
+    const showCenter = !_state.gameOver && _state.phase === 'draw_card';
+    wrap.classList.toggle('hidden', !showCenter);
+    if (!showCenter) {
+      wrap.innerHTML = '';
+      return;
+    }
+
+    const canIDraw = _isMyTurnNow() && !_pendingActionLock;
+    const label = canIDraw ? '카드 뽑기' : '뽑기 대기';
+    wrap.innerHTML = `
+      <button type="button" class="oc-center-deck${canIDraw ? ' is-ready' : ''}" id="btn-oc-center-draw" ${canIDraw ? '' : 'disabled'} aria-label="${label}">
+        ${_renderCardBackInner(label)}
+      </button>
+    `;
+    const btn = wrap.querySelector('#btn-oc-center-draw');
+    if (btn) btn.addEventListener('click', _onDrawCardClick);
+  }
+
+  function _playCenterCardFlipAndFly(card) {
+    _clearCardAnim();
+    if (!_rootEl || !card) return;
+    const obEl = _rootEl.querySelector('.ob');
+    const targetEl = _rootEl.querySelector('#oc-card-rail .dec .cd');
+    if (!obEl || !targetEl) return;
+
+    const obRect = obEl.getBoundingClientRect();
+    const targetRect = targetEl.getBoundingClientRect();
+    if (!obRect.width || !obRect.height || !targetRect.width || !targetRect.height) return;
+
+    targetEl.classList.add('is-anim-target');
+
+    const startW = Math.min(116, Math.max(76, Math.round(obRect.width * 0.2)));
+    const startH = Math.round(startW * 7 / 5);
+    const startCx = obRect.left + obRect.width / 2;
+    const startCy = obRect.top + obRect.height / 2;
+    const targetCx = targetRect.left + targetRect.width / 2;
+    const targetCy = targetRect.top + targetRect.height / 2;
+    const dx = targetCx - startCx;
+    const dy = targetCy - startCy;
+    const scale = targetRect.width / startW;
+
+    const flyEl = document.createElement('div');
+    flyEl.className = 'oc-flip-fly';
+    flyEl.style.left = `${(startCx - startW / 2).toFixed(1)}px`;
+    flyEl.style.top = `${(startCy - startH / 2).toFixed(1)}px`;
+    flyEl.style.width = `${startW}px`;
+    flyEl.style.height = `${startH}px`;
+    flyEl.innerHTML = `
+      <div class="oc-flip-inner">
+        <div class="oc-flip-face oc-flip-back">${_renderCardBackInner('')}</div>
+        <div class="oc-flip-face oc-flip-front">${_renderCardObject(card)}</div>
+      </div>
+    `;
+    _rootEl.appendChild(flyEl);
+    _cardAnimEl = flyEl;
+
+    // 1단계: 체스판 정중앙에서 카드 뒤집기 (0~320ms)
+    void flyEl.offsetWidth;
+    flyEl.classList.add('is-flipped');
+
+    // 2단계: 뒤집힌 앞면이 왼쪽 빈공간(.lg 카드 자리)으로 이동 (340~680ms)
+    _cardAnimTimer1 = setTimeout(() => {
+      if (_cardAnimEl !== flyEl) return;
+      flyEl.classList.add('is-flying');
+      flyEl.style.transform = `translate3d(${dx.toFixed(1)}px, ${dy.toFixed(1)}px, 0) scale(${scale.toFixed(4)})`;
+    }, 340);
+
+    // 3단계: 왼쪽 카드 자리 안착 완료
+    _cardAnimTimer2 = setTimeout(() => {
+      if (_cardAnimEl === flyEl) {
+        flyEl.remove();
+        _cardAnimEl = null;
+      }
+      targetEl.classList.remove('is-anim-target');
+      targetEl.classList.add('is-landed');
+      setTimeout(() => targetEl.classList.remove('is-landed'), 260);
+    }, 700);
+  }
+
   function _renderCardRail() {
     const rail = _rootEl && _rootEl.querySelector('#oc-card-rail');
     if (!rail || !_state) return;
@@ -965,9 +1080,9 @@ const OneChessGame = (() => {
     let subText = '';
 
     if (isDrawPhase) {
-      cardHtml = `<button type="button" class="oc-draw-card" id="btn-oc-draw-deck" ${canIDraw ? '' : 'disabled'} aria-label="카드 뽑기">카드<br>뽑기</button>`;
+      cardHtml = `<div class="oc-card-slot" aria-hidden="true"><span>뽑힌 카드</span></div>`;
       bigText = canIDraw ? '카드 뽑기' : '뽑기 대기';
-      subText = canIDraw ? '카드를 눌러 이번 차례를 정해요' : '상대가 카드를 뽑고 있어요';
+      subText = canIDraw ? '체스판 가운데 카드를 눌러 뽑아요' : '상대가 카드를 뽑고 있어요';
     } else if (card) {
       cardHtml = _renderCardObject(card);
       const cName = COLOR_NAMES[card.color] || '';
@@ -1005,9 +1120,6 @@ const OneChessGame = (() => {
       </div>
       <div class="oc-cap-summary">잡힌 폰 · 백 <strong>${capW}</strong> · 흑 <strong>${capB}</strong></div>
     `;
-
-    const deckBtn = rail.querySelector('#btn-oc-draw-deck');
-    if (deckBtn) deckBtn.addEventListener('click', _onDrawCardClick);
   }
 
   function _renderPlayers() {
@@ -1148,7 +1260,7 @@ const OneChessGame = (() => {
     }
     if (isDrawPhase) {
       titleEl.textContent = '카드를 뽑아 주세요';
-      subEl.textContent = '뽑은 카드만큼 말을 움직여 상대 킹을 잡아요.';
+      subEl.textContent = '체스판 가운데 카드를 눌러 이번 차례를 정해요.';
       return;
     }
     if (_state.phase === 'revive_pawn') {
@@ -1192,8 +1304,16 @@ const OneChessGame = (() => {
 
     _renderPlayers();
     _renderBoard();
+    _renderCenterDeck();
     _renderCardRail();
     _renderActionPrompt();
+
+    if (activeEv && ['card_draw', 'card_skip', 'card_reverse', 'card_empty_revive'].includes(activeEv.type)) {
+      const drawnCard = _state.activeCardId ? _state.allCardsMap[_state.activeCardId] : null;
+      if (drawnCard) _playCenterCardFlipAndFly(drawnCard);
+    } else if (_state.phase === 'draw_card') {
+      _clearCardAnim();
+    }
 
     if (activeEv) _playSyncedSfx(activeEv);
 

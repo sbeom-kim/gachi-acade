@@ -143,8 +143,15 @@ const WordchainGame = (() => {
           <div class="op" id="wc-players-list"></div>
           <main class="md">
             <div class="ch">
-              <div class="big1" id="wc-focus-char"></div>
-              <p id="wc-chain"></p>
+              <div class="wc-focus-wrap">
+                <span class="wc-focus-label" id="wc-focus-label">이어갈 글자</span>
+                <div class="big1" id="wc-focus-char"></div>
+              </div>
+              <div class="wc-cards-shell" aria-label="지금까지 나온 단어 목록">
+                <div class="wc-cards-viewport" id="wc-cards-viewport">
+                  <div class="wc-cards-track" id="wc-chain"></div>
+                </div>
+              </div>
             </div>
           </main>
           <footer class="ac">
@@ -364,9 +371,13 @@ const WordchainGame = (() => {
     if (submit) submit.disabled = true;
 
     const focusEl = document.getElementById('wc-focus-char');
+    const focusLbl = document.getElementById('wc-focus-label');
     if (focusEl) {
       focusEl.textContent = word;
       focusEl.className = 'big1 is-word';
+    }
+    if (focusLbl) {
+      focusLbl.textContent = `${playerName}님이 낸 단어`;
     }
     _promptOverride = {
       title: `${playerName}님이 냈어요`,
@@ -501,23 +512,40 @@ const WordchainGame = (() => {
       chain.innerHTML = '';
       return;
     }
-    const recent = words.slice(-6);
-    const prevWords = recent.slice(0, -1);
-    const latest = recent[recent.length - 1];
-    const prevHtml = prevWords.length > 0
-      ? `<span>${prevWords.map(w => _escapeHtml(w.word)).join('<i>/</i>')}<i>/</i></span>`
-      : '';
-    chain.innerHTML = `${prevHtml}${_escapeHtml(latest.word)}`;
+    const lastIdx = words.length - 1;
+    chain.innerHTML = words.map((entry, idx) => {
+      const isLatest = idx === lastIdx;
+      const wStr = String(entry.word || '');
+      const who = entry.playerName ? _escapeHtml(entry.playerName) : `#${idx + 1}`;
+      let wordHtml = _escapeHtml(wStr);
+      if (isLatest && wStr.length >= 2) {
+        const head = _escapeHtml(wStr.slice(0, -1));
+        const tail = _escapeHtml(wStr.slice(-1));
+        wordHtml = `${head}<em class="wc-last-ch">${tail}</em>`;
+      }
+      const cls = `wc-word-card${isLatest ? ' is-latest' : ''}${isLatest && words.length > 1 ? ' is-entering' : ''}`;
+      const sep = idx > 0 ? '<span class="wc-card-sep" aria-hidden="true">→</span>' : '';
+      return `${sep}<div class="${cls}"><span class="wc-word-meta">${who}</span><strong class="wc-word-text">${wordHtml}</strong></div>`;
+    }).join('');
+
+    const vp = document.getElementById('wc-cards-viewport');
+    if (vp) {
+      requestAnimationFrame(() => {
+        vp.scrollTo({ left: vp.scrollWidth, behavior: words.length > 1 ? 'smooth' : 'auto' });
+      });
+    }
   }
 
   function _updateStageDisplay() {
     const focusCharEl = document.getElementById('wc-focus-char');
+    const focusLbl = document.getElementById('wc-focus-label');
     if (!focusCharEl || !lastWord) return;
     const lastChar = lastWord[lastWord.length - 1];
     const dueum = DUEUM_MAP[lastChar];
     const hasDueum = Boolean(dueum && dueum !== lastChar);
     focusCharEl.textContent = hasDueum ? `${lastChar}(${dueum})` : lastChar;
     focusCharEl.className = hasDueum ? 'big1 is-dueum' : 'big1';
+    if (focusLbl) focusLbl.textContent = '이어갈 글자';
   }
 
   function _updateTurnUI() {

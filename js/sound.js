@@ -962,7 +962,48 @@ const Sound = (() => {
   const playPop = () => true;                       // V2: 불필요한 공통 팝 무음
   const playWater = () => true;                     // 전용 draw.* 사용
   const playTrash = () => play('draw.clear');
-  const playBomb = () => play('mine.blast');
+  const playBomb = () => {
+    _markDedicated('mine.blast');
+    if (_sfxMuted || _sfxVolume <= 0) return true;
+    if (play('mine.blast', { noLate: true })) return true;
+    const ctx = _getCtx();
+    const out = _getSfxGain(ctx);
+    if (!ctx || !out) return false;
+    try {
+      const now = ctx.currentTime;
+      const dur = 0.42;
+      // 1) Sub-bass punch drop
+      _playTone(ctx, out, 'sawtooth', 150, 36, 0.00, 0.34, 0.34, 480);
+      _playTone(ctx, out, 'sine', 92, 28, 0.00, 0.40, 0.38, 240);
+      // 2) Filtered explosion noise burst
+      const sampleRate = ctx.sampleRate || 44100;
+      const len = Math.floor(sampleRate * dur);
+      const noiseBuf = ctx.createBuffer(1, len, sampleRate);
+      const data = noiseBuf.getChannelData(0);
+      for (let i = 0; i < len; i++) {
+        const env = Math.pow(1 - i / len, 1.8);
+        data[i] = (Math.random() * 2 - 1) * env;
+      }
+      const src = ctx.createBufferSource();
+      src.buffer = noiseBuf;
+      const lp = ctx.createBiquadFilter();
+      lp.type = 'lowpass';
+      lp.frequency.setValueAtTime(1400, now);
+      lp.frequency.exponentialRampToValueAtTime(160, now + dur);
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(0.42, now);
+      g.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+      src.connect(lp);
+      lp.connect(g);
+      g.connect(out);
+      src.start(now);
+      src.stop(now + dur + 0.02);
+      return true;
+    } catch (err) {
+      console.warn('[Sound] playBomb synth warn:', err);
+      return playEvent('wrong');
+    }
+  };
   const playTurnNotify = () => playEvent('turn');
   const playTimerUrgent = (sec = 10) => {
     if (sec >= 6) return playEvent('clock.warn');

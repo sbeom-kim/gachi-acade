@@ -15,8 +15,11 @@ const MinesweeperGame = (() => {
   const TIME_LIMIT_SEC = 180;
   const LONG_PRESS_MS = 380;
 
-  const FLAG_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 21V4" stroke="#ffffff" stroke-width="2.4" stroke-linecap="round"/><path d="M8 4l12 5.4-12 5.4z" fill="#ffffff"/></svg>';
+  const FLAG_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 21V4" stroke="#ffffff" stroke-width="2.4" stroke-linecap="round"/><path d="M7.5 4.2l11.5 5-11.5 5z" fill="#ff5a4e"/></svg>';
+  const FLAG_HUD_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 21V4" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/><path d="M7.5 4.2l11.5 5-11.5 5z" fill="#c42b23"/></svg>';
   const MINE_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="5.5" fill="currentColor"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.2 2.2M16.5 16.5l2.2 2.2M18.7 5.3l-2.2 2.2M7.5 16.5l-2.2 2.2" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>';
+  const HEART_FULL_SVG = '<svg class="ms-heart" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.6l-1.4-1.3C5.4 14.6 2 11.5 2 7.7 2 4.6 4.4 2.2 7.5 2.2c1.8 0 3.5.8 4.5 2.2 1-1.4 2.7-2.2 4.5-2.2C19.6 2.2 22 4.6 22 7.7c0 3.8-3.4 6.9-8.6 11.6L12 20.6z" fill="currentColor"/></svg>';
+  const HEART_EMPTY_SVG = '<svg class="ms-heart is-lost" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19.6l-1.2-1.1C6 14.2 3 11.4 3 7.8 3 5.2 5 3.2 7.6 3.2c1.5 0 3 .7 3.9 1.9l.5.7.5-.7c.9-1.2 2.4-1.9 3.9-1.9 2.6 0 4.6 2 4.6 4.6 0 3.6-3 6.4-7.8 10.7L12 19.6z" fill="none" stroke="currentColor" stroke-width="2"/></svg>';
 
   let _container = null;
   let _onResult = null;
@@ -84,6 +87,43 @@ const MinesweeperGame = (() => {
     } catch (err) {
       console.warn('[Minesweeper] sfx warn:', err);
     }
+  }
+
+  function _playMineSfx(sfxId, fallbackMethod) {
+    try {
+      if (typeof Sound === 'undefined') return;
+      if (sfxId === 'mine.blast' && typeof Sound.playBomb === 'function') {
+        Sound.playBomb();
+        return;
+      }
+      if (typeof Sound.play === 'function') {
+        Sound.play(sfxId);
+        return;
+      }
+      if (fallbackMethod && typeof Sound[fallbackMethod] === 'function') {
+        Sound[fallbackMethod]();
+      }
+    } catch (err) {
+      console.warn('[Minesweeper] mine sfx warn:', err);
+    }
+  }
+
+  function _getHitMineCount() {
+    let hitOnBoard = 0;
+    for (let r = 0; r < ROWS; r++) {
+      for (let c = 0; c < COLS; c++) {
+        if (grid[r] && grid[r][c] && grid[r][c].isHitMine) hitOnBoard += 1;
+      }
+    }
+    return Math.max(hitOnBoard, Math.max(0, MAX_LIVES - myLives));
+  }
+
+  function _triggerBoomShake() {
+    const ob = _stageEl && _stageEl.querySelector('#ms-ob');
+    if (!ob) return;
+    ob.classList.remove('is-boom');
+    void ob.offsetWidth;
+    ob.classList.add('is-boom');
   }
 
   function _clearTimers() {
@@ -312,8 +352,15 @@ const MinesweeperGame = (() => {
           <div class="op" id="ms-op-rail"></div>
 
           <main class="md" id="ms-md">
-            <div class="ob" id="ms-ob">
-              <div class="ms-grid" id="ms-grid" role="grid" aria-label="지뢰찾기 14×14 보드">${cellsHtml.join('')}</div>
+            <div class="ms-hud" id="ms-hud" aria-live="polite">
+              <div class="ms-hud-item ms-hud-lives" id="ms-hud-lives"></div>
+              <div class="ms-hud-item ms-hud-hits" id="ms-hud-hits"></div>
+              <div class="ms-hud-item ms-hud-rem" id="ms-hud-rem"></div>
+            </div>
+            <div class="ms-stage-wrap">
+              <div class="ob" id="ms-ob">
+                <div class="ms-grid" id="ms-grid" role="grid" aria-label="지뢰찾기 14×14 보드">${cellsHtml.join('')}</div>
+              </div>
             </div>
           </main>
 
@@ -504,7 +551,7 @@ const MinesweeperGame = (() => {
 
     cell.isFlagged = !cell.isFlagged;
     flaggedCount += cell.isFlagged ? 1 : -1;
-    _playSfx('playClick');
+    _playMineSfx(cell.isFlagged ? 'mine.flag' : 'mine.unflag', 'playClick');
     _renderHeader();
     _renderBoard();
     _syncMyProgress(false);
@@ -524,7 +571,8 @@ const MinesweeperGame = (() => {
       cell.isHitMine = true;
       cell.isOpen = true;
       myLives = Math.max(0, myLives - 1);
-      _playSfx('playWrong');
+      _playMineSfx('mine.blast', 'playBomb');
+      _triggerBoomShake();
 
       if (myLives <= 0) {
         myStatus = 'eliminated';
@@ -536,13 +584,15 @@ const MinesweeperGame = (() => {
       return;
     }
 
+    const openedBefore = openedCount;
     _floodOpen(r, c);
-    _playSfx('playClick');
+    const openedDelta = openedCount - openedBefore;
+    _playMineSfx(openedDelta >= 6 ? 'mine.spread' : 'mine.open', 'playClick');
 
     if (openedCount >= SAFE_CELLS) {
       myStatus = 'cleared';
       elapsedSec = Math.max(1, Math.round((Date.now() - startTimestamp) / 1000));
-      _playSfx('playCorrect');
+      _playMineSfx('mine.clear', 'playDing');
     }
 
     _renderAll();
@@ -753,16 +803,33 @@ const MinesweeperGame = (() => {
   }
 
   function _renderHeader() {
-    const sub = _stageEl && _stageEl.querySelector('#ms-mines-sub');
-    if (!sub) return;
-    let hitMines = 0;
-    for (let r = 0; r < ROWS; r++) {
-      for (let c = 0; c < COLS; c++) {
-        if (grid[r][c].isHitMine) hitMines += 1;
-      }
-    }
+    if (!_stageEl) return;
+    const hitMines = _getHitMineCount();
     const rem = Math.max(0, TOTAL_MINES - flaggedCount - hitMines);
-    sub.textContent = `남은 지뢰 ${rem}개`;
+
+    const sub = _stageEl.querySelector('#ms-mines-sub');
+    if (sub) sub.textContent = `남은 지뢰 ${rem}개 · 생명 ${myLives}/${MAX_LIVES}`;
+
+    const livesEl = _stageEl.querySelector('#ms-hud-lives');
+    if (livesEl) {
+      let hearts = '';
+      for (let i = 0; i < MAX_LIVES; i++) {
+        hearts += i < myLives ? HEART_FULL_SVG : HEART_EMPTY_SVG;
+      }
+      livesEl.classList.toggle('is-low', myLives <= 1);
+      livesEl.innerHTML = `<span class="ms-hud-lbl">생명</span><span class="ms-hearts" aria-hidden="true">${hearts}</span><strong class="ms-hud-val">${myLives}/${MAX_LIVES}</strong>`;
+    }
+
+    const hitsEl = _stageEl.querySelector('#ms-hud-hits');
+    if (hitsEl) {
+      hitsEl.classList.toggle('is-danger', hitMines > 0);
+      hitsEl.innerHTML = `<span class="ms-hud-ico" aria-hidden="true">${MINE_SVG}</span><span class="ms-hud-lbl">터뜨린 지뢰</span><strong class="ms-hud-val">${hitMines}개</strong>`;
+    }
+
+    const remEl = _stageEl.querySelector('#ms-hud-rem');
+    if (remEl) {
+      remEl.innerHTML = `<span class="ms-hud-ico" aria-hidden="true">${FLAG_HUD_SVG}</span><span class="ms-hud-lbl">남은 지뢰</span><strong class="ms-hud-val">${rem}개</strong>`;
+    }
   }
 
   function _renderPlayersRail() {
@@ -775,10 +842,11 @@ const MinesweeperGame = (() => {
       const pr = isMe
         ? { opened: openedCount, lives: myLives, status: myStatus }
         : (peerProgress[pid] || { opened: 0, lives: MAX_LIVES, status: 'playing' });
+      const hits = Math.max(0, MAX_LIVES - pr.lives);
 
-      let subText = `기회 ${pr.lives}번`;
+      let subText = `생명 ${pr.lives}/${MAX_LIVES} · 터뜨림 ${hits}`;
       if (pr.status === 'cleared' || pr.status === 'win') subText = '완주!';
-      else if (pr.status === 'eliminated' || pr.status === 'dead') subText = '탈락';
+      else if (pr.status === 'eliminated' || pr.status === 'dead') subText = `탈락 · 터뜨림 ${hits}`;
 
       const cardHtml = window.GachiStage.renderPlayerStrip({
         player: p,
@@ -828,6 +896,7 @@ const MinesweeperGame = (() => {
             cls += ' is-wrong-flag';
             html = '✕';
           } else {
+            cls += ' is-flagged';
             html = FLAG_SVG;
           }
         }
@@ -1026,11 +1095,22 @@ const MinesweeperGame = (() => {
       totalMines: TOTAL_MINES,
       openedCount,
       flaggedCount,
+      hitMines: _getHitMineCount(),
       myLives,
       myStatus,
       toolMode,
       timeLeft
     }),
+    findMineCell: () => {
+      for (let r = 0; r < ROWS; r++) {
+        for (let c = 0; c < COLS; c++) {
+          if (grid[r] && grid[r][c] && grid[r][c].isMine && !grid[r][c].isHitMine) {
+            return { r, c };
+          }
+        }
+      }
+      return null;
+    },
     setDemoState: (demo) => {
       if (!demo) return;
       _clearTimers();

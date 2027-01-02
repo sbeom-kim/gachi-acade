@@ -244,7 +244,133 @@
   bottom: 7px;
 }
 
-/* ── 원 체스 카드 레일 (.lg > .dec) ── */
+/* ── 원 체스 중앙 뽑기 카드 · 뒤집기/이동 애니메이션 · 카드 레일 (.lg > .dec) ── */
+.g.onechess .ob {
+  position: relative;
+}
+.g.onechess .oc-center-deck-wrap {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+  z-index: 14;
+}
+.g.onechess .oc-center-deck-wrap.hidden {
+  display: none;
+}
+.g.onechess .oc-center-deck {
+  pointer-events: auto;
+  width: clamp(82px, 21%, 118px);
+  aspect-ratio: 5 / 7;
+  padding: 6px;
+  border: 0;
+  border-radius: 10px;
+  background: linear-gradient(155deg, #3a2e52, #221a32);
+  color: #ffffff;
+  box-shadow:
+    0 12px 28px rgba(18, 12, 30, 0.42),
+    0 0 0 2.5px rgba(255, 255, 255, 0.9);
+  display: block;
+  transition: transform 180ms ease, box-shadow 180ms ease;
+}
+.g.onechess .oc-center-deck.is-ready {
+  cursor: pointer;
+}
+.g.onechess .oc-center-deck.is-ready:hover {
+  transform: translateY(-4px) scale(1.04);
+  box-shadow:
+    0 18px 34px rgba(18, 12, 30, 0.48),
+    0 0 0 3px #ffffff;
+}
+.g.onechess .oc-center-deck.is-ready:active {
+  transform: translateY(-1px) scale(0.98);
+}
+.g.onechess .oc-center-deck:disabled {
+  opacity: 0.9;
+  cursor: default;
+}
+.g.onechess .oc-back-frame {
+  width: 100%;
+  height: 100%;
+  border-radius: 6px;
+  border: 1.5px solid rgba(235, 224, 255, 0.46);
+  background:
+    repeating-linear-gradient(
+      45deg,
+      rgba(255, 255, 255, 0.04) 0 4px,
+      transparent 4px 10px
+    );
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 4px;
+  color: #f3ecff;
+}
+.g.onechess .oc-back-emblem {
+  width: 34px;
+  height: 34px;
+  flex: none;
+}
+.g.onechess .oc-back-label {
+  font-size: 13px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  line-height: 1.15;
+  color: #ffffff;
+  white-space: nowrap;
+}
+.g.onechess .oc-flip-fly {
+  position: fixed;
+  z-index: 60;
+  pointer-events: none;
+  perspective: 960px;
+  transform-origin: center center;
+  will-change: transform;
+}
+.g.onechess .oc-flip-fly.is-flying {
+  transition: transform 340ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.g.onechess .oc-flip-inner {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  transform-style: preserve-3d;
+  transition: transform 320ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.g.onechess .oc-flip-fly.is-flipped .oc-flip-inner {
+  transform: rotateY(180deg);
+}
+.g.onechess .oc-flip-face {
+  position: absolute;
+  inset: 0;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+  border-radius: 10px;
+}
+.g.onechess .oc-flip-back {
+  padding: 6px;
+  background: linear-gradient(155deg, #3a2e52, #221a32);
+  box-shadow:
+    0 12px 28px rgba(18, 12, 30, 0.42),
+    0 0 0 2.5px rgba(255, 255, 255, 0.9);
+}
+.g.onechess .oc-flip-front {
+  transform: rotateY(180deg);
+}
+.g.onechess .oc-flip-front .cd {
+  width: 100%;
+  height: 100%;
+  border-radius: 10px;
+}
+.g.onechess .oc-flip-front .co {
+  border-width: 5px;
+}
+.g.onechess .oc-flip-front .co .n {
+  font-size: 52px;
+}
 .g.onechess .lg {
   gap: 12px;
 }
@@ -256,6 +382,16 @@
 }
 .g.onechess .dec .cd {
   width: 82px;
+}
+.g.onechess .dec .cd.is-anim-target {
+  opacity: 0;
+}
+.g.onechess .dec .cd.is-landed {
+  animation: oc-card-land 240ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+@keyframes oc-card-land {
+  0% { transform: scale(1.08); }
+  100% { transform: scale(1); }
 }
 .g.onechess .dec .co {
   border-width: 4px;
@@ -269,28 +405,21 @@
   left: 5px;
   top: 5px;
 }
-.g.onechess .dec .oc-draw-card {
+.g.onechess .dec .oc-card-slot {
   width: 82px;
   aspect-ratio: 5 / 7;
   border-radius: 7px;
-  background: #565a61;
-  box-shadow:
-    inset 0 0 0 4px #565a61,
-    inset 0 0 0 5px #b9bcc1,
-    0 2px 5px rgba(0, 0, 0, 0.22);
-  color: #ffffff;
-  font-size: 14px;
-  font-weight: 700;
+  border: 2px dashed rgba(22, 24, 27, 0.22);
+  background: rgba(255, 255, 255, 0.26);
+  color: var(--mute);
+  font-size: 12px;
+  font-weight: 600;
   display: grid;
   place-items: center;
   flex: none;
-  padding: 4px;
+  padding: 6px;
   text-align: center;
-  line-height: 1.2;
-}
-.g.onechess .dec .oc-draw-card:disabled {
-  opacity: 0.7;
-  cursor: default;
+  line-height: 1.25;
 }
 .g.onechess .dec-copy {
   min-width: 0;
@@ -1597,27 +1726,131 @@
   display: none;
 }
 
-/* ── 지뢰찾기 잘림 없는 14×14 정사각 보드 · 하단 파기/깃발 고정 ── */
+/* ── 지뢰찾기 HUD(생명·터뜨린 지뢰·남은 지뢰) · 14×14 보드 · 하단 파기/깃발 ── */
 .g.minesweeper .md {
-  container-type: size;
-  margin-top: 8px;
+  margin-top: 6px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-height: 0;
+  overflow: hidden;
+}
+.g.minesweeper .ms-hud {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  flex: none;
+  width: 100%;
+}
+.g.minesweeper .ms-hud-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.76);
+  border: 1px solid rgba(22, 24, 27, 0.14);
+  color: #16181b;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.2;
+  box-shadow: 0 2px 6px rgba(22, 24, 27, 0.06);
+}
+.g.minesweeper .ms-hud-lbl {
+  color: #42484e;
+  font-size: 12px;
+  font-weight: 600;
+}
+.g.minesweeper .ms-hud-val {
+  font-size: 14px;
+  font-weight: 800;
+  color: #16181b;
+  font-variant-numeric: tabular-nums;
+}
+.g.minesweeper .ms-hearts {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+.g.minesweeper .ms-heart {
+  width: 15px;
+  height: 15px;
+  display: block;
+  color: #c42b23;
+}
+.g.minesweeper .ms-heart.is-lost {
+  color: rgba(22, 24, 27, 0.24);
+}
+.g.minesweeper .ms-hud-ico {
+  width: 15px;
+  height: 15px;
   display: grid;
   place-items: center;
+  color: #16181b;
+}
+.g.minesweeper .ms-hud-ico svg {
+  width: 15px;
+  height: 15px;
+}
+.g.minesweeper .ms-hud-hits.is-danger,
+.g.minesweeper .ms-hud-lives.is-low {
+  background: #fce8e6;
+  border-color: rgba(196, 43, 35, 0.42);
+}
+.g.minesweeper .ms-hud-hits.is-danger .ms-hud-lbl,
+.g.minesweeper .ms-hud-hits.is-danger .ms-hud-val,
+.g.minesweeper .ms-hud-hits.is-danger .ms-hud-ico,
+.g.minesweeper .ms-hud-lives.is-low .ms-hud-val {
+  color: #9c1e17;
+}
+.g.minesweeper .ms-stage-wrap {
+  flex: 1 1 0%;
+  width: 100%;
+  min-height: 0;
+  container-type: size;
+  display: grid;
+  place-items: center;
+  background: transparent;
+  border: 0;
+  padding: 0;
+  box-shadow: none;
 }
 .g.minesweeper .ob {
   width: min(100cqw, 100cqh);
   height: min(100cqw, 100cqh);
   container-type: inline-size;
-  border-radius: 4px;
+  border-radius: 12px;
+  padding: 6px;
   overflow: hidden;
-  background: #bcc5cc;
+  background: #9aa8b4;
+  box-shadow:
+    0 8px 22px rgba(22, 24, 27, 0.14),
+    inset 0 1px 0 rgba(255, 255, 255, 0.45);
+}
+.g.minesweeper .ob.is-boom {
+  animation: ms-boom-shake 320ms cubic-bezier(0.36, 0.07, 0.19, 0.97);
+}
+@keyframes ms-boom-shake {
+  0%, 100% { transform: translateX(0); }
+  20% { transform: translateX(-6px); }
+  40% { transform: translateX(6px); }
+  60% { transform: translateX(-4px); }
+  80% { transform: translateX(4px); }
 }
 .g.minesweeper .ms-grid {
   display: grid;
   grid-template-columns: repeat(14, minmax(0, 1fr));
   grid-template-rows: repeat(14, minmax(0, 1fr));
+  gap: 2px;
   width: 100%;
   height: 100%;
+  border-radius: 7px;
+  overflow: hidden;
+  background: #8796a3;
   user-select: none;
   -webkit-user-select: none;
   touch-action: manipulation;
@@ -1626,37 +1859,44 @@
   position: relative;
   display: grid;
   place-items: center;
-  background: #6f828f;
-  box-shadow: inset 2px 2px 0 #90a2ae, inset -1px -1px 0 #556672;
+  background: linear-gradient(155deg, #7e93a3, #6a7f8f);
+  box-shadow:
+    inset 1.5px 1.5px 0 rgba(255, 255, 255, 0.36),
+    inset -1.5px -1.5px 0 rgba(22, 24, 27, 0.22);
   cursor: pointer;
-  font-weight: 700;
-  font-size: clamp(12px, 4.4cqw, 28px);
+  font-weight: 800;
+  font-size: clamp(12px, 4.2cqw, 26px);
   line-height: 1;
   padding: 0;
   border: 0;
-  border-radius: 0;
+  border-radius: 3px;
   color: #16181b;
+  transition: background-color 110ms ease;
 }
 .g.minesweeper .ms-cell:hover:not(.is-open) {
-  background: #7c909e;
+  background: linear-gradient(155deg, #8ca1b1, #778d9d);
+}
+.g.minesweeper .ms-cell.is-flagged {
+  background: linear-gradient(155deg, #526777, #3e5261);
 }
 .g.minesweeper .ms-cell.is-open {
-  background: #f2f3f3;
-  box-shadow: inset 0 0 0 0.5px #d3d8db;
+  background: #f4f6f7;
+  border-radius: 2px;
+  box-shadow: inset 0 0 0 1px rgba(22, 24, 27, 0.07);
   cursor: default;
 }
 .g.minesweeper .ms-cell.is-open.has-num {
   cursor: pointer;
 }
 .g.minesweeper .ms-cell.is-mine {
-  background: #16181b;
+  background: #1d2126;
   color: #ffffff;
-  box-shadow: inset 0 0 0 1px #44494f;
+  box-shadow: inset 0 0 0 1px #474e56;
 }
 .g.minesweeper .ms-cell.is-mine-hit {
-  background: #b02a20;
+  background: #c42b23;
   color: #ffffff;
-  box-shadow: inset 0 0 0 1px #7c1c15;
+  box-shadow: inset 0 0 0 1.5px #891a14;
 }
 .g.minesweeper .ms-cell.is-wrong-flag {
   background: #e9c9c6;
@@ -2098,47 +2338,184 @@
   }
 }
 
-/* ── 끝말잇기 큰 글자와 단어 줄 ── */
+/* ── 끝말잇기 차분한 글자 표시 · 지나가는 단어 카드 목록 · 중앙 하단 입력바 ── */
+.g.wordchain .md {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+}
 .g.wordchain .ch {
-  display: grid;
-  justify-items: center;
-  gap: 10px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 22px;
   width: 100%;
+  max-width: 760px;
   padding: 0 12px;
   text-align: center;
 }
+.g.wordchain .wc-focus-wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+.g.wordchain .wc-focus-label {
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  color: var(--mute);
+}
 .g.wordchain .ch .big1 {
   font-weight: 800;
-  font-size: min(46cqh, 420px);
-  line-height: 0.95;
-  letter-spacing: -0.06em;
+  font-size: clamp(64px, 14cqh, 112px);
+  line-height: 1.05;
+  letter-spacing: -0.05em;
+  color: #16181b;
+  min-width: 128px;
+  padding: 12px 30px;
+  border-radius: 18px;
+  background: rgba(255, 255, 255, 0.68);
+  border: 1px solid rgba(22, 24, 27, 0.12);
+  box-shadow: 0 6px 20px rgba(22, 24, 27, 0.06);
   max-width: 100%;
   overflow-wrap: anywhere;
 }
 .g.wordchain .ch .big1.is-dueum {
-  font-size: min(30cqh, 240px);
+  font-size: clamp(46px, 10cqh, 80px);
 }
 .g.wordchain .ch .big1.is-word {
-  font-size: min(22cqh, 176px);
-  letter-spacing: -0.04em;
+  font-size: clamp(36px, 8.5cqh, 62px);
+  letter-spacing: -0.03em;
 }
-.g.wordchain .ch p {
-  font-size: 22px;
+.g.wordchain .wc-cards-shell {
+  width: 100%;
+  max-width: 720px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+.g.wordchain .wc-cards-viewport {
+  width: 100%;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scroll-behavior: smooth;
+  padding: 6px 4px 10px;
+  scrollbar-width: thin;
+}
+.g.wordchain .wc-cards-track {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: max-content;
+  margin: 0 auto;
+  padding: 0 8px;
+}
+.g.wordchain .wc-word-card {
+  flex: none;
+  min-width: 82px;
+  padding: 9px 14px;
+  border-radius: 12px;
+  background: #faf8f3;
+  border: 1px solid rgba(22, 24, 27, 0.14);
+  box-shadow: 0 2px 6px rgba(22, 24, 27, 0.06);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  color: #16181b;
+}
+.g.wordchain .wc-word-card.is-latest {
+  background: #16181b;
+  border-color: #16181b;
+  color: #ffffff;
+  box-shadow: 0 6px 16px rgba(22, 24, 27, 0.22);
+}
+.g.wordchain .wc-word-card.is-entering {
+  animation: wc-card-slide-in 260ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+@keyframes wc-card-slide-in {
+  from {
+    opacity: 0;
+    transform: translateX(22px) scale(0.95);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0) scale(1);
+  }
+}
+.g.wordchain .wc-word-meta {
+  font-size: 12px;
   font-weight: 600;
-  letter-spacing: -0.02em;
-  max-width: 100%;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  color: #55595f;
   white-space: nowrap;
 }
-.g.wordchain .ch p span {
-  opacity: 0.55;
-  font-weight: 500;
+.g.wordchain .wc-word-card.is-latest .wc-word-meta {
+  color: #d0d3d8;
 }
-.g.wordchain .ch p i {
+.g.wordchain .wc-word-text {
+  font-size: 18px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  line-height: 1.15;
+  white-space: nowrap;
+}
+.g.wordchain .wc-word-card.is-latest .wc-last-ch {
   font-style: normal;
-  margin: 0 10px;
-  opacity: 0.4;
+  color: #f6c954;
+}
+.g.wordchain .wc-card-sep {
+  flex: none;
+  font-size: 15px;
+  font-weight: 700;
+  color: rgba(22, 24, 27, 0.34);
+}
+.g.wordchain .ac {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 0;
+}
+.g.wordchain .ac .tm {
+  width: 100%;
+  max-width: 520px;
+  margin-bottom: 12px;
+}
+.g.wordchain .ac .tt {
+  text-align: center;
+}
+.g.wordchain .ac .bt {
+  width: min(480px, 100%);
+  margin-top: 12px;
+  justify-content: center;
+  gap: 8px;
+}
+.g.wordchain .ac .fi {
+  flex: 1 1 auto;
+  min-width: 0;
+  width: auto;
+  height: 50px;
+  padding: 0 16px;
+  border-radius: 10px;
+  background: #ffffff;
+  color: #16181b;
+  border: 2px solid rgba(22, 24, 27, 0.24);
+  font-size: 17px;
+  font-weight: 600;
+  box-shadow: 0 3px 10px rgba(22, 24, 27, 0.06);
+}
+.g.wordchain .ac .fi:focus {
+  border-color: #16181b;
+  outline: none;
+}
+.g.wordchain .ac .go {
+  height: 50px;
+  min-width: 92px;
+  border-radius: 10px;
+  font-size: 16px;
 }
 
 /* ── 모바일 (≤760px) ── */
@@ -2191,20 +2568,34 @@
   .g.seotda .bt .go {
     padding: 0 12px;
   }
+  .g.wordchain .ch {
+    gap: 14px;
+    padding: 0 8px;
+  }
   .g.wordchain .ch .big1 {
-    font-size: min(36cqh, 290px);
+    font-size: clamp(48px, 13cqh, 78px);
+    min-width: 96px;
+    padding: 8px 20px;
+    border-radius: 14px;
   }
   .g.wordchain .ch .big1.is-dueum {
-    font-size: min(24cqh, 150px);
+    font-size: clamp(36px, 10cqh, 58px);
   }
   .g.wordchain .ch .big1.is-word {
-    font-size: min(16cqh, 96px);
+    font-size: clamp(28px, 8cqh, 48px);
   }
-  .g.wordchain .ch p {
-    font-size: 17px;
+  .g.wordchain .wc-word-card {
+    min-width: 68px;
+    padding: 7px 11px;
+    border-radius: 10px;
   }
-  .g.wordchain .ch p i {
-    margin: 0 5px;
+  .g.wordchain .wc-word-text {
+    font-size: 15px;
+  }
+  .g.wordchain .ac .fi,
+  .g.wordchain .ac .go {
+    height: 46px;
+    font-size: 15px;
   }
   .g.onechess .in {
     grid-template:
@@ -2218,6 +2609,18 @@
   .g.onechess .ob {
     width: min(100cqw, 100cqh);
     height: min(100cqw, 100cqh);
+  }
+  .g.onechess .oc-center-deck {
+    width: clamp(68px, 22%, 94px);
+    padding: 5px;
+    border-radius: 8px;
+  }
+  .g.onechess .oc-back-emblem {
+    width: 24px;
+    height: 24px;
+  }
+  .g.onechess .oc-back-label {
+    font-size: 12px;
   }
   .g.onechess .lg {
     display: flex;
@@ -2234,12 +2637,14 @@
     gap: 10px;
   }
   .g.onechess .dec .cd,
-  .g.onechess .dec .oc-draw-card {
+  .g.onechess .dec .oc-card-slot {
     width: 44px;
     border-radius: 5px;
   }
-  .g.onechess .dec .oc-draw-card {
+  .g.onechess .dec .oc-card-slot {
     font-size: 12px;
+    padding: 2px;
+    line-height: 1.1;
   }
   .g.onechess .dec .co {
     border-width: 3px;
@@ -2679,14 +3084,35 @@
   .g.catchmind .cm-choice-row {
     grid-template-columns: 1fr;
   }
-  /* 지뢰찾기 모바일: 잘림 없는 보드 + 하단 파기/깃발 고정 */
+  /* 지뢰찾기 모바일: HUD 압축 + 잘림 없는 보드 + 하단 파기/깃발 고정 */
   .g.minesweeper .md {
     margin-top: 0;
     padding: 4px 8px;
+    gap: 6px;
+  }
+  .g.minesweeper .ms-hud {
+    gap: 5px;
+  }
+  .g.minesweeper .ms-hud-item {
+    padding: 4px 8px;
+    border-radius: 8px;
+    gap: 4px;
+  }
+  .g.minesweeper .ms-hud-lbl {
+    font-size: 12px;
+  }
+  .g.minesweeper .ms-hud-val {
+    font-size: 13px;
   }
   .g.minesweeper .ob {
     width: min(100cqw, 100cqh);
     height: min(100cqw, 100cqh);
+    padding: 4px;
+    border-radius: 9px;
+  }
+  .g.minesweeper .ms-grid {
+    gap: 1.5px;
+    border-radius: 5px;
   }
   .g.minesweeper .ac .bt .al {
     min-width: 0;
@@ -2798,7 +3224,7 @@
     padding: 4px 14px;
   }
   .g.B.onechess .dec .cd,
-  .g.B.onechess .dec .oc-draw-card {
+  .g.B.onechess .dec .oc-card-slot {
     width: 44px;
     min-width: 44px;
     min-height: 44px;
@@ -3163,6 +3589,19 @@
   }
   .g.minesweeper .md {
     padding: 2px 6px;
+    gap: 4px;
+  }
+  .g.minesweeper .ms-hud-item {
+    padding: 3px 7px;
+  }
+  .g.minesweeper .ms-hud-lbl {
+    font-size: 12px;
+  }
+  .g.minesweeper .ms-heart,
+  .g.minesweeper .ms-hud-ico,
+  .g.minesweeper .ms-hud-ico svg {
+    width: 13px;
+    height: 13px;
   }
   /* 소형 모바일 (360×640) 사과게임 · 타자연습 세로 압축 */
   .g.apple .in,
@@ -3290,8 +3729,10 @@
   --soft: rgba(22, 24, 27, 0.08);
 }
 .g.wordchain {
-  --bg: #f0c62f;
-  --mute: #594a10;
+  --bg: #e7e2d5;
+  --fg: #16181b;
+  --mute: #4c5056;
+  --soft: rgba(22, 24, 27, 0.08);
 }
 .g.baskin31 {
   --bg: #df5b45;

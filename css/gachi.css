@@ -83,8 +83,9 @@
   --g-mute: #5a4c2c;
 }
 #screen-game.is-gachi-stage[data-gachi-game="wordchain"] {
-  --g-bg: #f0c62f;
-  --g-mute: #594a10;
+  --g-bg: #e7e2d5;
+  --g-mute: #4c5056;
+  --g-soft: rgba(22, 24, 27, 0.08);
 }
 #screen-game.is-gachi-stage[data-gachi-game="codebreaker"] {
   --g-bg: #979ea3;

@@ -1,7 +1,6 @@
 /**
  * alkkagi.js — 알까기 (배치 B: 좌측 참가자 + 정중앙 원목 9×10 알까기판 + 우측 무경계 채팅)
- * - 둥근 흰 알(한 #f3e7cf / #a8271d) · 남색 알(초 #16355a / #fff) + Noto Serif KR 900 한자
- * - 당김 방향 점선 궤적 + 당김 막대/손잡이 + 알 위로 되돌려 취소
+ * - 전통 원목 장기 기물(assets/janggi/{cho|han}_{type}.png) + 원형 게이지·화살표 조준 UI
  * - 고정 타임스텝(60Hz × 4 서브스텝) 결정론적 물리 엔진 · 경첩 충돌 · P2P 제로-스냅 동기화 유지
  */
 const AlkkagiGame = (() => {
@@ -66,15 +65,18 @@ const AlkkagiGame = (() => {
   const FALL_ROT_STEP = 9.0 * STEP_DT;
   const MAX_SIM_TICKS = 240;
 
-  const HANJA = {
-    han: { king: '漢', cha: '車', po: '包', ma: '馬', sang: '象', sa: '士', zol: '兵' },
-    cho: { king: '楚', cha: '車', po: '包', ma: '馬', sang: '象', sa: '士', zol: '卒' }
-  };
+  // 전통 장기 기물 이미지 프리로드 캐시
+  const pieceImages = {};
+  const IMAGE_NAMES = [
+    'cho_king', 'cho_cha', 'cho_po', 'cho_ma', 'cho_sang', 'cho_sa', 'cho_zol',
+    'han_king', 'han_cha', 'han_po', 'han_ma', 'han_sang', 'han_sa', 'han_zol'
+  ];
 
   const MAX_DRAG_DIST = 110;
+  const GAUGE_MAX_RADIUS = 54;
   const CANCEL_DRAG_DIST = 8;
 
-  // 진영: 'cho' (남색 알, 선공), 'han' (흰 알, 후공)
+  // 진영: 'cho' (초, 선공), 'han' (한, 후공)
   let mySide = 'cho';
   let amISpectator = false;
   let currentTurn = 'cho';
@@ -132,8 +134,8 @@ const AlkkagiGame = (() => {
   }
 
   function _getSidePlayer(side) {
-    if (side === 'cho') return players[0] || { id: 'p0', name: '남색 알' };
-    return players[1] || { id: 'p1', name: '흰 알' };
+    if (side === 'cho') return players[0] || { id: 'p0', name: '초(楚)' };
+    return players[1] || { id: 'p1', name: '한(漢)' };
   }
 
   function _getAliveCount(side) {
@@ -151,7 +153,18 @@ const AlkkagiGame = (() => {
   }
 
   function _sideColorLabel(side) {
-    return side === 'cho' ? '남색 알' : '흰 알';
+    return side === 'cho' ? '초(楚)' : '한(漢)';
+  }
+
+  function _preloadImages() {
+    IMAGE_NAMES.forEach((name) => {
+      if (!pieceImages[name]) {
+        const img = new Image();
+        img.onload = () => _requestRender();
+        img.src = `assets/janggi/${name}.png`;
+        pieceImages[name] = img;
+      }
+    });
   }
 
   /* ═══════════════════════════════════════════════════════════════
@@ -205,6 +218,7 @@ const AlkkagiGame = (() => {
     ctx = null;
     isDirty = true;
 
+    _preloadImages();
     _initPieces();
     _renderLayout();
     _updateStageUI();
@@ -350,13 +364,13 @@ const AlkkagiGame = (() => {
             sections: [
               {
                 heading: '목표',
-                lines: ['상대의 둥근 알을 모두 판 밖으로 떨어뜨리면 승리합니다.']
+                lines: ['상대의 장기알을 모두 판 밖으로 떨어뜨리면 승리합니다.']
               },
               {
                 heading: '조준과 발사',
                 lines: [
-                  '내 차례에 내 알을 누른 채 뒤로 끌어 당기면 날아갈 방향과 세기가 보입니다.',
-                  '손을 놓으면 알이 발사되며, 알 위로 되돌려 놓으면 취소됩니다.'
+                  '내 차례에 내 장기알을 누른 채 뒤로 끌어 당기면 원형 게이지와 발사 화살표가 나타납니다.',
+                  '손을 놓으면 장기알이 발사되며, 알 위로 되돌려 놓으면 취소됩니다.'
                 ]
               },
               {
@@ -1143,15 +1157,15 @@ const AlkkagiGame = (() => {
     const isDev = !!(_context && _context.isDevMode);
     if (hanCount === 0 && choCount > 0) {
       if (!isDev && typeof P2P !== 'undefined') P2P.send({ type: 'ALKKAGI_TURN_END', shotId: activeShotId, nextTurn: currentTurn, turnCount, pieces: packedPieces });
-      _finishGame(mySide === 'cho', '흰 알을 모두 떨어뜨려 남색 알 승리!');
+      _finishGame(mySide === 'cho', '한(漢)의 모든 기물을 떨어뜨려 초(楚) 승리!');
       return;
     } else if (choCount === 0 && hanCount > 0) {
       if (!isDev && typeof P2P !== 'undefined') P2P.send({ type: 'ALKKAGI_TURN_END', shotId: activeShotId, nextTurn: currentTurn, turnCount, pieces: packedPieces });
-      _finishGame(mySide === 'han', '남색 알을 모두 떨어뜨려 흰 알 승리!');
+      _finishGame(mySide === 'han', '초(楚)의 모든 기물을 떨어뜨려 한(漢) 승리!');
       return;
     } else if (choCount === 0 && hanCount === 0) {
       if (!isDev && typeof P2P !== 'undefined') P2P.send({ type: 'ALKKAGI_TURN_END', shotId: activeShotId, nextTurn: currentTurn, turnCount, pieces: packedPieces });
-      _finishGame(false, '모든 알이 떨어져 무승부입니다!');
+      _finishGame(false, '모든 기물이 떨어져 무승부입니다!');
       return;
     }
 
@@ -1214,13 +1228,13 @@ const AlkkagiGame = (() => {
     const hanRemains = _getAliveCount('han');
 
     if (hanRemains === 0 && choRemains > 0) {
-      _finishGame(mySide === 'cho', '흰 알을 모두 떨어뜨려 남색 알 승리!');
+      _finishGame(mySide === 'cho', '한(漢)의 모든 기물을 떨어뜨려 초(楚) 승리!');
       return;
     } else if (choRemains === 0 && hanRemains > 0) {
-      _finishGame(mySide === 'han', '남색 알을 모두 떨어뜨려 흰 알 승리!');
+      _finishGame(mySide === 'han', '초(楚)의 모든 기물을 떨어뜨려 한(漢) 승리!');
       return;
     } else if (choRemains === 0 && hanRemains === 0) {
-      _finishGame(false, '모든 알이 떨어져 무승부입니다!');
+      _finishGame(false, '모든 기물이 떨어져 무승부입니다!');
       return;
     }
 
@@ -1287,7 +1301,7 @@ const AlkkagiGame = (() => {
   }
 
   /* ═══════════════════════════════════════════════════════════════
-     캔버스 렌더링 (원목판 + 둥근 흰/남색 알 + 당김 방향/세기)
+     캔버스 렌더링 (원목 장기판 + 전통 장기 기물 + 원형 게이지·화살표 조준 UI)
      ═══════════════════════════════════════════════════════════════ */
   function _renderCanvas() {
     if (!ctx || !canvas) return;
@@ -1334,25 +1348,24 @@ const AlkkagiGame = (() => {
       _drawWoodenBoard(ctx);
     }
 
-    // 조준 궤적·막대는 알 아래에 그려 알 중심에서 자연스럽게 뻗어 나오게 처리
-    let activeAim = null;
-    if (lockedPiece && isDragging && currentDragPos) {
-      activeAim = { piece: lockedPiece, dragPos: currentDragPos };
-    } else if (oppAimPieceId && oppDragPos && currentTurn !== mySide) {
-      const oppPiece = pieces.find((p) => p.id === oppAimPieceId);
-      if (oppPiece && !oppPiece.isDead) {
-        activeAim = { piece: oppPiece, dragPos: oppDragPos };
+    // 1. 전통 장기 기물 렌더링
+    _drawPieces();
+
+    // 2. 내 조준 게이지·화살표 렌더링
+    if (lockedPiece) {
+      if (isDragging && currentDragPos) {
+        _drawAimingIndicator(lockedPiece, currentDragPos);
+      } else {
+        _drawSelectedPieceGuide(lockedPiece);
       }
     }
 
-    if (activeAim) {
-      _drawAimUnderlay(activeAim.piece, activeAim.dragPos);
-    }
-
-    _drawPieces();
-
-    if (activeAim) {
-      _drawAimHandle(activeAim.piece, activeAim.dragPos);
+    // 3. 상대방 실시간 조준 렌더링
+    if (oppAimPieceId && oppDragPos && currentTurn !== mySide) {
+      const oppPiece = pieces.find((p) => p.id === oppAimPieceId);
+      if (oppPiece && !oppPiece.isDead) {
+        _drawAimingIndicator(oppPiece, oppDragPos);
+      }
     }
 
     ctx.restore();
@@ -1366,19 +1379,23 @@ const AlkkagiGame = (() => {
 
     targetCtx.save();
 
-    // 부드러운 바닥 그림자 + 둥근 원목판 (#d9ad62)
-    targetCtx.fillStyle = 'rgba(47, 30, 0, 0.14)';
-    _fillRoundedRect(targetCtx, bx - 2, by + 3, bw + 4, bh + 4, 14);
+    // 보드 프레임 & 외곽 보더
+    targetCtx.fillStyle = 'rgba(17, 17, 17, 0.25)';
+    _fillRoundedRect(targetCtx, bx - 4, by - 2, bw + 12, bh + 12, 12);
 
-    targetCtx.fillStyle = '#d9ad62';
-    _fillRoundedRect(targetCtx, bx, by, bw, bh, 12);
+    targetCtx.fillStyle = '#c99a61';
+    _fillRoundedRect(targetCtx, bx - 6, by - 6, bw + 12, bh + 12, 12);
 
-    targetCtx.strokeStyle = 'rgba(47, 33, 8, 0.28)';
-    targetCtx.lineWidth = 2;
-    _strokeRoundedRect(targetCtx, bx + 1, by + 1, bw - 2, bh - 2, 12);
-
-    // 9×10 격자 + 궁성 대각선 (#2f2108)
     targetCtx.strokeStyle = '#2f2108';
+    targetCtx.lineWidth = 2.2;
+    _strokeRoundedRect(targetCtx, bx - 6, by - 6, bw + 12, bh + 12, 12);
+
+    targetCtx.restore();
+
+    targetCtx.fillStyle = '#f5d88c';
+    _fillRoundedRect(targetCtx, bx, by, bw, bh, 8);
+
+    targetCtx.strokeStyle = '#1f1708';
     targetCtx.lineWidth = 1.25;
     targetCtx.beginPath();
 
@@ -1406,36 +1423,68 @@ const AlkkagiGame = (() => {
     targetCtx.lineTo(bx + 25 + 3 * 46.25, by + 445);
     targetCtx.stroke();
 
-    // 중앙 접힘선 + 쇠경첩 (물리 충돌체 가시화)
+    targetCtx.lineWidth = 2.4;
+    targetCtx.strokeRect(bx + 25, by + 25, 370, 420);
+
+    const starPoints = [
+      { r: 2, c: 1 }, { r: 2, c: 7 },
+      { r: 3, c: 0 }, { r: 3, c: 2 }, { r: 3, c: 4 }, { r: 3, c: 6 }, { r: 3, c: 8 },
+      { r: 6, c: 0 }, { r: 6, c: 2 }, { r: 6, c: 4 }, { r: 6, c: 6 }, { r: 6, c: 8 },
+      { r: 7, c: 1 }, { r: 7, c: 7 }
+    ];
+
+    targetCtx.lineWidth = 1.6;
+    starPoints.forEach((p) => {
+      const sx = bx + 25 + p.c * 46.25;
+      const sy = by + 25 + p.r * 46.67;
+      targetCtx.beginPath();
+      targetCtx.moveTo(sx - 4, sy);
+      targetCtx.lineTo(sx + 4, sy);
+      targetCtx.moveTo(sx, sy - 4);
+      targetCtx.lineTo(sx, sy + 4);
+      targetCtx.stroke();
+    });
+
+    // 접이식 장기판 중앙 접힌 자국 + 쇠경첩
     const cy = by + 235;
-    targetCtx.strokeStyle = 'rgba(47, 33, 8, 0.35)';
-    targetCtx.lineWidth = 1.2;
+    targetCtx.fillStyle = '#d4a65a';
+    targetCtx.fillRect(bx, cy - 2, bw, 4);
+
     targetCtx.beginPath();
-    targetCtx.moveTo(bx + 4, cy);
-    targetCtx.lineTo(bx + bw - 4, cy);
+    targetCtx.moveTo(bx, cy);
+    targetCtx.lineTo(bx + bw, cy);
+    targetCtx.strokeStyle = '#1f1708';
+    targetCtx.lineWidth = 1.4;
+    targetCtx.stroke();
+
+    targetCtx.beginPath();
+    targetCtx.moveTo(bx, cy + 1.5);
+    targetCtx.lineTo(bx + bw, cy + 1.5);
+    targetCtx.strokeStyle = '#fef3c7';
+    targetCtx.lineWidth = 0.9;
     targetCtx.stroke();
 
     HINGES.forEach((h) => {
       _drawMetalHinge(targetCtx, h.cx, h.cy, h.hw, h.hh, h.r);
     });
-
-    targetCtx.restore();
   }
 
   function _drawMetalHinge(context, cx, cy, hw, hh, r) {
     context.save();
-    context.fillStyle = 'rgba(47, 30, 0, 0.28)';
-    _fillRoundedRect(context, cx - hw + 1, cy - hh + 1.5, hw * 2, hh * 2, r);
-    context.fillStyle = '#5a5f66';
+    context.fillStyle = '#111111';
+    _fillRoundedRect(context, cx - hw + 1.5, cy - hh + 1.5, hw * 2, hh * 2, r);
+    context.fillStyle = '#64748b';
     _fillRoundedRect(context, cx - hw, cy - hh, hw * 2, hh * 2, r);
-    context.strokeStyle = '#2f2108';
-    context.lineWidth = 1.2;
+    context.strokeStyle = '#111111';
+    context.lineWidth = 1.5;
     _strokeRoundedRect(context, cx - hw, cy - hh, hw * 2, hh * 2, r);
     [-7, 7].forEach((offset) => {
       const sx = cx + offset;
       context.beginPath();
       context.moveTo(sx, cy - hh + 1);
       context.lineTo(sx, cy + hh - 1);
+      context.strokeStyle = '#111111';
+      context.lineWidth = 1.3;
       context.stroke();
     });
     context.restore();
@@ -1471,20 +1520,13 @@ const AlkkagiGame = (() => {
     context.fill();
   }
 
-  // 장기와 구별되는 둥근 알: 한(밝은 흰 알 #f3e7cf / #a8271d), 초(어두운 남색 알 #16355a / #ffffff)
+  // 전통 장기 기물 이미지 렌더링
   function _drawPieces() {
     const isHan = (mySide === 'han');
 
     for (let i = 0; i < pieces.length; i++) {
       const p = pieces[i];
       if (p.isDead) continue;
-
-      const isWhiteStone = p.side === 'han';
-      const fillCol = isWhiteStone ? '#f3e7cf' : '#16355a';
-      const ringCol = isWhiteStone ? 'rgba(168, 39, 29, 0.50)' : 'rgba(255, 255, 255, 0.48)';
-      const textCol = isWhiteStone ? '#a8271d' : '#ffffff';
-      const glyph = (HANJA[p.side] && HANJA[p.side][p.type]) || '卒';
-      const fontSize = Math.round(p.radius * 1.14);
 
       ctx.save();
       ctx.translate(p.x, p.y);
@@ -1500,105 +1542,107 @@ const AlkkagiGame = (() => {
         ctx.rotate(Math.PI);
       }
 
-      // 둥근 알 그림자
-      ctx.beginPath();
-      ctx.arc(1.2, 3.0, p.radius, 0, Math.PI * 2);
-      ctx.fillStyle = 'rgba(47, 30, 0, 0.30)';
-      ctx.fill();
+      const imgKey = `${p.side}_${p.type}`;
+      const img = pieceImages[imgKey];
+      const drawW = p.radius * 2.38;
+      const drawH = drawW * (105 / 119);
 
-      // 둥근 알 본체
-      ctx.beginPath();
-      ctx.arc(0, 0, p.radius, 0, Math.PI * 2);
-      ctx.fillStyle = fillCol;
-      ctx.fill();
-
-      // 안쪽 얇은 테두리 링
-      ctx.beginPath();
-      ctx.arc(0, 0, Math.max(4, p.radius - 2.8), 0, Math.PI * 2);
-      ctx.strokeStyle = ringCol;
-      ctx.lineWidth = 1.25;
-      ctx.stroke();
-
-      // Noto Serif KR 900 한자
-      ctx.fillStyle = textCol;
-      ctx.font = `900 ${fontSize}px "Noto Serif KR", Batang, serif`;
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.fillText(glyph, 0, 1.2);
+      if (img && img.complete && img.naturalWidth > 0) {
+        ctx.drawImage(img, -drawW / 2, -drawH / 2, drawW, drawH);
+      } else {
+        ctx.beginPath();
+        ctx.arc(0, 0, p.radius, 0, Math.PI * 2);
+        ctx.fillStyle = (p.side === 'cho') ? '#0b388f' : '#cc1f1a';
+        ctx.fill();
+        ctx.lineWidth = 2;
+        ctx.strokeStyle = '#ffffff';
+        ctx.stroke();
+      }
 
       ctx.restore();
     }
   }
 
-  function _getAimGeometry(p, dragPos) {
-    const dx = p.x - dragPos.x;
-    const dy = p.y - dragPos.y;
-    const dist = Math.sqrt(dx * dx + dy * dy);
-    const powerRatio = Math.min(1.0, dist / MAX_DRAG_DIST);
-    const angle = Math.atan2(dy, dx);
-    const pullDist = Math.min(dist, MAX_DRAG_DIST);
-    const rawHx = p.x - Math.cos(angle) * pullDist;
-    const rawHy = p.y - Math.sin(angle) * pullDist;
-    const hx = Math.max(RENDER_X + 14, Math.min(RENDER_X + RENDER_W - 14, rawHx));
-    const hy = Math.max(RENDER_Y + 14, Math.min(RENDER_Y + RENDER_H - 14, rawHy));
-    const aimLen = 64 + powerRatio * 150;
-    const ax = p.x + Math.cos(angle) * aimLen;
-    const ay = p.y + Math.sin(angle) * aimLen;
-    return { dist, powerRatio, angle, hx, hy, ax, ay };
-  }
-
-  function _drawAimUnderlay(p, dragPos) {
-    const g = _getAimGeometry(p, dragPos);
-    if (g.dist < CANCEL_DRAG_DIST) return;
-
+  function _drawSelectedPieceGuide(p) {
     ctx.save();
-    // 앞쪽 점선 조준 궤적
     ctx.beginPath();
-    ctx.moveTo(p.x, p.y);
-    ctx.lineTo(g.ax, g.ay);
-    ctx.strokeStyle = 'rgba(22, 24, 27, 0.62)';
-    ctx.lineWidth = 3.2;
-    ctx.lineCap = 'round';
-    ctx.setLineDash([2, 11]);
-    ctx.stroke();
-    ctx.setLineDash([]);
-
-    // 뒤쪽 당김 막대 (당긴 만큼 길어짐)
-    ctx.beginPath();
-    ctx.moveTo(p.x, p.y);
-    ctx.lineTo(g.hx, g.hy);
-    ctx.strokeStyle = 'rgba(22, 24, 27, 0.78)';
-    ctx.lineWidth = 6.5;
-    ctx.lineCap = 'round';
+    ctx.arc(p.x, p.y, p.radius + 4, 0, Math.PI * 2);
+    ctx.strokeStyle = (p.side === 'cho') ? '#0070f3' : '#e53e3e';
+    ctx.lineWidth = 2.5;
     ctx.stroke();
     ctx.restore();
   }
 
-  function _drawAimHandle(p, dragPos) {
-    const g = _getAimGeometry(p, dragPos);
-    ctx.save();
+  function _drawAimingIndicator(p, dragPos) {
+    const dx = p.x - dragPos.x;
+    const dy = p.y - dragPos.y;
+    const dist = Math.sqrt(dx * dx + dy * dy);
 
-    if (g.dist < CANCEL_DRAG_DIST) {
-      // 취소 구간 안내 링
-      ctx.beginPath();
-      ctx.arc(p.x, p.y, p.radius + 4, 0, Math.PI * 2);
-      ctx.strokeStyle = 'rgba(22, 24, 27, 0.65)';
-      ctx.lineWidth = 2.2;
-      ctx.setLineDash([4, 4]);
-      ctx.stroke();
-      ctx.setLineDash([]);
-      ctx.restore();
+    if (dist < CANCEL_DRAG_DIST) {
+      _drawSelectedPieceGuide(p);
       return;
     }
 
-    // 흰색 원형 당김 손잡이
+    const powerRatio = Math.min(1.0, dist / MAX_DRAG_DIST);
+    const angle = Math.atan2(dy, dx);
+
+    ctx.save();
+
+    // 최대 파워 외곽 점선 원
     ctx.beginPath();
-    ctx.arc(g.hx, g.hy, 10.5, 0, Math.PI * 2);
-    ctx.fillStyle = '#ffffff';
-    ctx.fill();
-    ctx.strokeStyle = '#16181b';
-    ctx.lineWidth = 3.5;
+    ctx.arc(p.x, p.y, GAUGE_MAX_RADIUS, 0, Math.PI * 2);
+    ctx.strokeStyle = 'rgba(17, 17, 17, 0.35)';
+    ctx.lineWidth = 1.5;
+    ctx.setLineDash([3, 3]);
     ctx.stroke();
+    ctx.setLineDash([]);
+
+    // 현재 세기에 맞춰 확장되는 원형 게이지
+    const ringRadius = (p.radius + 4) + (GAUGE_MAX_RADIUS - (p.radius + 4)) * powerRatio;
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, ringRadius, 0, Math.PI * 2);
+    ctx.strokeStyle = (p.side === 'cho') ? '#0070f3' : '#e53e3e';
+    ctx.lineWidth = 2.6;
+    ctx.stroke();
+
+    // 뒤쪽 당김 점선
+    ctx.beginPath();
+    ctx.moveTo(p.x, p.y);
+    ctx.lineTo(dragPos.x, dragPos.y);
+    ctx.strokeStyle = '#111111';
+    ctx.lineWidth = 1.8;
+    ctx.setLineDash([4, 4]);
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    // 앞쪽 발사 방향 화살표
+    const arrowStartDist = GAUGE_MAX_RADIUS + 4;
+    const arrowLen = 14 + powerRatio * 22;
+    const arrowColor = (p.side === 'cho') ? '#0070f3' : '#e53e3e';
+
+    ctx.save();
+    ctx.translate(p.x, p.y);
+    ctx.rotate(angle);
+
+    ctx.strokeStyle = arrowColor;
+    ctx.fillStyle = arrowColor;
+    ctx.lineWidth = 2.8 + powerRatio * 1.2;
+
+    ctx.beginPath();
+    ctx.moveTo(arrowStartDist, 0);
+    ctx.lineTo(arrowStartDist + arrowLen, 0);
+    ctx.stroke();
+
+    const tipX = arrowStartDist + arrowLen;
+    const headSize = 7 + powerRatio * 3;
+    ctx.beginPath();
+    ctx.moveTo(tipX + headSize, 0);
+    ctx.lineTo(tipX, -headSize * 0.55);
+    ctx.lineTo(tipX, headSize * 0.55);
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.restore();
     ctx.restore();
   }
 

@@ -1,6 +1,6 @@
 /**
  * janggi.js — 장기 (배치 B: 좌측 참가자 + 정중앙 원목 9×10 장기판 + 우측 무경계 채팅)
- * - Noto Serif KR 900 한자 + 한(밝은 말 #f8edd2/#b02a20) · 초(어두운 말 #1b4a3a/#f4ecd8) 옥타곤 말
+ * - 전통 원목 팔각 장기 기물 이미지(assets/janggi/{cho|han}_{type}.png) 사용
  * - P2P: JANGGI_MOVE | JANGGI_RESIGN | JANGGI_SNAPSHOT
  */
 const JanggiGame = (() => {
@@ -13,10 +13,6 @@ const JanggiGame = (() => {
   const STEP_Y = 72.4;  // 44 + 9 * 72.4 = 695.6
   const START_CLOCK_SEC = 600; // 각자 10분
 
-  const HANJA = {
-    han: { king: '漢', cha: '車', po: '包', ma: '馬', sang: '象', sa: '士', zol: '兵' },
-    cho: { king: '楚', cha: '車', po: '包', ma: '馬', sang: '象', sa: '士', zol: '卒' }
-  };
   const PIECE_NAMES = {
     king: '궁',
     cha: '차',
@@ -26,14 +22,15 @@ const JanggiGame = (() => {
     sa: '사',
     zol: '졸'
   };
+  // 전통 장기 기물 크기 위계 (궁 대 / 차·포·마·상 중 / 사·졸 소 · 원본 PNG 비율 119:105)
   const PIECE_SPEC = {
-    king: { r: 38, fs: 49, dy: 16.5 },
-    cha:  { r: 31, fs: 40, dy: 13.6 },
-    po:   { r: 31, fs: 40, dy: 13.6 },
-    ma:   { r: 31, fs: 40, dy: 13.6 },
-    sang: { r: 31, fs: 40, dy: 13.6 },
-    sa:   { r: 25, fs: 32, dy: 11.0 },
-    zol:  { r: 25, fs: 32, dy: 11.0 }
+    king: { w: 78, h: 68.8, sel: 38 },
+    cha:  { w: 66, h: 58.2, sel: 33 },
+    po:   { w: 66, h: 58.2, sel: 33 },
+    ma:   { w: 66, h: 58.2, sel: 33 },
+    sang: { w: 66, h: 58.2, sel: 33 },
+    sa:   { w: 54, h: 47.6, sel: 28 },
+    zol:  { w: 54, h: 47.6, sel: 28 }
   };
 
   let _container = null;
@@ -69,20 +66,6 @@ const JanggiGame = (() => {
     return `${m}:${String(s).padStart(2, '0')}`;
   }
 
-  function _octagonPoints(cx, cy, r) {
-    const k = r * 0.41421356;
-    return [
-      `${(cx - k).toFixed(1)},${(cy - r).toFixed(1)}`,
-      `${(cx + k).toFixed(1)},${(cy - r).toFixed(1)}`,
-      `${(cx + r).toFixed(1)},${(cy - k).toFixed(1)}`,
-      `${(cx + r).toFixed(1)},${(cy + k).toFixed(1)}`,
-      `${(cx + k).toFixed(1)},${(cy + r).toFixed(1)}`,
-      `${(cx - k).toFixed(1)},${(cy + r).toFixed(1)}`,
-      `${(cx - r).toFixed(1)},${(cy + k).toFixed(1)}`,
-      `${(cx - r).toFixed(1)},${(cy - k).toFixed(1)}`
-    ].join(' ');
-  }
-
   function _buildStaticBoardSvg() {
     const lines = [];
     for (let r = 0; r < 10; r++) {
@@ -100,10 +83,29 @@ const JanggiGame = (() => {
     const pyBot1 = (PAD_Y + 9 * STEP_Y).toFixed(1);
     lines.push(`<path d="M${px0} ${PAD_Y.toFixed(1)}L${px1} ${pyTop1}M${px1} ${PAD_Y.toFixed(1)}L${px0} ${pyTop1}M${px0} ${pyBot0}L${px1} ${pyBot1}M${px1} ${pyBot0}L${px0} ${pyBot1}"/>`);
 
+    const starPoints = [
+      [2, 1], [2, 7],
+      [3, 0], [3, 2], [3, 4], [3, 6], [3, 8],
+      [6, 0], [6, 2], [6, 4], [6, 6], [6, 8],
+      [7, 1], [7, 7]
+    ];
+    const stars = starPoints.map(([r, c]) => {
+      const sx = PAD_X + c * STEP_X;
+      const sy = PAD_Y + r * STEP_Y;
+      return `<path d="M${sx - 6} ${sy.toFixed(1)}H${sx + 6}M${sx} ${(sy - 6).toFixed(1)}V${(sy + 6).toFixed(1)}"/>`;
+    }).join('');
+
     return `
       <svg id="janggi-svg" viewBox="0 0 ${VIEW_SIZE} ${VIEW_SIZE}" role="img" aria-label="장기판">
-        <rect x="1" y="1" width="${VIEW_SIZE - 2}" height="${VIEW_SIZE - 2}" rx="16" ry="16" fill="#dcb065" stroke="rgba(47, 33, 8, 0.22)" stroke-width="2"/>
+        <defs>
+          <filter id="jg-piece-shadow" x="-18%" y="-18%" width="136%" height="145%">
+            <feDropShadow dx="0" dy="2.5" stdDeviation="1.8" flood-color="#1a1205" flood-opacity="0.34"/>
+          </filter>
+        </defs>
+        <rect x="1" y="1" width="${VIEW_SIZE - 2}" height="${VIEW_SIZE - 2}" rx="16" ry="16" fill="#e6c373" stroke="#9e7438" stroke-width="3"/>
+        <rect x="${PAD_X}" y="${PAD_Y}" width="${8 * STEP_X}" height="${(9 * STEP_Y).toFixed(1)}" fill="none" stroke="#2f2108" stroke-width="2.8"/>
         <g stroke="#2f2108" stroke-width="1.6" fill="none">${lines.join('')}</g>
+        <g stroke="#2f2108" stroke-width="2" fill="none">${stars}</g>
         <g id="jg-pieces-svg-layer"></g>
       </svg>
     `;
@@ -176,7 +178,7 @@ const JanggiGame = (() => {
             title: '장기 규칙',
             sections: [
               { heading: '승리 조건', lines: ['상대의 궁(漢 또는 楚)을 잡으면 즉시 이깁니다.'] },
-              { heading: '진영과 차림', lines: ['어두운 말 초(楚)가 선공, 밝은 말 한(漢)이 후공이며 표준 마상상마(안상차림)로 시작합니다.'] },
+              { heading: '진영과 차림', lines: ['초(楚·파랑)가 선공, 한(漢·빨강)이 후공이며 표준 마상상마(안상차림)로 시작합니다.'] },
               { heading: '말 움직이기', lines: ['내 말을 누르면 갈 수 있는 빈칸은 점으로, 잡을 수 있는 상대 말은 점선 테두리로 보여요.'] }
             ]
           });
@@ -330,34 +332,37 @@ const JanggiGame = (() => {
         if (!piece) continue;
         const { x, y } = coord(r, c);
         const spec = PIECE_SPEC[piece.type] || PIECE_SPEC.cha;
-        const isHan = piece.side === 'han';
-        const rimFill = isHan ? '#8a6226' : '#0c261d';
-        const faceFill = isHan ? '#f8edd2' : '#1b4a3a';
-        const inkFill = isHan ? '#b02a20' : '#f4ecd8';
-        const ch = (HANJA[piece.side] && HANJA[piece.side][piece.type]) || '';
+        const imgX = (x - spec.w / 2).toFixed(1);
+        const imgY = (y - spec.h / 2).toFixed(1);
 
-        parts.push(`<polygon points="${_octagonPoints(x, y + 4, spec.r)}" fill="${rimFill}"/>`);
-        parts.push(`<polygon points="${_octagonPoints(x, y, spec.r)}" fill="${faceFill}"/>`);
-        parts.push(`<polygon points="${_octagonPoints(x, y, spec.r * 0.86)}" fill="none" stroke="${inkFill}" stroke-width="1.2" opacity=".55"/>`);
-        parts.push(`<text x="${x}" y="${(y + spec.dy).toFixed(1)}" text-anchor="middle" font-size="${spec.fs}" font-weight="900" fill="${inkFill}" font-family="'Noto Serif KR',Batang,serif">${ch}</text>`);
+        parts.push(`<image href="assets/janggi/${piece.side}_${piece.type}.png" x="${imgX}" y="${imgY}" width="${spec.w}" height="${spec.h}" preserveAspectRatio="xMidYMid meet" filter="url(#jg-piece-shadow)"/>`);
 
         if (isCheck && piece.type === 'king' && piece.side === currentTurn) {
-          parts.push(`<circle cx="${x}" cy="${y.toFixed(1)}" r="43" fill="none" stroke="#b02a20" stroke-width="4"/>`);
+          parts.push(`<circle cx="${x}" cy="${y.toFixed(1)}" r="41" fill="none" stroke="#d12a20" stroke-width="4.5"/>`);
         }
       }
     }
 
     if (selectedPos) {
       const selPt = coord(selectedPos.r, selectedPos.c);
-      parts.push(`<circle cx="${selPt.x}" cy="${selPt.y.toFixed(1)}" r="39" fill="none" stroke="#16181b" stroke-width="4"/>`);
+      const selPiece = board[selectedPos.r][selectedPos.c];
+      const spec = (selPiece && PIECE_SPEC[selPiece.type]) || PIECE_SPEC.cha;
+      const d = spec.sel;
+      const arm = 12;
+      const col = (selPiece && selPiece.side === 'han') ? '#d12a20' : '#0070f3';
+      const x1 = (selPt.x - d).toFixed(1);
+      const x2 = (selPt.x + d).toFixed(1);
+      const y1 = (selPt.y - d).toFixed(1);
+      const y2 = (selPt.y + d).toFixed(1);
+      parts.push(`<path d="M${x1} ${(selPt.y - d + arm).toFixed(1)}V${y1}H${(selPt.x - d + arm).toFixed(1)}M${(selPt.x + d - arm).toFixed(1)} ${y1}H${x2}V${(selPt.y - d + arm).toFixed(1)}M${x1} ${(selPt.y + d - arm).toFixed(1)}V${y2}H${(selPt.x - d + arm).toFixed(1)}M${(selPt.x + d - arm).toFixed(1)} ${y2}H${x2}V${(selPt.y + d - arm).toFixed(1)}" fill="none" stroke="${col}" stroke-width="4.2" stroke-linecap="round" stroke-linejoin="round"/>`);
     }
 
     legalMoves.forEach(m => {
       const pt = coord(m.r, m.c);
       if (m.isCapture) {
-        parts.push(`<circle cx="${pt.x}" cy="${pt.y.toFixed(1)}" r="34" fill="none" stroke="#16181b" stroke-width="4" stroke-dasharray="9 7"/>`);
+        parts.push(`<circle cx="${pt.x}" cy="${pt.y.toFixed(1)}" r="33" fill="rgba(209, 42, 32, 0.12)" stroke="#d12a20" stroke-width="4" stroke-dasharray="9 6"/>`);
       } else {
-        parts.push(`<circle cx="${pt.x}" cy="${pt.y.toFixed(1)}" r="12" fill="#16181b" opacity=".55"/>`);
+        parts.push(`<circle cx="${pt.x}" cy="${pt.y.toFixed(1)}" r="11" fill="#16181b" opacity=".52"/>`);
       }
     });
 
