@@ -3334,10 +3334,12 @@
     padding: 6px 10px;
     gap: 8px;
   }
-  .g.B.alkkagi .ac,
+  .g.B.alkkagi .ac {
+    padding: 8px 16px 0;
+  }
   .g.B.gomoku .ac,
   .g.B.quoridor .ac {
-    padding: 8px 14px 0;
+    padding: 8px 0 0;
   }
   .g.B.gomoku .ac,
   .g.B.quoridor .ac {

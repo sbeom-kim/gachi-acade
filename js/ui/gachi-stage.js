@@ -146,6 +146,12 @@
       rulesBtn.addEventListener('click', h.onRules);
     }
     if (chatBtn) {
+      if (!chatBtn.querySelector('.ga-lucide')) {
+        chatBtn.innerHTML = '<svg class="ga-lucide" aria-hidden="true"><use href="assets/icons/lucide-sprite.svg#icon-chat"></use></svg><span>채팅</span>';
+      }
+      if (!chatBtn.getAttribute('aria-label')) {
+        chatBtn.setAttribute('aria-label', '채팅');
+      }
       chatBtn.addEventListener('click', () => {
         if (typeof h.onChat === 'function') {
           h.onChat();
