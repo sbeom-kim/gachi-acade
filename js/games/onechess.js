@@ -826,6 +826,7 @@ const OneChessGame = (() => {
         <div class="in">
           <header class="hd">
             <h1>원 체스<span id="oc-deck-count">남은 카드 72장</span></h1>
+            <button type="button" class="hd-resign${_isSpectator ? ' hidden' : ''}" id="btn-oc-resign">기권</button>
             <button type="button" data-gachi-act="rules">카드 설명</button>
             <button type="button" class="m" data-gachi-act="chat">채팅</button>
             <button type="button" data-gachi-act="exit">나가기</button>
@@ -848,7 +849,6 @@ const OneChessGame = (() => {
             </div>
             <div class="bt">
               <button type="button" class="go hidden" id="btn-oc-draw-go">카드 뽑기</button>
-              <button type="button" class="tx${_isSpectator ? ' hidden' : ''}" id="btn-oc-resign">기권</button>
             </div>
           </footer>
         </div>

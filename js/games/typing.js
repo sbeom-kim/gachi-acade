@@ -122,6 +122,7 @@ const TypingGame = (() => {
 
   let _container = null;
   let _stageEl = null;
+  let _onGlobalKeyDown = null;
   let _onResult = null;
   let _context = null;
 
@@ -265,6 +266,10 @@ const TypingGame = (() => {
   function destroy() {
     gameOver = true;
     _clearTimers();
+    if (_onGlobalKeyDown) {
+      document.removeEventListener('keydown', _onGlobalKeyDown, true);
+      _onGlobalKeyDown = null;
+    }
     if (typeof P2P !== 'undefined' && typeof P2P.offMessage === 'function') {
       P2P.offMessage(_onMessage);
     }
@@ -307,15 +312,12 @@ const TypingGame = (() => {
           <footer class="ac" id="ty-ac">
             <div class="tt">
               <h2 id="ty-ac-title">문장을 따라 치세요</h2>
-              <p id="ty-ac-sub">먼저 끝까지 정확히 치면 이겨요.</p>
-            </div>
-            <div class="bt">
-              <input type="text" class="fi" id="typing-input"
-                aria-label="따라 치기"
-                placeholder="문장 준비 중..."
-                autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" disabled />
+              <p id="ty-ac-sub">바로 키보드로 입력하면 위 문장에 표시돼요.</p>
             </div>
           </footer>
+          <input type="text" class="ty-hidden-input" id="typing-input"
+            aria-label="문장 입력"
+            autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" disabled />
         </div>
       </div>
     `;
@@ -326,6 +328,33 @@ const TypingGame = (() => {
     }
 
     const inputEl = _stageEl && _stageEl.querySelector('#typing-input');
+    const mdEl = _stageEl && _stageEl.querySelector('#ty-md');
+    const focusHiddenInput = () => {
+      if (!inputEl || inputEl.disabled || gameOver || roundOver || _isSpectator()) return;
+      if (document.activeElement !== inputEl) {
+        inputEl.focus({ preventScroll: true });
+      }
+    };
+    if (mdEl) {
+      mdEl.addEventListener('pointerdown', () => focusHiddenInput());
+    }
+    if (_onGlobalKeyDown) {
+      document.removeEventListener('keydown', _onGlobalKeyDown, true);
+    }
+    _onGlobalKeyDown = (e) => {
+      if (gameOver || roundOver || _isSpectator() || !inputEl || inputEl.disabled) return;
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      const active = document.activeElement;
+      if (active && active !== inputEl) {
+        const tag = active.tagName;
+        if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || active.isContentEditable) return;
+        if (active.closest('.overlay:not(.hidden), .g-rules-backdrop:not(.hidden)')) return;
+      }
+      if (e.key === 'Backspace' || e.key === 'Process' || e.key.length === 1) {
+        focusHiddenInput();
+      }
+    };
+    document.addEventListener('keydown', _onGlobalKeyDown, true);
     if (inputEl) {
       // 붙여넣기 4중 차단: paste / drop / beforeinput / 길이 급증 감지
       inputEl.addEventListener('paste', (e) => {

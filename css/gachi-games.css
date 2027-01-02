@@ -1243,6 +1243,29 @@
   opacity: 0.65;
   outline: 0;
 }
+.g.baskin31 .ac {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 12px;
+  padding-top: 12px;
+}
+.g.baskin31 .bt {
+  margin-top: 0;
+  width: 100%;
+  max-width: 340px;
+  justify-content: center;
+  gap: 10px;
+}
+.g.baskin31 .bt button {
+  flex: 1 1 0%;
+  min-width: 72px;
+  max-width: 104px;
+  height: 54px;
+  font-size: 22px;
+  font-weight: 800;
+}
 
 /* ── 스무고개 20줄 번호 목록 · 출제/답변 UI ── */
 .g.twentyq .md {
@@ -1922,10 +1945,26 @@
   font-variant-numeric: tabular-nums;
 }
 .g.typing .ac {
-  grid-template-columns: minmax(0, 1fr) minmax(240px, 440px);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 4px;
+  padding-top: 12px;
 }
-.g.typing .ac .fi {
-  width: 100%;
+.g.typing .ty-hidden-input {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  padding: 0;
+  border: 0;
+  margin: 0;
+  pointer-events: none;
+  caret-color: transparent;
+  font-size: 16px;
 }
 
 /* ── 좁은 PC (1024×768 등) 테이블·단어 게임 스케일 ── */
@@ -2683,7 +2722,20 @@
     font-size: 14px;
   }
   .g.typing .ac {
-    display: block;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+  }
+  .g.baskin31 .ac {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+  }
+  .g.baskin31 .bt {
+    justify-content: center;
+    margin-top: 8px;
   }
 }
 

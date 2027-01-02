@@ -299,28 +299,28 @@ const Baskin31Game = (() => {
         const maxPick = Math.min(3, rem);
         if (rem === 1) {
           titleEl.textContent = '31만 남았어요';
-          subEl.textContent = '이번 차례에 31을 불러야 해요.';
+          subEl.textContent = '이번 차례에 1개를 불러야 해요.';
         } else {
           titleEl.textContent = _isDevMode() && !_isActualMyTurn() && curPlayer
-            ? `${curPlayer.name} 차례 · 어디까지 부를까요?`
-            : '어디까지 부를까요?';
+            ? `${curPlayer.name} 차례 · 몇 개 부를까요?`
+            : '몇 개 부를까요?';
           subEl.textContent = maxPick === 3
-            ? '세 개까지 이어서 부를 수 있어요. 위 숫자 줄을 눌러도 돼요.'
-            : `${maxPick}개까지 이어서 부를 수 있어요.`;
+            ? '1, 2, 3 버튼을 누르거나 위 숫자 줄을 눌러 주세요.'
+            : `${maxPick}개까지 부를 수 있어요.`;
         }
 
         const parts = [];
-        for (let c = 1; c <= maxPick; c++) {
-          const target = currentNum + c;
-          const isPrimary = c === maxPick;
-          const label = c === 1 ? String(target) : `${target}까지`;
-          parts.push(`<button type="button" class="${isPrimary ? 'go' : 'al'}" data-count="${c}">${label}</button>`);
+        for (let c = 1; c <= 3; c++) {
+          const disabled = c > maxPick;
+          const target = Math.min(MAX_NUM, currentNum + c);
+          const rangeText = c === 1 ? `${currentNum + 1}` : `${currentNum + 1}~${target}`;
+          parts.push(`<button type="button" class="${c === 1 ? 'go' : 'al'}" data-count="${c}" aria-label="${c}개 부르기 (${rangeText})"${disabled ? ' disabled' : ''}>${c}</button>`);
         }
         btnsEl.innerHTML = parts.join('');
 
         btnsEl.querySelectorAll('button[data-count]').forEach((btn) => {
           btn.addEventListener('click', () => {
-            if (!_isMyTurn() || gameOver) return;
+            if (!_isMyTurn() || gameOver || btn.disabled) return;
             _pick(Number(btn.dataset.count), true);
           });
         });

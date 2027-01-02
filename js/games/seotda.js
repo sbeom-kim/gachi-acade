@@ -956,9 +956,9 @@ const SeotdaGame = (() => {
         <div class="in">
           <header class="hd">
             <h1>섯다<span id="seotda-round-pill">1라운드</span></h1>
+            ${isSpectator ? '' : '<button type="button" class="hd-resign" id="btn-seotda-quit">그만하기</button>'}
             <button type="button" id="btn-seotda-rules" data-gachi-act="rules">족보표</button>
             <button type="button" class="m" data-gachi-act="chat">채팅</button>
-            ${isSpectator ? '' : '<button type="button" id="btn-seotda-quit">그만하기</button>'}
             <button type="button" data-gachi-act="exit">나가기</button>
           </header>
           <div class="op" id="seotda-opponents-row"></div>

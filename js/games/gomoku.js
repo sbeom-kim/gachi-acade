@@ -108,6 +108,7 @@ const GomokuGame = (() => {
         <div class="in">
           <header class="hd">
             <h1>오목<span id="gm-move-count">시작 전</span></h1>
+            <button type="button" class="hd-resign${amISpectator ? ' hidden' : ''}" id="btn-gm-resign">기권</button>
             <button type="button" data-gachi-act="rules">규칙</button>
             <button type="button" class="m" data-gachi-act="chat">채팅</button>
             <button type="button" data-gachi-act="exit">나가기</button>
@@ -120,11 +121,10 @@ const GomokuGame = (() => {
           <footer class="ac">
             <div class="tt">
               <h2 id="gm-prompt-title">놓을 자리를 눌러 주세요</h2>
-              <p id="gm-prompt-sub">한 번 누르면 자리가 미리 보입니다.</p>
+              <p id="gm-prompt-sub">한 번 누르면 놓을 자리가 미리 보여요.</p>
             </div>
             <div class="bt" id="gm-action-buttons">
-              <button type="button" class="go hidden" id="btn-gm-confirm">두기</button>
-              <button type="button" class="tx${amISpectator ? ' hidden' : ''}" id="btn-gm-resign">기권</button>
+              <button type="button" class="go hidden" id="btn-gm-confirm">착수</button>
             </div>
           </footer>
         </div>
@@ -143,7 +143,7 @@ const GomokuGame = (() => {
             title: '오목 규칙',
             sections: [
               { heading: '승리 조건', lines: ['가로, 세로, 대각선 중 한 방향으로 자기 돌 5개를 먼저 이어 놓으면 이깁니다.'] },
-              { heading: '돌 놓는 법', lines: ['빈 교차점을 한 번 누르면 놓을 자리가 미리 보입니다.', '같은 자리를 한 번 더 누르거나 아래 "두기" 버튼을 누르면 착수됩니다.'] },
+              { heading: '돌 놓는 법', lines: ['빈 교차점을 한 번 누르면 놓을 자리가 미리 보여요.', '같은 자리를 한 번 더 누르거나 아래 "착수" 버튼을 누르면 돌이 놓여요.'] },
               { heading: '차례', lines: ['흑이 먼저 시작하고 한 수씩 번갈아 둡니다.'] }
             ]
           });
@@ -318,13 +318,13 @@ const GomokuGame = (() => {
       titleEl.textContent = `${curPlayerName}님 차례예요`;
       subEl.textContent = '관전하고 있어요.';
     } else if (hasPreview) {
-      titleEl.textContent = '여기에 둘까요?';
-      subEl.textContent = '같은 자리를 한 번 더 눌러도 됩니다.';
+      titleEl.textContent = '여기에 착수할까요?';
+      subEl.textContent = '같은 자리를 한 번 더 눌러도 착수돼요.';
     } else if (canAct) {
       titleEl.textContent = isDev
         ? `${curPlayerName}(${currentTurn === 1 ? '흑' : '백'}) 차례예요`
         : '돌을 놓을 자리를 눌러 주세요';
-      subEl.textContent = '한 번 누르면 놓을 자리가 미리 보입니다.';
+      subEl.textContent = '한 번 누르면 놓을 자리가 미리 보여요.';
     } else {
       titleEl.textContent = `${curPlayerName}님 차례예요`;
       subEl.textContent = '상대가 돌을 고르고 있어요.';

@@ -143,6 +143,7 @@ const JanggiGame = (() => {
         <div class="in">
           <header class="hd">
             <h1>장기<span id="jg-move-count">첫 수</span></h1>
+            <button type="button" class="hd-resign${amISpectator ? ' hidden' : ''}" id="btn-jg-resign">기권</button>
             <button type="button" data-gachi-act="rules">규칙</button>
             <button type="button" class="m" data-gachi-act="chat">채팅</button>
             <button type="button" data-gachi-act="exit">나가기</button>
@@ -157,9 +158,7 @@ const JanggiGame = (() => {
               <h2 id="jg-prompt-title">옮길 말을 눌러 주세요</h2>
               <p id="jg-prompt-sub">말을 누르면 갈 수 있는 곳과 잡을 수 있는 말이 보여요.</p>
             </div>
-            <div class="bt">
-              <button type="button" class="tx${amISpectator ? ' hidden' : ''}" id="btn-jg-resign">기권</button>
-            </div>
+            <div class="bt"></div>
           </footer>
         </div>
       </div>

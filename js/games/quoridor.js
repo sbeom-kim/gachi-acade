@@ -131,6 +131,7 @@ const QuoridorGame = (() => {
         <div class="in">
           <header class="hd">
             <h1>쿼리도<span id="qd-move-meta">1번째 수</span></h1>
+            <button type="button" class="hd-resign${amISpectator ? ' hidden' : ''}" id="btn-qd-resign">기권</button>
             <button type="button" data-gachi-act="rules">규칙</button>
             <button type="button" class="m" data-gachi-act="chat">채팅</button>
             <button type="button" data-gachi-act="exit">나가기</button>
@@ -171,8 +172,8 @@ const QuoridorGame = (() => {
               {
                 heading: '이동과 벽 세우기',
                 lines: [
-                  '내 차례에 이동 표시가 있는 칸을 누르면 말이 바로 움직입니다.',
-                  '칸 사이 틈을 누르면 벽이 미리 보이며, [돌리기]로 가로·세로를 바꾼 뒤 [벽 세우기]로 확정합니다.'
+                  '내 차례에 이동 표시가 있는 칸을 누르면 말이 바로 움직여요.',
+                  '칸 사이 틈을 한 번 누르면 벽이 미리 보이고, 같은 틈을 한 번 더 누르거나 [벽 세우기]를 누르면 설치돼요.'
                 ]
               },
               {
@@ -184,6 +185,24 @@ const QuoridorGame = (() => {
               }
             ]
           });
+        }
+      });
+    }
+
+    const resignBtn = _rootEl && _rootEl.querySelector('#btn-qd-resign');
+    if (resignBtn && !amISpectator) {
+      resignBtn.addEventListener('click', async () => {
+        if (gameOver) return;
+        const ok = window.showConfirmDialog ? await window.showConfirmDialog({
+          title: '기권 확인',
+          message: '정말로 기권할까요? 즉시 패배 처리돼요.',
+          confirmText: '기권',
+          cancelText: '취소',
+          icon: 'fa-regular fa-flag',
+          isDanger: true
+        }) : confirm('정말로 기권할까요?');
+        if (ok) {
+          _resign(true);
         }
       });
     }
@@ -307,6 +326,17 @@ const QuoridorGame = (() => {
         if (typeof Sound.play === 'function') Sound.play('alk.invalid');
         else if (Sound.playError) Sound.playError();
       }
+      return;
+    }
+
+    // 같은 틈을 한 번 더 누르면 즉시 벽 설치
+    if (
+      pendingWall &&
+      pendingWall.row === hit.wallRow &&
+      pendingWall.col === hit.wallCol &&
+      pendingWall.type === hit.wallType
+    ) {
+      _confirmPendingWall();
       return;
     }
 
@@ -788,49 +818,26 @@ const QuoridorGame = (() => {
       const canPlace = _isValidWallPlacement(pendingWall.row, pendingWall.col, pendingWall.type);
       titleEl.textContent = canPlace ? '여기에 벽을 세울까요?' : '이 자리엔 벽을 세울 수 없어요';
       subEl.textContent = canPlace
-        ? '맨 윗줄에 먼저 닿으면 이겨요. 칸을 누르면 말이 움직여요.'
-        : '돌리거나 다른 틈을 눌러 위치를 바꿔 보세요.';
+        ? '같은 틈을 한 번 더 누르면 바로 설치돼요. 칸을 누르면 말이 움직여요.'
+        : '다른 틈을 눌러 위치를 바꿔 보세요.';
       btnsEl.innerHTML = `
         <button type="button" class="go" id="btn-qd-place"${canPlace ? '' : ' disabled'}>벽 세우기</button>
-        <button type="button" class="al" id="btn-qd-rotate">돌리기</button>
-        <button type="button" class="tx" id="btn-qd-resign">기권</button>
       `;
     } else if (isMyTurn) {
       const hasWalls = active >= 0 && wallsLeft[active] > 0;
       titleEl.textContent = hasWalls ? '말을 옮기거나 벽을 세우세요' : '말을 옮기세요';
       subEl.textContent = hasWalls
-        ? '맨 윗줄에 먼저 닿으면 이겨요. 칸을 누르면 이동, 틈을 누르면 벽이 미리 보여요.'
+        ? '칸을 누르면 이동, 틈을 두 번 누르면 벽이 설치돼요.'
         : '남은 벽이 없어요. 이동 표시가 있는 칸을 눌러 말을 옮기세요.';
-      btnsEl.innerHTML = '<button type="button" class="tx" id="btn-qd-resign">기권</button>';
+      btnsEl.innerHTML = '';
     } else {
       titleEl.textContent = `${turnName} 차례예요`;
       subEl.textContent = '상대가 말을 옮기거나 벽을 세우고 있어요.';
-      btnsEl.innerHTML = '<button type="button" class="tx" id="btn-qd-resign">기권</button>';
+      btnsEl.innerHTML = '';
     }
 
     const placeBtn = document.getElementById('btn-qd-place');
     if (placeBtn) placeBtn.addEventListener('click', _confirmPendingWall);
-
-    const rotateBtn = document.getElementById('btn-qd-rotate');
-    if (rotateBtn) rotateBtn.addEventListener('click', _rotatePendingWall);
-
-    const resignBtn = document.getElementById('btn-qd-resign');
-    if (resignBtn) {
-      resignBtn.addEventListener('click', async () => {
-        if (gameOver) return;
-        const ok = window.showConfirmDialog ? await window.showConfirmDialog({
-          title: '기권 확인',
-          message: '정말로 기권할까요? 즉시 패배 처리됩니다.',
-          confirmText: '기권',
-          cancelText: '취소',
-          icon: 'fa-regular fa-flag',
-          isDanger: true
-        }) : confirm('정말로 기권할까요?');
-        if (ok) {
-          _resign(true);
-        }
-      });
-    }
   }
 
   function _showNotice(msg, isError = false) {
@@ -964,6 +971,24 @@ const QuoridorGame = (() => {
       clearTimeout(_finishTimer);
       _finishTimer = null;
     }
+    const resignBtn = _rootEl && _rootEl.querySelector('#btn-qd-resign');
+    if (resignBtn && !amISpectator) {
+      resignBtn.addEventListener('click', async () => {
+        if (gameOver) return;
+        const ok = window.showConfirmDialog ? await window.showConfirmDialog({
+          title: '기권 확인',
+          message: '정말로 기권할까요? 즉시 패배 처리돼요.',
+          confirmText: '기권',
+          cancelText: '취소',
+          icon: 'fa-regular fa-flag',
+          isDanger: true
+        }) : confirm('정말로 기권할까요?');
+        if (ok) {
+          _resign(true);
+        }
+      });
+    }
+
     if (_svgEl) {
       _svgEl.removeEventListener('click', _onSvgClick);
       _svgEl.removeEventListener('pointermove', _onSvgPointerMove);

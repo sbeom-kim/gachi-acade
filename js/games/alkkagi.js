@@ -316,6 +316,7 @@ const AlkkagiGame = (() => {
         <div class="in">
           <header class="hd">
             <h1>알까기<span id="ak-turn-meta">1번째 차례</span></h1>
+            ${amISpectator ? '' : '<button type="button" class="hd-resign" id="btn-ak-resign">기권</button>'}
             <button type="button" data-gachi-act="rules">규칙</button>
             <button type="button" class="m" data-gachi-act="chat">채팅</button>
             <button type="button" data-gachi-act="exit">나가기</button>
@@ -333,9 +334,7 @@ const AlkkagiGame = (() => {
               <h2 id="ak-prompt-title">내 알을 끌어 당기세요</h2>
               <p id="ak-prompt-sub">당긴 만큼 세게 나가요. 알 위로 되돌리면 취소돼요.</p>
             </div>
-            <div class="bt" id="ak-action-btns">
-              ${amISpectator ? '' : '<button type="button" class="tx" id="btn-ak-resign">기권</button>'}
-            </div>
+            <div class="bt" id="ak-action-btns"></div>
           </footer>
         </div>
       </div>

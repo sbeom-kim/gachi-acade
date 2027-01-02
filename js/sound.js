@@ -908,13 +908,42 @@ const Sound = (() => {
      ═══════════════════════════════════════════════════════════════════ */
   const playClick = () => playEvent('ui.click');
   const playReady = () => playEvent('social.ready');
-  const playStart = () => playEvent('result.start');
+  const playStart = () => {
+    _markDedicated('countdown');
+    if (!_sfxMuted && _sfxVolume > 0) {
+      const ctx = _getCtx();
+      const out = _getSfxGain(ctx);
+      if (ctx && out) {
+        try {
+          _playTone(ctx, out, 'triangle', 783.99, 783.99, 0.00, 0.085, 0.22, 3200);
+          _playTone(ctx, out, 'triangle', 1046.50, 1046.50, 0.07, 0.17, 0.26, 3600);
+          _playTone(ctx, out, 'sine', 1318.51, 1340.00, 0.10, 0.22, 0.14, 4000);
+          return true;
+        } catch (err) {
+          console.warn('[Sound] playStart synth warn:', err);
+        }
+      }
+    }
+    return playEvent('result.start');
+  };
   const playCountdown = (num) => {
-    if (num === 0) return playEvent('clock.go');
-    if (num === 3) return playEvent('clock.three'); // null -> 무음
-    if (num === 2) return playEvent('clock.two');   // null -> 무음
-    if (num === 1) return playEvent('clock.one');   // null -> 무음
-    return false;
+    _markDedicated('countdown');
+    if (num === 0) return playStart();
+    if (_sfxMuted || _sfxVolume <= 0) return true;
+    const freqMap = { 3: 523.25, 2: 587.33, 1: 659.25 };
+    const freq = freqMap[num];
+    if (!freq) return false;
+    const ctx = _getCtx();
+    const out = _getSfxGain(ctx);
+    if (!ctx || !out) return playEvent('ui.click');
+    try {
+      _playTone(ctx, out, 'triangle', freq, freq * 0.992, 0.00, 0.13, 0.24, 2800);
+      _playTone(ctx, out, 'sine', freq * 2, freq * 1.98, 0.00, 0.07, 0.08, 3400);
+      return true;
+    } catch (err) {
+      console.warn('[Sound] playCountdown synth warn:', err);
+      return playEvent('ui.click');
+    }
   };
   const playChat = () => playEvent('chat.receive'); // null -> 무음
   const playTestSample = () => playEvent('turn');   // notice

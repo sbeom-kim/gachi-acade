@@ -93,8 +93,8 @@
   <link rel="stylesheet" href="css/game-boards.css?v=5.0.0" />
   <link rel="stylesheet" href="css/cosmetics.css?v=5.4.0" />
   <link rel="stylesheet" href="css/avatars.css?v=5.0.0" />
-  <link rel="stylesheet" href="css/gachi.css?v=6.7.0" />
-  <link rel="stylesheet" href="css/gachi-games.css?v=6.7.0" />
+  <link rel="stylesheet" href="css/gachi.css?v=6.9.0" />
+  <link rel="stylesheet" href="css/gachi-games.css?v=6.9.0" />
   <link rel="stylesheet" href="css/gachi-lobby.css?v=6.8.0" />
 </head>
 <body>
@@ -948,7 +948,7 @@
                 <path class="ga-wordmark-stroke-shape" d="M 205 9.2 H 189.5 A 2.2 2.2 0 0 0 187.3 11.4 V 18.6 A 2.2 2.2 0 0 0 189.5 20.8 H 205"/>
                 <path d="M 185.5 28 H 208"/>
               </svg>
-              <span class="version-pill">v6.8.0</span>
+              <span class="version-pill">v6.9.0</span>
             </div>
             <span class="about-copy">© 2026 GachiArcade</span>
           </div>
@@ -956,6 +956,9 @@
         <div class="changelog-heading" data-i18n="settings.about.title">업데이트 내역</div>
         <div class="settings-changelog-box custom-scroll" id="settings-changelog-box" style="height: 210px; overflow-y: auto;">
           <div class="changelog-entry current">
+            <span class="changelog-ver">[v6.9.0]</span> 사용자 피드백 일괄 개선 1차(1~4차 중 1차): 테이블 게임 6종(요트다이스·섯다·블랙잭·컬러원·타일러미·코드브레이커) PC 정중앙 3열 대칭 정렬, 전 20종 인게임 헤더 좌측 대기실 통일형 '&lt; 나가기' · 우측 게임명/라운드/기권/규칙 재배치, 오목 '두기'→'착수', 쿼리도 돌리기 버튼 제거 및 같은 틈 두 번 클릭 벽 설치, 베스킨라빈스 31 가운데 아래 '1·2·3' 버튼 배치, 타자연습 대결 하단 입력바 숨김(직접 타이핑 유지), 3·2·1·START 카운트다운 효과음 전면 복원
+          </div>
+          <div class="changelog-entry">
             <span class="changelog-ver">[v6.8.0]</span> 8단계 상점·문구·접근성 개편: 상점 5종 코드 단일 통합·닉네임 색 11종 큰 미리보기+색칸 한 줄(무관 아이콘 제거)·코인 부족 시 부족 코인 안내 문구·불꽃축제 등 승리 연출 투명 캔버스 및 4초 내 자동 종료(RAF 정지), 전 알림/안내 문구 '-요' 통일 및 20종 게임 설명 과장어 제거·규칙 1문장 정비, 참가자/접속자/친구/게임 피커 키보드 탐색·전역 모달 포커스 가둠 및 복귀·핀치 줌 허용·버튼 aria-label 보강
           </div>
           <div class="changelog-entry">
@@ -1091,7 +1094,7 @@
     </div>
 
     <div class="settings-footer">
-      <span class="version-pill">v6.8.0</span>
+      <span class="version-pill">v6.9.0</span>
       <div class="settings-footer-actions">
         <button type="button" class="btn btn-secondary btn-sm" id="btn-reset-settings">설정 초기화</button>
         <button type="button" class="btn btn-primary btn-sm" id="btn-confirm-settings">닫기</button>
@@ -1255,7 +1258,7 @@
 
 <script defer src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js" integrity="sha384-nlUQ8ZqCbvStErob+biJNzSgltf6urV3VGqhfIfzhmg9RXmpeRm76ELw0pYnKlTR" crossorigin="anonymous"></script>
 <script defer src="js/i18n.js?v=5.0.0"></script>
-<script defer src="js/sound.js?v=5.6.1"></script>
+<script defer src="js/sound.js?v=6.9.0"></script>
 <script defer src="js/p2p.js?v=5.8.0"></script>
 <script type="module" src="js/firebase.js?v=6.1.0"></script>
 <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.min.js" integrity="sha384-WNkkpSDVun++lc5olg6hk3UJoG6WIndnfdfLtjOTYBJYWqroRMUETn46wGgXAmM5" crossorigin="anonymous"></script>
@@ -1264,8 +1267,8 @@
 <script defer src="js/core/viewport-mode.js?v=5.0.0"></script>
 <script defer src="js/core/ui-bridge.js?v=5.0.0"></script>
 <script defer src="js/ui/game-catalog.js?v=6.8.0"></script>
-<script defer src="js/ui/gachi-stage.js?v=6.1.0"></script>
-<script defer src="js/app.js?v=6.8.0"></script>
+<script defer src="js/ui/gachi-stage.js?v=6.9.0"></script>
+<script defer src="js/app.js?v=6.9.0"></script>
 <script defer src="js/ui/hub-controller.js?v=6.8.0"></script>
 <script defer src="js/ui/shell-desktop.js?v=6.8.0"></script>
 <script defer src="js/ui/shell-mobile.js?v=6.1.0"></script>

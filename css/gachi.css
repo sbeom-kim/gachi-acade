@@ -494,7 +494,7 @@
   display: none;
 }
 
-/* 헤더 (전 게임 상단 전체 폭 통일) */
+/* 헤더 (전 게임 상단 전체 폭 통일: 좌 < 나가기 / 우 게임명·라운드 · 기권 · 규칙 · 채팅) */
 .g .hd {
   grid-area: hd;
   display: flex;
@@ -502,18 +502,50 @@
   gap: 4px;
   min-width: 0;
 }
+.g .hd [data-gachi-act="exit"] {
+  order: 1;
+  margin-right: auto;
+  padding: 0 12px 0 4px;
+  gap: 4px;
+  font-weight: 600;
+  color: var(--mute);
+  border-radius: 4px;
+}
+.g .hd [data-gachi-act="exit"]:hover {
+  color: var(--fg);
+  background: var(--soft);
+}
+.g .hd [data-gachi-act="exit"] .ga-lucide {
+  width: 18px;
+  height: 18px;
+  flex: none;
+}
 .g .hd h1 {
+  order: 2;
   font-size: 15px;
   font-weight: 700;
-  margin-right: auto;
+  margin-left: auto;
+  margin-right: 4px;
   white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .g .hd h1 span {
   font-weight: 400;
   color: var(--mute);
   margin-left: 8px;
 }
+.g .hd .hd-resign {
+  order: 3;
+}
+.g .hd [data-gachi-act="rules"] {
+  order: 4;
+}
+.g .hd [data-gachi-act="chat"] {
+  order: 5;
+}
 .g .hd button {
+  order: 3;
   height: 44px;
   min-width: 44px;
   padding: 0 10px;
@@ -522,9 +554,14 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  flex: none;
 }
 .g .hd button:hover {
   color: var(--fg);
+  background: var(--soft);
+}
+.g .hd button.hidden {
+  display: none;
 }
 
 /* 사람 줄: 얼굴 칸(.av)에 상점에서 산 프로필 카드 무늬가 들어간다 */
@@ -791,14 +828,14 @@
   min-width: 140px;
 }
 
-/* ── 배치 T: 둘러앉는 게임 (게임성에 맞춘 상단 상대 · 넓은 테이블 · 하단 내 패/행동 · 우측 자연 채팅) ── */
+/* ── 배치 T: 둘러앉는 게임 (PC 대칭 3열: 좌측 밸런스·내 자리 / 정중앙 테이블 50% / 우측 무경계 채팅) ── */
 .g.T .in {
   grid-template:
     "hd hd hd" var(--g-hd-h, 44px)
-    "op op rt" auto
-    "md md rt" minmax(0, 1fr)
-    "hn hn rt" auto
-    "me ac rt" auto / 248px minmax(0, 1fr) var(--g-rail, 240px);
+    ".  op rt" auto
+    ".  md rt" minmax(0, 1fr)
+    ".  hn rt" auto
+    "me ac rt" auto / var(--g-rail, 240px) minmax(0, 1fr) var(--g-rail, 240px);
   padding: var(--g-pad-top, 12px) var(--g-pad-x, 24px) var(--g-pad-bot, 24px);
   column-gap: var(--g-gap, 24px);
   row-gap: 0;
@@ -806,9 +843,9 @@
 .g.T .op {
   display: grid;
   grid-auto-flow: column;
-  grid-auto-columns: minmax(0, 260px);
+  grid-auto-columns: minmax(0, 210px);
   justify-content: center;
-  gap: 28px;
+  gap: 20px;
   padding-top: 4px;
   overflow: visible;
 }
@@ -959,10 +996,11 @@
     font-size: 12px;
   }
   .g.T .in {
-    grid-template-columns: 196px minmax(0, 1fr) var(--g-rail, 196px);
+    grid-template-columns: var(--g-rail, 196px) minmax(0, 1fr) var(--g-rail, 196px);
   }
   .g.T .op {
-    gap: 14px;
+    grid-auto-columns: minmax(0, 160px);
+    gap: 10px;
   }
   .g.T .op .hl {
     height: 62px;
@@ -1026,7 +1064,8 @@
     display: none;
   }
   .g .hd {
-    padding: 0 6px 0 16px;
+    padding: 0 8px 0 6px;
+    gap: 2px;
   }
   .g .hd h1 span {
     display: none;

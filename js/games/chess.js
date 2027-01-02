@@ -107,6 +107,7 @@ const ChessGame = (() => {
         <div class="in">
           <header class="hd">
             <h1>체스<span id="ch-move-count">첫 수</span></h1>
+            <button type="button" class="hd-resign${amISpectator ? ' hidden' : ''}" id="btn-chess-resign">기권</button>
             <button type="button" data-gachi-act="rules">규칙</button>
             <button type="button" class="m" data-gachi-act="chat">채팅</button>
             <button type="button" data-gachi-act="exit">나가기</button>
@@ -129,9 +130,7 @@ const ChessGame = (() => {
               <h2 id="ch-prompt-title">움직일 말을 고르세요</h2>
               <p id="ch-prompt-sub">말을 누르면 갈 수 있는 칸이 점으로 보여요.</p>
             </div>
-            <div class="bt">
-              <button type="button" class="tx${amISpectator ? ' hidden' : ''}" id="btn-chess-resign">기권</button>
-            </div>
+            <div class="bt"></div>
           </footer>
         </div>
         <div class="g-promo-backdrop hidden" id="chess-promotion-modal" role="dialog" aria-modal="true" aria-label="승급할 말 고르기">

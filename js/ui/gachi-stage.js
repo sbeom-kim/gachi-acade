@@ -124,9 +124,23 @@
     if (!rootEl) return;
     syncStageTheme(rootEl);
     const h = handlers || {};
+    const hd = rootEl.querySelector('header.hd');
     const rulesBtn = rootEl.querySelector('[data-gachi-act="rules"]');
     const chatBtn = rootEl.querySelector('[data-gachi-act="chat"]');
     const exitBtn = rootEl.querySelector('[data-gachi-act="exit"]');
+
+    // 대기실(#btn-leave-room)과 동일한 "< 나가기" 스타일·좌측 상단 배치 및 Tab 순서 통일
+    if (exitBtn) {
+      if (!exitBtn.querySelector('.ga-lucide')) {
+        exitBtn.innerHTML = '<svg class="ga-lucide" aria-hidden="true"><use href="assets/icons/lucide-sprite.svg#icon-chevron-left"></use></svg><span>나가기</span>';
+      }
+      if (!exitBtn.getAttribute('aria-label')) {
+        exitBtn.setAttribute('aria-label', '대기실로 나가기');
+      }
+      if (hd && hd.firstElementChild !== exitBtn) {
+        hd.prepend(exitBtn);
+      }
+    }
 
     if (rulesBtn && typeof h.onRules === 'function') {
       rulesBtn.addEventListener('click', h.onRules);
