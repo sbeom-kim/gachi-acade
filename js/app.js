@@ -148,7 +148,7 @@
     blackjack:   { getModule: () => (typeof BlackjackGame !== 'undefined' ? BlackjackGame : window.BlackjackGame),  scripts: ['js/games/blackjack.js?v=6.4.0'],                                      title: '블랙잭',        maxPlayers: 5, isTurnBased: true },
     codebreaker: { getModule: () => (typeof CodeBreakerGame !== 'undefined' ? CodeBreakerGame : window.CodeBreakerGame), scripts: ['js/games/codebreaker.js?v=6.15.0'],                              title: '코드 브레이커', maxPlayers: 4, isTurnBased: true },
     tilerummy:   { getModule: () => (typeof TileRummyGame !== 'undefined' ? TileRummyGame : window.TileRummyGame),  scripts: ['js/games/tilerummy.js?v=6.15.0'],                                     title: '타일 러미',     maxPlayers: 4, isTurnBased: true },
-    colorone:    { getModule: () => (typeof ColorOneGame !== 'undefined' ? ColorOneGame : window.ColorOneGame),     scripts: ['js/games/colorone.js?v=6.14.0'],                                      title: '컬러원',        maxPlayers: 6, isTurnBased: true },
+    colorone:    { getModule: () => (typeof ColorOneGame !== 'undefined' ? ColorOneGame : window.ColorOneGame),     scripts: ['js/games/colorone.js?v=6.16.0'],                                      title: '컬러원',        maxPlayers: 6, isTurnBased: true },
     onechess:    { getModule: () => (typeof OneChessGame !== 'undefined' ? OneChessGame : window.OneChessGame),     scripts: ['js/games/onechess.js?v=6.10.0'],                                      title: '원 체스',       maxPlayers: 2, isTurnBased: true },
   };
 

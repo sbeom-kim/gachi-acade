@@ -1339,6 +1339,36 @@
 .g.colorone .co-pile-btn:disabled {
   opacity: 0.72;
 }
+.g.colorone .co-pile-btn.needs-draw .cd.bk {
+  box-shadow:
+    inset 0 0 0 4px #24303e,
+    inset 0 0 0 6px #facc15,
+    0 0 0 3px #facc15,
+    0 0 18px rgba(250, 204, 21, 0.58);
+  animation: co-draw-pulse 1.25s ease-in-out infinite;
+}
+@keyframes co-draw-pulse {
+  0%, 100% { filter: brightness(1); }
+  50% { filter: brightness(1.16); }
+}
+.g.colorone .co-fly-card {
+  position: fixed;
+  pointer-events: none;
+  z-index: 90;
+  transform-origin: center center;
+  will-change: transform, opacity;
+}
+.g.colorone .co-fly-card .cd {
+  width: 100%;
+  height: 100%;
+}
+.g.colorone #co-discard-slot .cd.is-land-pop {
+  animation: co-discard-pop 220ms cubic-bezier(0.175, 0.885, 0.32, 1.275);
+}
+@keyframes co-discard-pop {
+  0% { transform: scale(1.12); }
+  100% { transform: scale(1); }
+}
 .g.colorone .hn {
   width: 100%;
   overflow-x: auto;

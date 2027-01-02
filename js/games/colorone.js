@@ -87,6 +87,7 @@ const ColorOneGame = (() => {
   };
   let _pendingWildCardId = null;
   let _selectedCardId = null;
+  let _lastPlayedOriginRect = null;
   let _isDevMode = false;
   let _lastViewedHandPlayerId = null;
   let _botUnoCatchTimer = null;
@@ -1317,6 +1318,10 @@ const ColorOneGame = (() => {
 
   function _playSelectedOrOpenWild(cid) {
     if (!cid || !_canPlayCard(cid)) return;
+    const btn = document.querySelector(`#co-hand-row .co-hand-btn[data-cid="${CSS && CSS.escape ? CSS.escape(cid) : cid}"]`)
+      || document.querySelector('#co-hand-row .co-hand-btn.is-center-card')
+      || document.getElementById('co-hn-slot');
+    if (btn) _lastPlayedOriginRect = btn.getBoundingClientRect();
     const card = _state.allCardsMap[cid];
     if (card && (card.kind === 'wild' || card.kind === 'wild4')) {
       _pendingWildCardId = cid;
@@ -1327,11 +1332,86 @@ const ColorOneGame = (() => {
     _dispatchAction({ action: 'play_card', cardId: cid });
   }
 
+  function _playCardFlyAnim(ev, fromRectOverride) {
+    if (!ev || ev.type !== 'play' || !ev.cardId) return;
+    const card = _state.allCardsMap && _state.allCardsMap[ev.cardId];
+    const targetCard = document.querySelector('#co-discard-slot .cd');
+    if (!card || !targetCard) return;
+
+    const toRect = targetCard.getBoundingClientRect();
+    if (!toRect.width || !toRect.height) return;
+
+    const fromRect = fromRectOverride && fromRectOverride.width > 0 ? fromRectOverride : null;
+    if (!fromRect) return;
+
+    const flyer = document.createElement('div');
+    flyer.className = 'co-fly-card';
+    flyer.innerHTML = _renderCardFace(card);
+    flyer.style.left = `${Math.round(toRect.left)}px`;
+    flyer.style.top = `${Math.round(toRect.top)}px`;
+    flyer.style.width = `${Math.round(toRect.width)}px`;
+    flyer.style.height = `${Math.round(toRect.height)}px`;
+    const root = document.getElementById('colorone-stage') || document.body;
+    root.appendChild(flyer);
+
+    const dx = Math.round((fromRect.left + fromRect.width * 0.5) - (toRect.left + toRect.width * 0.5));
+    const dy = Math.round((fromRect.top + fromRect.height * 0.5) - (toRect.top + toRect.height * 0.5));
+    const scaleStart = Math.max(0.42, Math.min(1.12, fromRect.width / toRect.width));
+    const isOpp = !(_isDevMode ? false : (String(ev.actorId) === _myId));
+    const startRot = isOpp ? -10 : 6;
+
+    const finishLand = () => {
+      try { flyer.remove(); } catch (_) {}
+      const landed = document.querySelector('#co-discard-slot .cd');
+      if (landed) {
+        landed.classList.remove('is-land-pop');
+        void landed.offsetWidth;
+        landed.classList.add('is-land-pop');
+      }
+    };
+
+    if (typeof flyer.animate === 'function') {
+      const anim = flyer.animate([
+        { transform: `translate(${dx}px, ${dy}px) scale(${scaleStart.toFixed(2)}) rotate(${startRot}deg)`, opacity: 0.92 },
+        { transform: 'translate(0px, 0px) scale(1) rotate(0deg)', opacity: 1 }
+      ], {
+        duration: isOpp ? 380 : 300,
+        easing: 'cubic-bezier(0.22, 1, 0.36, 1)',
+        fill: 'forwards'
+      });
+      anim.onfinish = finishLand;
+      anim.oncancel = finishLand;
+      setTimeout(finishLand, 460);
+    } else {
+      finishLand();
+    }
+  }
+
   function _syncAndRender() {
     if (!_container) return;
     const isNewEv = _state.eventSeq > _playedEventSeq;
+    let preFromRect = null;
+    if (isNewEv && _state.lastEvent && _state.lastEvent.type === 'play') {
+      const ev = _state.lastEvent;
+      if (_lastPlayedOriginRect && (String(ev.actorId) === _myId || _isDevMode)) {
+        preFromRect = _lastPlayedOriginRect;
+      } else {
+        const oppEl = document.querySelector(`#co-op-slot .seat[data-pid="${CSS && CSS.escape ? CSS.escape(String(ev.actorId)) : String(ev.actorId)}"] .hl`)
+          || document.querySelector(`#co-op-slot .seat[data-pid="${CSS && CSS.escape ? CSS.escape(String(ev.actorId)) : String(ev.actorId)}"]`);
+        if (oppEl) preFromRect = oppEl.getBoundingClientRect();
+        else if (String(ev.actorId) === _myId) {
+          const myCard = document.querySelector('#co-hand-row .co-hand-btn.is-center-card') || document.getElementById('co-hn-slot');
+          if (myCard) preFromRect = myCard.getBoundingClientRect();
+        }
+      }
+      _lastPlayedOriginRect = null;
+    }
 
     _renderStage();
+
+    if (isNewEv && _state.lastEvent && _state.lastEvent.type === 'play') {
+      _playCardFlyAnim(_state.lastEvent, preFromRect);
+    }
 
     if (_state.phase === 'choose_start_color' && _isMyTurn() && !_pendingActionLock) {
       _openColorModal(true);
@@ -1464,7 +1544,7 @@ const ColorOneGame = (() => {
         isTurn,
         isOut: !!p.eliminated
       });
-      return strip.replace('<div class="seat">', `<div class="seat"><div class="hl">${backsHtml}</div>`);
+      return strip.replace('<div class="seat">', `<div class="seat" data-pid="${_escapeHtml(pid)}"><div class="hl">${backsHtml}</div>`);
     }).join('');
   }
 
@@ -1476,6 +1556,8 @@ const ColorOneGame = (() => {
     const top = _getTopDiscard();
     const drawStack = _state.drawStack || 0;
     const canDraw = myTurn && _state.phase === 'play' && !_pendingActionLock;
+    const hasPlayable = Boolean(viewPlayer && Array.isArray(viewPlayer.hand) && viewPlayer.hand.some((id) => _canPlayCard(id)));
+    const needsDraw = canDraw && !hasPlayable;
     const isCw = _state.direction === 1;
     const dirLabel = isCw ? '시계 방향' : '반시계 방향';
 
@@ -1492,12 +1574,12 @@ const ColorOneGame = (() => {
         </div>
         <div class="piles">
           <div>
-            <button type="button" class="co-pile-btn" id="btn-co-draw" aria-label="${drawStack > 0 ? `+${drawStack}장 받기` : '한 장 뽑기'}"${canDraw ? '' : ' disabled'}>
+            <button type="button" class="co-pile-btn${needsDraw ? ' needs-draw' : ''}" id="btn-co-draw" aria-label="${drawStack > 0 ? `+${drawStack}장 받기` : '한 장 뽑기'}"${canDraw ? '' : ' disabled'}>
               <span class="cd bk"></span>
             </button>
             <p>${_state.deck.length}장</p>
           </div>
-          <div>
+          <div id="co-discard-slot">
             ${_renderCardFace(top)}
             <p>${colorCaption}</p>
           </div>
