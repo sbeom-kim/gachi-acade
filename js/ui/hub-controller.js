@@ -263,10 +263,10 @@
     _toggleSetupGameGrid(false);
     const modal = $('setup-modal');
     if (modal) modal.classList.add('hidden');
-    if (_lastFocusedBeforeSetup && typeof _lastFocusedBeforeSetup.focus === 'function') {
+    if (_lastFocusedBeforeSetup && _lastFocusedBeforeSetup.isConnected && _lastFocusedBeforeSetup.offsetParent !== null && typeof _lastFocusedBeforeSetup.focus === 'function') {
       try { _lastFocusedBeforeSetup.focus(); } catch (err) { console.warn('[Hub] focus restore warn:', err); }
-      _lastFocusedBeforeSetup = null;
     }
+    _lastFocusedBeforeSetup = null;
   }
 
   /* ── Room Hero Cover & Single Game Picker ── */
@@ -322,10 +322,10 @@
 
     const closePicker = () => {
       modal.classList.add('hidden');
-      if (_lastFocusedBeforePicker && typeof _lastFocusedBeforePicker.focus === 'function') {
+      if (_lastFocusedBeforePicker && _lastFocusedBeforePicker.isConnected && _lastFocusedBeforePicker.offsetParent !== null && typeof _lastFocusedBeforePicker.focus === 'function') {
         try { _lastFocusedBeforePicker.focus(); } catch (err) { console.warn('[Hub] picker focus warn:', err); }
-        _lastFocusedBeforePicker = null;
       }
+      _lastFocusedBeforePicker = null;
     };
 
     if (openBtn) {
@@ -355,7 +355,12 @@
     grid.addEventListener('click', (e) => {
       const tile = e.target.closest('.room-game-btn');
       if (!tile || tile.classList.contains('disabled-game') || tile.classList.contains('disabled-3p')) return;
-      setTimeout(() => modal.classList.add('hidden'), 90);
+      setTimeout(() => {
+        modal.classList.add('hidden');
+        if (window.GachiModalFocus && typeof window.GachiModalFocus.sync === 'function') {
+          window.GachiModalFocus.sync();
+        }
+      }, 90);
     });
   }
 
@@ -506,6 +511,143 @@
     }
   }
 
+  /* ── 전역 모달 포커스 가둠(Tab 트랩) 및 닫힘 시 원래 위치 포커스 복귀 ── */
+  const MODAL_SELECTOR = '.overlay[role="dialog"], .overlay[aria-modal="true"], .g-rules-backdrop, .ms-viewer-backdrop, .ap-viewer-backdrop';
+  const FOCUSABLE_SELECTOR = [
+    'a[href]',
+    'button:not([disabled])',
+    'input:not([disabled]):not([type="hidden"])',
+    'select:not([disabled])',
+    'textarea:not([disabled])',
+    '[tabindex]:not([tabindex="-1"])'
+  ].join(',');
+
+  function _isModalVisible(el) {
+    if (!el || !el.isConnected) return false;
+    if (el.classList.contains('hidden')) return false;
+    const cs = window.getComputedStyle(el);
+    return cs.display !== 'none' && cs.visibility !== 'hidden';
+  }
+
+  function _getFocusableInside(container) {
+    if (!container) return [];
+    return Array.from(container.querySelectorAll(FOCUSABLE_SELECTOR)).filter((el) => {
+      if (el.hasAttribute('disabled') || el.getAttribute('aria-hidden') === 'true') return false;
+      if (el.closest('.hidden')) return false;
+      const rect = el.getBoundingClientRect();
+      return rect.width > 0 && rect.height > 0 && el.offsetParent !== null;
+    });
+  }
+
+  function initModalFocusManager() {
+    const stack = [];
+    let pendingTrigger = null;
+
+    const focusModalStart = (modal) => {
+      if (!_isModalVisible(modal)) return;
+      if (document.activeElement && modal.contains(document.activeElement)) return;
+      const focusables = _getFocusableInside(modal);
+      const target = focusables[0] || modal;
+      if (target && typeof target.focus === 'function') {
+        try { target.focus(); } catch (err) { console.warn('[A11y] modal focus warn:', err); }
+      }
+    };
+
+    const sync = (explicitTrigger) => {
+      const visibleModals = Array.from(document.querySelectorAll(MODAL_SELECTOR)).filter(_isModalVisible);
+      const visibleSet = new Set(visibleModals);
+
+      // 닫힌 모달을 스택에서 제거하고 가장 최근에 열린 모달의 트리거로 포커스 복귀
+      let restoreCandidate = null;
+      for (let i = stack.length - 1; i >= 0; i--) {
+        if (!visibleSet.has(stack[i].modal)) {
+          const [removed] = stack.splice(i, 1);
+          if (!restoreCandidate && removed.prevFocus) restoreCandidate = removed.prevFocus;
+        }
+      }
+
+      // 새로 열린 모달을 스택에 추가
+      let newlyOpened = null;
+      visibleModals.forEach((modal) => {
+        if (stack.some((entry) => entry.modal === modal)) return;
+        const rawPrev = explicitTrigger || pendingTrigger || document.activeElement;
+        const prevFocus = (rawPrev && rawPrev !== document.body && !modal.contains(rawPrev)) ? rawPrev : null;
+        if (!modal.hasAttribute('tabindex')) modal.setAttribute('tabindex', '-1');
+        stack.push({ modal, prevFocus });
+        newlyOpened = modal;
+      });
+      pendingTrigger = null;
+
+      if (newlyOpened) {
+        requestAnimationFrame(() => focusModalStart(newlyOpened));
+        return;
+      }
+
+      if (restoreCandidate) {
+        if (stack.length > 0) {
+          focusModalStart(stack[stack.length - 1].modal);
+        } else if (restoreCandidate.isConnected && restoreCandidate.offsetParent !== null && typeof restoreCandidate.focus === 'function') {
+          try { restoreCandidate.focus(); } catch (err) { console.warn('[A11y] focus restore warn:', err); }
+        }
+      }
+    };
+
+    const scheduleSync = () => {
+      queueMicrotask(() => sync());
+      requestAnimationFrame(() => sync());
+    };
+
+    // 클릭·키보드 입력 직전 트리거를 기록하고 처리 후 모달 열림/닫힘 동기화
+    document.addEventListener('pointerdown', (e) => {
+      const btn = e.target && e.target.closest ? e.target.closest('button, a, [role="button"], [tabindex]') : null;
+      if (btn && !btn.closest(MODAL_SELECTOR)) pendingTrigger = btn;
+    }, true);
+
+    document.addEventListener('click', (e) => {
+      const btn = e.target && e.target.closest ? e.target.closest('button, a, [role="button"], [tabindex]') : null;
+      if (btn && !btn.closest(MODAL_SELECTOR)) pendingTrigger = btn;
+      scheduleSync();
+    }, true);
+
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Tab') {
+        sync();
+        if (stack.length === 0) return;
+        const modal = stack[stack.length - 1].modal;
+        const focusables = _getFocusableInside(modal);
+        if (focusables.length === 0) {
+          e.preventDefault();
+          try { modal.focus(); } catch (err) { console.warn('[A11y] trap focus warn:', err); }
+          return;
+        }
+        const first = focusables[0];
+        const last = focusables[focusables.length - 1];
+        const cur = document.activeElement;
+        if (e.shiftKey) {
+          if (!modal.contains(cur) || cur === first || cur === modal) {
+            e.preventDefault();
+            last.focus();
+          }
+        } else {
+          if (!modal.contains(cur) || cur === last) {
+            e.preventDefault();
+            first.focus();
+          }
+        }
+        return;
+      }
+
+      if (e.key === 'Enter' || e.key === ' ' || e.key === 'Escape') {
+        if (e.key !== 'Escape' && document.activeElement && !document.activeElement.closest(MODAL_SELECTOR)) {
+          pendingTrigger = document.activeElement;
+        }
+        scheduleSync();
+      }
+    }, true);
+
+    window.GachiModalFocus = { sync };
+  }
+
   function init() {
     if (_initialized) return;
     _initialized = true;
@@ -518,6 +660,7 @@
     initSetupGameSelect();
     initGamePicker();
     initDrawersAndModals();
+    initModalFocusManager();
     _subscribeBridge();
     navigate('rooms');
   }

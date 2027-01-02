@@ -2,7 +2,7 @@
 <html lang="ko">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
   <meta name="mobile-web-app-capable" content="yes" />
@@ -10,7 +10,7 @@
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval' https://unpkg.com https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://www.gstatic.com https://*.firebaseio.com https://*.firebasedatabase.app; style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://cdnjs.cloudflare.com https://fonts.googleapis.com; font-src 'self' https://cdn.jsdelivr.net https://cdnjs.cloudflare.com https://fonts.gstatic.com data:; img-src 'self' data: blob: https://gachiarcade.kro.kr; connect-src 'self' data: blob: https://rhsvvbjbpoyvmyvkfngu.supabase.co wss://rhsvvbjbpoyvmyvkfngu.supabase.co https://*.firebaseio.com wss://*.firebaseio.com https://*.firebasedatabase.app wss://*.firebasedatabase.app https://0.peerjs.com wss://0.peerjs.com https://*.peerjs.com wss://*.peerjs.com https://cdn.jsdelivr.net; frame-src 'self' https://*.firebaseio.com https://*.firebasedatabase.app; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self';" />
   <title>가치아케이드</title>
 
-  <meta name="description" content="가치아케이드(GachiArcade)는 설치 없이 브라우저에서 친구와 함께 즐기는 실시간 멀티플레이 웹 아케이드 플랫폼입니다. 스무고개, 원 체스, 컬러원, 타일 러미, 코드 브레이커, 윷놀이, 캐치마인드, 섯다, 블랙잭, 오목 등 20종의 다양한 대전 게임을 무료로 플레이해보세요!" />
+  <meta name="description" content="가치아케이드(GachiArcade)는 설치 없이 브라우저에서 친구와 함께 즐기는 실시간 멀티플레이 웹 아케이드예요. 오목, 체스, 윷놀이, 섯다, 캐치마인드 등 20종 게임을 바로 즐길 수 있어요." />
   <meta name="keywords" content="가치아케이드, gachiarcade, 가치 아케이드, 웹게임, 멀티게임, 실시간 멀티플레이, 브라우저 게임, 윷놀이, 캐치마인드, 섯다, 오목, 오델로, 무료 웹게임, 친구랑 할만한 게임" />
   <meta name="author" content="GachiArcade Team" />
   <meta name="robots" content="index, follow" />
@@ -95,7 +95,7 @@
   <link rel="stylesheet" href="css/avatars.css?v=5.0.0" />
   <link rel="stylesheet" href="css/gachi.css?v=6.7.0" />
   <link rel="stylesheet" href="css/gachi-games.css?v=6.7.0" />
-  <link rel="stylesheet" href="css/gachi-lobby.css?v=6.4.0" />
+  <link rel="stylesheet" href="css/gachi-lobby.css?v=6.8.0" />
 </head>
 <body>
 
@@ -416,7 +416,7 @@
         <div class="code-reveal-label">방 코드</div>
         <div class="code-display">
           <span id="host-room-code">——</span>
-          <button type="button" class="icon-btn sm" id="btn-copy-code" title="복사"><svg class="ga-lucide" aria-hidden="true"><use href="assets/icons/lucide-sprite.svg#icon-copy"></use></svg></button>
+          <button type="button" class="icon-btn sm" id="btn-copy-code" title="방 코드 복사" aria-label="방 코드 복사"><svg class="ga-lucide" aria-hidden="true"><use href="assets/icons/lucide-sprite.svg#icon-copy"></use></svg></button>
         </div>
         <div class="waiting-dots"><span class="dot"></span><span class="dot"></span><span class="dot"></span><span>친구 연결 대기 중</span></div>
       </div>
@@ -511,7 +511,7 @@
       <svg class="ga-lucide" aria-hidden="true"><use href="assets/icons/lucide-sprite.svg#icon-chevron-left"></use></svg>
       <span>나가기</span>
     </button>
-    <button type="button" class="room-code-pill" id="room-code-display" title="클릭하여 초대 링크 복사">——</button>
+    <button type="button" class="room-code-pill" id="room-code-display" title="클릭하여 초대 링크 복사" aria-label="방 코드 복사">——</button>
     <div class="sub-header-actions">
       <button type="button" class="icon-btn mob-only" id="btn-room-side-chat" aria-label="채팅">
         <svg class="ga-lucide" aria-hidden="true"><use href="assets/icons/lucide-sprite.svg#icon-chat"></use></svg>
@@ -546,10 +546,10 @@
         </div>
         <div class="room-emoji-panel" id="room-emoji-panel">
           <div class="emoji-strip">
-            <button type="button" class="btn-emoji" data-emoji="😂" title="웃기"><img src="assets/emoji/1f602.svg" alt="😂" class="emoji-img" loading="lazy" decoding="async" /></button>
-            <button type="button" class="btn-emoji" data-emoji="😡" title="화남"><img src="assets/emoji/1f621.svg" alt="😡" class="emoji-img" loading="lazy" decoding="async" /></button>
-            <button type="button" class="btn-emoji" data-emoji="😮" title="놀람"><img src="assets/emoji/1f62e.svg" alt="😮" class="emoji-img" loading="lazy" decoding="async" /></button>
-            <button type="button" class="btn-emoji" data-emoji="🎉" title="축하"><img src="assets/emoji/1f389.svg" alt="🎉" class="emoji-img" loading="lazy" decoding="async" /></button>
+            <button type="button" class="btn-emoji" data-emoji="😂" title="웃기" aria-label="웃기 감정표현"><img src="assets/emoji/1f602.svg" alt="" aria-hidden="true" class="emoji-img" loading="lazy" decoding="async" /></button>
+            <button type="button" class="btn-emoji" data-emoji="😡" title="화남" aria-label="화남 감정표현"><img src="assets/emoji/1f621.svg" alt="" aria-hidden="true" class="emoji-img" loading="lazy" decoding="async" /></button>
+            <button type="button" class="btn-emoji" data-emoji="😮" title="놀람" aria-label="놀람 감정표현"><img src="assets/emoji/1f62e.svg" alt="" aria-hidden="true" class="emoji-img" loading="lazy" decoding="async" /></button>
+            <button type="button" class="btn-emoji" data-emoji="🎉" title="축하" aria-label="축하 감정표현"><img src="assets/emoji/1f389.svg" alt="" aria-hidden="true" class="emoji-img" loading="lazy" decoding="async" /></button>
           </div>
         </div>
       </div>
@@ -564,7 +564,7 @@
             <span class="sgc-role-hint" id="game-select-role-hint">방장만 변경 가능</span>
           </div>
           <h2 class="tgh-title" id="rsgb-title">오목</h2>
-          <p class="tgh-desc" id="rsgb-desc">15×15 바둑판 5목 승부</p>
+          <p class="tgh-desc" id="rsgb-desc">15×15 판에 흑과 백이 번갈아 돌을 놓아 가로·세로·대각선으로 5줄을 먼저 만들면 이겨요.</p>
         </div>
         <div class="tgh-actions">
           <button type="button" class="btn btn-secondary btn-sm" id="btn-open-game-picker">
@@ -648,26 +648,26 @@
       </div>
       <div class="picker-body custom-scroll">
         <div class="room-game-grid" id="room-game-grid">
-          <div class="room-game-btn" data-game="gomoku" data-cat="2p card"><div class="rgb-cover"></div><div class="rgb-info"><strong>오목</strong><span class="rgb-tag">2인</span></div></div>
-          <div class="room-game-btn" data-game="chess" data-cat="2p card"><div class="rgb-cover"></div><div class="rgb-info"><strong>체스</strong><span class="rgb-tag">2인</span></div></div>
-          <div class="room-game-btn" data-game="onechess" data-cat="2p card"><div class="rgb-cover"></div><div class="rgb-info"><strong>원 체스</strong><span class="rgb-tag">2인</span></div></div>
-          <div class="room-game-btn" data-game="janggi" data-cat="2p card"><div class="rgb-cover"></div><div class="rgb-info"><strong>장기</strong><span class="rgb-tag">2인</span></div></div>
-          <div class="room-game-btn" data-game="alkkagi" data-cat="2p"><div class="rgb-cover"></div><div class="rgb-info"><strong>알까기</strong><span class="rgb-tag">2인</span></div></div>
-          <div class="room-game-btn" data-game="quoridor" data-cat="2p card"><div class="rgb-cover"></div><div class="rgb-info"><strong>쿼리도</strong><span class="rgb-tag">2인</span></div></div>
-          <div class="room-game-btn" data-game="yutnori" data-cat="party card"><div class="rgb-cover"></div><div class="rgb-info"><strong>윷놀이</strong><span class="rgb-tag">2~4인</span></div></div>
-          <div class="room-game-btn" data-game="yacht" data-cat="party card"><div class="rgb-cover"></div><div class="rgb-info"><strong>요트 다이스</strong><span class="rgb-tag">2~4인</span></div></div>
-          <div class="room-game-btn" data-game="seotda" data-cat="party card"><div class="rgb-cover"></div><div class="rgb-info"><strong>섯다</strong><span class="rgb-tag">2~5인</span></div></div>
-          <div class="room-game-btn" data-game="blackjack" data-cat="party card"><div class="rgb-cover"></div><div class="rgb-info"><strong>블랙잭</strong><span class="rgb-tag">2~5인</span></div></div>
-          <div class="room-game-btn" data-game="colorone" data-cat="party card"><div class="rgb-cover"></div><div class="rgb-info"><strong>컬러원</strong><span class="rgb-tag">2~6인</span></div></div>
-          <div class="room-game-btn" data-game="tilerummy" data-cat="party card"><div class="rgb-cover"></div><div class="rgb-info"><strong>타일 러미</strong><span class="rgb-tag">2~4인</span></div></div>
-          <div class="room-game-btn" data-game="codebreaker" data-cat="party card speed"><div class="rgb-cover"></div><div class="rgb-info"><strong>코드 브레이커</strong><span class="rgb-tag">2~4인</span></div></div>
-          <div class="room-game-btn" data-game="catchmind" data-cat="party"><div class="rgb-cover"></div><div class="rgb-info"><strong>캐치마인드</strong><span class="rgb-tag">2~8인</span></div></div>
-          <div class="room-game-btn" data-game="twentyq" data-cat="party"><div class="rgb-cover"></div><div class="rgb-info"><strong>스무고개</strong><span class="rgb-tag">2~8인</span></div></div>
-          <div class="room-game-btn" data-game="wordchain" data-cat="party speed"><div class="rgb-cover"></div><div class="rgb-info"><strong>끝말잇기</strong><span class="rgb-tag">2~8인</span></div></div>
-          <div class="room-game-btn" data-game="apple" data-cat="party speed"><div class="rgb-cover"></div><div class="rgb-info"><strong>사과게임</strong><span class="rgb-tag">2~8인</span></div></div>
-          <div class="room-game-btn" data-game="baskin31" data-cat="party"><div class="rgb-cover"></div><div class="rgb-info"><strong>베스킨라빈스 31</strong><span class="rgb-tag">2~8인</span></div></div>
-          <div class="room-game-btn" data-game="typing" data-cat="party speed"><div class="rgb-cover"></div><div class="rgb-info"><strong>타자연습 대결</strong><span class="rgb-tag">2~8인</span></div></div>
-          <div class="room-game-btn" data-game="minesweeper" data-cat="party speed"><div class="rgb-cover"></div><div class="rgb-info"><strong>지뢰찾기</strong><span class="rgb-tag">2~8인</span></div></div>
+          <div class="room-game-btn" role="button" tabindex="0" data-game="gomoku" data-cat="2p card"><div class="rgb-cover"></div><div class="rgb-info"><strong>오목</strong><span class="rgb-tag">2인</span></div></div>
+          <div class="room-game-btn" role="button" tabindex="0" data-game="chess" data-cat="2p card"><div class="rgb-cover"></div><div class="rgb-info"><strong>체스</strong><span class="rgb-tag">2인</span></div></div>
+          <div class="room-game-btn" role="button" tabindex="0" data-game="onechess" data-cat="2p card"><div class="rgb-cover"></div><div class="rgb-info"><strong>원 체스</strong><span class="rgb-tag">2인</span></div></div>
+          <div class="room-game-btn" role="button" tabindex="0" data-game="janggi" data-cat="2p card"><div class="rgb-cover"></div><div class="rgb-info"><strong>장기</strong><span class="rgb-tag">2인</span></div></div>
+          <div class="room-game-btn" role="button" tabindex="0" data-game="alkkagi" data-cat="2p"><div class="rgb-cover"></div><div class="rgb-info"><strong>알까기</strong><span class="rgb-tag">2인</span></div></div>
+          <div class="room-game-btn" role="button" tabindex="0" data-game="quoridor" data-cat="2p card"><div class="rgb-cover"></div><div class="rgb-info"><strong>쿼리도</strong><span class="rgb-tag">2인</span></div></div>
+          <div class="room-game-btn" role="button" tabindex="0" data-game="yutnori" data-cat="party card"><div class="rgb-cover"></div><div class="rgb-info"><strong>윷놀이</strong><span class="rgb-tag">2~4인</span></div></div>
+          <div class="room-game-btn" role="button" tabindex="0" data-game="yacht" data-cat="party card"><div class="rgb-cover"></div><div class="rgb-info"><strong>요트 다이스</strong><span class="rgb-tag">2~4인</span></div></div>
+          <div class="room-game-btn" role="button" tabindex="0" data-game="seotda" data-cat="party card"><div class="rgb-cover"></div><div class="rgb-info"><strong>섯다</strong><span class="rgb-tag">2~5인</span></div></div>
+          <div class="room-game-btn" role="button" tabindex="0" data-game="blackjack" data-cat="party card"><div class="rgb-cover"></div><div class="rgb-info"><strong>블랙잭</strong><span class="rgb-tag">2~5인</span></div></div>
+          <div class="room-game-btn" role="button" tabindex="0" data-game="colorone" data-cat="party card"><div class="rgb-cover"></div><div class="rgb-info"><strong>컬러원</strong><span class="rgb-tag">2~6인</span></div></div>
+          <div class="room-game-btn" role="button" tabindex="0" data-game="tilerummy" data-cat="party card"><div class="rgb-cover"></div><div class="rgb-info"><strong>타일 러미</strong><span class="rgb-tag">2~4인</span></div></div>
+          <div class="room-game-btn" role="button" tabindex="0" data-game="codebreaker" data-cat="party card speed"><div class="rgb-cover"></div><div class="rgb-info"><strong>코드 브레이커</strong><span class="rgb-tag">2~4인</span></div></div>
+          <div class="room-game-btn" role="button" tabindex="0" data-game="catchmind" data-cat="party"><div class="rgb-cover"></div><div class="rgb-info"><strong>캐치마인드</strong><span class="rgb-tag">2~8인</span></div></div>
+          <div class="room-game-btn" role="button" tabindex="0" data-game="twentyq" data-cat="party"><div class="rgb-cover"></div><div class="rgb-info"><strong>스무고개</strong><span class="rgb-tag">2~8인</span></div></div>
+          <div class="room-game-btn" role="button" tabindex="0" data-game="wordchain" data-cat="party speed"><div class="rgb-cover"></div><div class="rgb-info"><strong>끝말잇기</strong><span class="rgb-tag">2~8인</span></div></div>
+          <div class="room-game-btn" role="button" tabindex="0" data-game="apple" data-cat="party speed"><div class="rgb-cover"></div><div class="rgb-info"><strong>사과게임</strong><span class="rgb-tag">2~8인</span></div></div>
+          <div class="room-game-btn" role="button" tabindex="0" data-game="baskin31" data-cat="party"><div class="rgb-cover"></div><div class="rgb-info"><strong>베스킨라빈스 31</strong><span class="rgb-tag">2~8인</span></div></div>
+          <div class="room-game-btn" role="button" tabindex="0" data-game="typing" data-cat="party speed"><div class="rgb-cover"></div><div class="rgb-info"><strong>타자연습 대결</strong><span class="rgb-tag">2~8인</span></div></div>
+          <div class="room-game-btn" role="button" tabindex="0" data-game="minesweeper" data-cat="party speed"><div class="rgb-cover"></div><div class="rgb-info"><strong>지뢰찾기</strong><span class="rgb-tag">2~8인</span></div></div>
         </div>
       </div>
     </div>
@@ -692,7 +692,7 @@
       <button type="button" class="icon-btn pc-only-flex pc-zen-btn" id="btn-pc-zen-toggle" title="집중 모드 (Z)" aria-label="집중 모드" aria-pressed="false">
         <svg class="ga-lucide" aria-hidden="true"><use href="assets/icons/lucide-sprite.svg#icon-expand"></use></svg>
       </button>
-      <button type="button" class="icon-btn" id="btn-game-panel-toggle" title="참가자 · 채팅">
+      <button type="button" class="icon-btn" id="btn-game-panel-toggle" title="참가자 · 채팅" aria-label="참가자 및 채팅">
         <svg class="ga-lucide pc-only-inline" aria-hidden="true"><use href="assets/icons/lucide-sprite.svg#icon-users"></use></svg>
         <svg class="ga-lucide mob-only" aria-hidden="true"><use href="assets/icons/lucide-sprite.svg#icon-chat"></use></svg>
         <span class="nav-dot hidden" id="mobile-chat-badge"></span>
@@ -720,10 +720,10 @@
         <ul class="gsp-list" id="gsp-player-list"></ul>
         <div class="game-emoji-panel" id="game-emoji-panel">
           <div class="emoji-strip">
-            <button type="button" class="btn-emoji" data-emoji="😂" title="웃기"><img src="assets/emoji/1f602.svg" alt="😂" class="emoji-img" loading="lazy" decoding="async" /></button>
-            <button type="button" class="btn-emoji" data-emoji="😡" title="화남"><img src="assets/emoji/1f621.svg" alt="😡" class="emoji-img" loading="lazy" decoding="async" /></button>
-            <button type="button" class="btn-emoji" data-emoji="😮" title="놀람"><img src="assets/emoji/1f62e.svg" alt="😮" class="emoji-img" loading="lazy" decoding="async" /></button>
-            <button type="button" class="btn-emoji" data-emoji="🎉" title="축하"><img src="assets/emoji/1f389.svg" alt="🎉" class="emoji-img" loading="lazy" decoding="async" /></button>
+            <button type="button" class="btn-emoji" data-emoji="😂" title="웃기" aria-label="웃기 감정표현"><img src="assets/emoji/1f602.svg" alt="" aria-hidden="true" class="emoji-img" loading="lazy" decoding="async" /></button>
+            <button type="button" class="btn-emoji" data-emoji="😡" title="화남" aria-label="화남 감정표현"><img src="assets/emoji/1f621.svg" alt="" aria-hidden="true" class="emoji-img" loading="lazy" decoding="async" /></button>
+            <button type="button" class="btn-emoji" data-emoji="😮" title="놀람" aria-label="놀람 감정표현"><img src="assets/emoji/1f62e.svg" alt="" aria-hidden="true" class="emoji-img" loading="lazy" decoding="async" /></button>
+            <button type="button" class="btn-emoji" data-emoji="🎉" title="축하" aria-label="축하 감정표현"><img src="assets/emoji/1f389.svg" alt="" aria-hidden="true" class="emoji-img" loading="lazy" decoding="async" /></button>
           </div>
         </div>
         <button type="button" class="icon-btn sm mob-only" id="btn-game-side-chat" aria-label="채팅">
@@ -763,7 +763,7 @@
   <div class="dialog-card result-modal">
     <div class="result-icon-wrap" id="result-icon"><i class="fa-solid fa-trophy"></i></div>
     <h2 class="result-title" id="result-title">승리!</h2>
-    <p class="result-msg" id="result-message">대결에서 승리했습니다.</p>
+    <p class="result-msg" id="result-message">대결에서 이겼어요.</p>
     <div class="result-score-row" id="result-score-row"></div>
     <div class="result-exp-box hidden" id="result-exp-box"></div>
     <div class="result-coin-box hidden" id="result-coin-box"></div>
@@ -844,7 +844,7 @@
         <div class="setting-row column">
           <div class="setting-row-top">
             <span class="setting-label">배경음악 (BGM)</span>
-            <button type="button" class="icon-btn sm" id="btn-toggle-bgm-mute" title="음소거"><i class="fa-solid fa-volume-high"></i></button>
+            <button type="button" class="icon-btn sm" id="btn-toggle-bgm-mute" title="배경음악 음소거" aria-label="배경음악 음소거"><i class="fa-solid fa-volume-high" aria-hidden="true"></i></button>
           </div>
           <div class="slider-row">
             <input type="range" id="slider-bgm-vol" min="0" max="100" value="35" class="sound-range-slider" />
@@ -854,7 +854,7 @@
         <div class="setting-row column">
           <div class="setting-row-top">
             <span class="setting-label">효과음 (SFX)</span>
-            <button type="button" class="icon-btn sm" id="btn-toggle-sfx-mute" title="음소거"><i class="fa-solid fa-volume-high"></i></button>
+            <button type="button" class="icon-btn sm" id="btn-toggle-sfx-mute" title="효과음 음소거" aria-label="효과음 음소거"><i class="fa-solid fa-volume-high" aria-hidden="true"></i></button>
           </div>
           <div class="slider-row">
             <input type="range" id="slider-sfx-vol" min="0" max="100" value="70" class="sound-range-slider" />
@@ -948,7 +948,7 @@
                 <path class="ga-wordmark-stroke-shape" d="M 205 9.2 H 189.5 A 2.2 2.2 0 0 0 187.3 11.4 V 18.6 A 2.2 2.2 0 0 0 189.5 20.8 H 205"/>
                 <path d="M 185.5 28 H 208"/>
               </svg>
-              <span class="version-pill">v6.7.0</span>
+              <span class="version-pill">v6.8.0</span>
             </div>
             <span class="about-copy">© 2026 GachiArcade</span>
           </div>
@@ -956,6 +956,9 @@
         <div class="changelog-heading" data-i18n="settings.about.title">업데이트 내역</div>
         <div class="settings-changelog-box custom-scroll" id="settings-changelog-box" style="height: 210px; overflow-y: auto;">
           <div class="changelog-entry current">
+            <span class="changelog-ver">[v6.8.0]</span> 8단계 상점·문구·접근성 개편: 상점 5종 코드 단일 통합·닉네임 색 11종 큰 미리보기+색칸 한 줄(무관 아이콘 제거)·코인 부족 시 부족 코인 안내 문구·불꽃축제 등 승리 연출 투명 캔버스 및 4초 내 자동 종료(RAF 정지), 전 알림/안내 문구 '-요' 통일 및 20종 게임 설명 과장어 제거·규칙 1문장 정비, 참가자/접속자/친구/게임 피커 키보드 탐색·전역 모달 포커스 가둠 및 복귀·핀치 줌 허용·버튼 aria-label 보강
+          </div>
+          <div class="changelog-entry">
             <span class="changelog-ver">[v6.7.0]</span> 7단계 6차(사과게임·타자연습 대결) 새 인게임 디자인(배치 W) 전환으로 20종 전 게임 통합 완료 및 로비 20종 게임 커버 SVG 전면 리뉴얼: 사과게임 점수 카드 줄 제거·사람 줄 순위/점수 통합·행동줄 실시간 합계 식·모바일 10×17 세로 판, 타자연습 대결 붙여넣기 4중 차단·실시간 오타 밑줄 표시·문장 110개 확충, 20종 커버 SVG 인게임 실물 클로즈업·바탕색 일치 적용
           </div>
           <div class="changelog-entry">
@@ -1088,7 +1091,7 @@
     </div>
 
     <div class="settings-footer">
-      <span class="version-pill">v6.7.0</span>
+      <span class="version-pill">v6.8.0</span>
       <div class="settings-footer-actions">
         <button type="button" class="btn btn-secondary btn-sm" id="btn-reset-settings">설정 초기화</button>
         <button type="button" class="btn btn-primary btn-sm" id="btn-confirm-settings">닫기</button>
@@ -1101,7 +1104,7 @@
 <div id="auth-modal" class="overlay hidden" role="dialog" aria-modal="true" aria-label="로그인">
   <div class="dialog-card auth-modal-card">
     <div class="sheet-head"><h3>로그인</h3><button type="button" class="icon-btn sm" id="btn-close-auth-modal" aria-label="닫기"><svg class="ga-lucide" aria-hidden="true"><use href="assets/icons/lucide-sprite.svg#icon-x"></use></svg></button></div>
-    <div id="auth-config-notice" class="notice-banner hidden"><strong>Supabase 설정이 필요합니다.</strong><p>js/supabase-config.js에 Project URL과 anon public key를 입력해주세요.</p></div>
+    <div id="auth-config-notice" class="notice-banner hidden"><strong>Supabase 설정이 필요해요.</strong><p>js/supabase-config.js에 Project URL과 anon public key를 입력해 주세요.</p></div>
     <div id="auth-feedback-msg" class="notice-banner hidden"></div>
     <p class="auth-copy">전적·레벨·코인이 저장돼요.</p>
     <div class="auth-btn-stack">
@@ -1260,11 +1263,11 @@
 <script defer src="js/supabase.js?v=5.9.0"></script>
 <script defer src="js/core/viewport-mode.js?v=5.0.0"></script>
 <script defer src="js/core/ui-bridge.js?v=5.0.0"></script>
-<script defer src="js/ui/game-catalog.js?v=6.7.0"></script>
+<script defer src="js/ui/game-catalog.js?v=6.8.0"></script>
 <script defer src="js/ui/gachi-stage.js?v=6.1.0"></script>
-<script defer src="js/app.js?v=6.7.0"></script>
-<script defer src="js/ui/hub-controller.js?v=6.1.0"></script>
-<script defer src="js/ui/shell-desktop.js?v=6.1.0"></script>
+<script defer src="js/app.js?v=6.8.0"></script>
+<script defer src="js/ui/hub-controller.js?v=6.8.0"></script>
+<script defer src="js/ui/shell-desktop.js?v=6.8.0"></script>
 <script defer src="js/ui/shell-mobile.js?v=6.1.0"></script>
 </body>
 </html>

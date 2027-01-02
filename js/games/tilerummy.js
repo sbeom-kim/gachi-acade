@@ -3190,13 +3190,15 @@ const TileRummyGame = (() => {
           const isSel = _tapSelected && _tapSelected.source === 'table' && _tapSelected.tileIds.includes(tid);
           const isFresh = _recentMovedIds.has(tid);
 
+          const tileAria = m.isJoker ? '조커 타일' : `${m.num} 타일`;
           html += `
             <div class="tr-grid-cell has-tile ${validCls} ${edgeCls}" data-rc="${key}">
               <button type="button"
                 class="tr-tile is-board ${colorCls} ${locked ? 'is-locked' : ''} ${fromMyHand ? 'is-my-draft' : ''} ${isSel ? 'is-selected' : ''} ${isFresh ? 'is-fresh-drop' : ''}"
                 data-src="table" data-r="${r}" data-c="${c}" data-tid="${_escapeHtml(tid)}"
+                aria-label="${tileAria}"
                 ${(!myTurn || locked) ? 'data-non-drag="1"' : ''}>
-                <span class="tr-tile-num">${m.isJoker ? '<i class="fa-solid fa-star"></i>' : m.num}</span>
+                <span class="tr-tile-num">${m.isJoker ? '<i class="fa-solid fa-star" aria-hidden="true"></i>' : m.num}</span>
                 <span class="tr-tile-dot"></span>
               </button>
             </div>
@@ -3257,12 +3259,14 @@ const TileRummyGame = (() => {
           const colorCls = m.isJoker ? `is-joker-${m.variant || 'dark'}` : `is-${m.color}`;
           const isSel = _tapSelected && _tapSelected.source === 'rack' && _tapSelected.tileIds.includes(tid);
 
+          const tileAria = m.isJoker ? '조커 타일' : `${m.num} 타일`;
           html += `
             <div class="tr-rack-cell has-tile" data-rc="${key}">
               <button type="button"
                 class="tr-tile is-rack ${colorCls} ${isSel ? 'is-selected' : ''}"
-                data-src="rack" data-r="${r}" data-c="${c}" data-tid="${_escapeHtml(tid)}">
-                <span class="tr-tile-num">${m.isJoker ? '<i class="fa-solid fa-star"></i>' : m.num}</span>
+                data-src="rack" data-r="${r}" data-c="${c}" data-tid="${_escapeHtml(tid)}"
+                aria-label="${tileAria}">
+                <span class="tr-tile-num">${m.isJoker ? '<i class="fa-solid fa-star" aria-hidden="true"></i>' : m.num}</span>
                 <span class="tr-tile-dot"></span>
               </button>
             </div>

@@ -70,6 +70,7 @@
 
     const applyCardPreview = (card) => {
       if (!card) return;
+      if (card.classList.contains('shop-nick-swatch')) return;
       const type = card.getAttribute('data-shop-type');
       const nameEl = card.querySelector('.shop-item-name');
       const lbl = bar.querySelector('.pc-shop-preview-label');
@@ -85,12 +86,6 @@
             if (cls.startsWith('pcard-theme-')) bar.classList.add(cls);
           });
           bar.setAttribute('data-card-tone', src.getAttribute('data-card-tone') || 'auto');
-        }
-      } else if (type === 'nickname' && previewName) {
-        const src = card.querySelector('.shop-color-preview-text');
-        if (src) {
-          previewName.classList.toggle('nickname-rainbow', src.classList.contains('nickname-rainbow'));
-          previewName.style.color = src.classList.contains('nickname-rainbow') ? '' : (src.style.color || '');
         }
       } else if (type === 'avatar_frame' && previewAvatar) {
         const src = card.querySelector('.shop-frame-preview .user-avatar');

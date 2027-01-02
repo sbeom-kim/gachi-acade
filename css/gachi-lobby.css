@@ -1658,6 +1658,198 @@ html[data-theme="dark"] #screen-room {
   color: var(--lb-fg);
 }
 
+/* ── Phase 8: 상점 닉네임 색칸 패널 · 코인 부족 버튼 · 접근성 포커스 링 ── */
+#page-shop.is-nickname-tab .pc-shop-preview {
+  display: none;
+}
+#page-shop .shop-items-grid.is-nickname-view {
+  display: block;
+  grid-template-columns: none;
+}
+.shop-nick-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  padding: 20px;
+  border-radius: 10px;
+  border: 1px solid var(--lb-line);
+  background: var(--lb-surface);
+}
+.shop-nick-hero {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+  padding: 22px 24px;
+  border-radius: 8px;
+  background: #16181b;
+  color: #ffffff;
+}
+.shop-nick-hero-identity {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  min-width: 0;
+}
+.shop-nick-hero-avatar {
+  width: 56px;
+  height: 56px;
+  border-radius: 10px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: #ffffff;
+  font-size: 24px;
+  flex: none;
+}
+.shop-nick-hero-text {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+.shop-nick-hero-name {
+  font-size: clamp(24px, 3vw, 34px);
+  font-weight: 800;
+  line-height: 1.15;
+  letter-spacing: -0.03em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.shop-nick-hero-sub {
+  font-size: 14px;
+  font-weight: 600;
+  color: #c8cdd4;
+}
+.shop-nick-hero-action {
+  flex: none;
+}
+.shop-nick-hero .btn-shop-action {
+  min-height: 44px;
+  height: auto;
+  padding: 10px 18px;
+  font-size: 14px;
+}
+.shop-nick-hero .btn-shop-action.btn-buy.insufficient {
+  background: #2b3038;
+  color: #e5e7eb;
+  border: 1px solid #474e59;
+}
+.shop-nick-hero .btn-shop-action.btn-equip,
+.shop-nick-hero .btn-shop-action.btn-default-reset {
+  background: #ffffff;
+  color: #16181b;
+}
+.shop-nick-hero .btn-shop-action.is-equipped {
+  color: #6ee7b7;
+}
+.shop-nick-swatches {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+.shop-nick-swatch {
+  width: 46px;
+  height: 46px;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0;
+  border-radius: 50%;
+  border: 2px solid var(--lb-line);
+  background: var(--lb-bg);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  position: relative;
+  transition: transform 0.12s ease, border-color 0.12s ease, box-shadow 0.12s ease;
+}
+.shop-nick-swatch:hover {
+  transform: scale(1.06);
+  border-color: var(--lb-fg);
+}
+.shop-nick-swatch.is-selected {
+  border-color: var(--lb-fg);
+  box-shadow: 0 0 0 2px var(--lb-surface), 0 0 0 4px var(--lb-fg);
+}
+.shop-nick-swatch.is-equipped::after {
+  content: "";
+  position: absolute;
+  right: 1px;
+  bottom: 1px;
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  background: #10b981;
+  border: 2px solid var(--lb-surface);
+}
+.shop-nick-dot {
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  display: block;
+  background: var(--swatch-color, #16181b);
+  border: 1px solid rgba(0, 0, 0, 0.14);
+}
+.shop-nick-swatch.is-default .shop-nick-dot {
+  background: linear-gradient(135deg, #16181b 50%, #f4f3ef 50%);
+}
+.shop-nick-swatch.is-rainbow .shop-nick-dot {
+  background: conic-gradient(#ef4444, #f59e0b, #10b981, #0284c7, #8b5cf6, #ec4899, #ef4444);
+}
+
+/* 상점 전 탭 코인 부족 문구 가독성·줄바꿈 및 44px 터치 영역 보정 */
+#page-shop #shop-filter-tabs .genre-tab {
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 12px;
+}
+#page-people #btn-open-friends,
+#page-people .mob-people-seg button {
+  min-height: 44px;
+}
+#page-shop .shop-item-bottom {
+  flex-wrap: wrap;
+  gap: 8px;
+}
+#page-shop .btn-shop-action {
+  height: auto;
+  min-height: 40px;
+  padding: 8px 12px;
+  white-space: nowrap;
+}
+#page-shop .btn-shop-action.btn-buy.insufficient {
+  background: var(--lb-soft);
+  color: #374151;
+}
+html[data-theme="dark"] #page-shop .btn-shop-action.btn-buy.insufficient {
+  background: #2b3038;
+  color: #e5e7eb;
+}
+
+/* 키보드 탐색 포커스 가시성 강화 */
+#screen-home :focus-visible,
+#screen-room :focus-visible,
+.overlay :focus-visible {
+  outline: 2px solid var(--lb-fg, #16181b);
+  outline-offset: 2px;
+}
+html[data-theme="dark"] #screen-home :focus-visible,
+html[data-theme="dark"] #screen-room :focus-visible,
+html[data-theme="dark"] .overlay :focus-visible {
+  outline-color: #f4f4f2;
+}
+#screen-room .player-item:focus-visible,
+#screen-home .online-user-item:focus-visible,
+.friends-item:focus-visible,
+#room-game-grid .room-game-btn:focus-visible {
+  outline: 2px solid var(--lb-fg, #16181b);
+  outline-offset: 2px;
+}
+
 /* ── 모바일 반응형 (≤760px) ── */
 @media (max-width: 760px) {
   #screen-home .hub-topbar-inner {
@@ -1682,6 +1874,33 @@ html[data-theme="dark"] #screen-room {
     padding: 0 8px;
     font-size: 14px;
   }
+}
+@media (max-width: 420px) {
+  #screen-home .hub-topbar-inner {
+    width: calc(100% - 16px);
+    gap: 0;
+  }
+  #screen-home .hub-brand {
+    gap: 5px;
+    padding: 0;
+  }
+  #screen-home .hub-brand-logo {
+    width: 22px;
+    height: 22px;
+  }
+  #screen-home .hub-brand .ga-wordmark {
+    height: 13px;
+  }
+  #screen-home .hub-nav {
+    gap: 0;
+  }
+  #screen-home .hub-nav-btn,
+  #screen-home .lb-top-btn {
+    padding: 0 6px;
+    font-size: 13px;
+  }
+}
+@media (max-width: 760px) {
   #screen-home .hub-container {
     width: calc(100% - 32px);
   }

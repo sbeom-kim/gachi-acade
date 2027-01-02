@@ -233,11 +233,20 @@ const AppleGame = (() => {
 
     const rail = _stageEl && _stageEl.querySelector('#ap-op-rail');
     if (rail) {
-      rail.addEventListener('click', (e) => {
-        const seat = e.target.closest('.seat[data-peer-id]');
+      const activateSeat = (seat) => {
         if (!seat) return;
         const pid = seat.getAttribute('data-peer-id');
         if (pid && pid !== myId) openOpponentViewer(pid);
+      };
+      rail.addEventListener('click', (e) => {
+        activateSeat(e.target.closest('.seat[data-peer-id]'));
+      });
+      rail.addEventListener('keydown', (e) => {
+        if (e.key !== 'Enter' && e.key !== ' ') return;
+        const seat = e.target.closest('.seat[data-peer-id]');
+        if (!seat) return;
+        e.preventDefault();
+        activateSeat(seat);
       });
     }
 
@@ -391,7 +400,7 @@ const AppleGame = (() => {
         isOut: false
       });
       if (!isMe) {
-        return cardHtml.replace('<div class="seat">', `<div class="seat" data-peer-id="${_escapeHtml(entry.id)}" title="${_escapeHtml(p.name)} 화면 보기">`);
+        return cardHtml.replace('<div class="seat">', `<div class="seat" data-peer-id="${_escapeHtml(entry.id)}" tabindex="0" role="button" aria-label="${_escapeHtml(p.name)} 화면 보기" title="${_escapeHtml(p.name)} 화면 보기">`);
       }
       return cardHtml;
     }).join('');
