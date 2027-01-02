@@ -137,8 +137,8 @@
     quoridor:    { getModule: () => (typeof QuoridorGame !== 'undefined' ? QuoridorGame : window.QuoridorGame),     scripts: ['js/games/quoridor.js?v=6.3.0'],                                       title: '쿼리도',        maxPlayers: 2, isTurnBased: true },
     baskin31:    { getModule: () => (typeof Baskin31Game !== 'undefined' ? Baskin31Game : window.Baskin31Game),     scripts: ['js/games/baskin31.js?v=6.5.0'],                                       title: '베스킨라빈스 31', maxPlayers: 8, isTurnBased: true },
     wordchain:   { getModule: () => (typeof WordchainGame !== 'undefined' ? WordchainGame : window.WordchainGame),  deps: ['js/dict.js?v=6.0.0'], scripts: ['js/games/wordchain.js?v=6.1.0'],      title: '끝말잇기',      maxPlayers: 8, isTurnBased: true },
-    apple:       { getModule: () => (typeof AppleGame !== 'undefined' ? AppleGame : window.AppleGame),              scripts: ['js/games/apple.js?v=5.8.0'],                                          title: '사과게임',        maxPlayers: 8, isTurnBased: false },
-    typing:      { getModule: () => (typeof TypingGame !== 'undefined' ? TypingGame : window.TypingGame),           scripts: ['js/games/typing.js?v=5.8.0'],                                         title: '타자연습 대결',    maxPlayers: 8, isTurnBased: false },
+    apple:       { getModule: () => (typeof AppleGame !== 'undefined' ? AppleGame : window.AppleGame),              scripts: ['js/games/apple.js?v=6.7.0'],                                          title: '사과게임',        maxPlayers: 8, isTurnBased: false },
+    typing:      { getModule: () => (typeof TypingGame !== 'undefined' ? TypingGame : window.TypingGame),           scripts: ['js/games/typing.js?v=6.7.0'],                                         title: '타자연습 대결',    maxPlayers: 8, isTurnBased: false },
     catchmind:   { getModule: () => (typeof CatchmindGame !== 'undefined' ? CatchmindGame : window.CatchmindGame),  scripts: ['js/games/catchmind.js?v=6.6.0'],                                      title: '캐치마인드',      maxPlayers: 8, isTurnBased: true },
     twentyq:     { getModule: () => (typeof TwentyQGame !== 'undefined' ? TwentyQGame : window.TwentyQGame),        scripts: ['js/games/twentyq.js?v=6.6.0'],                                        title: '스무고개',        maxPlayers: 8, isTurnBased: true },
     yutnori:     { getModule: () => (typeof YutnoriGame !== 'undefined' ? YutnoriGame : window.YutnoriGame),        scripts: ['js/games/yutnori.js?v=6.3.0'],                                         title: '윷놀이', maxPlayers: 4, isTurnBased: true },
@@ -9908,7 +9908,7 @@
     }, 900);
   }
 
-  const GACHI_V6_GAMES = new Set(['gomoku', 'seotda', 'wordchain', 'chess', 'onechess', 'janggi', 'alkkagi', 'quoridor', 'yutnori', 'blackjack', 'colorone', 'tilerummy', 'codebreaker', 'yacht', 'baskin31', 'twentyq', 'catchmind', 'minesweeper']);
+  const GACHI_V6_GAMES = new Set(['gomoku', 'seotda', 'wordchain', 'chess', 'onechess', 'janggi', 'alkkagi', 'quoridor', 'yutnori', 'blackjack', 'colorone', 'tilerummy', 'codebreaker', 'yacht', 'baskin31', 'twentyq', 'catchmind', 'minesweeper', 'apple', 'typing']);
   let _lastGameChatEntry = null;
 
   function _launchGame(gameKey, playersList, startWord, targetRounds, sideMode, isSpectator = false, remoteLaunchSeq = 0) {

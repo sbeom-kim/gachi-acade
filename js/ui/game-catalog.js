@@ -17,7 +17,7 @@
 })(typeof globalThis !== 'undefined' ? globalThis : window, function () {
   'use strict';
 
-  const ASSET_VERSION = '5.4.0'; // Unified 20-cover SVG version (faithful in-game UI covers)
+  const ASSET_VERSION = '6.7.0'; // Unified 20-cover SVG version (close-cropped GachiStage covers)
 
   const FEATURED_KEYS = Object.freeze([
     'gomoku', 'yutnori', 'catchmind', 'chess',
@@ -26,29 +26,29 @@
   const FEATURED_SET = new Set(FEATURED_KEYS);
 
   const GAMES_META = Object.freeze([
-    { key: 'gomoku',      title: '오목',            desc: '15×15 바둑판 5목 승부',   players: '2인',   min: 2, max: 2, isTurnBased: true,  cats: ['2p', 'card'],    bg: '#e6c38d', accent: '#7c5326', cover: `assets/covers/gomoku.svg?v=${ASSET_VERSION}` },
-    { key: 'chess',       title: '체스',            desc: '클래식 2인 체스',         players: '2인',   min: 2, max: 2, isTurnBased: true,  cats: ['2p', 'card'],    bg: '#779556', accent: '#4f6d3a', cover: `assets/covers/chess.svg?v=${ASSET_VERSION}` },
-    { key: 'onechess',    title: '원 체스',         desc: '카드 변수 결합 체스',      players: '2인',   min: 2, max: 2, isTurnBased: true,  cats: ['2p', 'card'],    bg: '#dce4f0', accent: '#1b64da', cover: `assets/covers/onechess.svg?v=${ASSET_VERSION}` },
-    { key: 'janggi',      title: '장기',            desc: '정통 2인 한국 장기',       players: '2인',   min: 2, max: 2, isTurnBased: true,  cats: ['2p', 'card'],    bg: '#ecc98f', accent: '#0b388f', cover: `assets/covers/janggi.svg?v=${ASSET_VERSION}` },
-    { key: 'alkkagi',     title: '알까기',          desc: '실시간 물리 바둑돌 대결',   players: '2인',   min: 2, max: 2, isTurnBased: true,  cats: ['2p'],            bg: '#e8c891', accent: '#1b64da', cover: `assets/covers/alkkagi.svg?v=${ASSET_VERSION}` },
-    { key: 'quoridor',    title: '쿼리도',          desc: '벽 세우기 길찾기 대결',    players: '2인',   min: 2, max: 2, isTurnBased: true,  cats: ['2p', 'card'],    bg: '#3a2a20', accent: '#8c5338', cover: `assets/covers/quoridor.svg?v=${ASSET_VERSION}` },
+    { key: 'gomoku',      title: '오목',            desc: '15×15 바둑판 5목 승부',   players: '2인',   min: 2, max: 2, isTurnBased: true,  cats: ['2p', 'card'],    bg: '#d9a951', accent: '#7c5326', cover: `assets/covers/gomoku.svg?v=${ASSET_VERSION}` },
+    { key: 'chess',       title: '체스',            desc: '클래식 2인 체스',         players: '2인',   min: 2, max: 2, isTurnBased: true,  cats: ['2p', 'card'],    bg: '#eceae2', accent: '#4f6d3a', cover: `assets/covers/chess.svg?v=${ASSET_VERSION}` },
+    { key: 'onechess',    title: '원 체스',         desc: '카드 변수 결합 체스',      players: '2인',   min: 2, max: 2, isTurnBased: true,  cats: ['2p', 'card'],    bg: '#d9d5de', accent: '#1b64da', cover: `assets/covers/onechess.svg?v=${ASSET_VERSION}` },
+    { key: 'janggi',      title: '장기',            desc: '정통 2인 한국 장기',       players: '2인',   min: 2, max: 2, isTurnBased: true,  cats: ['2p', 'card'],    bg: '#dcb065', accent: '#0b388f', cover: `assets/covers/janggi.svg?v=${ASSET_VERSION}` },
+    { key: 'alkkagi',     title: '알까기',          desc: '실시간 물리 바둑돌 대결',   players: '2인',   min: 2, max: 2, isTurnBased: true,  cats: ['2p'],            bg: '#d9a951', accent: '#1b64da', cover: `assets/covers/alkkagi.svg?v=${ASSET_VERSION}` },
+    { key: 'quoridor',    title: '쿼리도',          desc: '벽 세우기 길찾기 대결',    players: '2인',   min: 2, max: 2, isTurnBased: true,  cats: ['2p', 'card'],    bg: '#dcd7cd', accent: '#8c5338', cover: `assets/covers/quoridor.svg?v=${ASSET_VERSION}` },
 
-    { key: 'yutnori',     title: '윷놀이',          desc: '전통 윷판 말잡기 배틀',    players: '2~4인', min: 2, max: 4, isTurnBased: true,  cats: ['card', 'party'], bg: '#f2e4c7', accent: '#a67c46', cover: `assets/covers/yutnori.svg?v=${ASSET_VERSION}` },
-    { key: 'yacht',       title: '요트 다이스',     desc: '3D 주사위 족보 대결',      players: '2~4인', min: 2, max: 4, isTurnBased: true,  cats: ['card', 'party'], bg: '#1e3a5f', accent: '#1b64da', cover: `assets/covers/yacht.svg?v=${ASSET_VERSION}` },
-    { key: 'seotda',      title: '섯다',            desc: '2장 화투 족보 베팅',       players: '2~5인', min: 2, max: 5, isTurnBased: true,  cats: ['card', 'party'], bg: '#165a40', accent: '#cc2929', cover: `assets/covers/seotda.svg?v=${ASSET_VERSION}` },
-    { key: 'blackjack',   title: '블랙잭',          desc: 'Hit & Stand 카드 배틀',   players: '2~5인', min: 2, max: 5, isTurnBased: true,  cats: ['card', 'party'], bg: '#17543c', accent: '#1f7a53', cover: `assets/covers/blackjack.svg?v=${ASSET_VERSION}` },
-    { key: 'colorone',    title: '컬러원',          desc: '108장 4색 카드 배틀',      players: '2~6인', min: 2, max: 6, isTurnBased: true,  cats: ['card', 'party'], bg: '#1f2937', accent: '#d9383c', cover: `assets/covers/colorone.svg?v=${ASSET_VERSION}` },
-    { key: 'tilerummy',   title: '타일 러미',       desc: '숫자 조합 타일 내려놓기',  players: '2~4인', min: 2, max: 4, isTurnBased: true,  cats: ['card', 'party'], bg: '#e8eff6', accent: '#1b64da', cover: `assets/covers/tilerummy.svg?v=${ASSET_VERSION}` },
-    { key: 'codebreaker', title: '코드 브레이커',   desc: '흑·백 숫자 타일 추리',     players: '2~4인', min: 2, max: 4, isTurnBased: true,  cats: ['card', 'speed'], bg: '#1e2430', accent: '#3b82f6', cover: `assets/covers/codebreaker.svg?v=${ASSET_VERSION}` },
+    { key: 'yutnori',     title: '윷놀이',          desc: '전통 윷판 말잡기 배틀',    players: '2~4인', min: 2, max: 4, isTurnBased: true,  cats: ['card', 'party'], bg: '#1f3350', accent: '#a67c46', cover: `assets/covers/yutnori.svg?v=${ASSET_VERSION}` },
+    { key: 'yacht',       title: '요트 다이스',     desc: '3D 주사위 족보 대결',      players: '2~4인', min: 2, max: 4, isTurnBased: true,  cats: ['card', 'party'], bg: '#1f4a5b', accent: '#1b64da', cover: `assets/covers/yacht.svg?v=${ASSET_VERSION}` },
+    { key: 'seotda',      title: '섯다',            desc: '2장 화투 족보 베팅',       players: '2~5인', min: 2, max: 5, isTurnBased: true,  cats: ['card', 'party'], bg: '#6a674a', accent: '#cc2929', cover: `assets/covers/seotda.svg?v=${ASSET_VERSION}` },
+    { key: 'blackjack',   title: '블랙잭',          desc: 'Hit & Stand 카드 배틀',   players: '2~5인', min: 2, max: 5, isTurnBased: true,  cats: ['card', 'party'], bg: '#2a3547', accent: '#1f7a53', cover: `assets/covers/blackjack.svg?v=${ASSET_VERSION}` },
+    { key: 'colorone',    title: '컬러원',          desc: '108장 4색 카드 배틀',      players: '2~6인', min: 2, max: 6, isTurnBased: true,  cats: ['card', 'party'], bg: '#202226', accent: '#d9383c', cover: `assets/covers/colorone.svg?v=${ASSET_VERSION}` },
+    { key: 'tilerummy',   title: '타일 러미',       desc: '숫자 조합 타일 내려놓기',  players: '2~4인', min: 2, max: 4, isTurnBased: true,  cats: ['card', 'party'], bg: '#b4c0c6', accent: '#1b64da', cover: `assets/covers/tilerummy.svg?v=${ASSET_VERSION}` },
+    { key: 'codebreaker', title: '코드 브레이커',   desc: '흑·백 숫자 타일 추리',     players: '2~4인', min: 2, max: 4, isTurnBased: true,  cats: ['card', 'speed'], bg: '#979ea3', accent: '#3b82f6', cover: `assets/covers/codebreaker.svg?v=${ASSET_VERSION}` },
 
-    { key: 'catchmind',   title: '캐치마인드',      desc: '그림 그려 맞히기 퀴즈',    players: '2~8인', min: 2, max: 8, isTurnBased: true,  cats: ['party'],         bg: '#e9f2f7', accent: '#1b64da', cover: `assets/covers/catchmind.svg?v=${ASSET_VERSION}` },
-    { key: 'twentyq',     title: '스무고개',        desc: 'O/X 질문 정답 추리',       players: '2~8인', min: 2, max: 8, isTurnBased: true,  cats: ['party'],         bg: '#eef2ff', accent: '#4f46e5', cover: `assets/covers/twentyq.svg?v=${ASSET_VERSION}` },
-    { key: 'baskin31',    title: '베스킨라빈스 31', desc: '1~3 숫자 심리전',         players: '2~8인', min: 2, max: 8, isTurnBased: true,  cats: ['party'],         bg: '#eff6ff', accent: '#1b64da', cover: `assets/covers/baskin31.svg?v=${ASSET_VERSION}` },
+    { key: 'catchmind',   title: '캐치마인드',      desc: '그림 그려 맞히기 퀴즈',    players: '2~8인', min: 2, max: 8, isTurnBased: true,  cats: ['party'],         bg: '#c8c5bd', accent: '#1b64da', cover: `assets/covers/catchmind.svg?v=${ASSET_VERSION}` },
+    { key: 'twentyq',     title: '스무고개',        desc: 'O/X 질문 정답 추리',       players: '2~8인', min: 2, max: 8, isTurnBased: true,  cats: ['party'],         bg: '#f1efe9', accent: '#4f46e5', cover: `assets/covers/twentyq.svg?v=${ASSET_VERSION}` },
+    { key: 'baskin31',    title: '베스킨라빈스 31', desc: '1~3 숫자 심리전',         players: '2~8인', min: 2, max: 8, isTurnBased: true,  cats: ['party'],         bg: '#df5b45', accent: '#1b64da', cover: `assets/covers/baskin31.svg?v=${ASSET_VERSION}` },
 
-    { key: 'wordchain',   title: '끝말잇기',        desc: '15초 스피드 어휘 대결',    players: '2~8인', min: 2, max: 8, isTurnBased: true,  cats: ['party', 'speed'], bg: '#f8fafc', accent: '#1b64da', cover: `assets/covers/wordchain.svg?v=${ASSET_VERSION}` },
-    { key: 'apple',       title: '사과게임',        desc: '합 10 드래그 숫자 퍼즐',   players: '2~8인', min: 2, max: 8, isTurnBased: false, cats: ['speed'],          bg: '#f4f8ee', accent: '#d9383c', cover: `assets/covers/apple.svg?v=${ASSET_VERSION}` },
-    { key: 'typing',      title: '타자연습 대결',   desc: '실시간 문장 속타전',       players: '2~8인', min: 2, max: 8, isTurnBased: false, cats: ['speed'],          bg: '#f3f4f6', accent: '#1b64da', cover: `assets/covers/typing.svg?v=${ASSET_VERSION}` },
-    { key: 'minesweeper', title: '지뢰찾기',        desc: '동일 맵 실시간 경쟁',      players: '2~8인', min: 2, max: 8, isTurnBased: false, cats: ['speed'],          bg: '#cbd5e1', accent: '#475569', cover: `assets/covers/minesweeper.svg?v=${ASSET_VERSION}` }
+    { key: 'wordchain',   title: '끝말잇기',        desc: '15초 스피드 어휘 대결',    players: '2~8인', min: 2, max: 8, isTurnBased: true,  cats: ['party', 'speed'], bg: '#f0c62f', accent: '#1b64da', cover: `assets/covers/wordchain.svg?v=${ASSET_VERSION}` },
+    { key: 'apple',       title: '사과게임',        desc: '합 10 드래그 숫자 퍼즐',   players: '2~8인', min: 2, max: 8, isTurnBased: false, cats: ['speed'],          bg: '#e9e6dc', accent: '#d9383c', cover: `assets/covers/apple.svg?v=${ASSET_VERSION}` },
+    { key: 'typing',      title: '타자연습 대결',   desc: '실시간 문장 속타전',       players: '2~8인', min: 2, max: 8, isTurnBased: false, cats: ['speed'],          bg: '#1e2227', accent: '#1b64da', cover: `assets/covers/typing.svg?v=${ASSET_VERSION}` },
+    { key: 'minesweeper', title: '지뢰찾기',        desc: '동일 맵 실시간 경쟁',      players: '2~8인', min: 2, max: 8, isTurnBased: false, cats: ['speed'],          bg: '#cdd2d6', accent: '#475569', cover: `assets/covers/minesweeper.svg?v=${ASSET_VERSION}` }
   ].map((g) => Object.freeze({ ...g, cats: Object.freeze(g.cats), featured: FEATURED_SET.has(g.key) })));
 
   const BY_KEY = Object.create(null);

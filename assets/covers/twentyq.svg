@@ -1,15 +1,17 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 300" width="960" height="600">
-  <rect width="480" height="300" fill="#edf1fb"/>
-  <!-- Casual tilted O and X answer cards -->
-  <g transform="translate(172 150) rotate(-6)">
-    <rect x="-56" y="-66" width="112" height="132" rx="22" fill="rgba(27,100,218,0.10)" transform="translate(2 6)"/>
-    <rect x="-56" y="-66" width="112" height="132" rx="22" fill="#ffffff" stroke="#c8daf8" stroke-width="2.5"/>
-    <circle cx="0" cy="0" r="30" fill="none" stroke="#1b64da" stroke-width="11"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 300" width="960" height="600" font-family="'Pretendard',sans-serif">
+  <rect width="480" height="300" fill="#f1efe9"/>
+  <g stroke="rgba(22,24,27,0.16)" stroke-width="2">
+    <line x1="68" y1="88" x2="412" y2="88"/>
+    <line x1="68" y1="164" x2="412" y2="164"/>
+    <line x1="68" y1="240" x2="412" y2="240" stroke="#16181b" stroke-width="5"/>
   </g>
-  <g transform="translate(308 150) rotate(6)">
-    <rect x="-56" y="-66" width="112" height="132" rx="22" fill="rgba(229,77,94,0.10)" transform="translate(2 6)"/>
-    <rect x="-56" y="-66" width="112" height="132" rx="22" fill="#ffffff" stroke="#f7ced3" stroke-width="2.5"/>
-    <line x1="-26" y1="-26" x2="26" y2="26" stroke="#e54d5e" stroke-width="11" stroke-linecap="round"/>
-    <line x1="26" y1="-26" x2="-26" y2="26" stroke="#e54d5e" stroke-width="11" stroke-linecap="round"/>
-  </g>
+  <text x="72" y="66" font-size="22" fill="#525558">7</text>
+  <text x="102" y="68" font-size="28" font-weight="600" fill="#16181b">비 올 때 써요?</text>
+  <text x="390" y="72" text-anchor="middle" font-size="40" font-weight="800" fill="#1759a6">O</text>
+  <text x="72" y="142" font-size="22" fill="#525558">8</text>
+  <text x="102" y="144" font-size="28" font-weight="600" fill="#16181b">옷이에요?</text>
+  <text x="390" y="148" text-anchor="middle" font-size="40" font-weight="800" fill="#b8241b">X</text>
+  <text x="72" y="218" font-size="22" fill="#525558">9</text>
+  <text x="102" y="220" font-size="28" font-weight="700" fill="#16181b">접을 수 있어요?</text>
+  <text x="390" y="224" text-anchor="middle" font-size="40" font-weight="800" fill="#1759a6">O</text>
 </svg>

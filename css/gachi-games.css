@@ -1737,6 +1737,197 @@
   background: #b02a20;
 }
 
+/* ── 사과게임 17×10(PC) / 10×17(모바일) 드래그 판 · 행동줄 합계 식 ── */
+.g.apple .md {
+  container-type: size;
+  margin-top: 8px;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+}
+.g.apple .ob {
+  width: min(100cqw, calc(100cqh * 17 / 10));
+  aspect-ratio: 17 / 10;
+  position: relative;
+  border-radius: 4px;
+  overflow: hidden;
+}
+.g.apple.is-portrait .ob {
+  width: min(100cqw, calc(100cqh * 10 / 17));
+  aspect-ratio: 10 / 17;
+}
+.g.apple .ob canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+  cursor: crosshair;
+}
+.g.apple .op .seat[data-peer-id] .pl:not(.on) {
+  cursor: pointer;
+}
+.g.apple .op .seat[data-peer-id] .pl:not(.on):hover {
+  background: rgba(22, 24, 27, 0.08);
+}
+.g.apple .ap-viewer-backdrop {
+  position: absolute;
+  inset: 0;
+  z-index: 50;
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  background: rgba(22, 24, 27, 0.56);
+}
+.g.apple .ap-viewer-backdrop.hidden {
+  display: none;
+}
+.g.apple .ap-viewer-card {
+  width: min(500px, 100%);
+  padding: 16px;
+  border-radius: 4px;
+  background: #fbfaf6;
+  color: #16181b;
+  border: 1px solid rgba(22, 24, 27, 0.18);
+  display: grid;
+  gap: 12px;
+}
+.g.apple .ap-viewer-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.g.apple .ap-viewer-head h3 {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 700;
+  color: #16181b;
+}
+.g.apple .ap-viewer-meta {
+  font-size: 13px;
+  color: #4f4c43;
+}
+.g.apple .ap-viewer-close {
+  height: 44px;
+  min-width: 44px;
+  padding: 0 12px;
+  border-radius: 4px;
+  background: rgba(22, 24, 27, 0.08);
+  color: #16181b;
+  font-weight: 600;
+}
+.g.apple .ap-viewer-canvas {
+  width: 100%;
+  aspect-ratio: 17 / 10;
+  display: block;
+  border-radius: 3px;
+  background: #e9e6dc;
+}
+
+/* ── 타자연습 대결 어두운 바탕 · 실시간 오타 표시 · 진행률 레인 ── */
+.g.typing .md {
+  align-items: stretch;
+  justify-items: stretch;
+  padding-top: 8px;
+  overflow: hidden;
+}
+.g.typing .ty {
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 44px;
+  padding: 0 8px;
+}
+.g.typing .ty > p {
+  font-size: 40px;
+  font-weight: 500;
+  line-height: 1.48;
+  letter-spacing: -0.025em;
+  color: #8e96a0;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+.g.typing .ty .ok {
+  color: #f4f4f2;
+}
+.g.typing .ty .bad {
+  color: #ff7a6b;
+  text-decoration: underline;
+  text-decoration-thickness: 4px;
+  text-underline-offset: 8px;
+}
+.g.typing .ty .cur {
+  display: inline-block;
+  width: 0;
+  height: 0.92em;
+  vertical-align: -0.1em;
+  border-left: 4px solid #f4f4f2;
+  margin-left: 1px;
+}
+.g.typing .ty-round-banner {
+  display: grid;
+  gap: 6px;
+}
+.g.typing .ty-round-banner strong {
+  font-size: 32px;
+  font-weight: 700;
+  color: #f4f4f2;
+}
+.g.typing .ty-round-banner span {
+  font-size: 16px;
+  color: #b4b8bd;
+}
+.g.typing .ln {
+  display: grid;
+  gap: 10px;
+}
+.g.typing .ln > div {
+  display: grid;
+  grid-template-columns: 78px minmax(0, 1fr) 52px;
+  gap: 14px;
+  align-items: center;
+  color: var(--mute);
+  font-size: 15px;
+}
+.g.typing .ln > div > span:first-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.g.typing .ln > div > i {
+  height: 6px;
+  background: var(--line);
+  display: block;
+  border-radius: 2px;
+  overflow: hidden;
+}
+.g.typing .ln > div > i > i {
+  display: block;
+  height: 100%;
+  background: var(--mute);
+  transition: width 0.1s linear;
+}
+.g.typing .ln .u {
+  color: var(--fg);
+  font-weight: 700;
+}
+.g.typing .ln .u > i > i {
+  background: var(--fg);
+}
+.g.typing .ln span:last-child {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.g.typing .ac {
+  grid-template-columns: minmax(0, 1fr) minmax(240px, 440px);
+}
+.g.typing .ac .fi {
+  width: 100%;
+}
+
 /* ── 좁은 PC (1024×768 등) 테이블·단어 게임 스케일 ── */
 @container (min-width: 761px) and (max-width: 1180px) {
   .g.codebreaker .pad button {
@@ -1823,6 +2014,15 @@
   .g.catchmind .bt .tx {
     padding: 0 12px;
     font-size: 15px;
+  }
+  .g.typing .ty {
+    gap: 28px;
+  }
+  .g.typing .ty > p {
+    font-size: 30px;
+  }
+  .g.typing .ac {
+    grid-template-columns: minmax(0, 1fr) minmax(200px, 320px);
   }
   .g.blackjack .md {
     gap: 32px;
@@ -2453,6 +2653,38 @@
     min-width: 0;
     flex: 1;
   }
+  /* 사과게임 모바일: 세로 10×17 회전 판 */
+  .g.apple .md {
+    margin-top: 0;
+    padding: 4px 8px;
+  }
+  /* 타자연습 모바일 */
+  .g.typing .md {
+    padding-top: 0;
+  }
+  .g.typing .ty {
+    padding: 0 16px;
+    gap: 24px;
+  }
+  .g.typing .ty > p {
+    font-size: 25px;
+    line-height: 1.45;
+  }
+  .g.typing .ty .bad {
+    text-decoration-thickness: 3px;
+    text-underline-offset: 6px;
+  }
+  .g.typing .ln {
+    gap: 8px;
+  }
+  .g.typing .ln > div {
+    grid-template-columns: 60px minmax(0, 1fr) 44px;
+    gap: 10px;
+    font-size: 14px;
+  }
+  .g.typing .ac {
+    display: block;
+  }
 }
 
 /* ── 소형 모바일 세로 압축 (360×640 등) ── */
@@ -2880,6 +3112,74 @@
   .g.minesweeper .md {
     padding: 2px 6px;
   }
+  /* 소형 모바일 (360×640) 사과게임 · 타자연습 세로 압축 */
+  .g.apple .in,
+  .g.typing .in {
+    padding: 0 0 10px;
+  }
+  .g.apple .op .pl,
+  .g.typing .op .pl {
+    padding: 4px 2px;
+    gap: 2px;
+  }
+  .g.apple .op .av,
+  .g.typing .op .av {
+    width: 28px;
+    height: 28px;
+  }
+  .g.apple .op .av i.ga-avatar,
+  .g.typing .op .av i.ga-avatar {
+    width: 18px;
+    height: 18px;
+  }
+  .g.apple .op .pl b,
+  .g.typing .op .pl b {
+    font-size: 13px;
+  }
+  .g.apple .op .pl .i,
+  .g.typing .op .pl .i {
+    font-size: 12px;
+  }
+  .g.apple .op .big,
+  .g.typing .op .big {
+    font-size: 17px;
+  }
+  .g.apple .md {
+    padding: 2px 6px;
+  }
+  .g.apple .ac,
+  .g.typing .ac {
+    padding: 6px 12px 0;
+  }
+  .g.apple .ac .tm {
+    margin-bottom: 6px;
+  }
+  .g.apple .ac h2,
+  .g.typing .ac h2 {
+    font-size: 17px;
+  }
+  .g.apple .ac p,
+  .g.typing .ac p {
+    font-size: 12px;
+  }
+  .g.typing .ty {
+    padding: 0 14px;
+    gap: 14px;
+  }
+  .g.typing .ty > p {
+    font-size: 20px;
+    line-height: 1.42;
+  }
+  .g.typing .ln {
+    gap: 6px;
+  }
+  .g.typing .bt {
+    margin-top: 8px;
+  }
+  .g.typing .fi {
+    height: 44px;
+    font-size: 15px;
+  }
 }
 
 /* ── 게임별 바탕색 (다크 모드에도 불변) ── */
@@ -2949,9 +3249,16 @@
 }
 .g.apple {
   --bg: #e9e6dc;
+  --fg: #16181b;
+  --mute: #4f4c43;
+  --soft: rgba(22, 24, 27, 0.08);
 }
 .g.typing {
   --bg: #1e2227;
+  --fg: #f4f4f2;
+  --mute: #b4b8bd;
+  --line: rgba(244, 244, 242, 0.18);
+  --soft: rgba(244, 244, 242, 0.11);
 }
 .g.minesweeper {
   --bg: #cdd2d6;

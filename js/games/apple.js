@@ -1,188 +1,293 @@
 /**
- * apple.js - 사과게임 (2~8인 다인원 실시간 동시 경쟁, 동일 배열 동기화 및 상대방 실시간 진행상황 관전)
- * P2P:
- *  - { type:'apple_init_grid', rawGrid }
- *  - { type:'apple_req_grid' }
- *  - { type:'apple_score', playerId, score, removedCells }
- *  - { type:'apple_rematch' }
+ * apple.js - 사과게임 (Apple Sum 10) GachiStage (.g.W.apple) 실시간 멀티플레이 레이스
+ * - 별도 점수 카드 줄 제거, 사람 줄(.op)에 실시간 순위와 점수 통합 표시 (상대 클릭 시 실시간 보드 관전)
+ * - PC 17×10 가로 판 / 모바일(≤760px) 10×17 세로 회전 판 자동 동기화
+ * - 드래그 중 고른 사과의 합을 행동줄(.ac)에 덧셈 식으로 실시간 표시 (예: 3 + 2 + 5 = 10)
  */
 const AppleGame = (() => {
+  'use strict';
+
   const COLS = 17;
   const ROWS = 10;
-  const CELL_SIZE = 38; // PC 한눈에 들어오는 사이즈
-  const MINI_CELL_SIZE = 26; // 상대방 관전 미니 캔버스 사이즈
+  const CELL_SIZE = 60;       // 내부 고해상도 1020×600 (모바일 600×1020)
+  const MINI_CELL_SIZE = 28;  // 상대 실시간 관전 모달 캔버스
   const TIME_LIMIT = 60;
 
-  let canvas, ctx;
+  let _container = null;
+  let _stageEl = null;
+  let _onResult = null;
+  let _context = null;
+
+  let canvas = null;
+  let ctx = null;
+  let _viewerCanvas = null;
+  let _viewerCtx = null;
+
   let grid = [];
-  let rawGridData = null; // 공통 원본 숫자 배열 (100% 동일 배열 보장)
+  let rawGridData = null;
+  let myId = '';
+  let isHost = false;
   let score = 0;
   let isDragging = false;
+  let activePointerId = null;
   let dragStart = null;
   let dragEnd = null;
   let timeLeft = TIME_LIMIT;
   let timerInterval = null;
   let gameOver = false;
   let animId = null;
+  let _resizeObserver = null;
 
-  let playersScores = {}; // playerId -> { name, score }
-  let playersBoards = {}; // playerId -> Set of "r,c" removed keys
   let playersList = [];
+  let playersScores = {}; // playerId -> { name, score }
+  let playersBoards = {}; // playerId -> Set<"r,c">
+  let _activeViewerPlayerId = null;
 
-  let _activeViewerPlayerId = null; // 현재 실시간 관전 중인 상대방 ID
-  let _viewerCanvas = null;
-  let _viewerCtx = null;
+  function _escapeHtml(str) {
+    if (window.GachiStage && typeof window.GachiStage.escapeHtml === 'function') {
+      return window.GachiStage.escapeHtml(str);
+    }
+    return String(str == null ? '' : str)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
 
-  let _onResult = null;
-  let _context = null;
+  function _isDevMode() {
+    return Boolean(_context && _context.isDevMode);
+  }
 
+  function _isSpectator() {
+    return Boolean(_context && _context.isSpectator && !_isDevMode());
+  }
+
+  function _isPortraitLayout() {
+    const w = _stageEl ? _stageEl.clientWidth : (typeof window !== 'undefined' ? window.innerWidth : 1024);
+    return w > 0 && w <= 760;
+  }
+
+  function _playAppleSfx(count) {
+    try {
+      if (typeof Sound === 'undefined') return;
+      if (typeof Sound.play === 'function') {
+        Sound.play(count >= 4 ? 'fruit.many' : 'apple');
+      } else if (typeof Sound.playApplePop === 'function') {
+        Sound.playApplePop();
+      }
+    } catch (err) {
+      console.warn('[Apple] sfx warn:', err);
+    }
+  }
+
+  /* ═══════════════════════════════════════════════════════════════
+     초기화 & 정리
+     ═══════════════════════════════════════════════════════════════ */
   function init(container, onResult, context) {
+    _stopTimer();
+    if (animId) { cancelAnimationFrame(animId); animId = null; }
+    if (_resizeObserver) { _resizeObserver.disconnect(); _resizeObserver = null; }
+
+    _container = container;
     _onResult = onResult;
     _context = context || {};
+
+    isHost = Boolean((_context && (_context.isHost || _context.isDevMode)) || (typeof P2P !== 'undefined' && P2P.isHost()));
+    myId = String((_context && _context.myId) || (typeof P2P !== 'undefined' && P2P.getMyId()) || (_isDevMode() ? 'dev-player' : 'me'));
+    playersList = (Array.isArray(_context.players) && _context.players.length > 0)
+      ? [..._context.players]
+      : [{ id: myId, name: _context.myNickname || '호스트', isHost: true }];
+
     score = 0;
     timeLeft = TIME_LIMIT;
     gameOver = false;
     isDragging = false;
+    activePointerId = null;
     dragStart = null;
     dragEnd = null;
     _activeViewerPlayerId = null;
 
-    playersList = (_context.players && _context.players.length > 0)
-      ? _context.players
-      : [{ id: 'host', name: '호스트', isHost: true }];
-
     playersScores = {};
     playersBoards = {};
-    playersList.forEach(p => {
-      playersScores[p.id] = { name: p.name, score: 0 };
-      playersBoards[p.id] = new Set();
+    playersList.forEach((p) => {
+      playersScores[String(p.id)] = { name: p.name, score: 0 };
+      playersBoards[String(p.id)] = new Set();
     });
 
-    const isHost = _context.isHost || P2P.isHost();
-
-    // 1. 호스트는 공통 배열 생성 및 브로드캐스트
     if (isHost) {
       _generateGrid();
       setTimeout(() => {
-        _broadcastGrid();
+        if (!gameOver) _broadcastGrid();
       }, 50);
     } else {
-      // 2. 게스트는 초기 임시 생성 후 호스트에게 동기화 요청
       _generateGrid();
-      P2P.send({ type: 'apple_req_grid' });
+      if (typeof P2P !== 'undefined') P2P.send({ type: 'apple_req_grid' });
     }
 
-    container.innerHTML = `
-      <div class="apple-wrap">
-        <!-- 상단 HUD 바: 관전 안내 · 선택 합계 · 타이머 게이지 (통일 규격) -->
-        <div class="apple-hud-bar game-hud-bar is-stacked">
-          <div class="game-hud-row">
-            <div class="game-hud-hint apple-live-guide">
-              <i class="fa-solid fa-eye"></i>
-              <span>${(_context && _context.isSpectator && !(_context && _context.isDevMode)) ? '관전 중 · 카드 터치로 <strong>실시간 보기</strong>' : '카드 터치로 <strong>관전</strong>'}</span>
-            </div>
-            <div class="game-hud-pill apple-sum-pill" id="ap-sel-sum-pill">
-              <i class="fa-solid fa-hand-pointer"></i>
-              <span>합계: <strong id="ap-sel-sum-val">0</strong></span>
-            </div>
-            <div class="game-hud-pill is-timer" id="ap-timer-pill">
-              <i class="fa-solid fa-stopwatch"></i>
-              <span class="timer-text" id="ap-timer-text">${TIME_LIMIT}</span><span class="hud-timer-unit">초</span>
-            </div>
-          </div>
-          <div class="timer-bar-wrap">
-            <div class="timer-bar" id="ap-timer-bar" style="width:100%"></div>
-          </div>
-        </div>
+    _buildLayout();
+    _syncCanvasOrientation();
+    _renderHeader();
+    _renderPlayersRail();
+    _updateActionFormula(null, false);
+    _updateTimerBar();
+    _draw();
+    _startTimer();
 
-        <div class="apple-scores-row" id="ap-scores-container"></div>
+    if (typeof P2P !== 'undefined' && typeof P2P.offMessage === 'function') {
+      P2P.offMessage(_onMessage);
+      P2P.onMessage(_onMessage);
+    }
+    window.addEventListener('resize', _onWindowResize);
+    window.addEventListener('keydown', _onKeyDown);
 
-        <div class="apple-grid-wrap">
-          <canvas id="apple-canvas"
-            width="${(_isMobilePortrait() ? ROWS : COLS) * CELL_SIZE}"
-            height="${(_isMobilePortrait() ? COLS : ROWS) * CELL_SIZE}"></canvas>
-        </div>
+    if (typeof ResizeObserver !== 'undefined' && _stageEl) {
+      _resizeObserver = new ResizeObserver(() => {
+        if (_syncCanvasOrientation()) _draw();
+      });
+      _resizeObserver.observe(_stageEl);
+    }
+  }
 
-        <!-- 🔍 상대방 실시간 관전 모달 오버레이 -->
-        <div class="apple-opp-modal hidden" id="apple-opp-modal">
-          <div class="apple-opp-modal-card">
-            <div class="apple-opp-modal-header">
-              <div class="apple-opp-modal-title">
-                <i class="fa-solid fa-tv" style="color:var(--green);"></i>
-                <span id="ap-opp-modal-name">상대방 실시간 화면</span>
-                <span class="apple-live-badge"><i class="fa-solid fa-circle"></i> LIVE</span>
+  function destroy() {
+    gameOver = true;
+    _stopTimer();
+    _closeOpponentViewer();
+    if (animId) { cancelAnimationFrame(animId); animId = null; }
+    if (_resizeObserver) { _resizeObserver.disconnect(); _resizeObserver = null; }
+    if (canvas) {
+      canvas.removeEventListener('pointerdown', _onPointerDown);
+      canvas.removeEventListener('pointermove', _onPointerMove);
+      canvas.removeEventListener('pointerup', _onPointerUp);
+      canvas.removeEventListener('pointercancel', _onPointerUp);
+    }
+    window.removeEventListener('resize', _onWindowResize);
+    window.removeEventListener('keydown', _onKeyDown);
+    if (typeof P2P !== 'undefined' && typeof P2P.offMessage === 'function') {
+      P2P.offMessage(_onMessage);
+    }
+    _stageEl = null;
+    canvas = null;
+    ctx = null;
+    _viewerCanvas = null;
+    _viewerCtx = null;
+  }
+
+  /* ═══════════════════════════════════════════════════════════════
+     GachiStage (.g.W.apple) 레이아웃
+     ═══════════════════════════════════════════════════════════════ */
+  function _buildLayout() {
+    if (!_container) return;
+
+    _container.innerHTML = `
+      <div class="g W apple" id="apple-stage">
+        <div class="in">
+          <header class="hd">
+            <h1>사과게임<span id="ap-time-sub">${TIME_LIMIT}초 남음</span></h1>
+            <button type="button" data-gachi-act="rules">규칙</button>
+            <button type="button" class="m" data-gachi-act="chat">채팅</button>
+            <button type="button" data-gachi-act="exit">나가기</button>
+          </header>
+
+          <div class="op" id="ap-op-rail"></div>
+
+          <main class="md" id="ap-md">
+            <div class="ob" id="ap-ob">
+              <canvas id="ap-board-canvas" width="${COLS * CELL_SIZE}" height="${ROWS * CELL_SIZE}" aria-label="사과 판"></canvas>
+            </div>
+          </main>
+
+          <footer class="ac" id="ap-ac">
+            <div class="tm"><i id="ap-timer-fill" style="width:100%"></i></div>
+            <div class="tt">
+              <h2 id="ap-ac-title">사과를 드래그해 보세요</h2>
+              <p id="ap-ac-sub">합이 10이면 따요.</p>
+            </div>
+          </footer>
+
+          <div class="ap-viewer-backdrop hidden" id="apple-opp-modal" role="dialog" aria-modal="true" aria-label="상대 실시간 화면">
+            <div class="ap-viewer-card">
+              <div class="ap-viewer-head">
+                <div>
+                  <h3 id="ap-opp-modal-name">상대 화면</h3>
+                  <div class="ap-viewer-meta" id="ap-opp-modal-meta">0점 · 남은 사과 170개</div>
+                </div>
+                <button type="button" class="ap-viewer-close" id="btn-close-ap-opp">닫기</button>
               </div>
-              <button type="button" class="btn-icon sm" id="btn-close-ap-opp" title="닫기">
-                <i class="fa-solid fa-xmark"></i>
-              </button>
+              <canvas class="ap-viewer-canvas" id="apple-opp-canvas" width="${COLS * MINI_CELL_SIZE}" height="${ROWS * MINI_CELL_SIZE}"></canvas>
             </div>
-            <div class="apple-opp-stats-row">
-              <span id="ap-opp-stat-score">획득 점수: 0점</span>
-              <span class="ap-divider">•</span>
-              <span id="ap-opp-stat-remains">남은 사과: ${ROWS * COLS}개</span>
-            </div>
-            <div class="apple-opp-canvas-wrap">
-              <canvas id="apple-opp-canvas"
-                width="${COLS * MINI_CELL_SIZE}"
-                height="${ROWS * MINI_CELL_SIZE}"></canvas>
-            </div>
-            <p class="apple-opp-sub-hint">창을 닫아도 내 게임은 계속 진행 중입니다. (ESC 또는 바깥 클릭 시 닫기)</p>
           </div>
         </div>
       </div>
     `;
 
-    canvas = container.querySelector('#apple-canvas');
-    ctx = canvas.getContext('2d', { alpha: false });
+    _stageEl = _container.querySelector('#apple-stage');
+    canvas = _stageEl ? _stageEl.querySelector('#ap-board-canvas') : null;
+    ctx = canvas ? canvas.getContext('2d', { alpha: false }) : null;
+    _viewerCanvas = _stageEl ? _stageEl.querySelector('#apple-opp-canvas') : null;
+    _viewerCtx = _viewerCanvas ? _viewerCanvas.getContext('2d', { alpha: false }) : null;
 
-    // 관전 모달 이벤트 바인딩
-    const closeBtn = container.querySelector('#btn-close-ap-opp');
-    const modalEl = container.querySelector('#apple-opp-modal');
-    if (closeBtn) {
-      closeBtn.addEventListener('click', _closeOpponentViewer);
+    if (window.GachiStage && _stageEl) {
+      window.GachiStage.bindHeaderActions(_stageEl, { onRules: _openRules });
     }
-    if (modalEl) {
-      modalEl.addEventListener('click', (e) => {
-        if (e.target === modalEl) _closeOpponentViewer();
+
+    const rail = _stageEl && _stageEl.querySelector('#ap-op-rail');
+    if (rail) {
+      rail.addEventListener('click', (e) => {
+        const seat = e.target.closest('.seat[data-peer-id]');
+        if (!seat) return;
+        const pid = seat.getAttribute('data-peer-id');
+        if (pid && pid !== myId) openOpponentViewer(pid);
       });
     }
 
-    _viewerCanvas = container.querySelector('#apple-opp-canvas');
-    if (_viewerCanvas) {
-      _viewerCtx = _viewerCanvas.getContext('2d', { alpha: false });
+    const modalEl = _stageEl && _stageEl.querySelector('#apple-opp-modal');
+    if (modalEl) {
+      modalEl.addEventListener('click', (e) => {
+        if (e.target === modalEl || e.target.closest('#btn-close-ap-opp')) {
+          _closeOpponentViewer();
+        }
+      });
     }
 
-    _syncCanvasOrientation();
-    _renderScoreCards();
-    _updateSumIndicator(null, false);
-    _draw();
-    _startTimer();
-
-    canvas.addEventListener('mousedown', _onMouseDown);
-    canvas.addEventListener('mousemove', _onMouseMove);
-    window.addEventListener('mouseup', _onMouseUp);
-
-    canvas.addEventListener('touchstart', _onTouchStart, { passive: false });
-    canvas.addEventListener('touchmove', _onTouchMove, { passive: false });
-    window.addEventListener('touchend', _onTouchEnd);
-    window.addEventListener('touchcancel', _onTouchEnd);
-    window.addEventListener('resize', _onWindowResize);
-
-    window.addEventListener('keydown', _onKeyDown);
-
-    P2P.offMessage(_onMessage);
-    P2P.onMessage(_onMessage);
+    if (canvas) {
+      canvas.addEventListener('pointerdown', _onPointerDown);
+      canvas.addEventListener('pointermove', _onPointerMove);
+      canvas.addEventListener('pointerup', _onPointerUp);
+      canvas.addEventListener('pointercancel', _onPointerUp);
+    }
   }
 
-  function _isMobilePortrait() {
-    return typeof window !== 'undefined' && window.innerWidth <= 640;
+  function _openRules() {
+    if (!window.GachiStage || !_stageEl) return;
+    window.GachiStage.openRulesModal(_stageEl, {
+      id: 'ap-rules-modal',
+      title: '사과게임 규칙',
+      sections: [
+        {
+          heading: '진행 방식',
+          lines: [
+            '사과들을 사각형으로 드래그해 안쪽 숫자의 합이 딱 10이 되면 사과를 딸 수 있어요.',
+            '모든 참가자가 똑같은 숫자 배열로 60초 동안 경쟁해요.'
+          ]
+        },
+        {
+          heading: '점수와 관전',
+          lines: [
+            '사과 1개를 딸 때마다 1점씩 올라가요. 60초가 끝났을 때 가장 점수가 높은 사람이 이겨요.',
+            '참가자 목록에서 상대를 누르면 상대의 실시간 사과 판을 볼 수 있어요.'
+          ]
+        }
+      ]
+    });
   }
 
   function _syncCanvasOrientation() {
-    if (!canvas) return false;
-    const mobile = _isMobilePortrait();
-    const dispCols = mobile ? ROWS : COLS;
-    const dispRows = mobile ? COLS : ROWS;
+    if (!canvas || !_stageEl) return false;
+    const portrait = _isPortraitLayout();
+    _stageEl.classList.toggle('is-portrait', portrait);
+    const dispCols = portrait ? ROWS : COLS;
+    const dispRows = portrait ? COLS : ROWS;
     const targetW = dispCols * CELL_SIZE;
     const targetH = dispRows * CELL_SIZE;
     if (canvas.width !== targetW || canvas.height !== targetH) {
@@ -205,9 +310,9 @@ const AppleGame = (() => {
     }
   }
 
-  /**
-   * 호스트가 100% 동일한 사과 난수 매트릭스를 생성
-   */
+  /* ═══════════════════════════════════════════════════════════════
+     그리드 생성 & 동기화
+     ═══════════════════════════════════════════════════════════════ */
   function _generateGrid() {
     grid = [];
     rawGridData = [];
@@ -223,76 +328,122 @@ const AppleGame = (() => {
   }
 
   function _broadcastGrid() {
-    if (!rawGridData) return;
-    P2P.send({
-      type: 'apple_init_grid',
-      rawGrid: rawGridData
-    });
+    if (!rawGridData || _isDevMode() || typeof P2P === 'undefined') return;
+    P2P.send({ type: 'apple_init_grid', rawGrid: rawGridData });
   }
 
-  /**
-   * 게스트가 호스트의 원본 그리드를 수신받아 동일하게 적용
-   */
   function _applyRawGrid(receivedRawGrid) {
-    if (!receivedRawGrid || !Array.isArray(receivedRawGrid)) return;
+    if (!Array.isArray(receivedRawGrid)) return;
     rawGridData = receivedRawGrid;
     grid = [];
     for (let r = 0; r < ROWS; r++) {
       grid[r] = [];
       for (let c = 0; c < COLS; c++) {
-        const val = (receivedRawGrid[r] && receivedRawGrid[r][c]) ? receivedRawGrid[r][c] : (Math.floor(Math.random() * 9) + 1);
+        const rawVal = receivedRawGrid[r] && receivedRawGrid[r][c];
+        const val = Number.isInteger(rawVal) && rawVal >= 1 && rawVal <= 9 ? rawVal : (Math.floor(Math.random() * 9) + 1);
         grid[r][c] = { val, removed: false };
       }
     }
     _draw();
-    if (_activeViewerPlayerId) {
-      _drawOpponentBoard();
-    }
+    if (_activeViewerPlayerId) _drawOpponentBoard();
   }
 
-  function _renderScoreCards() {
-    const container = document.getElementById('ap-scores-container');
-    if (!container) return;
+  /* ═══════════════════════════════════════════════════════════════
+     렌더링 (헤더 · 사람 줄 순위/점수 · 행동줄 식 · 캔버스)
+     ═══════════════════════════════════════════════════════════════ */
+  function _renderHeader() {
+    const sub = _stageEl && _stageEl.querySelector('#ap-time-sub');
+    if (sub) sub.textContent = `${Math.max(0, timeLeft)}초 남음`;
+  }
 
-    let html = '';
-    const myId = _context.myId || 'me';
+  function _renderPlayersRail() {
+    const rail = _stageEl && _stageEl.querySelector('#ap-op-rail');
+    if (!rail || !window.GachiStage) return;
 
-    playersList.forEach(p => {
-      const pScore = (playersScores[p.id] ? playersScores[p.id].score : 0);
-      const isMe = (p.id === myId) || (p.isHost && P2P.isHost());
+    // 점수 내림차순으로 순위 계산 (동점은 동일 순위)
+    const ranked = playersList.map((p) => ({
+      player: p,
+      id: String(p.id),
+      score: playersScores[String(p.id)] ? playersScores[String(p.id)].score : 0
+    })).sort((a, b) => b.score - a.score);
 
-      html += `
-        <div class="apple-score-card ${isMe ? 'me' : 'opp'}" id="ap-card-${p.id}" data-player-id="${p.id}" title="${isMe ? '나' : '클릭하여 실시간 화면 관전'}">
-          <div class="label">
-            ${_escapeHtml(p.name)}
-            ${!isMe ? '<i class="fa-solid fa-magnifying-glass ap-view-icon" title="실시간 화면 보기"></i>' : ''}
-          </div>
-          <div class="val" id="ap-val-${p.id}">${pScore}</div>
-        </div>
-      `;
+    const rankById = new Map();
+    let lastScore = -1;
+    let lastRank = 1;
+    ranked.forEach((entry, idx) => {
+      if (entry.score !== lastScore) {
+        lastRank = idx + 1;
+        lastScore = entry.score;
+      }
+      rankById.set(entry.id, lastRank);
     });
 
-    container.innerHTML = html;
-
-    // 상대방 카드 클릭 이벤트 바인딩
-    container.querySelectorAll('.apple-score-card.opp').forEach(card => {
-      card.addEventListener('click', (e) => {
-        e.stopPropagation();
-        const targetId = card.getAttribute('data-player-id');
-        if (targetId) openOpponentViewer(targetId);
+    rail.innerHTML = ranked.map((entry) => {
+      const p = entry.player;
+      const isMe = entry.id === myId;
+      const rankNum = rankById.get(entry.id) || 1;
+      const cardHtml = window.GachiStage.renderPlayerStrip({
+        player: p,
+        nameOverride: isMe ? '나' : p.name,
+        subText: `${rankNum}등`,
+        bigHtml: String(entry.score),
+        isTurn: isMe,
+        isOut: false
       });
-    });
+      if (!isMe) {
+        return cardHtml.replace('<div class="seat">', `<div class="seat" data-peer-id="${_escapeHtml(entry.id)}" title="${_escapeHtml(p.name)} 화면 보기">`);
+      }
+      return cardHtml;
+    }).join('');
   }
 
-  function _updateSingleScore(playerId, newScore) {
-    if (playersScores[playerId]) {
-      playersScores[playerId].score = newScore;
+  function _getSelectionInfo(sel) {
+    if (!sel) return { sum: 0, count: 0, values: [] };
+    let sum = 0;
+    const values = [];
+    for (let r = sel.minR; r <= sel.maxR; r++) {
+      for (let c = sel.minC; c <= sel.maxC; c++) {
+        if (grid[r] && grid[r][c] && !grid[r][c].removed) {
+          sum += grid[r][c].val;
+          values.push(grid[r][c].val);
+        }
+      }
     }
-    const valEl = document.getElementById('ap-val-' + playerId);
-    if (valEl) valEl.textContent = newScore;
+    return { sum, count: values.length, values };
   }
 
-  /* ── 캔버스 렌더링 스케줄러 ── */
+  function _updateActionFormula(info, active) {
+    const titleEl = _stageEl && _stageEl.querySelector('#ap-ac-title');
+    const subEl = _stageEl && _stageEl.querySelector('#ap-ac-sub');
+    if (!titleEl || !subEl) return;
+
+    if (!active || !info || info.count === 0) {
+      titleEl.textContent = _isSpectator() ? '관전 중이에요' : '사과를 드래그해 보세요';
+      subEl.textContent = _isSpectator() ? '참가자를 누르면 실시간 사과 판을 볼 수 있어요.' : '합이 10이면 따요.';
+      return;
+    }
+
+    const expr = info.values.length <= 6
+      ? `${info.values.join(' + ')} = ${info.sum}`
+      : `${info.values.slice(0, 4).join(' + ')} + … (${info.count}개) = ${info.sum}`;
+
+    titleEl.textContent = expr;
+    if (info.sum === 10) {
+      subEl.textContent = '딱 10이에요! 손을 떼면 따요.';
+    } else if (info.sum > 10) {
+      subEl.textContent = '10을 넘었어요.';
+    } else {
+      subEl.textContent = '합이 10이면 따요.';
+    }
+  }
+
+  function _updateTimerBar() {
+    const fill = _stageEl && _stageEl.querySelector('#ap-timer-fill');
+    if (!fill) return;
+    const pct = Math.max(0, Math.min(100, Math.round((timeLeft / TIME_LIMIT) * 100)));
+    fill.style.width = `${pct}%`;
+  }
+
   function _requestDraw() {
     if (animId) return;
     animId = requestAnimationFrame(() => {
@@ -301,265 +452,110 @@ const AppleGame = (() => {
     });
   }
 
-  /* ── 선택 합계 계산 & HUD 뱃지 업데이트 ── */
-  function _getSelectionInfo(sel) {
-    if (!sel) return { sum: 0, count: 0 };
-    let sum = 0;
-    let count = 0;
-    for (let r = sel.minR; r <= sel.maxR; r++) {
-      for (let c = sel.minC; c <= sel.maxC; c++) {
-        if (grid[r] && grid[r][c] && !grid[r][c].removed) {
-          sum += grid[r][c].val;
-          count++;
-        }
-      }
-    }
-    return { sum, count };
-  }
-
-  function _updateSumIndicator(info, active) {
-    const pill = document.getElementById('ap-sel-sum-pill');
-    const valEl = document.getElementById('ap-sel-sum-val');
-    if (!pill || !valEl) return;
-    const sum = (active && info) ? info.sum : 0;
-    valEl.textContent = String(sum);
-    pill.classList.toggle('is-active', Boolean(active && info && info.count > 0));
-    pill.classList.toggle('is-match', Boolean(active && info && info.count > 0 && sum === 10));
-    pill.classList.toggle('is-over', Boolean(active && info && sum > 10));
-  }
-
-  /* ── 내 캔버스 렌더링 ── */
   function _draw() {
     if (!ctx || !canvas) return;
     _syncCanvasOrientation();
 
-    const mobile = _isMobilePortrait();
-    const dispCols = mobile ? ROWS : COLS;
-    const dispRows = mobile ? COLS : ROWS;
+    const portrait = _isPortraitLayout();
 
-    // 따뜻한 크림톤 격자 배경
-    ctx.fillStyle = '#faf8f5';
+    // 시안 바탕색(#e9e6dc)과 자연스럽게 이어지는 무테두리 배경
+    ctx.fillStyle = '#e9e6dc';
     ctx.fillRect(0, 0, canvas.width, canvas.height);
-
-    // 은은한 모눈 그리드 라인
-    ctx.strokeStyle = '#ede8e1';
-    ctx.lineWidth = 1;
-    for (let dc = 0; dc <= dispCols; dc++) {
-      ctx.beginPath();
-      ctx.moveTo(dc * CELL_SIZE, 0);
-      ctx.lineTo(dc * CELL_SIZE, canvas.height);
-      ctx.stroke();
-    }
-    for (let dr = 0; dr <= dispRows; dr++) {
-      ctx.beginPath();
-      ctx.moveTo(0, dr * CELL_SIZE);
-      ctx.lineTo(canvas.width, dr * CELL_SIZE);
-      ctx.stroke();
-    }
 
     const sel = _getSelectedRect();
     const selInfo = (sel && isDragging) ? _getSelectionInfo(sel) : null;
-    _updateSumIndicator(selInfo, Boolean(sel && isDragging));
+    _updateActionFormula(selInfo, Boolean(sel && isDragging));
 
-    // 사과 렌더링 (모바일 세로 화면은 10x17로 회전 배치하여 터치 영역 2배 확대)
-    for (let r = 0; r < ROWS; r++) {
-      for (let c = 0; c < COLS; c++) {
-        const cell = grid[r] ? grid[r][c] : null;
-        if (cell && !cell.removed) {
-          const isSelected = sel && isDragging &&
-            r >= sel.minR && r <= sel.maxR &&
-            c >= sel.minC && c <= sel.maxC;
-          const dc = mobile ? r : c;
-          const dr = mobile ? c : r;
-          _drawApple(ctx, dc * CELL_SIZE, dr * CELL_SIZE, CELL_SIZE, cell.val, isSelected);
-        }
-      }
-    }
-
-    // 드래그 선택 박스 + 실시간 합계 뱃지
+    // 선택 사각형 (사과 뒤에 깔려 합 10일 때 먹색 #16181b 강조)
     if (sel && isDragging) {
       const sum = selInfo ? selInfo.sum : 0;
       const isMatch = sum === 10 && selInfo.count > 0;
       const isOver = sum > 10;
 
-      ctx.strokeStyle = isMatch ? '#15803d' : (isOver ? '#dc2626' : '#2f855a');
-      ctx.lineWidth = isMatch ? 3.2 : 2.5;
-      ctx.fillStyle = isMatch
-        ? 'rgba(34, 197, 94, 0.28)'
-        : (isOver ? 'rgba(239, 68, 68, 0.16)' : 'rgba(72, 187, 120, 0.22)');
+      const minDC = portrait ? (ROWS - 1 - sel.maxR) : sel.minC;
+      const maxDC = portrait ? (ROWS - 1 - sel.minR) : sel.maxC;
+      const minDR = portrait ? sel.minC : sel.minR;
+      const maxDR = portrait ? sel.maxC : sel.maxR;
 
-      const minDC = mobile ? sel.minR : sel.minC;
-      const maxDC = mobile ? sel.maxR : sel.maxC;
-      const minDR = mobile ? sel.minC : sel.minR;
-      const maxDR = mobile ? sel.maxC : sel.maxR;
+      const rx = minDC * CELL_SIZE;
+      const ry = minDR * CELL_SIZE;
+      const rw = (maxDC - minDC + 1) * CELL_SIZE;
+      const rh = (maxDR - minDR + 1) * CELL_SIZE;
 
-      const x = minDC * CELL_SIZE + 2;
-      const y = minDR * CELL_SIZE + 2;
-      const w = (maxDC - minDC + 1) * CELL_SIZE - 4;
-      const h = (maxDR - minDR + 1) * CELL_SIZE - 4;
-
-      ctx.fillRect(x, y, w, h);
-      ctx.strokeRect(x, y, w, h);
-
-      if (selInfo && selInfo.count > 0) {
-        const badgeText = isMatch ? '10 OK!' : `${sum}`;
-        const badgeW = isMatch ? 54 : 32;
-        const badgeH = 22;
-        const bx = Math.max(4, Math.min(canvas.width - badgeW - 4, x + w / 2 - badgeW / 2));
-        const by = y >= badgeH + 6 ? (y - badgeH - 4) : Math.min(canvas.height - badgeH - 4, y + h + 4);
-
-        ctx.fillStyle = isMatch ? '#16a34a' : (isOver ? '#dc2626' : '#111827');
-        ctx.beginPath();
-        if (typeof ctx.roundRect === 'function') {
-          ctx.roundRect(bx, by, badgeW, badgeH, 6);
-        } else {
-          ctx.rect(bx, by, badgeW, badgeH);
-        }
-        ctx.fill();
-
-        ctx.fillStyle = '#ffffff';
-        ctx.font = '900 12px Pretendard, sans-serif';
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'middle';
-        ctx.fillText(badgeText, bx + badgeW / 2, by + badgeH / 2 + 0.5);
+      if (isMatch) {
+        ctx.fillStyle = '#16181b';
+        ctx.fillRect(rx, ry, rw, rh);
+      } else {
+        ctx.fillStyle = isOver ? 'rgba(176, 42, 32, 0.14)' : 'rgba(22, 24, 27, 0.15)';
+        ctx.fillRect(rx, ry, rw, rh);
+        ctx.strokeStyle = isOver ? '#b02a20' : '#16181b';
+        ctx.lineWidth = 3;
+        ctx.strokeRect(rx + 1.5, ry + 1.5, rw - 3, rh - 3);
       }
     }
-  }
 
-  /* ── 2D 플랫 사과 그리기 (공통 함수) ── */
-  function _drawApple(targetCtx, x, y, size, val, isSelected) {
-    const cx = x + size / 2;
-    const cy = y + size / 2 + 1;
-    const r = size * 0.38;
-
-    // 1. 꼭지
-    targetCtx.fillStyle = '#654321';
-    targetCtx.fillRect(cx - 1, cy - r - Math.max(3, size * 0.12), Math.max(1.8, size * 0.06), Math.max(3, size * 0.15));
-
-    // 2. 잎사귀
-    targetCtx.fillStyle = '#38a169';
-    targetCtx.beginPath();
-    targetCtx.ellipse(cx + size * 0.1, cy - r - size * 0.08, size * 0.09, size * 0.05, Math.PI / 4, 0, Math.PI * 2);
-    targetCtx.fill();
-
-    // 3. 둥근 사과 바디 (단색 + 잉크 외곽선)
-    targetCtx.fillStyle = isSelected ? '#ff4d4d' : '#ef4444';
-    targetCtx.beginPath();
-    targetCtx.arc(cx, cy, r, 0, Math.PI * 2);
-    targetCtx.fill();
-
-    // 4. 잉크 외곽선 (선택 시 굵은 강조 테두리)
-    targetCtx.strokeStyle = isSelected ? '#166534' : '#111111';
-    targetCtx.lineWidth = isSelected ? 2.6 : 1.6;
-    targetCtx.stroke();
-
-    // 5. 캐주얼 벡터 하이라이트
-    targetCtx.fillStyle = '#fca5a5';
-    targetCtx.beginPath();
-    targetCtx.arc(cx - r * 0.34, cy - r * 0.34, Math.max(2, r * 0.16), 0, Math.PI * 2);
-    targetCtx.fill();
-
-    // 5. 정중앙 선명한 숫자 텍스트
-    targetCtx.fillStyle = '#ffffff';
-    targetCtx.font = `900 ${Math.floor(size * 0.48)}px Pretendard, sans-serif`;
-    targetCtx.textAlign = 'center';
-    targetCtx.textBaseline = 'middle';
-    targetCtx.fillText(val, cx, cy + 1);
-  }
-
-  /* =====================================================================
-     🔍 상대방 실시간 진행 상황 뷰어 (Live Opponent Inspection)
-     ===================================================================== */
-  function openOpponentViewer(playerId) {
-    if (!playerId) return;
-    const myId = _context.myId || 'me';
-    if (playerId === myId) return;
-
-    _activeViewerPlayerId = playerId;
-    const modal = document.getElementById('apple-opp-modal');
-    if (!modal) return;
-
-    const pObj = playersList.find(p => p.id === playerId) || { name: '상대방' };
-    const nameEl = document.getElementById('ap-opp-modal-name');
-    if (nameEl) nameEl.textContent = `${pObj.name}님의 실시간 보드`;
-
-    _updateViewerStatsText();
-    modal.classList.remove('hidden');
-    _drawOpponentBoard();
-  }
-
-  function _closeOpponentViewer() {
-    _activeViewerPlayerId = null;
-    const modal = document.getElementById('apple-opp-modal');
-    if (modal) modal.classList.add('hidden');
-  }
-
-  function _updateViewerStatsText() {
-    if (!_activeViewerPlayerId) return;
-    const curScore = playersScores[_activeViewerPlayerId] ? playersScores[_activeViewerPlayerId].score : 0;
-    const removedSet = playersBoards[_activeViewerPlayerId] || new Set();
-    const remains = Math.max(0, (ROWS * COLS) - removedSet.size);
-
-    const scoreEl = document.getElementById('ap-opp-stat-score');
-    const remainsEl = document.getElementById('ap-opp-stat-remains');
-    if (scoreEl) scoreEl.textContent = `획득 점수: ${curScore}점`;
-    if (remainsEl) remainsEl.textContent = `남은 사과: ${remains}개`;
-  }
-
-  function _drawOpponentBoard() {
-    if (!_viewerCtx || !_viewerCanvas || !_activeViewerPlayerId) return;
-
-    // 미니 캔버스 배경
-    _viewerCtx.fillStyle = '#f7f5f0';
-    _viewerCtx.fillRect(0, 0, _viewerCanvas.width, _viewerCanvas.height);
-
-    // 미니 모눈 라인
-    _viewerCtx.strokeStyle = '#e8e2d8';
-    _viewerCtx.lineWidth = 1;
-    for (let c = 0; c <= COLS; c++) {
-      _viewerCtx.beginPath();
-      _viewerCtx.moveTo(c * MINI_CELL_SIZE, 0);
-      _viewerCtx.lineTo(c * MINI_CELL_SIZE, _viewerCanvas.height);
-      _viewerCtx.stroke();
-    }
-    for (let r = 0; r <= ROWS; r++) {
-      _viewerCtx.beginPath();
-      _viewerCtx.moveTo(0, r * MINI_CELL_SIZE);
-      _viewerCtx.lineTo(_viewerCanvas.width, r * MINI_CELL_SIZE);
-      _viewerCtx.stroke();
-    }
-
-    const removedSet = playersBoards[_activeViewerPlayerId] || new Set();
-
-    // 상대방 사과 렌더링 (동일한 원본 배열 사용!)
+    // 사과 그리기
     for (let r = 0; r < ROWS; r++) {
       for (let c = 0; c < COLS; c++) {
-        const isRemoved = removedSet.has(`${r},${c}`);
-        if (!isRemoved) {
-          const val = (rawGridData && rawGridData[r]) ? rawGridData[r][c] : (grid[r] ? grid[r][c].val : 1);
-          _drawApple(_viewerCtx, c * MINI_CELL_SIZE, r * MINI_CELL_SIZE, MINI_CELL_SIZE, val, false);
-        } else {
-          // 제거된 사과는 은은한 빈칸 처리
-          _viewerCtx.fillStyle = 'rgba(237, 232, 225, 0.4)';
-          _viewerCtx.fillRect(c * MINI_CELL_SIZE + 1, r * MINI_CELL_SIZE + 1, MINI_CELL_SIZE - 2, MINI_CELL_SIZE - 2);
-        }
+        const cell = grid[r] && grid[r][c];
+        if (!cell || cell.removed) continue;
+        const dc = portrait ? (ROWS - 1 - r) : c;
+        const dr = portrait ? c : r;
+        _drawAppleCell(ctx, dc * CELL_SIZE, dr * CELL_SIZE, CELL_SIZE, cell.val);
       }
     }
   }
 
+  function _drawAppleCell(targetCtx, x, y, size, val) {
+    const s = size / 60;
+    targetCtx.save();
+    targetCtx.translate(x, y);
+    targetCtx.scale(s, s);
+
+    // 시안 apple.html 과 동일한 깔끔한 빨간 사과 실루엣 + 꼭지
+    targetCtx.fillStyle = '#c9332a';
+    targetCtx.beginPath();
+    targetCtx.moveTo(30, 13);
+    targetCtx.bezierCurveTo(24, 8, 6, 9, 6, 28);
+    targetCtx.bezierCurveTo(6, 42, 16, 54, 23, 54);
+    targetCtx.bezierCurveTo(26, 54, 28, 52, 30, 52);
+    targetCtx.bezierCurveTo(32, 52, 34, 54, 37, 54);
+    targetCtx.bezierCurveTo(44, 54, 54, 42, 54, 28);
+    targetCtx.bezierCurveTo(54, 9, 36, 8, 30, 13);
+    targetCtx.closePath();
+    targetCtx.fill();
+
+    targetCtx.strokeStyle = '#3b2a14';
+    targetCtx.lineWidth = 3.2;
+    targetCtx.lineCap = 'round';
+    targetCtx.beginPath();
+    targetCtx.moveTo(30, 13);
+    targetCtx.quadraticCurveTo(30, 7, 35, 3);
+    targetCtx.stroke();
+
+    targetCtx.fillStyle = '#ffffff';
+    targetCtx.font = '700 30px Pretendard, "Noto Sans KR", sans-serif';
+    targetCtx.textAlign = 'center';
+    targetCtx.textBaseline = 'middle';
+    targetCtx.fillText(String(val), 30, 34);
+    targetCtx.restore();
+  }
+
+  /* ═══════════════════════════════════════════════════════════════
+     드래그 입력 (마우스 · 터치 Pointer Events 통합)
+     ═══════════════════════════════════════════════════════════════ */
   function _getGridPos(clientX, clientY) {
+    if (!canvas) return { r: 0, c: 0 };
     const rect = canvas.getBoundingClientRect();
     if (!rect.width || !rect.height) return { r: 0, c: 0 };
-    const mobile = _isMobilePortrait();
-    const dispCols = mobile ? ROWS : COLS;
-    const dispRows = mobile ? COLS : ROWS;
-    const scaleX = canvas.width / rect.width;
-    const scaleY = canvas.height / rect.height;
-    const x = (clientX - rect.left) * scaleX;
-    const y = (clientY - rect.top) * scaleY;
+    const portrait = _isPortraitLayout();
+    const dispCols = portrait ? ROWS : COLS;
+    const dispRows = portrait ? COLS : ROWS;
+    const x = (clientX - rect.left) * (canvas.width / rect.width);
+    const y = (clientY - rect.top) * (canvas.height / rect.height);
     const dc = Math.max(0, Math.min(dispCols - 1, Math.floor(x / CELL_SIZE)));
     const dr = Math.max(0, Math.min(dispRows - 1, Math.floor(y / CELL_SIZE)));
-    return mobile ? { r: dc, c: dr } : { r: dr, c: dc };
+    return portrait ? { r: ROWS - 1 - dc, c: dr } : { r: dr, c: dc };
   }
 
   function _getSelectedRect() {
@@ -572,52 +568,35 @@ const AppleGame = (() => {
     };
   }
 
-  function _onMouseDown(e) {
-    if (gameOver || (_context && _context.isSpectator && !_context.isDevMode)) return;
+  function _onPointerDown(e) {
+    if (gameOver || _isSpectator()) return;
+    if (e.button && e.button !== 0) return;
+    e.preventDefault();
     isDragging = true;
+    activePointerId = e.pointerId;
+    try {
+      canvas.setPointerCapture(e.pointerId);
+    } catch (err) {
+      console.warn('[Apple] setPointerCapture warn:', err);
+    }
     dragStart = _getGridPos(e.clientX, e.clientY);
     dragEnd = dragStart;
     _draw();
   }
 
-  function _onMouseMove(e) {
+  function _onPointerMove(e) {
     if (!isDragging || gameOver) return;
+    if (activePointerId !== null && e.pointerId !== activePointerId) return;
+    e.preventDefault();
     dragEnd = _getGridPos(e.clientX, e.clientY);
     _requestDraw();
   }
 
-  function _onMouseUp() {
+  function _onPointerUp(e) {
     if (!isDragging || gameOver) return;
+    if (activePointerId !== null && e.pointerId !== activePointerId) return;
     isDragging = false;
-    _checkSum();
-    dragStart = null;
-    dragEnd = null;
-    _draw();
-  }
-
-  function _onTouchStart(e) {
-    if (gameOver || (_context && _context.isSpectator && !_context.isDevMode)) return;
-    if (e.cancelable) e.preventDefault();
-    const t = (e.touches && e.touches[0]) || (e.changedTouches && e.changedTouches[0]);
-    if (!t) return;
-    isDragging = true;
-    dragStart = _getGridPos(t.clientX, t.clientY);
-    dragEnd = dragStart;
-    _draw();
-  }
-
-  function _onTouchMove(e) {
-    if (!isDragging || gameOver) return;
-    if (e.cancelable) e.preventDefault();
-    const t = (e.touches && e.touches[0]) || (e.changedTouches && e.changedTouches[0]);
-    if (!t) return;
-    dragEnd = _getGridPos(t.clientX, t.clientY);
-    _requestDraw();
-  }
-
-  function _onTouchEnd() {
-    if (!isDragging || gameOver) return;
-    isDragging = false;
+    activePointerId = null;
     _checkSum();
     dragStart = null;
     dragEnd = null;
@@ -627,54 +606,89 @@ const AppleGame = (() => {
   function _checkSum() {
     const sel = _getSelectedRect();
     if (!sel) return;
-
     let sum = 0;
     const cells = [];
     for (let r = sel.minR; r <= sel.maxR; r++) {
       for (let c = sel.minC; c <= sel.maxC; c++) {
-        if (!grid[r][c].removed) {
+        if (grid[r] && grid[r][c] && !grid[r][c].removed) {
           sum += grid[r][c].val;
           cells.push({ r, c });
         }
       }
     }
-
     if (sum === 10 && cells.length > 0) {
-      cells.forEach(({ r, c }) => {
-        grid[r][c].removed = true;
-      });
+      cells.forEach(({ r, c }) => { grid[r][c].removed = true; });
       score += cells.length;
-
-      const myId = _context.myId || 'me';
-      _updateSingleScore(myId, score);
-
-      // 내 보드 상태도 저장
+      if (playersScores[myId]) playersScores[myId].score = score;
       if (!playersBoards[myId]) playersBoards[myId] = new Set();
       cells.forEach(({ r, c }) => playersBoards[myId].add(`${r},${c}`));
 
-      // 🌟 상대방들에게 점수 및 제거된 셀 좌표 전송 (실시간 관전 동기화)
-      P2P.send({
-        type: 'apple_score',
-        playerId: myId,
-        score: score,
-        removedCells: cells
-      });
+      _renderPlayersRail();
+      if (!_isDevMode() && typeof P2P !== 'undefined') {
+        P2P.send({ type: 'apple_score', playerId: myId, score, removedCells: cells });
+      }
+      _playAppleSfx(cells.length);
+    }
+  }
 
-      if (typeof Sound !== 'undefined') {
-        if (typeof Sound.play === 'function') {
-          Sound.play(cells.length >= 4 ? 'fruit.many' : 'apple');
-        } else {
-          Sound.playApplePop();
+  /* ═══════════════════════════════════════════════════════════════
+     상대 실시간 관전 모달
+     ═══════════════════════════════════════════════════════════════ */
+  function openOpponentViewer(playerId) {
+    const pid = String(playerId || '');
+    if (!pid || pid === myId) return;
+    _activeViewerPlayerId = pid;
+    const modal = _stageEl && _stageEl.querySelector('#apple-opp-modal');
+    if (!modal) return;
+    const pObj = playersList.find((p) => String(p.id) === pid);
+    const nameEl = _stageEl.querySelector('#ap-opp-modal-name');
+    if (nameEl) nameEl.textContent = `${pObj ? pObj.name : '상대'}님의 사과 판`;
+    _updateViewerMeta();
+    modal.classList.remove('hidden');
+    _drawOpponentBoard();
+  }
+
+  function _closeOpponentViewer() {
+    _activeViewerPlayerId = null;
+    const modal = _stageEl && _stageEl.querySelector('#apple-opp-modal');
+    if (modal) modal.classList.add('hidden');
+  }
+
+  function _updateViewerMeta() {
+    if (!_activeViewerPlayerId || !_stageEl) return;
+    const curScore = playersScores[_activeViewerPlayerId] ? playersScores[_activeViewerPlayerId].score : 0;
+    const removedSet = playersBoards[_activeViewerPlayerId] || new Set();
+    const remains = Math.max(0, ROWS * COLS - removedSet.size);
+    const metaEl = _stageEl.querySelector('#ap-opp-modal-meta');
+    if (metaEl) metaEl.textContent = `${curScore}점 · 남은 사과 ${remains}개`;
+  }
+
+  function _drawOpponentBoard() {
+    if (!_viewerCtx || !_viewerCanvas || !_activeViewerPlayerId) return;
+    _viewerCtx.fillStyle = '#e9e6dc';
+    _viewerCtx.fillRect(0, 0, _viewerCanvas.width, _viewerCanvas.height);
+
+    const removedSet = playersBoards[_activeViewerPlayerId] || new Set();
+    for (let r = 0; r < ROWS; r++) {
+      for (let c = 0; c < COLS; c++) {
+        if (!removedSet.has(`${r},${c}`)) {
+          const val = (rawGridData && rawGridData[r]) ? rawGridData[r][c] : (grid[r] ? grid[r][c].val : 1);
+          _drawAppleCell(_viewerCtx, c * MINI_CELL_SIZE, r * MINI_CELL_SIZE, MINI_CELL_SIZE, val);
         }
       }
     }
   }
 
+  /* ═══════════════════════════════════════════════════════════════
+     타이머 · 종료 · P2P
+     ═══════════════════════════════════════════════════════════════ */
   function _startTimer() {
     _stopTimer();
     timerInterval = setInterval(() => {
-      timeLeft--;
-      _updateTimerUI();
+      if (gameOver) { _stopTimer(); return; }
+      timeLeft = Math.max(0, timeLeft - 1);
+      _renderHeader();
+      _updateTimerBar();
       if (timeLeft <= 0) {
         _stopTimer();
         _endGame();
@@ -689,35 +703,20 @@ const AppleGame = (() => {
     }
   }
 
-  function _updateTimerUI() {
-    const tt = document.getElementById('ap-timer-text');
-    const tb = document.getElementById('ap-timer-bar');
-    if (!tt || !tb) return;
-    tt.textContent = timeLeft;
-    const pct = (timeLeft / TIME_LIMIT) * 100;
-    tb.style.width = pct + '%';
-    if (timeLeft <= 10)     { tt.className = 'timer-text critical'; tb.className = 'timer-bar critical'; }
-    else if (timeLeft <= 20){ tt.className = 'timer-text warning';  tb.className = 'timer-bar warning'; }
-    else                    { tt.className = 'timer-text';          tb.className = 'timer-bar'; }
-  }
-
   function _endGame() {
     if (gameOver) return;
     gameOver = true;
     _stopTimer();
     _closeOpponentViewer();
 
-    const leaderboard = [];
-    playersList.forEach(p => {
-      const pScore = (playersScores[p.id] ? playersScores[p.id].score : 0);
-      leaderboard.push({ name: p.name, score: pScore, id: p.id });
-    });
-    leaderboard.sort((a, b) => b.score - a.score);
+    const leaderboard = playersList.map((p) => ({
+      name: p.name,
+      score: playersScores[String(p.id)] ? playersScores[String(p.id)].score : 0,
+      id: p.id
+    })).sort((a, b) => b.score - a.score);
 
-    const myId = _context.myId || 'me';
-    const myName = _context.myNickname || '나';
     const isTie = leaderboard.length >= 2 && leaderboard[0].score === leaderboard[1].score;
-    const myEntry = leaderboard.find(e => String(e.id) === String(myId)) || leaderboard.find(e => e.name === myName);
+    const myEntry = leaderboard.find((e) => String(e.id) === myId);
     const myScore = myEntry ? myEntry.score : score;
 
     if (isTie) {
@@ -726,55 +725,45 @@ const AppleGame = (() => {
         isDraw: true,
         myScore,
         oppScore: topScore,
-        reason: topScore === 0
-          ? '0 : 0 동점으로 무승부예요!'
-          : `${topScore}점 동점으로 무승부예요!`
+        reason: topScore === 0 ? '0 : 0 동점으로 무승부예요!' : `${topScore}점 동점으로 무승부예요!`
       };
-      setTimeout(() => {
-        _onResult && _onResult(false, drawInfo, leaderboard);
-      }, 600);
+      setTimeout(() => { if (_onResult) _onResult(false, drawInfo, leaderboard); }, 600);
       return;
     }
 
-    const isWinner = leaderboard.length > 0
-      && (String(leaderboard[0].id) === String(myId) || leaderboard[0].name === myName);
-
-    setTimeout(() => {
-      _onResult && _onResult(isWinner, null, leaderboard);
-    }, 600);
+    const isWinner = !_isSpectator() && leaderboard.length > 0 && String(leaderboard[0].id) === myId;
+    setTimeout(() => { if (_onResult) _onResult(isWinner, null, leaderboard); }, 600);
   }
 
   function _onMessage(data, senderId) {
-    if (!data || typeof data !== 'object') return;
-    const isHost = typeof P2P !== 'undefined' && typeof P2P.isHost === 'function' && P2P.isHost();
+    if (!data || typeof data !== 'object' || gameOver) return;
 
     if (data.type === 'apple_init_grid') {
       _applyRawGrid(data.rawGrid);
     } else if (data.type === 'apple_req_grid') {
-      if (isHost || _context.isHost) {
-        _broadcastGrid();
-      }
+      if (isHost) _broadcastGrid();
     } else if (data.type === 'apple_score') {
-      const pId = (isHost && senderId && senderId !== 'host') ? senderId : data.playerId;
+      const pId = String((isHost && senderId && senderId !== 'host') ? senderId : (data.playerId || ''));
       if (!playersScores[pId]) return;
       const safeScore = Number.isFinite(Number(data.score)) ? Math.max(0, Math.min(2000, Math.floor(Number(data.score)))) : 0;
-      _updateSingleScore(pId, safeScore);
+      playersScores[pId].score = safeScore;
 
-      // 상대방의 제거된 셀 저장
-      if (!playersBoards[pId]) {
-        playersBoards[pId] = new Set();
-      }
+      if (!playersBoards[pId]) playersBoards[pId] = new Set();
       if (Array.isArray(data.removedCells)) {
-        data.removedCells.slice(0, 200).forEach(cell => {
+        data.removedCells.slice(0, 200).forEach((cell) => {
           if (cell && Number.isInteger(cell.r) && Number.isInteger(cell.c)) {
             playersBoards[pId].add(`${cell.r},${cell.c}`);
           }
         });
       }
 
-      // 현재 해당 플레이어를 관전 중이라면 즉각 다시 그리기!
+      if (isHost && senderId && senderId !== 'host' && typeof P2P !== 'undefined') {
+        P2P.send({ ...data, playerId: pId, score: safeScore }, null, senderId);
+      }
+
+      _renderPlayersRail();
       if (_activeViewerPlayerId === pId) {
-        _updateViewerStatsText();
+        _updateViewerMeta();
         _drawOpponentBoard();
       }
     } else if (data.type === 'apple_rematch') {
@@ -783,46 +772,128 @@ const AppleGame = (() => {
   }
 
   function sendSnapshotTo(targetPeerId) {
-    const isHost = (typeof P2P !== 'undefined' && typeof P2P.isHost === 'function' && P2P.isHost()) || (_context && _context.isHost);
-    if (!isHost || !rawGridData) return;
-    P2P.send({
-      type: 'apple_init_grid',
-      rawGrid: rawGridData
-    }, targetPeerId || null);
+    if (!isHost || !rawGridData || typeof P2P === 'undefined') return;
+    P2P.send({ type: 'apple_init_grid', rawGrid: rawGridData }, targetPeerId || null);
   }
 
   function rematch() {
-    P2P.send({ type: 'apple_rematch' });
+    if (typeof P2P !== 'undefined') P2P.send({ type: 'apple_rematch' });
     _doRematch();
   }
 
   function _doRematch() {
     _stopTimer();
     _closeOpponentViewer();
-    const c = document.getElementById('game-content');
+    const c = _container || document.getElementById('game-content');
     if (c) init(c, _onResult, _context);
   }
 
-  function destroy() {
-    _stopTimer();
-    _closeOpponentViewer();
-    window.removeEventListener('mouseup', _onMouseUp);
-    window.removeEventListener('touchend', _onTouchEnd);
-    window.removeEventListener('touchcancel', _onTouchEnd);
-    window.removeEventListener('resize', _onWindowResize);
-    window.removeEventListener('keydown', _onKeyDown);
-    P2P.offMessage(_onMessage);
+  function removePlayer(playerId) {
+    if (gameOver || !playersList || playersList.length === 0) return;
+    const idx = playersList.findIndex((p) => String(p.id) === String(playerId));
+    if (idx === -1) return;
+
+    playersList.splice(idx, 1);
+    delete playersScores[String(playerId)];
+    delete playersBoards[String(playerId)];
+    if (_activeViewerPlayerId === String(playerId)) _closeOpponentViewer();
+
+    if (playersList.length <= 1) {
+      _stopTimer();
+      gameOver = true;
+      const winner = playersList[0];
+      const iWon = !_isSpectator() && Boolean(winner && String(winner.id) === myId);
+      const reason = iWon ? '상대방이 나가서 승리했어요!' : `${winner ? winner.name : '상대방'}님 승리!`;
+      setTimeout(() => { if (_onResult) _onResult(iWon, reason); }, 650);
+      return;
+    }
+
+    _renderPlayersRail();
   }
 
-  function _escapeHtml(str) {
-    if (!str) return '';
-    return String(str)
-      .replace(/&/g, '&amp;')
-      .replace(/</g, '&lt;')
-      .replace(/>/g, '&gt;')
-      .replace(/"/g, '&quot;')
-      .replace(/'/g, '&#039;');
+  function onSidebarRedrawn() {
+    _renderPlayersRail();
   }
 
-  return { init, rematch, destroy, openOpponentViewer, sendSnapshotTo };
+  /* ── 검증/디버그 훅 ── */
+  const _debug = {
+    getState: () => ({
+      rows: ROWS,
+      cols: COLS,
+      score,
+      timeLeft,
+      isPortrait: _isPortraitLayout(),
+      isDragging,
+      formulaText: (_stageEl && _stageEl.querySelector('#ap-ac-title')?.textContent) || ''
+    }),
+    setDemoState: (demo) => {
+      if (!demo) return;
+      _stopTimer();
+      if (Array.isArray(demo.players)) {
+        playersList = [...demo.players];
+        playersScores = {};
+        playersBoards = {};
+        playersList.forEach((p) => {
+          playersScores[String(p.id)] = { name: p.name, score: (demo.scores && demo.scores[p.id]) || 0 };
+          playersBoards[String(p.id)] = new Set();
+        });
+      }
+      if (demo.myId) myId = String(demo.myId);
+      if (playersScores[myId]) score = playersScores[myId].score;
+      if (typeof demo.timeLeft === 'number') timeLeft = demo.timeLeft;
+      if (demo.deterministic) {
+        // 결정론적 시드 보드 + 일부 제거 + (5,4..6) = [3,2,5] 합 10 배치
+        let seed = 42;
+        const nextVal = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return (seed % 9) + 1; };
+        grid = [];
+        rawGridData = [];
+        for (let r = 0; r < ROWS; r++) {
+          grid[r] = [];
+          rawGridData[r] = [];
+          for (let c = 0; c < COLS; c++) {
+            const val = nextVal();
+            grid[r][c] = { val, removed: false };
+            rawGridData[r][c] = val;
+          }
+        }
+        grid[5][4].val = 3; rawGridData[5][4] = 3;
+        grid[5][5].val = 2; rawGridData[5][5] = 2;
+        grid[5][6].val = 5; rawGridData[5][6] = 5;
+        const cleared = [
+          [0, 9], [0, 10], [1, 2], [1, 3], [1, 4], [2, 13], [3, 13],
+          [4, 7], [4, 8], [5, 7], [5, 8], [6, 0], [6, 1], [6, 2],
+          [7, 12], [7, 13], [7, 14], [7, 15], [8, 3], [9, 3]
+        ];
+        cleared.forEach(([r, c]) => { grid[r][c].removed = true; });
+      }
+      if (demo.dragRect) {
+        isDragging = true;
+        dragStart = { r: demo.dragRect.r1, c: demo.dragRect.c1 };
+        dragEnd = { r: demo.dragRect.r2, c: demo.dragRect.c2 };
+      } else {
+        isDragging = false;
+        dragStart = null;
+        dragEnd = null;
+      }
+      _renderHeader();
+      _renderPlayersRail();
+      _updateTimerBar();
+      _draw();
+    },
+    commitSelection: (r1, c1, r2, c2) => {
+      isDragging = true;
+      dragStart = { r: r1, c: c1 };
+      dragEnd = { r: r2, c: c2 };
+      _draw();
+      isDragging = false;
+      _checkSum();
+      dragStart = null;
+      dragEnd = null;
+      _draw();
+    }
+  };
+
+  return { init, rematch, destroy, openOpponentViewer, sendSnapshotTo, removePlayer, onSidebarRedrawn, _debug };
 })();
+
+if (typeof window !== 'undefined') window.AppleGame = AppleGame;

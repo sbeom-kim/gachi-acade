@@ -1,30 +1,24 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 300" width="960" height="600" shape-rendering="geometricPrecision" font-family="Pretendard, 'Malgun Gothic', -apple-system, sans-serif">
-    <rect width="480" height="300" fill="#e8c182"/>
-    <g stroke="#5c3d16" stroke-width="2" opacity="0.52">
-      <line x1="60" y1="0" x2="60" y2="300"/>
-      <line x1="150" y1="0" x2="150" y2="300"/>
-      <line x1="240" y1="0" x2="240" y2="300"/>
-      <line x1="330" y1="0" x2="330" y2="300"/>
-      <line x1="420" y1="0" x2="420" y2="300"/>
-      <line x1="0" y1="60" x2="480" y2="60"/>
-      <line x1="0" y1="150" x2="480" y2="150"/>
-      <line x1="0" y1="240" x2="480" y2="240"/>
-    </g>
-    <circle cx="240" cy="150" r="5" fill="#6b4618" opacity="0.65"/>
-    <!-- soft unified drop shadows -->
-    <g fill="rgba(25,31,40,0.16)">
-      <circle cx="152" cy="154" r="31"/>
-      <circle cx="242" cy="64" r="31"/>
-      <circle cx="242" cy="154" r="31"/>
-      <circle cx="332" cy="244" r="31"/>
-    </g>
-    <!-- exactly 4 stones: 2 black, 2 white (no hard black outline) -->
-    <circle cx="150" cy="150" r="31" fill="#2c2e33" stroke="#475569" stroke-width="1.2"/>
-    <circle cx="140" cy="139" r="9" fill="#64748b" opacity="0.45"/>
-    <circle cx="240" cy="60" r="31" fill="#2c2e33" stroke="#475569" stroke-width="1.2"/>
-    <circle cx="230" cy="49" r="9" fill="#64748b" opacity="0.45"/>
-    <circle cx="240" cy="150" r="31" fill="#ffffff" stroke="#d6cfc2" stroke-width="1.5"/>
-    <circle cx="230" cy="139" r="9" fill="#e2e8f0" opacity="0.65"/>
-    <circle cx="330" cy="240" r="31" fill="#ffffff" stroke="#d6cfc2" stroke-width="1.5"/>
-    <circle cx="320" cy="229" r="9" fill="#e2e8f0" opacity="0.65"/>
-  </svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 300" width="960" height="600">
+  <defs>
+    <radialGradient id="gb" cx=".35" cy=".3" r=".72"><stop offset="0" stop-color="#585c62"/><stop offset=".55" stop-color="#1c1e21"/><stop offset="1" stop-color="#0d0e10"/></radialGradient>
+    <radialGradient id="gw" cx=".38" cy=".32" r=".8"><stop offset="0" stop-color="#ffffff"/><stop offset=".72" stop-color="#f1efe9"/><stop offset="1" stop-color="#cecabd"/></radialGradient>
+  </defs>
+  <rect width="480" height="300" fill="#d9a951"/>
+  <g stroke="#2f2108" stroke-width="1.8" opacity=".82">
+    <path d="M0 30H480M0 90H480M0 150H480M0 210H480M0 270H480"/>
+    <path d="M60 0V300M120 0V300M180 0V300M240 0V300M300 0V300M360 0V300M420 0V300"/>
+  </g>
+  <circle cx="240" cy="150" r="6" fill="#2f2108"/>
+  <g opacity=".26" fill="#2b1b00">
+    <circle cx="183" cy="94" r="27"/><circle cx="243" cy="154" r="27"/><circle cx="303" cy="214" r="27"/>
+    <circle cx="243" cy="94" r="27"/><circle cx="183" cy="154" r="27"/><circle cx="303" cy="154" r="27"/><circle cx="363" cy="154" r="27"/>
+  </g>
+  <circle cx="180" cy="90" r="27" fill="url(#gb)"/>
+  <circle cx="240" cy="150" r="27" fill="url(#gb)"/>
+  <circle cx="300" cy="210" r="27" fill="url(#gb)"/>
+  <circle cx="300" cy="150" r="27" fill="url(#gb)"/>
+  <circle cx="240" cy="90" r="27" fill="url(#gw)"/>
+  <circle cx="180" cy="150" r="27" fill="url(#gw)"/>
+  <circle cx="360" cy="150" r="27" fill="url(#gw)"/>
+  <circle cx="360" cy="150" r="10" fill="none" stroke="#16181b" stroke-width="3.2"/>
+</svg>

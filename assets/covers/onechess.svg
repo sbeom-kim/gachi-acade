@@ -1,15 +1,17 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 300" width="960" height="600" shape-rendering="geometricPrecision" font-family="Pretendard, 'Malgun Gothic', -apple-system, sans-serif">
-    <rect width="480" height="300" fill="#dce5f2"/>
-    <rect x="0" y="0" width="120" height="102" fill="#f1f5f9"/><rect x="120" y="0" width="120" height="102" fill="#6b88b0"/><rect x="240" y="0" width="120" height="102" fill="#f1f5f9"/><rect x="360" y="0" width="120" height="102" fill="#6b88b0"/><rect x="0" y="102" width="120" height="102" fill="#6b88b0"/><rect x="120" y="102" width="120" height="102" fill="#f1f5f9"/><rect x="240" y="102" width="120" height="102" fill="#6b88b0"/><rect x="360" y="102" width="120" height="102" fill="#f1f5f9"/>
-    <g transform="translate(136 10) scale(1.92)"><g fill="none" fill-rule="evenodd" stroke="#334155" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round"><path d="M22.5 11.63V6M20 8h5" stroke-linejoin="miter"/><path d="M22.5 25s4.5-7.5 3-10.5c0 0-1-2.5-3-2.5s-3 2.5-3 2.5c-1.5 3 3 10.5 3 10.5" fill="#2c2e33" stroke-linecap="butt"/><path d="M11.5 37c5.5 3.5 15.5 3.5 21 0v-7s9-4.5 6-10.5c-4-6.5-13.5-3.5-16 4V27v-3.5c-2.5-7.5-12-10.5-16-4-3 6 6 10.5 6 10.5v7z" fill="#2c2e33"/><path d="M11.5 30c5.5-3 15.5-3 21 0m-21 3.5c5.5-3 15.5-3 21 0m-21 3.5c5.5-3 15.5-3 21 0" stroke="#f8fafc"/></g></g>
-    <g transform="translate(256 106) scale(1.92)"><g fill="#fff" fill-rule="evenodd" stroke="#475569" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round"><path d="M8 12a2 2 0 1 1-4 0 2 2 0 1 1 4 0zm16.5-4.5a2 2 0 1 1-4 0 2 2 0 1 1 4 0zM41 12a2 2 0 1 1-4 0 2 2 0 1 1 4 0zM16 8.5a2 2 0 1 1-4 0 2 2 0 1 1 4 0zm17 0a2 2 0 1 1-4 0 2 2 0 1 1 4 0z"/><path d="M9 26c8.5-1.5 21-1.5 27 0l2-12-7 11V11l-5.5 13.5-3-15-3 15-5.5-13.5V25L7 14l2 12z" stroke-linecap="butt"/><path d="M9 26c0 2 1.5 2 2.5 4 1 1.5 1 1 .5 3.5-1.5 1-1.5 2.5-1.5 2.5-1.5 1.5.5 2.5.5 2.5 6.5 1 16.5 1 23 0 0 0 2-1 .5-2.5 0 0 0-1.5-1.5-2.5-.5-2.5-.5-2 .5-3.5 1-2 2.5-2 2.5-4-8.5-1.5-18.5-1.5-27 0z"/><path d="M11 38.5a35 35 1 0 0 23 0" fill="none"/><path d="M11 29a35 35 1 0 1 23 0M12.5 31.5h20M11.5 34.5a35 35 1 0 0 22 0M10.5 37.5a35 35 1 0 0 24 0" fill="none"/></g></g>
-    <rect x="0" y="204" width="480" height="96" fill="#233044"/>
-    <g transform="translate(166 198) rotate(-8)">
-      <rect width="74" height="92" rx="11" fill="#d9383c" stroke="#fff" stroke-width="3.5"/>
-      <text x="37" y="57" text-anchor="middle" font-size="32" font-weight="800" fill="#fff">7</text>
-    </g>
-    <g transform="translate(242 194) rotate(7)">
-      <rect width="74" height="92" rx="11" fill="#1b64da" stroke="#fff" stroke-width="3.5"/>
-      <text x="37" y="55" text-anchor="middle" font-size="28" font-weight="800" fill="#fff">+2</text>
-    </g>
-  </svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 300" width="960" height="600" font-family="'Pretendard',sans-serif">
+  <rect width="480" height="300" fill="#d9d5de"/>
+  <g>
+    <rect x="0" y="0" width="96" height="100" fill="#eceae2"/><rect x="96" y="0" width="96" height="100" fill="#7d93a3"/><rect x="192" y="0" width="96" height="100" fill="#eceae2"/>
+    <rect x="0" y="100" width="96" height="100" fill="#7d93a3"/><rect x="96" y="100" width="96" height="100" fill="#eceae2"/><rect x="192" y="100" width="96" height="100" fill="#7d93a3"/>
+    <rect x="0" y="200" width="96" height="100" fill="#eceae2"/><rect x="96" y="200" width="96" height="100" fill="#7d93a3"/><rect x="192" y="200" width="96" height="100" fill="#eceae2"/>
+  </g>
+  <g transform="translate(86 92) scale(2.5)" fill="#16181b" stroke="#16181b" stroke-width="1.5" stroke-linejoin="round">
+    <path d="M9 39h27v-3H9v3zm3-3v-4.5h21V36H12zm2.5-4.5l1.5-13.5h13l1.5 13.5h-16zM11 14h23l-2-6H13l-2 6z"/>
+    <path d="M12 18h21M14 29.5h17" stroke="#ffffff" fill="none"/>
+  </g>
+  <g transform="translate(344 156) rotate(8)">
+    <rect x="-86" y="-120" width="172" height="240" rx="14" fill="#d1372c" stroke="#ffffff" stroke-width="10"/>
+    <polygon points="-58,-92 -42,-64 -74,-64" fill="#ffffff"/>
+    <text x="0" y="42" text-anchor="middle" font-size="112" font-weight="800" fill="#ffffff">6</text>
+  </g>
+</svg>

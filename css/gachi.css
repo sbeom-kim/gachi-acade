@@ -137,6 +137,20 @@
 #screen-game.is-gachi-stage[data-gachi-game="minesweeper"] .game-chat-panel .chat-msg.other .chat-bubble {
   background: rgba(255, 255, 255, 0.42);
 }
+#screen-game.is-gachi-stage[data-gachi-game="apple"] {
+  --g-bg: #e9e6dc;
+  --g-fg: #16181b;
+  --g-mute: #4f4c43;
+  --g-line: rgba(22, 24, 27, 0.16);
+  --g-soft: rgba(22, 24, 27, 0.08);
+}
+#screen-game.is-gachi-stage[data-gachi-game="typing"] {
+  --g-bg: #1e2227;
+  --g-fg: #f4f4f2;
+  --g-mute: #b4b8bd;
+  --g-line: rgba(244, 244, 242, 0.18);
+  --g-soft: rgba(244, 244, 242, 0.11);
+}
 @media (min-width: 761px) and (max-width: 1380px) {
   #screen-game.is-gachi-stage {
     --g-rail: 224px;
