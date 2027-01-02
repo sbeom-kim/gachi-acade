@@ -74,6 +74,26 @@
   border-radius: 12px;
 }
 
+/* ── 오목 · 쿼리도 착수/벽 미리보기 시 하단 행동바 높이 고정 (판 크기 흔들림 방지) ── */
+.g.B.gomoku .ac,
+.g.B.quoridor .ac {
+  height: 68px;
+  min-height: 68px;
+  align-items: center;
+}
+.g.B.gomoku .ac .tt h2,
+.g.B.gomoku .ac .tt p,
+.g.B.quoridor .ac .tt h2,
+.g.B.quoridor .ac .tt p {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.g.B.gomoku .bt,
+.g.B.quoridor .bt {
+  min-height: 52px;
+}
+
 /* ── 알까기 판 (캔버스 물리 엔진 · 오버행 포함 정중앙 배치) ── */
 .g.alkkagi .ob {
   width: 100%;
@@ -2597,6 +2617,15 @@
     height: 46px;
     font-size: 15px;
   }
+  .g.B.gomoku .ac,
+  .g.B.quoridor .ac {
+    height: 130px;
+    min-height: 130px;
+  }
+  .g.B.gomoku .bt,
+  .g.B.quoridor .bt {
+    min-height: 52px;
+  }
   .g.onechess .in {
     grid-template:
       "hd" 48px
@@ -3284,17 +3313,33 @@
     height: 46px;
   }
   .g.B.alkkagi .pl,
+  .g.B.gomoku .pl,
   .g.B.quoridor .pl {
     padding: 6px 10px;
     gap: 8px;
   }
   .g.B.alkkagi .ac,
+  .g.B.gomoku .ac,
   .g.B.quoridor .ac {
     padding: 8px 14px 0;
   }
+  .g.B.gomoku .ac,
+  .g.B.quoridor .ac {
+    height: 112px;
+    min-height: 112px;
+  }
   .g.B.alkkagi .bt,
+  .g.B.gomoku .bt,
   .g.B.quoridor .bt {
     margin-top: 8px;
+  }
+  .g.B.gomoku .bt,
+  .g.B.quoridor .bt {
+    min-height: 44px;
+  }
+  .g.B.gomoku .go,
+  .g.B.quoridor .go {
+    height: 44px;
   }
   /* 소형 모바일 (360×640) 블랙잭 · 컬러원 · 타일 러미 세로 압축 */
   .g.blackjack .md {

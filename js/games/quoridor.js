@@ -818,7 +818,7 @@ const QuoridorGame = (() => {
       const canPlace = _isValidWallPlacement(pendingWall.row, pendingWall.col, pendingWall.type);
       titleEl.textContent = canPlace ? '여기에 벽을 세울까요?' : '이 자리엔 벽을 세울 수 없어요';
       subEl.textContent = canPlace
-        ? '같은 틈을 한 번 더 누르면 바로 설치돼요. 칸을 누르면 말이 움직여요.'
+        ? '같은 틈을 한 번 더 누르면 바로 설치돼요.'
         : '다른 틈을 눌러 위치를 바꿔 보세요.';
       btnsEl.innerHTML = `
         <button type="button" class="go" id="btn-qd-place"${canPlace ? '' : ' disabled'}>벽 세우기</button>
