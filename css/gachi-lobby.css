@@ -870,6 +870,12 @@ html[data-theme="dark"] #overlay-invite-nickname {
   color: var(--lb-fg);
   font-size: 14px;
 }
+#screen-home .lobby-chat-card .chat-pill-input:focus,
+#screen-home .lobby-chat-card .chat-pill-input:focus-visible {
+  outline: none;
+  border-color: var(--lb-fg);
+  box-shadow: inset 0 0 0 1px var(--lb-fg);
+}
 #screen-home .lobby-chat-card #btn-close-lobby-mobile-chat {
   width: 44px;
   height: 44px;
@@ -1673,6 +1679,12 @@ html[data-theme="dark"] #screen-room {
   color: var(--rm-mute);
   opacity: 1;
 }
+#screen-room .room-chat-panel .chat-pill-input:focus,
+#screen-room .room-chat-panel .chat-pill-input:focus-visible {
+  outline: none;
+  border-color: transparent;
+  box-shadow: inset 0 0 0 2px var(--rm-fg);
+}
 #screen-room .room-chat-panel .btn-chat-circle {
   position: static;
   transform: none;
@@ -2113,12 +2125,12 @@ html[data-theme="dark"] #page-shop .btn-shop-action.btn-buy.insufficient {
   color: #e5e7eb;
 }
 
-/* 키보드 탐색 포커스 가시성 강화 */
+/* 키보드 탐색 포커스 가시성 강화 (외곽 이탈·잘림 방지를 위해 내부 렌더링) */
 #screen-home :focus-visible,
 #screen-room :focus-visible,
 .overlay :focus-visible {
   outline: 2px solid var(--lb-fg, #16181b);
-  outline-offset: 2px;
+  outline-offset: -2px;
 }
 #screen-home #pc-quick-join-input:focus-visible,
 #screen-home .lobby-room-card:focus-visible {
@@ -2143,7 +2155,7 @@ html[data-theme="dark"] .overlay :focus-visible {
 .friends-item:focus-visible,
 #room-game-grid .room-game-btn:focus-visible {
   outline: 2px solid var(--lb-fg, #16181b);
-  outline-offset: 2px;
+  outline-offset: -2px;
 }
 
 /* ── 모바일 반응형 (≤760px) ── */

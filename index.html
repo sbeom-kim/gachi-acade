@@ -93,9 +93,9 @@
   <link rel="stylesheet" href="css/game-boards.css?v=5.0.0" />
   <link rel="stylesheet" href="css/cosmetics.css?v=5.4.0" />
   <link rel="stylesheet" href="css/avatars.css?v=5.0.0" />
-  <link rel="stylesheet" href="css/gachi.css?v=6.11.7" />
+  <link rel="stylesheet" href="css/gachi.css?v=6.11.8" />
   <link rel="stylesheet" href="css/gachi-games.css?v=6.11.7" />
-  <link rel="stylesheet" href="css/gachi-lobby.css?v=6.11.6" />
+  <link rel="stylesheet" href="css/gachi-lobby.css?v=6.11.8" />
 </head>
 <body>
 
@@ -954,7 +954,7 @@
                 <path class="ga-wordmark-stroke-shape" d="M 205 9.2 H 189.5 A 2.2 2.2 0 0 0 187.3 11.4 V 18.6 A 2.2 2.2 0 0 0 189.5 20.8 H 205"/>
                 <path d="M 185.5 28 H 208"/>
               </svg>
-              <span class="version-pill">v6.11.7</span>
+              <span class="version-pill">v6.11.8</span>
             </div>
             <span class="about-copy">© 2026 GachiArcade</span>
           </div>
@@ -962,6 +962,9 @@
         <div class="changelog-heading" data-i18n="settings.about.title">업데이트 내역</div>
         <div class="settings-changelog-box custom-scroll" id="settings-changelog-box" style="height: 210px; overflow-y: auto;">
           <div class="changelog-entry current">
+            <span class="changelog-ver">[v6.11.8]</span> 전 20종 게임 설명을 짧은 한 줄(15~19자)로 축약(GameCatalog·툴팁 동기화), PC/모바일 메시지 입력창 및 전역 focus-visible 테두리를 내부 렌더링(box-shadow inset / outline-offset: -2px)으로 통일해 외곽 이탈 방지, AGRULES.md에 테두리 내부 렌더링 지침 추가
+          </div>
+          <div class="changelog-entry">
             <span class="changelog-ver">[v6.11.7]</span> 모바일 게임화면 상단바 높이를 대기실과 동일한 52px로 통일하고 상단바·게임 영역 사이 8px 여백 추가, 모바일 상단바에서 기권·규칙 버튼 제거 및 채팅 버튼을 대기실과 동일한 채팅 아이콘(20×20px)으로 통일, 모바일 게임 제목 정중앙(position:absolute) 배치, 알까기 판 좌우 여백 제외(이중 여백 방지)
           </div>
           <div class="changelog-entry">
@@ -1133,7 +1136,7 @@
     </div>
 
     <div class="settings-footer">
-      <span class="version-pill">v6.11.7</span>
+      <span class="version-pill">v6.11.8</span>
       <div class="settings-footer-actions">
         <button type="button" class="btn btn-secondary btn-sm" id="btn-reset-settings">설정 초기화</button>
         <button type="button" class="btn btn-primary btn-sm" id="btn-confirm-settings">닫기</button>
@@ -1305,9 +1308,9 @@
 <script defer src="js/supabase.js?v=5.9.0"></script>
 <script defer src="js/core/viewport-mode.js?v=5.0.0"></script>
 <script defer src="js/core/ui-bridge.js?v=5.0.0"></script>
-<script defer src="js/ui/game-catalog.js?v=6.8.0"></script>
+<script defer src="js/ui/game-catalog.js?v=6.11.8"></script>
 <script defer src="js/ui/gachi-stage.js?v=6.11.7"></script>
-<script defer src="js/app.js?v=6.11.1"></script>
+<script defer src="js/app.js?v=6.11.8"></script>
 <script defer src="js/ui/hub-controller.js?v=6.11.1"></script>
 <script defer src="js/ui/shell-desktop.js?v=6.11.1"></script>
 <script defer src="js/ui/shell-mobile.js?v=6.1.0"></script>

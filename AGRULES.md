@@ -34,3 +34,11 @@
 2. **매 버전 패치 시 한 줄 요약 필수 기록**:
    - 대화 패치로 코드를 수정하고 버전을 올릴 때마다, 버전 기록 박스(또는 관련 데이터 파일)에 `[vX.Y.Z] 변경 내용 한 줄 요약` 항목을 무조건 작성한다.
    - 새로운 버전 기록이 최상단(또는 순차적)에 쌓이도록 관리한다.
+
+## 6. 포커스·호버·선택 테두리(검정 테두리) 내부 렌더링 규칙
+- 입력창(메시지 입력, 방 코드 등), 카드(열린 방, 게임 변경), 스크롤 영역 내 버튼·항목의 포커스(`:focus`, `:focus-visible`), 호버(`:hover`), 선택(`.selected`) 테두리는 요소 **바깥**으로 튀어나가거나 부모 컨테이너(`overflow: hidden/auto`)에 잘리지 않도록 반드시 요소 **안쪽**에 그린다.
+- 표준 구현 방식:
+  - 일반 입력창/버튼: `outline: none; box-shadow: inset 0 0 0 2px <색상>;` (불가피하게 `outline`을 사용할 경우 반드시 `outline-offset: -2px;`)
+  - 이미지가 꽉 찬 썸네일: 부모에 `position: relative`를 두고 `::after { content: ""; position: absolute; inset: 0; border-radius: inherit; box-shadow: inset 0 0 0 3px <색상>; pointer-events: none; }`
+  - 라운딩 카드 컨테이너: 부모 래퍼에 레거시 `overflow: hidden` + `border-radius`가 중첩되어 카드 모서리가 잘리지 않도록 제거·초기화하고, 카드 자체의 `border-radius`와 일치하는 테두리만 사용한다.
+- 검증 시 입력창 클릭/포커스 상태 및 스크롤 영역 첫·끝 카드의 네 모서리를 직접 스크린샷으로 확인해 외곽 이탈·잘림이 `0px`인지 점검한다.

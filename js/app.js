@@ -10860,140 +10860,140 @@
       icon: 'fa-solid fa-chess-board',
       tag: '2인 • 턴제',
       tagClass: 'tag-2p',
-      desc: '15×15 판에 흑과 백이 번갈아 돌을 놓아 가로·세로·대각선으로 5줄을 먼저 만들면 이겨요.'
+      desc: '먼저 5줄을 이으면 이겨요.'
     },
     chess: {
       title: '체스',
       icon: 'fa-solid fa-chess-knight',
       tag: '2인 • 턴제',
       tagClass: 'tag-2p',
-      desc: '여섯 종류의 말을 규칙에 맞게 움직여 상대 킹을 체크메이트하면 이겨요.'
+      desc: '상대 킹을 체크메이트하면 이겨요.'
     },
     quoridor: {
       title: '쿼리도',
       icon: 'fa-solid fa-border-all',
       tag: '2인 • 길찾기',
       tagClass: 'tag-2p',
-      desc: '말을 한 칸 옮기거나 벽을 세워 길을 막으면서 반대쪽 끝에 먼저 닿으면 이겨요.'
+      desc: '벽을 세우며 먼저 건너편에 닿으세요.'
     },
     baskin31: {
       title: '베스킨라빈스 31',
       icon: 'fa-solid fa-ice-cream',
       tag: '2~8인 • 숫자 턴제',
       tagClass: 'tag-multi',
-      desc: '차례마다 숫자를 1~3개씩 이어 불러 마지막 31을 부르는 사람이 져요.'
+      desc: '1~3개씩 불러 31을 피하세요.'
     },
     wordchain: {
       title: '끝말잇기',
       icon: 'fa-solid fa-link',
       tag: '2~8인 • 어휘',
       tagClass: 'tag-multi',
-      desc: '앞 단어의 마지막 글자로 시작하는 국어사전 단어를 제한 시간 안에 이어 나가요.'
+      desc: '끝 글자로 단어를 이어 나가세요.'
     },
     apple: {
       title: '사과게임',
       icon: 'fa-solid fa-apple-whole',
       tag: '2~8인 • 숫자 퍼즐',
       tagClass: 'tag-multi',
-      desc: '드래그해 묶은 사과의 숫자 합이 10이 되게 만들어 제한 시간 안에 가장 많이 없애면 이겨요.'
+      desc: '합이 10인 사과를 많이 없애세요.'
     },
     typing: {
       title: '타자연습 대결',
       icon: 'fa-solid fa-keyboard',
       tag: '2~8인 • 실시간 타자',
       tagClass: 'tag-multi',
-      desc: '화면에 나오는 문장을 오타 없이 가장 빠르고 정확하게 입력하면 이겨요.'
+      desc: '문장을 빠르고 정확하게 입력하세요.'
     },
     catchmind: {
       title: '캐치마인드',
       icon: 'fa-solid fa-paintbrush',
       tag: '2~8인 • 그림 퀴즈',
       tagClass: 'tag-multi',
-      desc: '출제자가 그리는 그림을 보고 채팅으로 정답을 먼저 맞히면 점수를 얻어요.'
+      desc: '그림을 보고 정답을 맞히세요.'
     },
     twentyq: {
       title: '스무고개',
       icon: 'fa-solid fa-circle-question',
       tag: '2~8인 • O/X 퀴즈',
       tagClass: 'tag-multi',
-      desc: '출제자의 O·X 답변을 단서로 20번의 질문 안에 비밀 정답을 맞히면 점수를 얻어요.'
+      desc: 'O·X 질문으로 정답을 맞히세요.'
     },
     yutnori: {
       title: '윷놀이',
       icon: 'fa-solid fa-circle-nodes',
       tag: '2~4인 • 말판',
       tagClass: 'tag-multi',
-      desc: '윷을 던져 나온 칸수만큼 말 4개를 옮기고 상대 말을 잡으며 모두 먼저 나면 이겨요.'
+      desc: '말 4개를 먼저 완주시키세요.'
     },
     janggi: {
       title: '장기',
       icon: 'fa-solid fa-chess-rook',
       tag: '2인 • 턴제',
       tagClass: 'tag-2p',
-      desc: '9×10 장기판에서 초와 한이 기물을 움직여 상대 궁을 먼저 잡으면 이겨요.'
+      desc: '상대 궁을 먼저 잡으면 이겨요.'
     },
     alkkagi: {
       title: '알까기',
       icon: 'fa-solid fa-burst',
       tag: '2인 • 물리',
       tagClass: 'tag-2p',
-      desc: '내 알을 당겨 튕겨 상대 알을 모두 판 밖으로 밀어내면 이겨요.'
+      desc: '상대 알을 모두 밀어내면 이겨요.'
     },
     yacht: {
       title: '요트 다이스',
       icon: 'fa-solid fa-dice',
       tag: '2~4인 • 주사위',
       tagClass: 'tag-multi',
-      desc: '주사위 5개를 최대 3번 굴려 12칸 점수표를 채우고 총점이 가장 높으면 이겨요.'
+      desc: '주사위로 12칸 최고점을 얻으세요.'
     },
     seotda: {
       title: '섯다',
       icon: 'fa-solid fa-clone',
       tag: '2~5인 • 화투',
       tagClass: 'tag-multi',
-      desc: '화투패 2장의 족보를 겨뤄 베팅으로 판돈을 가장 많이 모으면 이겨요.'
+      desc: '패 두 장의 족보로 겨뤄요.'
     },
     minesweeper: {
       title: '지뢰찾기',
       icon: 'fa-solid fa-bomb',
       tag: '2~8인 • 실시간 퍼즐',
       tagClass: 'tag-multi',
-      desc: '같은 지뢰판에서 지뢰를 피해 안전한 칸을 먼저 모두 열면 이겨요.'
+      desc: '지뢰를 피해 칸을 먼저 다 여세요.'
     },
     blackjack: {
       title: '블랙잭',
       icon: 'fa-solid fa-diamond',
       tag: '2~5인 • 카드',
       tagClass: 'tag-multi',
-      desc: '카드 합이 21을 넘지 않게 더 받거나 멈춰 딜러보다 21에 가까우면 이겨요.'
+      desc: '21에 가장 가깝게 패를 맞추세요.'
     },
     codebreaker: {
       title: '코드 브레이커',
       icon: 'fa-solid fa-key',
       tag: '2~4인 • 숫자 추리',
       tagClass: 'tag-multi',
-      desc: '오름차순으로 놓인 상대의 흑·백 숫자 타일을 추리해 모두 먼저 공개하면 이겨요.'
+      desc: '상대 숫자 타일을 모두 맞히세요.'
     },
     tilerummy: {
       title: '타일 러미',
       icon: 'fa-solid fa-layer-group',
       tag: '2~4인 • 숫자 조합',
       tagClass: 'tag-multi',
-      desc: '같은 숫자나 연속 숫자 묶음으로 타일을 내려놓아 손패를 가장 먼저 비우면 이겨요.'
+      desc: '숫자 묶음으로 패를 먼저 비우세요.'
     },
     colorone: {
       title: '컬러원',
       icon: 'fa-solid fa-swatchbook',
       tag: '2~6인 • 108장 카드',
       tagClass: 'tag-multi',
-      desc: '같은 색이나 같은 숫자·기호 카드를 차례로 내어 손패를 가장 먼저 비우면 이겨요.'
+      desc: '같은 색·숫자로 패를 먼저 비우세요.'
     },
     onechess: {
       title: '원 체스',
       icon: 'fa-solid fa-chess-queen',
       tag: '2인 • 카드 체스',
       tagClass: 'tag-2p',
-      desc: '매 차례 뽑는 카드 효과에 따라 말을 움직여 상대 킹을 먼저 잡으면 이겨요.'
+      desc: '카드로 상대 킹을 잡으면 이겨요.'
     }
   };
 

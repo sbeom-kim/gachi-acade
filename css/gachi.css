@@ -337,12 +337,12 @@
   color: var(--g-mute);
   opacity: 1;
 }
-#screen-game.is-gachi-stage .game-chat-panel .chat-pill-input:focus {
+#screen-game.is-gachi-stage .game-chat-panel .chat-pill-input:focus,
+#screen-game.is-gachi-stage .game-chat-panel .chat-pill-input:focus-visible {
   background: var(--g-soft);
   border-color: transparent;
-  outline: 2px solid var(--g-fg);
-  outline-offset: 0;
-  box-shadow: none;
+  outline: none;
+  box-shadow: inset 0 0 0 2px var(--g-fg);
 }
 #screen-game.is-gachi-stage .game-chat-panel .btn-chat-circle {
   position: static;
@@ -477,12 +477,12 @@
   opacity: 0.45;
 }
 .g :focus-visible {
-  outline: 3px solid var(--fg);
-  outline-offset: 2px;
+  outline: 2px solid var(--fg);
+  outline-offset: -2px;
 }
 .g input.fi:focus-visible {
-  outline: 2px solid var(--fg);
-  outline-offset: 0;
+  outline: none;
+  box-shadow: inset 0 0 0 2px var(--fg);
 }
 
 .g .in {
